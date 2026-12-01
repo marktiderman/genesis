@@ -242,6 +242,19 @@ describe("createActionRunner", () => {
     expect(await runner.run(one, cyclic)).toEqual({ status: "done", result: "ok" });
   });
 
+  it("returns a promise even when a target's id getter throws", async () => {
+    const hostile = {
+      get id(): string {
+        throw new Error("no id");
+      },
+    };
+    const one = defineAction({ id: "projects.inspect", target: "one", label: "Inspect", run: async () => "ok" });
+    const runner = createActionRunner();
+    let pending!: Promise<unknown>;
+    expect(() => (pending = runner.run(one, hostile))).not.toThrow();
+    expect(await pending).toEqual({ status: "done", result: "ok" });
+  });
+
   it("keeps an action done when its outcome callback throws after the write", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const many = defineAction({ id: "team.removeMembers", target: "many", label: "Remove", run: async () => ["a"], outcome: () => { throw new Error("outcome broke"); } });

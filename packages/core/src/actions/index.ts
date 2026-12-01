@@ -444,12 +444,14 @@ function identityKey(t: object): string {
 }
 
 function targetKey(action: AnyActionDefinition, target: unknown): string {
+  // Never throws: an `id` getter, a string conversion or JSON that throws falls back to the
+  // target's identity, so `run` always returns its promise.
   const keyOf = (t: unknown) => {
-    if (t && typeof t === "object" && "id" in t) return String((t as { id: unknown }).id);
     try {
+      if (t && typeof t === "object" && "id" in t) return String((t as { id: unknown }).id);
       return JSON.stringify(t ?? null);
     } catch {
-      return t && typeof t === "object" ? identityKey(t) : String(t);
+      return t && typeof t === "object" ? identityKey(t) : typeof t;
     }
   };
   if (action.target === "many") return `${action.id}:[${(Array.isArray(target) ? target : []).map(keyOf).join(",")}]`;
