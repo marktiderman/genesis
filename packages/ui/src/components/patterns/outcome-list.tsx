@@ -1,27 +1,12 @@
 "use client";
 
 import { AlertTriangle, Check, X } from "lucide-react";
+import type { ItemOutcome } from "@marktiderman/genesis-core/actions";
 import { cn } from "../../utils";
 import { fillMessage, useUiMessages } from "../../messages";
 
-/**
- * What an action did to one item of a bulk run.
- *
- * - `ok: true`: done, nothing of the old state remains.
- * - `ok: false, committed: true`: the database did it, but something is left to say ("moved;
- *   still in a nested group"). Counted as done, with its note.
- * - `ok: false`: not done; `note` says why, in the reader's words.
- *
- * @stability Beta
- */
-export interface ItemOutcome {
-  /** The item as people know it: a name, a title. */
-  name: string;
-  ok: boolean;
-  committed?: boolean | undefined;
-  /** Why it failed, or what remains. */
-  note?: string | undefined;
-}
+/** What an action did to one item of a bulk run: genesis-core's `ItemOutcome` (ADR 0030). */
+export type { ItemOutcome };
 
 /**
  * The summary's numbers: `done` counts every item the database carried out, clean or with a note

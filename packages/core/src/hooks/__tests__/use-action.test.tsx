@@ -1,0 +1,46 @@
+// @vitest-environment happy-dom
+// @feat:view-actions
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { defineAction } from "../../actions";
+import { useAction } from "../use-action";
+
+function wrapper(client: QueryClient) {
+  return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+describe("useAction", () => {
+  const rotate = defineAction({
+    id: "group.rotateCode",
+    target: "one",
+    resource: "groups",
+    label: "New code",
+    confirm: { title: "Make a new code?", confirmLabel: "New code" },
+    available: (g: { id: string; archived?: boolean }) => (g.archived ? "An archived group has no code." : true),
+    run: async ({ target }) => `${target.id}-NEW`,
+  });
+
+  it("asks through the screen's confirm, runs, shows pending and invalidates the resource", async () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const confirm = vi.fn().mockResolvedValue(true);
+    const { result } = renderHook(() => useAction<string>(rotate, { confirm }), { wrapper: wrapper(client) });
+    let done!: Awaited<ReturnType<typeof result.current.run>>;
+    await act(async () => {
+      done = await result.current.run({ id: "g1" });
+    });
+    expect(confirm).toHaveBeenCalledWith(rotate.confirm, rotate);
+    expect(done).toEqual({ status: "done", result: "g1-NEW" });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["groups"] });
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(result.current.last).toEqual(done);
+  });
+
+  it("answers availability for a target", () => {
+    const { result } = renderHook(() => useAction(rotate), { wrapper: wrapper(new QueryClient()) });
+    expect(result.current.availability({ id: "g1", archived: true })).toEqual({ state: "disabled", reason: "An archived group has no code." });
+    expect(result.current.availability({ id: "g1" })).toEqual({ state: "enabled" });
+  });
+});
