@@ -71,7 +71,8 @@ export interface RelativeTimeOptions {
   words?: RelativeTimeWords | undefined;
   /**
    * `"short"` (the default): "3 min ago", "2 hours ago", "yesterday", "Oct 21". `"compact"`, for a
-   * dense list such as an inbox: "now", "5m", the clock time today, "Yesterday", the weekday, "12 Mar".
+   * dense list such as an inbox: "now", "5m", the clock time today, "Yesterday", the weekday, "12 Mar";
+   * ahead, "in 5m", then the clock time today and the date after.
    */
   style?: "short" | "compact" | undefined;
   /** The locale Intl formats in, when it isn't the words' own (`words.locale`). */
@@ -116,8 +117,13 @@ export function relativeTime(value: unknown, now: Date = new Date(), options: Re
 
   const secs = Math.floor(Math.abs(ago) / SECOND);
   if (options.style === "compact") {
-    if (ago < MINUTE) return options.seconds && secs >= 1 && ago > 0 ? fillMessage(w.secondsShort, { n: String(secs) }) : w.now;
-    if (ago < HOUR) return fillMessage(w.minutesShort, { n: String(Math.floor(ago / MINUTE)) });
+    if (Math.abs(ago) < MINUTE) {
+      if (!options.seconds || secs < 1) return w.now;
+      return fillMessage(ago > 0 ? w.secondsShort : w.inSecondsShort, { n: String(secs) });
+    }
+    // Ahead (a scheduled send, a deadline): its own words, never "now" or the past's "5m".
+    if (ago < 0 && -ago < HOUR) return fillMessage(w.inMinutesShort, { n: String(Math.floor(-ago / MINUTE)) });
+    if (ago < HOUR && ago > 0) return fillMessage(w.minutesShort, { n: String(Math.floor(ago / MINUTE)) });
     const d = days();
     if (d === 0) return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: zone }).format(at);
     if (d === 1) return w.yesterday;

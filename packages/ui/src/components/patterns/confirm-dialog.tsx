@@ -158,6 +158,9 @@ export interface ConfirmOptions {
   onConfirm?: (() => void | Promise<void>) | undefined;
 }
 
+/** One `confirm` call: its words, its id and how to answer it. */
+type Asked = ConfirmOptions & { id: number; answer: (ok: boolean) => void };
+
 /**
  * Ask a question as a promise, outside a view (a view action carries its own `confirm`): render
  * `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false`
@@ -175,8 +178,13 @@ export interface ConfirmOptions {
  * @stability Beta
  */
 export function useConfirm(): { confirm: (options: ConfirmOptions) => Promise<boolean>; dialog: ReactElement } {
-  const [asked, setAsked] = useState<(ConfirmOptions & { answer: (ok: boolean) => void }) | null>(null);
-  const current = useRef<{ answer: (ok: boolean) => void } | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const current = useRef<Asked | null>(null);
+  const nextId = useRef(0);
+  // The dialog is keyed by the request it shows, so a replacement starts with its own pending and
+  // error state, and the last key is kept while it closes so the close animates.
+  const shownId = useRef(0);
+  if (asked) shownId.current = asked.id;
   const settle = useCallback((ok: boolean) => {
     const pending = current.current;
     current.current = null;
@@ -187,7 +195,8 @@ export function useConfirm(): { confirm: (options: ConfirmOptions) => Promise<bo
     (options: ConfirmOptions) =>
       new Promise<boolean>((resolve) => {
         current.current?.answer(false);
-        const next = { ...options, answer: resolve };
+        nextId.current += 1;
+        const next: Asked = { ...options, id: nextId.current, answer: resolve };
         current.current = next;
         setAsked(next);
       }),
@@ -203,10 +212,12 @@ export function useConfirm(): { confirm: (options: ConfirmOptions) => Promise<bo
   );
   const dialog = (
     <ConfirmDialog
+      key={shownId.current}
       open={asked !== null}
       onOpenChange={(open) => {
+        // Bound to the request this render shows: a replaced request finishing late closes nothing.
         // Closed by a resolved action: answered yes below. Closed by Cancel or Escape: no.
-        if (!open && current.current) settle(false);
+        if (!open && asked && current.current === asked) settle(false);
       }}
       title={asked?.title ?? ""}
       description={asked?.description}

@@ -47,7 +47,7 @@ export interface ColorInputProps extends Omit<React.ComponentProps<"input">, "va
  * @stability Beta
  */
 const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
-  ({ value, onValueChange, swatchLabel = "Pick a colour", className, disabled, testID, onBlur, ...props }, ref) => {
+  ({ value, onValueChange, swatchLabel = "Pick a colour", className, disabled, readOnly, testID, onBlur, ...props }, ref) => {
     // An unreadable `value` leaves the swatch to the browser's own default and shows the text as given.
     const good = normalizeHexColor(value);
     const [text, setText] = React.useState(good ?? value);
@@ -60,7 +60,8 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
         <input
           type="color"
           value={good ?? ""}
-          disabled={disabled}
+          // A colour input has no read-only state, so a read-only field's swatch is disabled: it can't change the value.
+          disabled={disabled || readOnly}
           aria-label={swatchLabel}
           onChange={(e) => onValueChange(e.target.value.toLowerCase())}
           className="h-[var(--control-height)] w-[var(--control-height)] shrink-0 cursor-pointer rounded-[var(--control-radius)] border-[length:var(--input-border-width)] border-input bg-background p-1 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-11"
@@ -71,10 +72,12 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
           ref={ref}
           value={text}
           disabled={disabled}
+          readOnly={readOnly}
           spellCheck={false}
           autoComplete="off"
           inputMode="text"
-          aria-invalid={invalid || undefined}
+          // Text that isn't a hex colour is invalid; otherwise the caller's own (a form's error) stands.
+          aria-invalid={invalid ? true : props["aria-invalid"]}
           onChange={(e) => {
             setText(e.target.value);
             const next = normalizeHexColor(e.target.value);

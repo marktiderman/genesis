@@ -91,7 +91,7 @@ describe("opt-in brand roles", () => {
     expect(extra.dark["--brand-accent-trail"]).toBe("#0d9488");
     expect(validateBrand(withDark).errors).toEqual([]);
     const orphan = { ...acme, dark: { ...acme.dark, accents: { silver: "#cccccc" } } } as CanonicalBrand;
-    expect(brandExtraVariables(orphan).dark["--brand-accent-silver"]).toBeUndefined();
+    expect(() => brandExtraVariables(orphan)).toThrow(/dark\.accents\.silver has no light accent of that name/);
     expect(validateBrand(orphan).errors).toContain("brand.dark.accents.silver: no light accent of that name (brand.accents.silver)");
   });
 

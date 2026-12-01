@@ -43,6 +43,9 @@ export const uiMessages = {
     secondsAgo: "{n} sec ago",
     inSeconds: "in {n} sec",
     secondsShort: "{n}s",
+    /** The compact style, ahead: "in 5m", "in 12s". */
+    inMinutesShort: "in {n}m",
+    inSecondsShort: "in {n}s",
   },
   page: {
     errorTitle: "Something went wrong",

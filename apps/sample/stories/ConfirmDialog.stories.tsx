@@ -38,17 +38,28 @@ export const Destructive: Story = {
 
 /** A failure shows in place, and the dialog stays open to try again or cancel. */
 export const Failure: Story = {
-  render: () => (
-    <ConfirmDialog
-      open
-      onOpenChange={() => {}}
-      title="Make a new invite code?"
-      description="The old code stops working."
-      confirmLabel="New code"
-      tone="default"
-      onConfirm={() => Promise.reject(new Error("Only an owner can make a new code."))}
-    />
-  ),
+  render: () => {
+    function Demo() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <Button variant="outline" onClick={() => setOpen(true)}>
+            Make a new invite code
+          </Button>
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Make a new invite code?"
+            description="The old code stops working."
+            confirmLabel="New code"
+            tone="default"
+            onConfirm={() => Promise.reject(new Error("Only an owner can make a new code."))}
+          />
+        </>
+      );
+    }
+    return <Demo />;
+  },
 };
 
 /** useConfirm: ask as a promise from any handler. */
