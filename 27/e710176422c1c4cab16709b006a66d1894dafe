@@ -1,0 +1,36 @@
+packages/core/src/actions/index.ts
+  s_f1aa8511899775::t_27d4a284e05948 4-5,134-139,690-697,707-715,723-725,757-758,775-781
+  s_f1aa8511899775::t_335dbbdb26f42d 154-170,570,771
+  s_f1aa8511899775::t_0bafbc19837b4b 587-617,619-626,630-631,633,635,639-643,645
+  s_f1aa8511899775::t_c8a379e5b6ef87 360
+  s_f1aa8511899775::t_03783e9a24037c 307-308,316-317,376,394,407-410,458,501,510,515-516,795-799,803,810-816,818-825,829,832
+packages/core/src/hooks/use-action.ts
+  s_f1aa8511899775::t_335dbbdb26f42d 2,11,19-21,42-45,53,82-83,85-88,90,95
+packages/core/src/hooks/__tests__/use-action.test.tsx
+  s_f1aa8511899775::t_366e6ec6ee9e8c 80-97
+packages/core/src/actions/__tests__/actions.test.ts
+  s_f1aa8511899775::t_a9acf3bb1874b6 62-63,269-270,302,364,378,416,419,421-422
+  s_f1aa8511899775::t_3987011876861a 529-647
+docs/adr/0030-actions.md
+  s_f1aa8511899775::t_4c83e9f45b9b54 52,66,112-118,121-124,130,151,155
+.changeset/core-actions-review.md
+  s_f1aa8511899775::t_d2375d740c5695 13-16
+.changeset/core-actions.md
+  s_f1aa8511899775::t_4c83e9f45b9b54 8,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "27e710176422c1c4cab16709b006a66d1894dafe",
+  "prompts": {},
+  "sessions": {
+    "s_f1aa8511899775": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18c56dc7-ac34-4eaf-92bf-016e2c3bbcb7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
