@@ -168,7 +168,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    the server serves each declared action. `genesis client init` writes `actions.ts` (the derived
    defaults, overrides as comments) beside `view.ts`.
 
-8. **Planned** (`cli-doctor`): **doctor rules, proposed here and built only once the maintainer
+8. **Planned** (`view-actions`, with the doctor): **doctor rules, proposed here and built only once the maintainer
    approves them.**
    - `actions/declared` (warn, `newOnly`): a screen that renders a view while running
      `useMutation`, a literal `bulkActions` array or a local confirm hook.
