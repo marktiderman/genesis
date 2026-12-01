@@ -82,6 +82,19 @@ describe("opt-in brand roles", () => {
     expect(brandGradientCss({ ...acme, gradients: { primary: { from: "#000000", to: "#ffffff" } } })).toBe("linear-gradient(135deg, #000000, #ffffff)");
   });
 
+  it("give an accent a dark stop from dark.accents, by the light accent's name", () => {
+    const withDark: CanonicalBrand = { ...acme, dark: { ...acme.dark, accents: { gold: "#f5c542" } } };
+    const extra = brandExtraVariables(withDark);
+    expect(extra.light["--brand-accent-gold"]).toBe("#d4a017");
+    expect(extra.dark["--brand-accent-gold"]).toBe("#f5c542");
+    // An accent the dark block leaves out keeps its light colour.
+    expect(extra.dark["--brand-accent-trail"]).toBe("#0d9488");
+    expect(validateBrand(withDark).errors).toEqual([]);
+    const orphan = { ...acme, dark: { ...acme.dark, accents: { silver: "#cccccc" } } } as CanonicalBrand;
+    expect(() => brandExtraVariables(orphan)).toThrow(/dark\.accents\.silver has no light accent of that name/);
+    expect(validateBrand(orphan).errors).toContain("brand.dark.accents.silver: no light accent of that name (brand.accents.silver)");
+  });
+
   it("reach the web CSS, the native theme and the NativeWind preset", () => {
     expect(tailwindFromBrand(acme).css).toContain("--brand-accent-gold: #d4a017");
     const native = themeFromBrand(acme);

@@ -60,6 +60,7 @@ export {
 export { useCapabilities } from "./use-capabilities";
 export { usePersistedUiState, type PersistedUiStateOptions } from "./use-persisted-ui-state";
 export { useWrite, WRITE_FAILED, type UseWriteOptions, type UseWriteReturn } from "./use-write";
+export { useAction, type UseActionResult } from "./use-action";
 export { useDraft, type UseDraftReturn } from "./use-draft";
 export {
   DraftController,

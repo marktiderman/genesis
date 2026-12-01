@@ -8,7 +8,8 @@ export {
   type StatusBadgeProps,
   type StatusBadgeStatus,
 } from "./components/patterns/status-badge";
-export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./components/ui/card";
+export { Card, CardHeader, CardTitle, CardDescription, CardAction, CardContent, CardFooter, type CardTitleProps } from "./components/ui/card";
+export { ColorInput, normalizeHexColor, type ColorInputProps } from "./components/ui/color-input";
 export { Dialog, DialogPortal, DialogOverlay, DialogClose, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, type DialogMobileLayout } from "./components/ui/dialog";
 export { AlertDialog, AlertDialogPortal, AlertDialogOverlay, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from "./components/ui/alert-dialog";
 export { Input } from "./components/ui/input";
@@ -38,6 +39,9 @@ export { Switch } from "./components/ui/switch";
 export { SettingsRow, type SettingsRowProps } from "./components/patterns/settings-row";
 export { SortableList, type SortableListProps, type SortableListItemContext, type SortableListReorder } from "./components/patterns/sortable-list";
 export { ToggleRow, type ToggleRowProps } from "./components/patterns/toggle-row";
+export { ConfirmDialog, useConfirm, type ConfirmDialogProps, type ConfirmOptions } from "./components/patterns/confirm-dialog";
+export { CopyButton, type CopyButtonProps } from "./components/patterns/copy-button";
+export { OutcomeList, outcomeCounts, type ItemOutcome, type OutcomeListProps } from "./components/patterns/outcome-list";
 // Messaging: ThreadPage, ThreadList, ComposerBar, InboxPage and InboxLayout, on the shared conversation contract.
 export * from "./components/patterns/messaging";
 export {
@@ -212,7 +216,7 @@ export {
 } from "./components/resource";
 
 // Utilities
-export { cn, touchTarget } from "./utils";
+export { cn, extendClassMerge, touchTarget, type ClassMergeExtension } from "./utils";
 
 // Router-agnostic navigation primitives
 export {

@@ -2060,7 +2060,8 @@ export function createSupabaseProvider(
         returned !== null && typeof returned === "object"
           ? ({ id, ...(returned as Record<string, unknown>) } as BaseRecord)
           : ((await readRecord(resource, isIdentifier(returned) ? returned : id)) ?? null);
-      await committed({ resource, kind: "update", id, ...(data ? { record: data } : {}) });
+      // Name the action: `onWrite` and `invalidates` see which one committed, not just "an update".
+      await committed({ resource, kind: "update", id, action, ...(data ? { record: data } : {}) });
       return { data };
     },
 

@@ -304,6 +304,11 @@ export interface WriteEvent {
   id: Identifier;
   /** The row as written, when the provider has it (not for a delete). */
   record?: BaseRecord;
+  /**
+   * The action that wrote it, when the write was `runAction` (ADR 0030): its name on the resource
+   * (`"archive"`). `kind` stays what the row underwent (`"update"`).
+   */
+  action?: string;
 }
 
 /**

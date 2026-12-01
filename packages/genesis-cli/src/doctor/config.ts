@@ -10,7 +10,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { SETTING_KEY, SETTINGS_PRESETS, isLockedEntry, type SettingsPreset } from "@marktiderman/genesis-config/settings";
+import { checkPreview, type GenesisPreview } from "../preview/config.js";
 import type { DoctorConfig } from "./types.js";
+
+export type { GenesisPreview };
 
 /** A genesis.config.json that can't be read or has a block of the wrong shape. */
 export class GenesisConfigError extends Error {
@@ -139,6 +142,8 @@ export interface GenesisConfigFile {
   appFolder?: string;
   /** Preview defaults the templates read (templates/vercel/ignore-build.sh): see {@link validateEnvironments}. */
   environments?: GenesisEnvironments;
+  /** Local previews and `genesis dev` (docs/LOCAL-PREVIEWS.md): see {@link validatePreview}. */
+  preview?: GenesisPreview;
   /** The app's client layer (ADR 0020): see {@link validateClient}. */
   client?: GenesisClient;
   /** The native release lane's settings (templates/ci/native-release.yml and the EAS build lane): see {@link validateRelease}. */
@@ -488,6 +493,16 @@ export function validateEnvironments(raw: unknown, source = "config"): GenesisEn
   return out;
 }
 
+/**
+ * Check the top-level `preview` block (`genesis preview`, `genesis dev`): unknown keys and values
+ * fail, so a typo can't silently do nothing. Its defaults come from the app (preview/config.ts).
+ */
+export function validatePreview(raw: unknown, source = "config"): GenesisPreview {
+  return checkPreview(raw, (msg) => {
+    throw new GenesisConfigError(`${source}: preview.${msg}`);
+  });
+}
+
 export interface LoadedConfig {
   config: DoctorConfig;
   /** The file it came from, or null when no config exists (defaults apply). */
@@ -496,7 +511,7 @@ export interface LoadedConfig {
   dir: string;
 }
 
-const STRING_LISTS = ["src", "extensions", "ignore", "tokenFiles", "ignoreTokenPrefixes", "localPrimitiveDirs", "build", "componentPackages"] as const;
+const STRING_LISTS = ["src", "extensions", "ignore", "tokenFiles", "ignoreTokenPrefixes", "appBrands", "localPrimitiveDirs", "build", "componentPackages"] as const;
 const STRINGS = ["uiPackage", "rulesDoc"] as const;
 const KNOWN = new Set<string>([
   "declined",
@@ -630,6 +645,7 @@ export function parseGenesisConfig(raw: unknown, file = "genesis.config.json"): 
   }
   if (raw.appFolder !== undefined) out.appFolder = validateAppFolder(raw.appFolder, file);
   if (raw.environments !== undefined) out.environments = validateEnvironments(raw.environments, file);
+  if (raw.preview !== undefined) out.preview = validatePreview(raw.preview, file);
   if (raw.client !== undefined) out.client = validateClient(raw.client, file);
   if (raw.release !== undefined) out.release = validateRelease(raw.release, file);
   if (raw.observability !== undefined) out.observability = validateObservability(raw.observability, file);

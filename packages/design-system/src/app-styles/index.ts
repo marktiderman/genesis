@@ -68,3 +68,6 @@ export {
 } from "../tokens/component-tokens";
 export { THEME_PARTS, getThemePart, type ThemePartInfo } from "../tokens/theme-parts";
 export { DENSITY_LEVELS, resolveDensity, type DensityLevel } from "../tokens/density";
+// The brand's variables without React: this entry loads no context, so a server component can
+// call them (the package root also loads the theme provider).
+export { brandExtraVariables, brandGradientCss, brandRoleVariables, type BrandRoleVariables, type BrandRoleVariablesOptions } from "../factories/brand-roles";

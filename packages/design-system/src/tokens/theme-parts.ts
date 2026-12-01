@@ -40,6 +40,7 @@ export const THEME_PARTS: readonly ThemePartInfo[] = Object.freeze([
   p("card-header", "A card's header."),
   p("card-title", "A card's title."),
   p("card-description", "A card's description."),
+  p("card-action", "What acts on a card, beside its title."),
   p("card-content", "A card's body."),
   p("card-footer", "A card's footer."),
   p("badge", "A badge.", ["variant"]),
