@@ -429,12 +429,20 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
     for (const id of [...unsavedRelease]) await recordRelease(id);
     return unsaved.size === 0 && unsavedRelease.size === 0;
   };
-  /** True when the code running now is an update this phone downloaded from `channel`. */
-  const runsPreviewOf = async (channel: string | null): Promise<boolean> => {
+  /**
+   * Where the code running now stands among the updates this phone downloaded from `channel`:
+   * `"newest"`, `"older"` (a newer download of the same preview waits for a restart) or `"no"` (not
+   * one of its updates). The record keeps them in the order they were downloaded; ones not saved yet
+   * are the newest.
+   */
+  const runningOf = async (channel: string | null): Promise<"newest" | "older" | "no"> => {
     const running = updates?.updateId ?? null;
-    if (!channel || !running || updates?.isEmbeddedLaunch) return false;
-    if (unsaved.get(running) === channel) return true;
-    return (parsePreviewRecord(await read(previewKey))[channel] ?? []).includes(running);
+    if (!channel || !running || updates?.isEmbeddedLaunch) return "no";
+    const pending = [...unsaved].filter(([, ch]) => ch === channel).map(([id]) => id);
+    const saved = (parsePreviewRecord(await read(previewKey))[channel] ?? []).filter((id) => !pending.includes(id));
+    const ids = [...saved, ...pending];
+    if (!ids.includes(running)) return "no";
+    return ids.at(-1) === running ? "newest" : "older";
   };
   /** Check and fetch what the current header names. */
   const fetch = async (): Promise<ChannelCheck> => {
@@ -461,8 +469,13 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
       const reason = (check as { reason?: string }).reason;
       if (reason === "updatePreviouslyFailed") return { kind: "nothing", reason: "failed" };
       // The server also answers "nothing" to a phone that already runs the channel's newest update:
-      // that phone is up to date, not missing the preview.
-      if (reason === "noUpdateAvailableOnServer" && (await runsPreviewOf((await load()).requested))) return { kind: "latest", running: true };
+      // that phone is up to date, not missing the preview. When it runs an older one of the
+      // preview's updates, a newer download is waiting: a restart loads it.
+      if (reason === "noUpdateAvailableOnServer") {
+        const standing = await runningOf((await load()).requested);
+        if (standing === "newest") return { kind: "latest", running: true };
+        if (standing === "older") return { kind: "downloaded" };
+      }
       if (reason === "noUpdateAvailableOnServer" || reason === "rollbackNoEmbeddedConfiguration") return { kind: "nothing", reason: "none" };
       // No reason, or a selection-policy rejection: nothing newer this phone would load.
       return { kind: "latest" };

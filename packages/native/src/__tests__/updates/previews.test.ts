@@ -103,6 +103,15 @@ describe("channel switching, hardened", () => {
     await expect(switcher.prepare("pr-8")).resolves.toEqual({ kind: "nothing", reason: "none" });
   });
 
+  it("says a newer download of the same preview waits for a restart, not up to date", async () => {
+    // pr-9's older update runs; a newer one was downloaded after it and loads on the next restart.
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-9": ["pr-9-old", "pr-9-new"] } }) });
+    const on = fakeUpdates({ updateId: "pr-9-old" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+  });
+
   it("keeps another preview's running update as that preview's, so it never reads as the picked one's newest", async () => {
     // pr-a's update still runs after a switch to pr-b that never landed.
     const storage = memoryStorage({ "genesis:updates:channel": "pr-b", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-a": ["a-update"] } }) });
