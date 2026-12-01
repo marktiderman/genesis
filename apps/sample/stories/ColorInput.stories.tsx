@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { genesisBrand } from "@marktiderman/genesis-design-system";
 import { ColorInput, Label } from "@marktiderman/genesis-ui";
 
 const meta: Meta<typeof ColorInput> = {
@@ -13,7 +14,8 @@ type Story = StoryObj<typeof ColorInput>;
 export const Default: Story = {
   render: () => {
     function Field() {
-      const [accent, setAccent] = useState("#0f766e");
+      // Starts at the Genesis brand's accent: a brand colour is what this field edits.
+      const [accent, setAccent] = useState(genesisBrand.accent.DEFAULT);
       return (
         <div style={{ display: "grid", gap: 8, maxWidth: 320 }}>
           <Label htmlFor="accent">Accent</Label>
