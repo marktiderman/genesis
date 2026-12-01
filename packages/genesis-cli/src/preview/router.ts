@@ -72,10 +72,28 @@ export function controlRefusal(method: string, headers: IncomingHttpHeaders, por
   return "Send control requests from the router's page or the genesis CLI.";
 }
 
-/** Whether opening a preview's address may start it: never when another site sent the request. */
+/** Whether an Origin or Referer names a page on this computer (`localhost`, a loopback address or `*.localhost`). */
+function localPage(value: string | undefined): boolean {
+  if (value === undefined) return true;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    const h = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return h === "localhost" || h.endsWith(".localhost") || h === "127.0.0.1" || h === "::1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether opening a preview's address may start it: never when another site sent the request.
+ * A browser says so with `Sec-Fetch-Site`; a request without it (curl, or a browser too old to send
+ * it) starts a preview only when neither its Origin nor its Referer names a page elsewhere.
+ */
 export function mayAutostart(headers: IncomingHttpHeaders): boolean {
   const site = one(headers["sec-fetch-site"]);
-  return site === undefined || site === "none" || site === "same-origin" || site === "same-site";
+  if (site !== undefined) return site === "none" || site === "same-origin" || site === "same-site";
+  return localPage(one(headers.origin)) && localPage(one(headers.referer));
 }
 
 const esc = (s: unknown = "") => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -223,7 +241,7 @@ ${waiting ? "<p>This page reloads every 2 seconds and opens the app when it's re
           sup.stop(key);
           return back();
         case "prune": {
-          const done = sup.prune();
+          const done = await sup.prune();
           return html ? back() : json(res, 200, { ok: true, pruned: done });
         }
         case "register": {
@@ -243,10 +261,15 @@ ${waiting ? "<p>This page reloads every 2 seconds and opens the app when it's re
       const name = (req.headers.host ?? "").toLowerCase().replace(/:\d+$/, "");
       return name === "localhost" || name === "127.0.0.1" || name === "[::1]" ? "own" : null;
     }
-    const preview = found.kind === "local" ? sup.get(found.key)! : sup.ensure(found.key);
+    const allowed = mayAutostart(req.headers);
+    const existing = sup.get(found.key);
+    // A request that may not start a preview writes nothing: its page is drawn from a record that
+    // isn't saved, so another site can't fill state.json by linking to pr-<n> after pr-<n>.
+    if (!existing && !allowed) return { preview: sup.draft(found.key), started: false };
+    const preview = found.kind === "local" ? existing! : sup.ensure(found.key);
     preview.lastRequest = Date.now();
     let started = preview.status !== "stopped";
-    if (preview.kind !== "local" && preview.status !== "failed" && (preview.status !== "ready" || !pidAlive(preview.pid)) && mayAutostart(req.headers)) {
+    if (preview.kind !== "local" && preview.status !== "failed" && (preview.status !== "ready" || !pidAlive(preview.pid)) && allowed) {
       sup.up(preview.key).catch(() => {});
       started = true;
     }
@@ -358,18 +381,26 @@ ${waiting ? "<p>This page reloads every 2 seconds and opens the app when it's re
     }, 60_000),
   ];
   if (cfg.pollMinutes > 0) {
-    timers.push(
-      setInterval(() => {
+    // Each check runs `git ls-remote` asynchronously, so the router keeps serving while it waits;
+    // a poll still running when the next is due is let finish rather than doubled.
+    let polling = false;
+    const poll = async (): Promise<void> => {
+      if (polling) return;
+      polling = true;
+      try {
         for (const p of sup.all()) {
           if (p.status !== "ready" || p.kind === "local") continue;
-          const sha = sup.remoteSha(p);
+          const sha = await sup.remoteSha(p);
           if (sha) {
             p.remoteSha = sha;
             sup.save();
           }
         }
-      }, cfg.pollMinutes * 60_000),
-    );
+      } finally {
+        polling = false;
+      }
+    };
+    timers.push(setInterval(() => void poll().catch((err: Error) => log(`router: ${err.message}`)), cfg.pollMinutes * 60_000));
   }
 
   let resolveClosed!: () => void;

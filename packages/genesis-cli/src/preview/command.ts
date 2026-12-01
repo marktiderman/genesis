@@ -283,6 +283,8 @@ export function planPreviewInit(config: ResolvedPreview): GenesisPreview & { $co
 
 export async function runPreviewInit(options: PreviewCommandOptions & { force?: boolean }): Promise<number> {
   const out = options.out ?? ((l) => console.log(l));
+  // init writes genesis.config.json's block; it never reads or writes another file.
+  if (options.config) throw new Error(`genesis preview init writes genesis.config.json and doesn't take --config (got ${options.config}); copy the block it writes into that file yourself`);
   const appRoot = path.resolve(options.dir);
   const existing = readGenesisConfig(appRoot);
   if (existing?.preview && !options.force) {

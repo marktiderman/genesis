@@ -20,7 +20,7 @@
  *   npx @marktiderman/genesis-cli upgrade [--version <v>] [--dry-run] [--pr]
  *   npx @marktiderman/genesis-cli figma:routes [--json] [--strict]
  *   npx @marktiderman/genesis-cli client init [--folder <dir>] [--type <name>] [--force]
- *   npx @marktiderman/genesis-cli preview list | up <n|branch> | refresh <n|branch> | stop <n|branch> | prune | router | init [--config <path>]
+ *   npx @marktiderman/genesis-cli preview list | up <n|branch> | refresh <n|branch> | stop <n|branch> | prune | router | init [--force]   (all but init: [--config <path>])
  *   npx @marktiderman/genesis-cli dev [--no-stack] [--config <path>]
  *   npx @marktiderman/genesis-cli build-stamp [--out <file>] [--channel <name>] [--app-version <v>]
  *   npx @marktiderman/genesis-cli repo protect [--dry-run] [--json] [--repo <owner/name>]
@@ -801,7 +801,11 @@ previewOptions(preview.command("router").description("Run the router in the fore
   },
 );
 
-previewOptions(preview.command("init").description("Write genesis.config.json's preview block with the values found for this app, to edit (every key is optional)"))
+preview
+  .command("init")
+  .description("Write genesis.config.json's preview block with the values found for this app, to edit (every key is optional)")
+  // init always writes genesis.config.json, so it takes no --config.
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
   .option("--force", "Write it again when the block exists", false)
   .action(async (opts: PreviewOptions & { force: boolean }) => {
     const { runPreviewInit } = await import("./preview/command.js");

@@ -68,6 +68,54 @@ function portInUse(port: number): Promise<boolean> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** A fetch or worktree command's limit: long enough for a large repository's first fetch. */
+const GIT_TIMEOUT_MS = 10 * 60_000;
+/** A query's limit (`gh pr view`, `git ls-remote`): it reads one small answer. */
+const QUERY_TIMEOUT_MS = 60_000;
+
+export interface RunResult {
+  status: number | null;
+  signal: NodeJS.Signals | null;
+  stdout: string;
+  stderr: string;
+  error?: Error;
+  timedOut: boolean;
+}
+
+/**
+ * Run a command without blocking the event loop, so the router keeps serving every other preview
+ * (HTTP, WebSockets, control requests) while a fetch, `gh` or `ls-remote` waits on the network.
+ * Past `timeoutMs` it is killed and the result says `timedOut`.
+ */
+export function runAsync(cmd: string, args: string[], options: { timeoutMs: number; cwd?: string; maxBuffer?: number }): Promise<RunResult> {
+  const max = options.maxBuffer ?? 64 * 1024 * 1024;
+  return new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let error: Error | undefined;
+    const child = spawn(cmd, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"] });
+    child.stdout.setEncoding("utf8").on("data", (d: string) => {
+      if (stdout.length < max) stdout += d;
+    });
+    child.stderr.setEncoding("utf8").on("data", (d: string) => {
+      if (stderr.length < max) stderr += d;
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+      setTimeout(() => child.kill("SIGKILL"), 5000).unref();
+    }, options.timeoutMs);
+    child.once("error", (err) => {
+      error = err;
+    });
+    child.once("close", (status, signal) => {
+      clearTimeout(timer);
+      resolve({ status: error ? null : status, signal, stdout, stderr, ...(error ? { error } : {}), timedOut });
+    });
+  });
+}
+
 /** A preview's port: its first candidate that isn't the router's, taken by another preview, or listening. */
 export async function freePort(config: Pick<ResolvedPreview, "port" | "portBase" | "portSpan">, key: string, taken: ReadonlySet<number> = new Set()): Promise<number> {
   for (const port of portCandidates(key, config.portBase, config.portSpan)) {
@@ -87,6 +135,8 @@ export class PreviewSupervisor {
   private readonly stateFile: string;
   private state: Record<string, PreviewRecord>;
   private readonly inflight = new Map<string, Promise<void>>();
+  /** Keys whose worktree prune is removing, settled when it's done. */
+  private readonly pruning = new Map<string, Promise<void>>();
 
   constructor(
     readonly config: ResolvedPreview,
@@ -136,15 +186,20 @@ export class PreviewSupervisor {
     return readFileSync(file, "utf8").split("\n").slice(-lines).join("\n");
   }
 
-  /** The record for a pull request number or a branch label, made on first use. */
-  ensure(key: string): PreviewRecord {
-    const existing = this.get(key);
-    if (existing) return existing;
+  /** A stopped record for a pull request number or a branch label, neither kept nor saved. */
+  draft(key: string): PreviewRecord {
     let kind: "pr" | "branch";
     if (/^\d{1,9}$/.test(key)) kind = "pr";
     else if (Object.hasOwn(this.config.branches, key)) kind = "branch";
     else throw new Error(`no preview "${key}": give a pull request number or a branch preview (${Object.keys(this.config.branches).join(", ") || "none configured"})`);
-    const record: PreviewRecord = { key, kind, host: hostFor(kind, key), worktree: path.join(this.config.repoRoot, this.config.worktreeDir, worktreeName(kind, key)), createdByTool: false, status: "stopped" };
+    return { key, kind, host: hostFor(kind, key), worktree: path.join(this.config.repoRoot, this.config.worktreeDir, worktreeName(kind, key)), createdByTool: false, status: "stopped" };
+  }
+
+  /** The record for a pull request number or a branch label, made (and saved) on first use. */
+  ensure(key: string): PreviewRecord {
+    const existing = this.get(key);
+    if (existing) return existing;
+    const record = this.draft(key);
     this.state[key] = record;
     this.save();
     return record;
@@ -152,6 +207,9 @@ export class PreviewSupervisor {
 
   /** Fetch, check out, install, start. Concurrent callers share one run. */
   up(key: string, options: { refresh?: boolean } = {}): Promise<void> {
+    // A prune removing this key's worktree finishes first; the preview then starts from a fresh record.
+    const pruning = this.pruning.get(key);
+    if (pruning) return pruning.then(() => this.up(key, options));
     const p = this.ensure(key);
     if (p.kind === "local") return Promise.reject(new Error(`${key} is served by genesis dev in its own checkout; run it there`));
     if (!options.refresh && p.status === "ready" && pidAlive(p.pid)) return Promise.resolve();
@@ -170,13 +228,14 @@ export class PreviewSupervisor {
     this.log(p.key, `== ${text}`);
   }
 
-  private git(key: string, args: string[]): string {
+  private async git(key: string, args: string[]): Promise<string> {
     this.log(key, `$ git ${args.join(" ")}`);
-    const r = spawnSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const r = await runAsync("git", args, { timeoutMs: GIT_TIMEOUT_MS });
     if (r.stdout) appendFileSync(this.logFile(key), r.stdout);
     if (r.stderr) appendFileSync(this.logFile(key), r.stderr);
+    if (r.timedOut) throw new Error(`git ${args[2] ?? args[0]} took longer than ${GIT_TIMEOUT_MS / 1000}s; see the log`);
     if (r.status !== 0) throw new Error(`git ${args[2] ?? args[0]} exited ${r.status ?? r.signal}; see the log`);
-    return (r.stdout ?? "").trim();
+    return r.stdout.trim();
   }
 
   private async exec(key: string, argv: string[], cwd: string, env: Record<string, string>): Promise<void> {
@@ -211,7 +270,7 @@ export class PreviewSupervisor {
     return freePort(this.config, key, taken);
   }
 
-  private title(p: PreviewRecord): void {
+  private async title(p: PreviewRecord): Promise<void> {
     if (p.kind !== "pr") {
       p.title ??= `branch ${this.config.branches[p.key]}`;
       p.branch = this.config.branches[p.key];
@@ -221,21 +280,21 @@ export class PreviewSupervisor {
       p.title ??= `PR #${p.key}`;
       return;
     }
-    const r = spawnSync("gh", ["pr", "view", p.key, "--repo", this.config.github, "--json", "title,headRefName"], { encoding: "utf8" });
+    const r = await runAsync("gh", ["pr", "view", p.key, "--repo", this.config.github, "--json", "title,headRefName"], { timeoutMs: QUERY_TIMEOUT_MS });
     if (r.status === 0) {
       const j = JSON.parse(r.stdout) as { title: string; headRefName: string };
       p.title = j.title;
       p.branch = j.headRefName;
     } else {
       p.title ??= "UNKNOWN (gh pr view failed)";
-      this.log(p.key, `gh pr view failed: ${(r.stderr || r.error?.message || "").trim()}`);
+      this.log(p.key, `gh pr view failed: ${(r.timedOut ? `no answer in ${QUERY_TIMEOUT_MS / 1000}s` : r.stderr || r.error?.message || "").trim()}`);
     }
   }
 
   /** The remote's head for a preview, or undefined when it can't be read. */
-  remoteSha(p: PreviewRecord): string | undefined {
+  async remoteSha(p: PreviewRecord): Promise<string | undefined> {
     if (p.kind === "local") return undefined;
-    const r = spawnSync("git", ["-C", this.config.repoRoot, "ls-remote", this.config.remote, refFor(p.kind, p.key, this.config.branches)], { encoding: "utf8" });
+    const r = await runAsync("git", ["-C", this.config.repoRoot, "ls-remote", this.config.remote, refFor(p.kind, p.key, this.config.branches)], { timeoutMs: QUERY_TIMEOUT_MS });
     return r.status === 0 ? r.stdout.split(/\s/)[0] || undefined : undefined;
   }
 
@@ -247,18 +306,18 @@ export class PreviewSupervisor {
       const ref = refFor(p.kind as "pr" | "branch", p.key, cfg.branches);
       const local = `refs/genesis-preview/${p.key}`;
       this.stage(p, "fetching", `fetching ${ref}`);
-      this.git(p.key, ["-C", root, "fetch", "--no-tags", cfg.remote, `+${ref}:${local}`]);
-      const sha = this.git(p.key, ["-C", root, "rev-parse", local]);
-      this.title(p);
+      await this.git(p.key, ["-C", root, "fetch", "--no-tags", cfg.remote, `+${ref}:${local}`]);
+      const sha = await this.git(p.key, ["-C", root, "rev-parse", local]);
+      await this.title(p);
       if (!existsSync(p.worktree)) {
         this.stage(p, "fetching", `creating the worktree ${p.worktree} at ${sha.slice(0, 10)}`);
-        this.git(p.key, ["-C", root, "worktree", "add", "--detach", p.worktree, sha]);
+        await this.git(p.key, ["-C", root, "worktree", "add", "--detach", p.worktree, sha]);
         p.createdByTool = true;
       } else {
         if (!p.createdByTool) throw new Error(`${p.worktree} exists and wasn't made by genesis preview; it is left alone (move it, or set preview.worktreeDir)`);
         if (p.sha !== sha) {
           this.stage(p, "fetching", `moving the worktree to ${sha.slice(0, 10)}`);
-          this.git(p.key, ["-C", p.worktree, "checkout", "--force", "--detach", sha]);
+          await this.git(p.key, ["-C", p.worktree, "checkout", "--force", "--detach", sha]);
         }
       }
       p.sha = sha;
@@ -397,7 +456,7 @@ export class PreviewSupervisor {
   }
 
   /** Remove the worktrees of stopped previews: only ones this tool made, only `genesis-preview-*` in worktreeDir. */
-  prune(): string[] {
+  async prune(): Promise<string[]> {
     const done: string[] = [];
     const home = path.join(this.config.repoRoot, this.config.worktreeDir);
     for (const p of this.all()) {
@@ -406,10 +465,24 @@ export class PreviewSupervisor {
         done.push(`${p.key}: kept ${p.worktree} (not made by genesis preview)`);
         continue;
       }
-      if (existsSync(p.worktree)) this.git(p.key, ["-C", this.config.repoRoot, "worktree", "remove", "--force", p.worktree]);
-      spawnSync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`]);
-      delete this.state[p.key];
-      done.push(`${p.key}: removed ${p.worktree}`);
+      // Skip a key that is running, that another prune (the page and the CLI at once) is removing,
+      // or whose record was replaced since this prune listed it.
+      if (this.inflight.has(p.key) || this.pruning.has(p.key) || this.get(p.key) !== p) continue;
+      // While its worktree and ref are removed, up() for this key waits (see up), so a preview
+      // started mid-prune is never dropped from the state with its dev server still running.
+      let release!: () => void;
+      const mark = new Promise<void>((r) => (release = r));
+      this.pruning.set(p.key, mark);
+      try {
+        if (existsSync(p.worktree)) await this.git(p.key, ["-C", this.config.repoRoot, "worktree", "remove", "--force", p.worktree]);
+        await runAsync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`], { timeoutMs: QUERY_TIMEOUT_MS });
+        delete this.state[p.key];
+        this.save();
+        done.push(`${p.key}: removed ${p.worktree}`);
+      } finally {
+        if (this.pruning.get(p.key) === mark) this.pruning.delete(p.key);
+        release();
+      }
     }
     this.save();
     return done;

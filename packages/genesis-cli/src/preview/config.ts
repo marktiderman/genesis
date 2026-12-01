@@ -36,7 +36,7 @@ export interface GenesisPreview {
   github?: string;
   /** Where preview worktrees go, from the repository root. Default `.worktrees`. */
   worktreeDir?: string;
-  /** Named branch previews: `{ "main": "main" }` serves `main.localhost`. Default `{ "main": "main" }`. */
+  /** Named branch previews: `{ "main": "main" }` serves `main.localhost`. Default `{ "main": "main" }`; a block's map replaces it (list `main` to keep it). */
   branches?: Record<string, string>;
   /**
    * The dev server's whole environment besides PATH, HOME and the port: nothing else is inherited.
@@ -348,11 +348,26 @@ export function isLocalHost(host: string): boolean {
   return h === "localhost" || h.endsWith(".localhost") || h === "::1" || /^127(?:\.\d{1,3}){3}$/.test(h);
 }
 
-/** Every `scheme://host` an env value names (user info and port left out). */
+/**
+ * Every host an env value's `scheme://…` URLs name (user info and port left out), read two ways so
+ * `localOnly` sees each host either reading finds: as a URL parser reads it (`new URL`, which is
+ * what the dev server's own client does with the value), and from the authority text itself, where
+ * user info can't hold `/`, `\`, `?` or `#`. A value such as `https://abc.supabase.co?x=a@localhost`
+ * therefore names `abc.supabase.co`, never `localhost` alone.
+ */
 export function hostsIn(value: string): string[] {
-  const out: string[] = [];
-  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/(?:[^@/\s]*@)?(\[[^\]\s]+\]|[^/:\s?#]+)/gi)) out.push(m[1]!);
-  return out;
+  const out = new Set<string>();
+  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/(?:[^@/\\\s?#]*@)?(\[[^\]\s]+\]|[^/\\:\s?#@]+)/gi)) out.add(m[1]!);
+  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi)) {
+    let url: URL;
+    try {
+      url = new URL(m[0]);
+    } catch {
+      continue;
+    }
+    if (url.hostname) out.add(url.hostname);
+  }
+  return [...out];
 }
 
 /**
