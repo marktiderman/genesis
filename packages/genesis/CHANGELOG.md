@@ -1,5 +1,12 @@
 # @marktiderman/genesis
 
+## 0.11.13
+
+### Patch Changes
+
+- Updated dependencies [95b7eca]
+  - @marktiderman/genesis-core@2.24.0
+
 ## 0.11.12
 
 ### Patch Changes
