@@ -51,18 +51,14 @@ program
   // --version <v>` reaches upgrade's option instead of printing the CLI's version.
   .enablePositionalOptions();
 
-// A command that loads the app's doctor plugins runs in the app's runtime: in a Bun workspace,
-// under Bun (src/doctor/runtime.ts).
+// A command run that loads the app's doctor plugins runs in the app's runtime: in a Bun
+// workspace with a TypeScript plugin, under Bun (src/doctor/runtime.ts).
 program.hook("preAction", async (_program, command) => {
   if (command.parent !== program) return;
-  const { PLUGIN_COMMANDS, bunHandoffReason, runUnderBun } = await import("./doctor/runtime.js");
-  if (!PLUGIN_COMMANDS.has(command.name())) return;
+  const { handOffToBun } = await import("./doctor/runtime.js");
   const opts = command.opts<{ dir?: string; config?: string }>();
-  const reason = bunHandoffReason({ root: path.resolve(opts.dir ?? process.cwd()), ...(opts.config ? { configPath: opts.config } : {}) });
-  if (!reason) return;
-  const cli = process.argv[1];
-  console.error(`genesis: ${reason}; running bun --bun genesis ${command.name()}`);
-  process.exit(await runUnderBun(cli, process.argv.slice(2)));
+  const code = await handOffToBun(command.name(), opts, { root: path.resolve(opts.dir ?? process.cwd()), ...(opts.config ? { configPath: opts.config } : {}), cli: process.argv[1] as string, args: process.argv.slice(2) });
+  if (code !== null) process.exit(code);
 });
 
 program
@@ -349,7 +345,7 @@ program
     }
     if (opts.yes || !interactive) {
       if (!opts.yes) {
-        const notice = headlessNotice({ stdin: process.stdin.isTTY, stdout: process.stdout.isTTY }, process.env);
+        const notice = headlessNotice({ stdin: process.stdin.isTTY, stdout: process.stdout.isTTY }, process.env, opts.step);
         if (notice) console.error(notice);
       }
       const { runSetupHeadless } = await import("./wizard/headless.js");

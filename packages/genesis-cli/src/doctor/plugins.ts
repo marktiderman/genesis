@@ -9,11 +9,10 @@
  * Under Bun it loads natively. The runtime a plugin runs in is runtime.ts's.
  */
 import { statSync } from "node:fs";
-import { createRequire } from "node:module";
-import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
 import { DoctorConfigError } from "./config.js";
+import { pluginId, resolvePlugin, TYPESCRIPT_PLUGIN } from "./plugin-files.js";
 import { bunLoadHint, underBun } from "./runtime.js";
 import type { DoctorPlugin, PluginSpec } from "./types.js";
 
@@ -25,7 +24,8 @@ export function defineDoctorPlugin(plugin: DoctorPlugin): DoctorPlugin {
 export async function loadPlugins(specs: PluginSpec[] | undefined, configDir: string): Promise<DoctorPlugin[]> {
   const plugins: DoctorPlugin[] = [];
   for (const spec of specs ?? []) {
-    const [id, options] = typeof spec === "string" ? [spec, undefined] : spec;
+    const id = pluginId(spec);
+    const options = typeof spec === "string" ? undefined : spec[1];
     const file = resolvePlugin(id, configDir);
     let mod: { default?: unknown };
     try {
@@ -47,27 +47,13 @@ export async function loadPlugins(specs: PluginSpec[] | undefined, configDir: st
   return plugins;
 }
 
-const TYPESCRIPT = /\.(?:[cm]?ts|tsx)$/;
-
 /** Imports a plugin fresh each time, so a long-lived dev server picks up an edit. */
 async function importPlugin(file: string): Promise<{ default?: unknown }> {
-  if (TYPESCRIPT.test(file) && !underBun()) {
-    const jiti = createJiti(file, { moduleCache: false });
+  if (TYPESCRIPT_PLUGIN.test(file) && !underBun()) {
+    // jsx: a .tsx plugin may hold JSX (jiti leaves it off by default).
+    const jiti = createJiti(file, { moduleCache: false, jsx: true });
     return (await jiti.import(file)) as { default?: unknown };
   }
   // The mtime query is what re-imports an edited module natively.
   return (await import(`${pathToFileURL(file).href}?mtime=${statSync(file).mtimeMs}`)) as { default?: unknown };
-}
-
-function resolvePlugin(id: string, configDir: string): string {
-  try {
-    if (id.startsWith(".") || path.isAbsolute(id)) return resolveFrom(path.resolve(configDir, id), configDir);
-    return resolveFrom(id, configDir);
-  } catch {
-    throw new DoctorConfigError(`doctor.plugins: cannot find ${id} (relative paths resolve from ${configDir})`);
-  }
-}
-
-function resolveFrom(id: string, from: string): string {
-  return createRequire(path.join(from, "noop.js")).resolve(id);
 }

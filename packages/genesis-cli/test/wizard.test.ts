@@ -589,8 +589,12 @@ describe("CodeRabbit review on #847", () => {
   it("says plainly when setup runs headless for want of a terminal, and why", () => {
     expect(headlessNotice({ stdin: true, stdout: true }, {})).toBeNull();
     expect(headlessNotice({ stdin: false, stdout: false }, {})).toBe(
-      "No terminal attached (stdin and stdout not a TTY): printing the checklist instead of opening the wizard, and applying nothing. Run genesis setup in a terminal to open it, or use --yes (or --step <id>) to run headless.",
+      "No terminal attached (stdin and stdout not a TTY): printing the checklist instead of opening the wizard, and applying nothing. Run genesis setup in a terminal to open the wizard, or genesis setup --yes to apply the automatic fixes here.",
     );
+    expect(headlessNotice({ stdin: false, stdout: false }, {}, "supabase")).toBe(
+      "No terminal attached (stdin and stdout not a TTY): printing step supabase's checklist instead of running it, and applying nothing. Run genesis setup --step supabase in a terminal to run it.",
+    );
+    expect(headlessNotice({ stdin: true, stdout: true }, {}, "supabase")).toBeNull();
     expect(headlessNotice({ stdin: true, stdout: false }, {})).toMatch(/^No terminal attached \(stdout not a TTY\)/);
     expect(headlessNotice({ stdin: true, stdout: true }, { CI: "true" })).toMatch(/^CI is set \(CI=true\): printing the checklist instead of opening the wizard/);
   });
