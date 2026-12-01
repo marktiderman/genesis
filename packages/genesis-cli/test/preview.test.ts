@@ -377,6 +377,28 @@ describe("security fixes to 1.37.0's router", () => {
     }
   });
 
+  it("two prunes at once take a key once, and a preview started between them stays tracked", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-prune2-"));
+    try {
+      const worktree = path.join(dir, ".worktrees", "genesis-preview-pr-6");
+      writeFileSync(path.join(dir, "state.json"), JSON.stringify({ "6": { key: "6", kind: "pr", host: "pr-6.localhost", worktree, createdByTool: true, status: "stopped" } }));
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      // The page and the CLI prune together: only the first removes 6.
+      const first = sup.prune();
+      const second = sup.prune();
+      const during = sup.up("6").catch(() => {});
+      expect(await first).toEqual([`6: removed ${worktree}`]);
+      // Started after the first prune ended, while the second may still be running.
+      const after = sup.up("6").catch(() => {});
+      expect(await second).toEqual([]);
+      await Promise.all([during, after]);
+      expect(sup.get("6")).toBeDefined();
+      expect((JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")) as Record<string, unknown>)["6"]).toBeDefined();
+    } finally {
+      removeTempDir(dir);
+    }
+  });
+
   describe("cross-site requests", () => {
     let router: RunningRouter | undefined;
     let dir: string | undefined;

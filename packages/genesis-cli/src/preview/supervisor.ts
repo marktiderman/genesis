@@ -465,11 +465,14 @@ export class PreviewSupervisor {
         done.push(`${p.key}: kept ${p.worktree} (not made by genesis preview)`);
         continue;
       }
-      if (this.inflight.has(p.key)) continue;
+      // Skip a key that is running, that another prune (the page and the CLI at once) is removing,
+      // or whose record was replaced since this prune listed it.
+      if (this.inflight.has(p.key) || this.pruning.has(p.key) || this.get(p.key) !== p) continue;
       // While its worktree and ref are removed, up() for this key waits (see up), so a preview
       // started mid-prune is never dropped from the state with its dev server still running.
       let release!: () => void;
-      this.pruning.set(p.key, new Promise<void>((r) => (release = r)));
+      const mark = new Promise<void>((r) => (release = r));
+      this.pruning.set(p.key, mark);
       try {
         if (existsSync(p.worktree)) await this.git(p.key, ["-C", this.config.repoRoot, "worktree", "remove", "--force", p.worktree]);
         await runAsync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`], { timeoutMs: QUERY_TIMEOUT_MS });
@@ -477,7 +480,7 @@ export class PreviewSupervisor {
         this.save();
         done.push(`${p.key}: removed ${p.worktree}`);
       } finally {
-        this.pruning.delete(p.key);
+        if (this.pruning.get(p.key) === mark) this.pruning.delete(p.key);
         release();
       }
     }
