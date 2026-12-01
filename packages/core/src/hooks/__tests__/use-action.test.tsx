@@ -115,4 +115,13 @@ describe("useAction", () => {
     );
     await waitFor(() => expect(result.current.last).toEqual({ status: "done", result: "saved" }));
   });
+
+  it("keeps last for an action a screen builds inline on each render", async () => {
+    const { result, rerender } = renderHook(() => useAction(defineAction({ id: "project.save", target: "none", label: "Save", run: async () => "saved" })), { wrapper: wrapper(new QueryClient()) });
+    await act(async () => {
+      await result.current.run();
+    });
+    rerender();
+    expect(result.current.last).toEqual({ status: "done", result: "saved" });
+  });
 });

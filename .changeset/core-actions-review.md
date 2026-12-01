@@ -1,16 +1,22 @@
 ---
-"@marktiderman/genesis-core": patch
+"@marktiderman/genesis-core": minor
 ---
 
-Actions (ADR 0030), before their first release:
+Actions (ADR 0030, beta) after their review: fixes and tightened types for 2.23.0's actions API.
 
-- The runner runs once per action, target **and input**: two quick creates, or editing one field and then another on the same row, are two writes (a second run with other input got the first run's promise and its write was dropped). The same input pressed twice is still one run. The input is keyed by all of its contents (a File, Blob, Map or Set by its identity); a row whose `id` is null or an object is keyed by the row itself.
-- `createActionRunner().run`, `availability` and `isRunning`, and `useAction`, are typed by the definition: the target is what its `run` takes (nothing, one item or a list), the input its input, the result its `run`'s (`ActionTargetOfDefinition`, `ActionInputOf`, `ActionResultOf`).
-- `undo` and `run`'s `signal` are gone until the runner runs them (ADR 0030 lists them as planned).
-- `input` (a Standard Schema) is checked before `run`: a refused input fails with the schema's first message and nothing runs, and `run` gets the schema's output. It's checked before the confirm, so nobody confirms a run that would be refused. The default `create` and `update` write only the view's writable fields (a create keeps the view's `scope` keys).
-- `actionsOfView` takes every name `defineView` accepts: a name that isn't a camelCase segment is made one (`"mark paid"` → `tasks.markPaid`), and so is the resource's name (`UserProfiles` → `userProfiles.create`); an id two actions would share is reported and the later one left out, and a name that matches a default action's id is reported. `refusals: "hide"` hides a refused action. `ActionRegistry` names both resources when two share an id.
-- A bulk run's result and its success event carry `failedCount`. `invalidates` that isn't a list is refused by `defineAction` (and a function's answer that isn't one is skipped), and a failed run refreshes the action's listed keys as well as its resource's.
-- The run-once key is a value's contents with each kind tagged (`1n` isn't `"1n"`, a Date is its time), a row by all of it (never an `id` alone), a selection element by element. A run is registered before any app code runs, so `onActionEvent`'s `start` sees it running. A bulk selection is copied before the confirm.
-- `run(action, …)` and `useAction`'s `run` require the target and input the action's `run` needs (`ActionRunParams`). `useAction` keeps a run of the action before out of the next one's `last`.
-- Definitions say what they `writes`, and the runner makes the provider's own keys for those writes stale (`DataProvider.invalidates`); the default and view actions say theirs. A key list whose entries aren't lists falls back to the resource's keys. An async `onActionEvent` that rejects is reported.
-- `withActions` refuses two of your own actions with one id; `ActionRegistry` holds a definition two callers registered until both take it back. A view action whose name has no ASCII letter or digit gets an id by its code points. A view's `bulk.run` commits all of its rows or none: when it rejects, the run fails for the whole selection.
+**Breaking (beta):**
+
+- `undo` and `run`'s `signal` are removed from `defineAction`: nothing ran them. ADR 0030 lists both as planned.
+- The target and input an action's `run` needs are required (`ActionRunParams`): `run(rename)` without its row and input no longer compiles. An action with no target and no input still runs as `run(save)`.
+- `ActionRunner.run`, `availability` and `isRunning`, `useAction` and `UseActionResult` have new signatures, typed by the definition (`ActionTargetOfDefinition`, `ActionInputOf`, `ActionResultOf`) instead of `unknown` and a free result type.
+- The run-once key is the action, its target and its input, each by its full contents: two quick creates, or editing one field and then another on the same row, are two writes, and a row is no longer keyed by `id` alone.
+- `input`'s Standard Schema is checked before the confirm, so nobody confirms a run that would be refused.
+
+**Fixed and added:**
+
+- The key tags each kind (`1n` isn't `"1n"`, a Date is its time), keys a File, Blob, Map, Set or class instance by identity, and keeps a selection's boundaries. A run is registered before any app code runs, so `onActionEvent`'s `start` sees it running, and a bulk selection is copied before the confirm.
+- `input` is validated before `run`, which gets the schema's output; a refused input fails with the schema's first message. The default `create` and `update` write only the view's writable fields (a create keeps the view's `scope` keys).
+- `writes` on a definition names the rows it wrote, and the runner makes the provider's own keys for them stale (`DataProvider.invalidates`); the default and view actions say theirs. A bulk run's result and success event carry `failedCount`. `invalidates` must be a list of keys (or a function returning one); a malformed answer falls back to the resource's keys, and a failed run refreshes the listed keys too. An async `onActionEvent` that rejects is reported.
+- `actionsOfView` takes every name `defineView` accepts (`"mark paid"` → `markPaid`, `"保存"` by its code points), and so does the resource's name (`UserProfiles` → `userProfiles`); an id two actions would share is reported and the later one left out, and `refusals: "hide"` hides a refused action. A view's `bulk.run` commits all of its rows or none.
+- `withActions` refuses two of your own actions with one id. `ActionRegistry` names both resources when two share an id, and holds a definition two callers registered until both take it back.
+- `useAction` starts over (clearing `last`) only when the action's id or the runner changes, so a run of the action before never lands in the next one's `last`, and an action built inline on each render keeps its result.

@@ -82,15 +82,16 @@ export function useAction<A extends AnyActionDefinition>(
   // The newest run started here: an older one finishing later doesn't overwrite `last`. A new
   // action (or runner) starts over, so a run of the one before never lands in this one's `last`.
   const newest = useRef(0);
-  // Only a change starts over: not the mount (a run a child started while mounting keeps its
-  // result), nor Strict Mode's second setup.
-  const bound = useRef({ runner, action });
+  // Only another action (by id) or runner starts over: not the mount (a run a child started while
+  // mounting keeps its result), not Strict Mode's second setup, and not an action a screen builds
+  // inline on each render.
+  const bound = useRef({ runner, id: action.id });
   useEffect(() => {
-    if (bound.current.runner === runner && bound.current.action === action) return;
-    bound.current = { runner, action };
+    if (bound.current.runner === runner && bound.current.id === action.id) return;
+    bound.current = { runner, id: action.id };
     newest.current += 1;
     setLast(null);
-  }, [runner, action]);
+  }, [runner, action.id]);
   const run = useCallback(
     async (...params: ActionRunParams<A>) => {
       const mine = ++newest.current;
