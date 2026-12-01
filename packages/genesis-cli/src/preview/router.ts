@@ -80,10 +80,12 @@ export function mayAutostart(headers: IncomingHttpHeaders): boolean {
 
 const esc = (s: unknown = "") => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const STYLE = `body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#111;background:#fafafa}table{border-collapse:collapse;width:100%}
-td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}code,pre{font:12px ui-monospace,monospace}
-pre{background:#111;color:#ddd;padding:12px;overflow:auto;max-height:60vh}.ready{color:#080}.failed{color:#b00}.stopped{color:#777}
-button{cursor:pointer}form{display:inline}@media (prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#333}}`;
+// The CLI's own page, outside any app's design system: CSS system colours, so it follows the
+// browser's light or dark theme with no colour of its own. A status reads from its word and weight.
+const STYLE = `:root{color-scheme:light dark}body{font:14px/1.45 system-ui,sans-serif;margin:24px;background:Canvas;color:CanvasText}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid GrayText;padding:6px 8px;text-align:left;vertical-align:top}
+code,pre{font:12px ui-monospace,monospace}pre{border:1px solid GrayText;padding:12px;overflow:auto;max-height:60vh}
+.ready,.failed{font-weight:600}.failed{text-decoration:underline wavy}.stopped{color:GrayText}button{cursor:pointer}form{display:inline}`;
 
 function send(res: ServerResponse, status: number, type: string, body: string, extra: Record<string, string> = {}): void {
   res.writeHead(status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra });
