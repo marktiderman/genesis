@@ -93,11 +93,11 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@marktiderman/genesis-cli": "workspace:^",
     "@marktiderman/genesis-supabase": "workspace:^",
     "@playwright/test": "~1.65.1",
-    "@react-router/dev": "8.5.1",
+    "@react-router/dev": "8.5.3",
     "@storybook/addon-a11y": "^10.6.3",
     "@storybook/addon-docs": "^10.6.3",
     "@storybook/addon-vitest": "^10.6.3",
