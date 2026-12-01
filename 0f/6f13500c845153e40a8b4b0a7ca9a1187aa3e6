@@ -1,0 +1,25 @@
+packages/core/src/actions/__tests__/actions.test.ts
+  s_0d40ca14096e94::t_498e22b2238e76 61-62,106,132,136-152,192-232,284-291
+packages/core/src/actions/index.ts
+  s_0d40ca14096e94::t_eb3345a8153626 348-356,417,459-478,480-493,496-497,499,501,503-504,506-512,540,542,544
+packages/core/src/hooks/__tests__/use-action.test.tsx
+  s_0d40ca14096e94::t_f014d402f26694 41-74
+packages/core/src/hooks/use-action.ts
+  s_0d40ca14096e94::t_a050a0504eba40 2,22,39-41,43-45,51-56,64-65,68,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f6f13500c845153e40a8b4b0a7ca9a1187aa3e6",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
