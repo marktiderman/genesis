@@ -16,10 +16,10 @@ import {
   resourceActions,
   withActions,
   type ItemOutcome,
-} from "../actions";
-import { defineView } from "../resource-view";
-import { defineResource } from "../schema/types";
-import type { DataProvider } from "../provider/types";
+} from "..";
+import { defineView } from "../../resource-view";
+import { defineResource } from "../../schema/types";
+import type { DataProvider } from "../../provider/types";
 
 type Task = { id: string; title: string; status: "todo" | "done"; locked: boolean };
 
