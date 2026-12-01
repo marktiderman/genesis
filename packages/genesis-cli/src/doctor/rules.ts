@@ -292,7 +292,14 @@ async function appBrandTokens(ctx: DoctorContext): Promise<Set<string>> {
       continue;
     }
     for (const brand of brands) {
-      const vars = variables(brand);
+      let vars: { light: Record<string, string>; dark: Record<string, string> };
+      try {
+        vars = variables(brand);
+      } catch (error) {
+        const id = (brand as { id: string }).id;
+        ctx.report({ rule: "undefined-token", file: "genesis config", subject: `${file}#${id}`, message: `appBrands: the brand "${id}" in ${file} can't be rendered: ${error instanceof Error ? error.message : String(error)}` });
+        continue;
+      }
       for (const name of [...Object.keys(vars.light), ...Object.keys(vars.dark)]) out.add(name);
     }
   }

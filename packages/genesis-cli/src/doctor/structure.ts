@@ -231,7 +231,9 @@ export function checkPageLayouts(ctx: DoctorContext): void {
   const bodies = ["Container", "BuilderLayout"].filter((n) => ctx.genesis.values.has(n));
   const header = shellHeader ? reacher((code) => /<AppShellPageHeader(?=[\s>/])/.test(code)) : () => "no" as Reach;
   const bodyRe = rendersRe(bodies);
-  const body = bodyRe ? reacher((code) => bodyRe.test(code)) : () => "no" as Reach;
+  // What the header slot holds is the header, so a Container inside it doesn't count as the body.
+  const withoutHeader = (code: string) => code.replace(/<AppShellPageHeader(?=[\s>])[\s\S]*?<\/AppShellPageHeader>/g, "");
+  const body = bodyRe ? reacher((code) => bodyRe.test(withoutHeader(code))) : () => "no" as Reach;
   const list = [...layouts].sort();
   const named = list.length > 4 ? `${list.slice(0, 4).join(", ")}, …` : list.join(", ");
   for (const r of routes) {

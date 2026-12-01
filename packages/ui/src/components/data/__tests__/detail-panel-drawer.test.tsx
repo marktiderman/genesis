@@ -57,6 +57,29 @@ describe("DetailPanel as a drawer", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it("gives focus back to the opener when its content focused a field as it mounted", async () => {
+    function Search() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Find a room
+          </button>
+          <DetailPanel<Record<string, unknown>> item={null} open={open} onClose={() => setOpen(false)} title="Find">
+            <input aria-label="Room name" autoFocus />
+          </DetailPanel>
+        </>
+      );
+    }
+    render(<Search />);
+    const opener = screen.getByText("Find a room");
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Room name")));
+    fireEvent.click(screen.getByTestId("detail-panel-close"));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
   it("still renders nothing for a record renderer without a record", () => {
     render(<DetailPanel<Record<string, unknown>> item={null} open onClose={() => {}} title="x">{(r) => <p>{String(r.id)}</p>}</DetailPanel>);
     expect(screen.queryByRole("dialog")).toBeNull();

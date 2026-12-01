@@ -46,6 +46,15 @@ describe("ColorInput", () => {
     expect(onValueChange).toHaveBeenLastCalledWith("#ff0000");
   });
 
+  it("puts the value back on blur when the parent refused a valid draft", () => {
+    render(<ColorInput testID="c" value="#112233" onValueChange={() => {}} />);
+    const text = screen.getByTestId("c-text") as HTMLInputElement;
+    fireEvent.change(text, { target: { value: "#445566" } });
+    expect(text.value).toBe("#445566");
+    fireEvent.blur(text);
+    expect(text.value).toBe("#112233");
+  });
+
   it("doesn't change a read-only field from the swatch", () => {
     const onValueChange = vi.fn();
     render(<ColorInput testID="c" readOnly value="#d4a017" onValueChange={onValueChange} />);

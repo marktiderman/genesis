@@ -8,6 +8,7 @@ import { cn } from "../../utils";
 import { useUiMessages, type UiMessages } from "../../messages";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "../ui/sheet";
+import { useReturnFocus } from "../return-focus";
 
 /**
  * Props for {@link DetailPanel} — a shell-agnostic record detail view.
@@ -184,7 +185,8 @@ export function DetailPanel<T extends Record<string, unknown>>({
 }: DetailPanelProps<T>) {
   const m = useUiMessages();
   // The control that opened the panel, to give focus back to: the panel has no trigger of its own.
-  const opener = useRef<HTMLElement | null>(null);
+  // Recorded while it's closed, so content that takes focus as it mounts can't take its place.
+  const returnFocus = useReturnFocus(open);
   const body = useRef<HTMLDivElement | null>(null);
   const renders = typeof children === "function" ? item !== null : children !== undefined && children !== null ? true : item !== null;
   if (!open || !renders) return null;
@@ -194,16 +196,11 @@ export function DetailPanel<T extends Record<string, unknown>>({
   const focusProps = {
     tabIndex: -1,
     onOpenAutoFocus: (e: Event) => {
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       e.preventDefault();
-      body.current?.focus();
+      // Content that focused a field of its own as it mounted keeps it.
+      if (body.current && !body.current.contains(document.activeElement)) body.current.focus();
     },
-    onCloseAutoFocus: (e: Event) => {
-      if (opener.current?.isConnected) {
-        e.preventDefault();
-        opener.current.focus();
-      }
-    },
+    onCloseAutoFocus: returnFocus,
   };
 
   const renderContent = () => {

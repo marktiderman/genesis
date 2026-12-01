@@ -84,7 +84,9 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
             if (next) onValueChange(next);
           }}
           onBlur={(e) => {
-            if (invalid && good) setText(good);
+            // A draft the parent didn't take (invalid, or a colour it refused) goes back to the value;
+            // shorthand for the same colour ("f00" for #ff0000) stays as typed.
+            if (good && normalizeHexColor(text) !== good) setText(good);
             onBlur?.(e);
           }}
           className="w-28 font-mono"
