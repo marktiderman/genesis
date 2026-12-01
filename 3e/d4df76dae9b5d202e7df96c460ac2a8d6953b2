@@ -1,0 +1,53 @@
+.changeset/ui-action-pieces.md
+  s_0d40ca14096e94::t_38faaa3625b6d1 1-15
+packages/ui/figma/code-connect.json
+  s_0d40ca14096e94::t_c8b7fc40b0866d 143-147
+packages/ui/package.json
+  s_0d40ca14096e94::t_2ab19ebdef0b8e 201-204
+packages/ui/src/components/data/ConfirmDeleteDialog.tsx
+  s_0d40ca14096e94::t_c283e3efce28c4 3-4,40-42,50,52-54,58,60-68
+packages/ui/src/components/data/DetailPanel.tsx
+  s_0d40ca14096e94::t_e8519f0fee5a04 1-3,34-45,58,78-79,87,120,123-127,132,148,163,182-183,186-207,210-211,213-214,261,263-264,270,276,282,316-317,344-345
+packages/ui/src/components/data/__tests__/detail-panel-drawer.test.tsx
+  s_0d40ca14096e94::t_ad226ff8a7487f 1-64
+packages/ui/src/components/layout/AppShell.tsx
+  s_0d40ca14096e94::t_f9155310dab6bf 4,438-450,1415-1417,2275,2277,2531-2533
+packages/ui/src/components/layout/__tests__/app-shell-sidebar-content.test.tsx
+  s_0d40ca14096e94::t_9b6ede00ec03e9 1-44
+packages/ui/src/components/patterns/__tests__/action-patterns.test.tsx
+  s_0d40ca14096e94::t_7506fac72860a4 1-147
+packages/ui/src/components/patterns/confirm-dialog.tsx
+  s_0d40ca14096e94::t_5b2a1f34c56d8b 1-225
+packages/ui/src/components/patterns/copy-button.tsx
+  s_0d40ca14096e94::t_04282185299a70 1-93
+packages/ui/src/components/patterns/index.ts
+  s_0d40ca14096e94::t_6d131d3122e35e 74-76
+packages/ui/src/components/patterns/outcome-list.tsx
+  s_0d40ca14096e94::t_b26afce890698a 1-93
+packages/ui/src/components/ui/__tests__/color-input.test.tsx
+  s_0d40ca14096e94::t_91235165b9e62f 1-54
+packages/ui/src/components/ui/color-input.tsx
+  s_0d40ca14096e94::t_62a15c8a93b7df 1-96
+packages/ui/src/index.ts
+  s_0d40ca14096e94::t_47c3b7e93add0d 12,42-44
+packages/ui/src/messages-en.ts
+  s_0d40ca14096e94::t_c5ad271955159c 144-160
+ui-parity.json
+  s_0d40ca14096e94::t_6a52fdda85c6d8 20,24-25,39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3ed4df76dae9b5d202e7df96c460ac2a8d6953b2",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
