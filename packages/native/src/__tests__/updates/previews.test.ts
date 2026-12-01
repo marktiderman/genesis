@@ -116,9 +116,10 @@ describe("channel switching, hardened", () => {
 
   it("says a preview downloaded since this launch waits even while the release runs", async () => {
     // The release runs. B is downloaded for pr-9; asked again, the server has nothing newer: B still waits.
-    const storage = memoryStorage({ "genesis:updates:channel": "pr-9" });
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:release-updates": JSON.stringify(["release-r"]) });
     const on = fakeUpdates({ updateId: "release-r", next: { id: "pr-9-b" } });
     const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.state()).resolves.toMatchObject({ running: null });
     await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
     on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
     await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
