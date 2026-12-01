@@ -264,6 +264,12 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
   const unsaved = new Map<string, string>();
   /** Preview updates downloaded since this launch (id → channel): not launched yet, so a restart loads the newest. */
   const downloadedSinceLaunch = new Map<string, string>();
+  /**
+   * Whose download came last since this launch (a preview's channel, or null for the release), or
+   * undefined when nothing was downloaded. expo-updates saves the server's filters only when it
+   * downloads, and a restart launches the newest update those filters match: the last download's.
+   */
+  let lastDownload: { channel: string | null } | undefined;
   /** Release updates whose record couldn't be saved yet: retried before every restart, like `unsaved`. */
   const unsavedRelease = new Set<string>();
   const init = async (): Promise<ChannelState> => {
@@ -436,13 +442,16 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
    * is, and a newer one of its updates was downloaded since this launch, so a restart loads that one)
    * or `"newest"` (it is, and nothing newer is waiting). Only downloads made since this launch count
    * as waiting: they haven't been launched yet, so they can't be updates expo-updates rolled back
-   * from and won't launch again, which an older id in the record can be.
+   * from and won't launch again, which an older id in the record can be. `"elsewhere"`: it is, but
+   * the last download since this launch was another preview's or the release's, so a restart loads
+   * that one, not this preview's.
    */
-  const runningOf = async (channel: string | null): Promise<"newest" | "waiting" | "no"> => {
+  const runningOf = async (channel: string | null): Promise<"newest" | "waiting" | "elsewhere" | "no"> => {
     const running = updates?.updateId ?? null;
     if (!channel || !running || updates?.isEmbeddedLaunch) return "no";
     const theirs = unsaved.get(running) === channel || (parsePreviewRecord(await read(previewKey))[channel] ?? []).includes(running);
     if (!theirs) return "no";
+    if (lastDownload && lastDownload.channel !== channel) return "elsewhere";
     return [...downloadedSinceLaunch].some(([id, ch]) => ch === channel && id !== running) ? "waiting" : "newest";
   };
   /** Check and fetch what the current header names. */
@@ -461,6 +470,7 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
         // Remember which update a preview downloaded, so its code can be told apart after leaving.
         const id = (got?.manifest as { id?: unknown } | undefined)?.id;
         const picked = (await load()).requested;
+        lastDownload = { channel: picked };
         if (typeof id === "string" && picked) downloadedSinceLaunch.set(id, picked);
         if (typeof id === "string" && !(await recordPreviewUpdate(id))) {
           const error = new Error("Couldn't save the preview on this phone. Try again.");
@@ -478,6 +488,8 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
         const standing = await runningOf((await load()).requested);
         if (standing === "newest") return { kind: "latest", running: true };
         if (standing === "waiting") return { kind: "downloaded" };
+        // Another preview's download (or the release's) would load on restart: nothing newer of this one.
+        if (standing === "elsewhere") return { kind: "latest" };
       }
       if (reason === "noUpdateAvailableOnServer" || reason === "rollbackNoEmbeddedConfiguration") return { kind: "nothing", reason: "none" };
       // No reason, or a selection-policy rejection: nothing newer this phone would load.
@@ -534,11 +546,14 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
         // Still on that preview, or left it while the download ran (the download asked for the
         // preview's header, so it is the preview's): record. Moved to another preview: not this one's.
         const now = (await load()).requested;
+        // The download asked for this preview's header, so a restart now loads this preview's newest.
+        lastDownload = { channel };
         if (now === channel || now === null) downloadedSinceLaunch.set(updateId, channel);
         return now === channel || now === null ? recordPreviewUpdate(updateId, channel) : true;
       })();
     },
     noteRelease(updateId) {
+      lastDownload = { channel: null };
       return recordRelease(updateId);
     },
     restart() {
