@@ -132,6 +132,12 @@ export interface ActionDefinitionInput<K extends ActionTargetKind = ActionTarget
   /** The facts its database function records with the write. */
   emits?: readonly EventDefinition[];
   /**
+   * How one target item is known for run once: the provider's id for a row. Two runs on items
+   * with one key and the same input are one run. Default the item's whole contents. The default
+   * and view actions use the resource's declared key.
+   */
+  targetKey?: (item: TItem) => string;
+  /**
    * The rows it wrote, once it succeeds, so the provider's own keys for each write
    * (`DataProvider.invalidates`, as the write hooks use) are made stale too. The default and view
    * actions say theirs.
@@ -336,6 +342,7 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
   const prefix = idPrefix(resource);
   const copy = v.definition.copy ?? {};
   const idOf = (row: Row) => encodeRecordKey(v.contract, row as DataRow);
+  const keyOfRow = (row: Row) => String(idOf(row));
   const versionArgs = (row: Row) => {
     const version = options.versionOf?.(row);
     return version == null ? {} : { expectedVersion: version };
@@ -374,6 +381,7 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
         ...(c.confirm ? { confirm: c.confirm } : {}),
         run: async ({ target, input, provider }) => (await need(provider).update(resource, { id: idOf(target), data: writableOnly(v, "edit", input) as Partial<Row & { id: Identifier }>, ...versionArgs(target) })).data,
         writes: (_result, row) => [{ resource, kind: "update", id: idOf(row) }],
+        targetKey: keyOfRow,
       }),
     );
   }
@@ -392,6 +400,7 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
         ...(confirm ? { confirm } : {}),
         run: async ({ target, provider }) => need(provider).deleteOne(resource, { id: idOf(target), ...versionArgs(target) }),
         writes: (_result, row) => [{ resource, kind: "delete", id: idOf(row) }],
+        targetKey: keyOfRow,
       }),
     );
   }
@@ -456,6 +465,7 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
         ...(words ? { confirm: words } : {}),
         run: ({ target, provider }) => runOne(target, provider),
         writes: (_result, row) => [{ resource, kind: "update", id: encodeRecordKey(v.contract, row as DataRow), action: a.name }],
+        targetKey: (row) => String(encodeRecordKey(v.contract, row as DataRow)),
       }),
     );
     if (!a.bulk || !claim(`${id}Many`, `${a.name}'s bulk form`)) continue;
@@ -498,6 +508,7 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
           return outcomes;
         },
         outcome: (result) => result,
+        targetKey: (row) => String(encodeRecordKey(v.contract, row as DataRow)),
         writes: (result, rows) => rows.filter((_row, i) => result[i]?.ok || result[i]?.committed).map((row) => ({ resource, kind: "update" as const, id: encodeRecordKey(v.contract, row as DataRow), action: a.name })),
       }),
     );
@@ -616,7 +627,12 @@ function encode(value: unknown, stack: object[]): string {
   if (!Array.isArray(obj) && proto !== Object.prototype && proto !== null) return identityKey(obj);
   stack.push(obj);
   try {
-    if (Array.isArray(obj)) return `[${obj.map((v) => encode(v, stack)).join(",")}]`;
+    if (Array.isArray(obj)) {
+      // Every slot, holes included, so `[]` and `Array(1)` stay apart.
+      const parts: string[] = [];
+      for (let i = 0; i < obj.length; i++) parts.push(i in obj ? encode(obj[i], stack) : "_");
+      return `[${obj.length}:${parts.join(",")}]`;
+    }
     const record = obj as Record<string, unknown>;
     return `{${Object.keys(record)
       .sort()
@@ -637,12 +653,23 @@ function contentKey(value: unknown): string {
 }
 
 /**
- * The run-once key: the action, its target and its input, each by its contents. A row is keyed by
- * all of it, never by an `id` alone (an `id` that isn't the resource's key, or repeats, would join
- * two rows), and a selection element by element, so its boundaries can't blur.
+ * The run-once key: the action, its target and its input. A target item is keyed by the action's
+ * `targetKey` (a row's declared key, for the default and view actions), else by all of its contents,
+ * never by an `id` alone (an `id` that isn't the resource's key, or repeats, would join two rows);
+ * a selection element by element, so its boundaries can't blur.
  */
 function runKey(action: AnyActionDefinition, target: unknown, input: unknown): string {
-  return `${action.id}|${action.target === "none" ? "" : contentKey(target)}|${contentKey(input)}`;
+  const keyOf = action.targetKey;
+  const itemKey = (item: unknown): string => {
+    if (!keyOf) return contentKey(item);
+    try {
+      return `k${contentKey(keyOf(item))}`;
+    } catch {
+      return contentKey(item);
+    }
+  };
+  const targetPart = action.target === "none" ? "" : action.target === "many" && Array.isArray(target) ? `[${target.length}:${target.map(itemKey).join(",")}]` : itemKey(target);
+  return `${action.id}|${targetPart}|${contentKey(input)}`;
 }
 
 /**

@@ -645,3 +645,28 @@ describe("after CodeRabbit's review of #947", () => {
     void runner.run(save);
   });
 });
+
+describe("after CodeRabbit's follow-up on #947", () => {
+  it("keeps [] and a one-hole array apart in the run-once key", () => {
+    const act = defineAction({ id: "projects.save", target: "none", label: "Save", run: () => new Promise<string>(() => {}) });
+    const runner = createActionRunner();
+    const empty = runner.run(act, undefined, { tags: [] } as never);
+    // eslint-disable-next-line no-sparse-arrays
+    expect(runner.run(act, undefined, { tags: new Array(1) } as never)).not.toBe(empty);
+  });
+
+  it("keys a default or view action's row by its declared key, even when that key isn't enumerable", async () => {
+    const provider = fakeProvider({ update: vi.fn(() => new Promise(() => {})) } as Partial<DataProvider>);
+    const runner = createActionRunner({ provider });
+    const [, update] = resourceActions(view);
+    const withKey = (id: string, title: string) => {
+      const r = { title, status: "todo", locked: false } as Task;
+      Object.defineProperty(r, "id", { value: id, enumerable: false });
+      return r;
+    };
+    const a = runner.run(update!, withKey("t1", "Same"), { title: "X" });
+    expect(runner.run(update!, withKey("t2", "Same"), { title: "X" })).not.toBe(a);
+    // The same row read twice (a field changed between the reads) is one run.
+    expect(runner.run(update!, withKey("t1", "Renamed since"), { title: "X" })).toBe(a);
+  });
+});
