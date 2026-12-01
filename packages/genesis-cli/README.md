@@ -32,6 +32,15 @@ Add a block to an app, copy new package migrations in, and move every Genesis pa
 release. See [Blocks: add, migrate, upgrade](#blocks-add-migrate-upgrade).
 
 ```bash
+npx @marktiderman/genesis-cli dev [--no-stack]
+npx @marktiderman/genesis-cli preview list | up <n> | refresh <n> | stop <n> | prune | router | init
+```
+
+Run the checkout at `http://<app>.localhost:3999`, and any pull request in its own worktree at
+`http://pr-<n>.localhost:3999`, against your local stack, through one router. No config is needed;
+`genesis.config.json` `preview` holds what differs. See [genesis preview and genesis dev](#genesis-preview-and-genesis-dev).
+
+```bash
 npx @marktiderman/genesis-cli doctor [--strict] [--json] [--build] [--config <path>] [--dir <dir>]
 ```
 
@@ -981,7 +990,7 @@ Exit codes: `0` pass, `1` findings, `2` the doctor couldn't run (bad config, Gen
 | `palette-color` | error | Tailwind palette utilities (`bg-red-500`, `hover:text-slate-700/50`, `text-white`). Use semantic tokens. |
 | `arbitrary-color` | error | Arbitrary color values (`bg-[#f00]`, `text-[rgb(1,2,3)]`). |
 | `raw-color` | error | Hex and `rgb()/hsl()` literals in code and CSS, via the same lexer as the repo's `check:token-usage` (comments, issue refs and `hsl(var(--x))` are fine). A brand file that defines token values needs an `allow` entry. |
-| `undefined-token` | error | `var(--x)` where the theme doesn't define `--x`. Tokens declared in the app's CSS (or only `tokenFiles`) and inline style custom properties count as defined; `--tw-*` and `--radix-*` are ignored. |
+| `undefined-token` | error | `var(--x)` where the theme doesn't define `--x`. Tokens declared in the app's CSS (or only `tokenFiles`), inline style custom properties and the variables the app's brands write at run time (`appBrands`) count as defined; `--tw-*` and `--radix-*` are ignored. |
 | `shadowed-export` | error | An exported value named like a Genesis export (`export function Button`). Reuse or extend it. A wrapper of that very component is fine: a file that imports it from the component package under another name and uses that name as code (`<G`, `G(`, `G.x`, or passed as a value; a comment, a string or JSX text doesn't count), as the client layer's `ResourceView` and `RecordView` do. |
 | `duplicate-genesis-package` | warn | More than one copy of a `@marktiderman/genesis-*` package that the app can load, with each copy's path, version and the ranges that asked for it. Found by resolving the app's dependency graph the way Node does, from each package's real folder (starting from the app's own `package.json`), so npm/yarn/bun hoisted and nested trees, pnpm's `.pnpm` store (in the app, or at the workspace root above a sub-app) and bun's isolated `.bun` store all count; a store entry nothing resolves to is ignored. Two copies are two module instances: a `DataProvider` from one is invisible to hooks from the other. A copy reached only through dev tooling (the app's `devDependencies`, or anything under `@marktiderman/genesis-cli`, wherever it's listed) is `[dev only]`: every path to it from the app runs through declared tooling (test runners, `@types/*`, linters and formatters, compilers and bundlers, Storybook, release tools, or the CLI). Other devDependencies count as runtime: a bundler ships what the app imports from them. When exactly one copy is reached from a declared runtime dependency and every other copy is dev-only, the finding is `info` (it can't split the app's contexts). Anything else warns, a copy reached through an undeclared hoisted package included. An app with no runtime dependencies at all (a bundled SPA listing everything in `devDependencies`) has its devDependencies taken as runtime. A copy that only walking up the folders finds is left out: in an app with its own install inside another app's folder (a lockfile of its own, like `apps/mobile`), a peer dependency the app doesn't declare or install is unmet rather than met by the parent's copy, and the parent's CLI isn't followed unless the app declares it. A regular dependency that resolves up to the parent still counts. |
 | `peer-range-mismatch` | warn | An installed Genesis package's `peerDependencies` range on another Genesis package that the copy it resolves (looked up from its own folder, as Node does) doesn't satisfy: the package, the range and the installed version. Missing peers and non-semver ranges (`workspace:*`) are skipped. Ranges are read with npm's grammar (`^ ~ x - ||`, prereleases only when the range names one). A mismatch inside a dev-only copy (the CLI's own tree) is `info`. |
@@ -1540,6 +1549,7 @@ The doctor checks each one:
 | `themeCss` | the design system's `dist/themes/*.css` + genesis-ui's styles | One stylesheet or a list: package paths (`@marktiderman/genesis-design-system/dist/themes/genesis.css`) or app paths. |
 | `tokenFiles` | every scanned `.css` | Globs of app files whose `--x:` declarations count as defined tokens. Files outside `src` work too. |
 | `ignoreTokenPrefixes` | `["--tw-", "--radix-"]` | |
+| `appBrands` | | App modules that export the app's brands (`defineAppBrand`). A brand written at run time (`appBrandCss` in a style tag) has no token file; the doctor loads each module and counts every variable the installed design system's `appBrandVariables` writes for it (`--brand-accent-<name>`, `--brand-gradient-primary`, roles, fonts) as defined. A module that doesn't load or exports no brand is reported. |
 | `rawTags` | | `{ "img": "Avatar" }` adds a mapping; `{ "select": false }` stops checking a tag. |
 | `forbiddenImports` | | `{ "<regexp>": "message" }`, added to the defaults. |
 | `localPrimitiveDirs` | `["src/components/ui"]` | |
@@ -1995,6 +2005,30 @@ export default function Settings() { … }
 
 `12-345` (as a URL writes it) works too. The check reports a comment whose id isn't one of the
 frames named for that route (the frame was replaced, or the comment was copied).
+
+## genesis preview and genesis dev
+
+```bash
+genesis dev [--no-stack] [-d <dir>] [-c <file>]
+genesis preview up <n|branch> | refresh <n|branch> | stop <n|branch> | list | prune | router | init [--force]
+```
+
+- **`genesis dev`** runs `preview.stack.up` (unless `--no-stack`), checks `preview.stack.services`,
+  then runs the app's dev server in the foreground at `http://<app>.localhost:3999` through the
+  preview router, with `preview.env` as its whole environment.
+- **`genesis preview up 12`** fetches `refs/pull/12/head` into `<worktreeDir>/genesis-preview-pr-12`,
+  installs from the lockfile (frozen), starts the dev server and waits until it answers at
+  `http://pr-12.localhost:3999`. Opening that address does the same. `refresh` fetches new commits
+  and restarts, `stop` stops it, `prune` removes stopped previews' worktrees (only ones it made).
+- **`genesis preview router`** runs the router in the foreground; the other commands start it in
+  the background. `http://localhost:3999` lists the previews and the local stack's health.
+- **`genesis preview init`** writes the `preview` block with the values found for the app.
+
+Every setting defaults from the app: its git repository, its `dev` script and its lockfile's package
+manager. `-c <file>` reads the block from a JSON file (at its top level or under `preview`) instead
+of `genesis.config.json`. The router is the CLI's own `node:http` server on loopback only, with the
+setup wizard's request checks. The settings, the environment rules (`env`, its placeholders and
+`localOnly`) and the security model are in [docs/LOCAL-PREVIEWS.md](../../docs/LOCAL-PREVIEWS.md).
 
 ## genesis client init
 

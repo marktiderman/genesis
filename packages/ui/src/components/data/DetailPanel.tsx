@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useRef, type ReactNode } from "react";
 import { Button } from "../ui/button";
 import { Separator } from "../ui/separator";
 import { Pencil, Trash2, X } from "lucide-react";
@@ -6,6 +8,7 @@ import { cn } from "../../utils";
 import { useUiMessages, type UiMessages } from "../../messages";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "../ui/sheet";
+import { useReturnFocus } from "../return-focus";
 
 /**
  * Props for {@link DetailPanel} — a shell-agnostic record detail view.
@@ -29,8 +32,18 @@ export interface DetailPanelProps<T> {
   onEdit?: ((item: T) => void) | undefined;
   /** Shows delete button if provided */
   onDelete?: ((item: T) => void) | undefined;
-  /** Custom content renderer */
-  children?: ((item: T) => ReactNode) | undefined;
+  /**
+   * The body: a renderer given the record, or the body itself. With the body itself the panel
+   * needs no `item` (a drawer about anything: a job, an order, a person's activity).
+   */
+  children?: ((item: T) => ReactNode) | ReactNode;
+  /** A small word above the title saying what kind of thing this is: "Job", "Invoice". */
+  eyebrow?: string | undefined;
+  /**
+   * The header's own actions, before Edit, Delete and Close: "Open the page", a menu. Focus opens
+   * on the panel itself, not on the first of them, so none reads as the default.
+   */
+  actions?: ReactNode;
   /** Field definitions for auto-rendering */
   fields?: Array<{
     key: string;
@@ -43,7 +56,7 @@ export interface DetailPanelProps<T> {
    * `"dialog"` it maps to Tailwind's modal max-width scale instead, since a
    * centered modal has a different sizing idiom than an edge-anchored panel.
    */
-  width?: "sm" | "md" | "lg" | undefined;
+  width?: "sm" | "md" | "lg" | "xl" | undefined;
   /**
    * Rendering shell for the header + content below.
    * - `"sheet"` (default): fixed, right-anchored slide-in panel, composed
@@ -63,6 +76,8 @@ const widthClasses = {
   sm: "w-80",
   md: "w-96",
   lg: "w-[480px]",
+  /** A reading column: a drawer with sections and a table in it. */
+  xl: "w-[560px]",
 } as const;
 
 /** `dialog` layout's width idiom: a centered modal, not an edge panel. */
@@ -70,6 +85,7 @@ const dialogMaxWidthClasses = {
   sm: "sm:max-w-sm",
   md: "sm:max-w-lg",
   lg: "sm:max-w-2xl",
+  xl: "sm:max-w-3xl",
 } as const;
 
 /** Convert a snake_case or camelCase key to Title Case label */
@@ -102,12 +118,19 @@ function renderTitleBlock(
   title: string | undefined,
   subtitle: string | undefined,
   fallbackTitle: string,
+  eyebrow?: string | undefined,
 ) {
   const titleText = title || fallbackTitle;
+  const kind = eyebrow ? (
+    <p className="mb-0.5 text-xs font-medium uppercase tracking-wider text-muted-foreground" data-testid="detail-panel-eyebrow">
+      {eyebrow}
+    </p>
+  ) : null;
 
   if (layout === "dialog") {
     return (
       <>
+        {kind}
         <DialogTitle className={cn("text-sm font-semibold truncate", !title && "sr-only")}>
           {titleText}
         </DialogTitle>
@@ -123,6 +146,7 @@ function renderTitleBlock(
   if (layout === "sheet") {
     return (
       <>
+        {kind}
         <SheetTitle className={cn("text-sm font-semibold truncate", !title && "sr-only")}>
           {titleText}
         </SheetTitle>
@@ -137,6 +161,7 @@ function renderTitleBlock(
 
   return (
     <>
+      {kind}
       {title && <h2 className="text-sm font-semibold truncate">{title}</h2>}
       {subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
     </>
@@ -155,14 +180,35 @@ export function DetailPanel<T extends Record<string, unknown>>({
   fields,
   width = "md",
   layout = "sheet",
+  eyebrow,
+  actions,
 }: DetailPanelProps<T>) {
   const m = useUiMessages();
-  if (!open || !item) return null;
+  // The control that opened the panel, to give focus back to: the panel has no trigger of its own.
+  // Recorded while it's closed, so content that takes focus as it mounts can't take its place.
+  const body = useRef<HTMLDivElement | null>(null);
+  const returnFocus = useReturnFocus(open, body);
+  const renders = typeof children === "function" ? item !== null : children !== undefined && children !== null ? true : item !== null;
+  if (!open || !renders) return null;
+
+  // Radix would focus the first control, an action of the caller's; land on the panel instead,
+  // so its title is read first and no action reads as the default.
+  const focusProps = {
+    tabIndex: -1,
+    onOpenAutoFocus: (e: Event) => {
+      e.preventDefault();
+      // Content that focused a field of its own as it mounted keeps it.
+      if (body.current && !body.current.contains(document.activeElement)) body.current.focus();
+    },
+    onCloseAutoFocus: returnFocus,
+  };
 
   const renderContent = () => {
-    if (children) {
-      return children(item);
+    if (typeof children === "function") {
+      return item ? children(item) : null;
     }
+    if (children !== undefined && children !== null) return children;
+    if (!item) return null;
 
     if (fields) {
       return (
@@ -209,27 +255,28 @@ export function DetailPanel<T extends Record<string, unknown>>({
 
   const header = (
     <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-      <div className="min-w-0">{renderTitleBlock(layout, title, subtitle, m.detail.fallbackTitle)}</div>
+      <div className="min-w-0">{renderTitleBlock(layout, title, subtitle, m.detail.fallbackTitle, eyebrow)}</div>
       <div className="flex items-center gap-1 shrink-0">
-        {onEdit && (
+        {actions}
+        {onEdit && item && (
           <Button
             testID="detail-panel-edit"
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            onClick={() => onEdit(item)}
+            onClick={() => item && onEdit(item)}
             aria-label={m.common.edit}
           >
             <Pencil className="h-4 w-4" />
           </Button>
         )}
-        {onDelete && (
+        {onDelete && item && (
           <Button
             testID="detail-panel-delete"
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-destructive hover:text-destructive"
-            onClick={() => onDelete(item)}
+            onClick={() => item && onDelete(item)}
             aria-label={m.common.delete}
           >
             <Trash2 className="h-4 w-4" />
@@ -263,6 +310,8 @@ export function DetailPanel<T extends Record<string, unknown>>({
         }}
       >
         <DialogContent
+          ref={body}
+          {...focusProps}
           showCloseButton={false}
           className={cn(
             // The panel's own body scrolls. 85vh where the browser has no dvh; otherwise the
@@ -289,6 +338,8 @@ export function DetailPanel<T extends Record<string, unknown>>({
         }}
       >
         <SheetContent
+          ref={body}
+          {...focusProps}
           side="right"
           showCloseButton={false}
           className={cn(

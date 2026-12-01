@@ -60,6 +60,12 @@ const CORE: PrimitiveRow[] = [
     from: "genesis-cli",
   },
   {
+    need: "running the app, or a pull request, on this computer",
+    use: "`genesis dev` (this checkout at http://<app>.localhost:3999, after the app's `preview.stack.up`) and `genesis preview up <number>` (a pull request in its own worktree at http://pr-<number>.localhost:3999), configured by genesis.config.json `preview`; never a hand-written dev script, proxy or worktree runner",
+    docs: `${GENESIS_DOCS}/LOCAL-PREVIEWS.md`,
+    from: "genesis-cli",
+  },
+  {
     need: "a page inside the app shell",
     use: "a Genesis page layout (`DashboardPage`, `SettingsPage`, `FormPage`, `DetailPage`, from `@marktiderman/genesis-ui`) or `ResourceView` / `RecordView` (from `@marktiderman/genesis-ui/data`)",
     import: "@marktiderman/genesis-ui",

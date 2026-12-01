@@ -8,6 +8,7 @@ export {
 export {
   DisplayRenderersProvider,
   RelativeTime,
+  type RelativeTimeProps,
   relativeDatetimeRenderer,
   useDisplayCell,
   webDisplayRenderers,

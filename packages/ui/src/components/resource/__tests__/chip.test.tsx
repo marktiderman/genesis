@@ -11,6 +11,22 @@ describe("Chip", () => {
     expect(screen.getByTestId("c").textContent).toBe("Live");
   });
 
+  it("is removable with onRemove: an × named for its label", () => {
+    const onRemove = vi.fn();
+    render(<Chip tone="muted" testID="c" onRemove={onRemove}>Ada Lovelace</Chip>);
+    fireEvent.click(screen.getByRole("button", { name: "Remove Ada Lovelace" }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("c").textContent).toBe("Ada Lovelace");
+    expect(screen.getByTestId("c-remove")).toBeTruthy();
+  });
+
+  it("takes the × button's name, and never nests it in a toggle", () => {
+    render(<Chip tone="muted" onRemove={() => {}} removeLabel="Clear the Open filter">Open</Chip>);
+    expect(screen.getByRole("button", { name: "Clear the Open filter" })).toBeTruthy();
+    render(<Chip tone="info" selected onSelectedChange={() => {}} onRemove={() => {}}>Mine</Chip>);
+    expect(screen.queryByRole("button", { name: "Remove Mine" })).toBeNull();
+  });
+
   it("is a toggle button with aria-pressed when pressable", () => {
     function Demo() {
       const [on, setOn] = useState(false);
