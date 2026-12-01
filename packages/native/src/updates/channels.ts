@@ -262,6 +262,8 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
   };
   /** Preview updates whose record couldn't be saved yet (id → channel): retried before every restart. */
   const unsaved = new Map<string, string>();
+  /** Preview updates downloaded since this launch (id → channel): not launched yet, so a restart loads the newest. */
+  const downloadedSinceLaunch = new Map<string, string>();
   /** Release updates whose record couldn't be saved yet: retried before every restart, like `unsaved`. */
   const unsavedRelease = new Set<string>();
   const init = async (): Promise<ChannelState> => {
@@ -430,19 +432,18 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
     return unsaved.size === 0 && unsavedRelease.size === 0;
   };
   /**
-   * Where the code running now stands among the updates this phone downloaded from `channel`:
-   * `"newest"`, `"older"` (a newer download of the same preview waits for a restart) or `"no"` (not
-   * one of its updates). The record keeps them in the order they were downloaded; ones not saved yet
-   * are the newest.
+   * Where the code running now stands for `channel`: `"no"` (not one of its updates), `"waiting"` (it
+   * is, and a newer one of its updates was downloaded since this launch, so a restart loads that one)
+   * or `"newest"` (it is, and nothing newer is waiting). Only downloads made since this launch count
+   * as waiting: they haven't been launched yet, so they can't be updates expo-updates rolled back
+   * from and won't launch again, which an older id in the record can be.
    */
-  const runningOf = async (channel: string | null): Promise<"newest" | "older" | "no"> => {
+  const runningOf = async (channel: string | null): Promise<"newest" | "waiting" | "no"> => {
     const running = updates?.updateId ?? null;
     if (!channel || !running || updates?.isEmbeddedLaunch) return "no";
-    const pending = [...unsaved].filter(([, ch]) => ch === channel).map(([id]) => id);
-    const saved = (parsePreviewRecord(await read(previewKey))[channel] ?? []).filter((id) => !pending.includes(id));
-    const ids = [...saved, ...pending];
-    if (!ids.includes(running)) return "no";
-    return ids.at(-1) === running ? "newest" : "older";
+    const theirs = unsaved.get(running) === channel || (parsePreviewRecord(await read(previewKey))[channel] ?? []).includes(running);
+    if (!theirs) return "no";
+    return [...downloadedSinceLaunch].some(([id, ch]) => ch === channel && id !== running) ? "waiting" : "newest";
   };
   /** Check and fetch what the current header names. */
   const fetch = async (): Promise<ChannelCheck> => {
@@ -459,6 +460,8 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
         }
         // Remember which update a preview downloaded, so its code can be told apart after leaving.
         const id = (got?.manifest as { id?: unknown } | undefined)?.id;
+        const picked = (await load()).requested;
+        if (typeof id === "string" && picked) downloadedSinceLaunch.set(id, picked);
         if (typeof id === "string" && !(await recordPreviewUpdate(id))) {
           const error = new Error("Couldn't save the preview on this phone. Try again.");
           report(error);
@@ -469,12 +472,12 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
       const reason = (check as { reason?: string }).reason;
       if (reason === "updatePreviouslyFailed") return { kind: "nothing", reason: "failed" };
       // The server also answers "nothing" to a phone that already runs the channel's newest update:
-      // that phone is up to date, not missing the preview. When it runs an older one of the
-      // preview's updates, a newer download is waiting: a restart loads it.
+      // that phone is up to date, not missing the preview. When a newer one of the preview's
+      // updates was downloaded since this launch, it is waiting: a restart loads it.
       if (reason === "noUpdateAvailableOnServer") {
         const standing = await runningOf((await load()).requested);
         if (standing === "newest") return { kind: "latest", running: true };
-        if (standing === "older") return { kind: "downloaded" };
+        if (standing === "waiting") return { kind: "downloaded" };
       }
       if (reason === "noUpdateAvailableOnServer" || reason === "rollbackNoEmbeddedConfiguration") return { kind: "nothing", reason: "none" };
       // No reason, or a selection-policy rejection: nothing newer this phone would load.
@@ -531,6 +534,7 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
         // Still on that preview, or left it while the download ran (the download asked for the
         // preview's header, so it is the preview's): record. Moved to another preview: not this one's.
         const now = (await load()).requested;
+        if (now === channel || now === null) downloadedSinceLaunch.set(updateId, channel);
         return now === channel || now === null ? recordPreviewUpdate(updateId, channel) : true;
       })();
     },
