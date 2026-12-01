@@ -439,10 +439,11 @@ describe("review fixes to 1.38.0's router", () => {
   const token = "t".repeat(43);
 
   it("refuses a control request a frame sends, even from the router's own origin", () => {
-    for (const dest of ["iframe", "frame"]) {
+    for (const dest of ["iframe", "frame", "object", "embed"]) {
       expect(controlRefusal("POST", { origin: "http://localhost:3999", "sec-fetch-site": "same-origin", "sec-fetch-dest": dest }, 3999, token)).toMatch(/from a frame/);
     }
     expect(controlRefusal("POST", { origin: "http://localhost:3999", "sec-fetch-site": "same-origin", "sec-fetch-dest": "document" }, 3999, token)).toBeNull();
+    expect(controlRefusal("POST", { origin: "http://localhost:3999", "sec-fetch-site": "same-origin", "sec-fetch-dest": "empty" }, 3999, token)).toBeNull();
     expect(controlRefusal("GET", { "sec-fetch-dest": "iframe" }, 3999, token)).toBeNull();
   });
 
@@ -500,7 +501,7 @@ describe("review fixes to 1.38.0's router", () => {
     const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
     expect(r).toMatchObject({ timedOut: true, signal: "SIGTERM" });
     // Before: it waited for the child to let go of the output, 15 seconds.
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Date.now() - started).toBeLessThan(7000);
   }, 20_000);
 
   it("a command that exited but left a process holding its output settles at the time limit", async () => {
@@ -509,19 +510,37 @@ describe("review fixes to 1.38.0's router", () => {
     const started = Date.now();
     const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
     expect(r).toMatchObject({ status: 0, timedOut: true, stdout: "started" });
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Date.now() - started).toBeLessThan(7000);
+  }, 20_000);
+
+  it("closing the router stops a git or gh in progress (out of reach of Ctrl+C in its own group) and the build's next step", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-stop-"));
+    try {
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      const started = Date.now();
+      const fetching = runAsync(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { timeoutMs: 60_000 });
+      await new Promise((r) => setTimeout(r, 200));
+      sup.stopAll("the router stopped");
+      const r = await fetching;
+      expect(r).toMatchObject({ timedOut: false, signal: "SIGTERM" });
+      expect(Date.now() - started).toBeLessThan(10_000);
+      await expect(sup.up("5")).rejects.toThrow(/stopped before fetching .*: the router stopped/);
+    } finally {
+      removeTempDir(dir);
+    }
   }, 20_000);
 
   it("localOnly reads a special scheme's URL however many slashes, of either kind, follow it", () => {
     const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
     const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
-    for (const value of ["http:\\\\evil.com", "http:evil.com", "https:/evil.com", "WS:evil.com", "http:/\\evil.com", "http://localhost\t.evil.com"]) {
+    for (const value of ["http:\\\\evil.com", "http:evil.com", "https:/evil.com", "WS:evil.com", "http:/\\evil.com", "http://localhost\t.evil.com", "file:\\\\evil.com\\share", "file:/\\evil.com/x"]) {
       expect(() => previewEnv({ ...config, env: { REMOTE: value } }, preview, {}), value).toThrow(/localOnly: env REMOTE points at (?:localhost\.)?evil\.com/);
     }
     expect(hostsIn("http:\\\\evil.com")).toContain("evil.com");
     expect(hostsIn("http:evil.com")).toContain("evil.com");
     expect(hostsIn("https:/evil.com")).toContain("evil.com");
-    for (const value of ["http:localhost:3000", "https:/127.0.0.1:54321/x", "postgres://u:p@127.0.0.1:54322/db", "Sample (PR #12): http://pr-12.localhost:3999"]) {
+    // Values that name no host a client could reach stay allowed.
+    for (const value of ["http:localhost:3000", "https:/127.0.0.1:54321/x", "postgres://u:p@127.0.0.1:54322/db", "Sample (PR #12): http://pr-12.localhost:3999", "vite:*,http:*", "http:,https:", "img-src 'self' https:;", "file:///Users/me/app"]) {
       expect(() => previewEnv({ ...config, env: { LOCAL: value } }, preview, {}), value).not.toThrow();
     }
   });

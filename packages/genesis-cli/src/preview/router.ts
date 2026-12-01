@@ -15,7 +15,8 @@
  *   the state folder, mode 0600) or the router page's own Origin; `Sec-Fetch-Site: cross-site` is
  *   refused, and so is one a frame sends. No CORS headers are sent.
  * - No page may frame the router's own pages (`frame-ancestors 'none'`, `X-Frame-Options: DENY`),
- *   so a page elsewhere can't frame the previews page and have its Start or Stop clicked.
+ *   so a page elsewhere can't frame the previews page and have its Start or Stop clicked. An
+ *   editor's iframe-based browser (VS Code's Simple Browser) can't show them either; use a browser.
  * - Opening a preview's address starts it only from a request another site didn't send, so a page
  *   elsewhere can't make this computer build and run a pull request's code by linking to it.
  */
@@ -62,10 +63,11 @@ const one = (v: string | string[] | undefined): string | undefined => (Array.isA
 export function controlRefusal(method: string, headers: IncomingHttpHeaders, port: number, token: string): string | null {
   if (method === "GET" || method === "HEAD") return null;
   if (one(headers["sec-fetch-site"]) === "cross-site") return "Cross-site requests are refused.";
-  // The router's pages are never framed, so a form a frame posts comes from a page that framed
-  // one anyway, in a browser that ignored frame-ancestors.
+  // The router's page posts its forms as a document and the CLI sends no Sec-Fetch-Dest; its pages
+  // are never framed or embedded, so a form posted from a frame, object or embed comes from a page
+  // that framed one anyway, in a browser that ignored frame-ancestors.
   const dest = one(headers["sec-fetch-dest"]);
-  if (dest === "iframe" || dest === "frame") return "Requests from a frame are refused.";
+  if (dest !== undefined && dest !== "document" && dest !== "empty") return "Requests from a frame are refused.";
   const auth = one(headers.authorization);
   const m = auth ? /^Bearer ([A-Za-z0-9_-]{16,128})$/.exec(auth) : null;
   if (m) {

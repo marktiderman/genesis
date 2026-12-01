@@ -5,7 +5,7 @@
  * (`<git common dir>/genesis-preview/`), shared by every worktree of the repository and never
  * committed.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import * as net from "node:net";
@@ -82,6 +82,25 @@ export interface RunResult {
   timedOut: boolean;
 }
 
+/** Commands {@link runAsync} has running, each in its own process group: see {@link killRunningCommands}. */
+const running = new Set<ChildProcess>();
+
+/**
+ * Stop every command {@link runAsync} has running, with what it started. Each runs in its own
+ * process group, out of reach of the terminal's Ctrl+C, so the router stops them itself when it
+ * closes.
+ */
+export function killRunningCommands(): void {
+  for (const child of running) {
+    try {
+      if (process.platform !== "win32" && child.pid) process.kill(-child.pid, "SIGTERM");
+      else child.kill("SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+}
+
 /**
  * Run a command without blocking the event loop, so the router keeps serving every other preview
  * (HTTP, WebSockets, control requests) while a fetch, `gh` or `ls-remote` waits on the network.
@@ -101,6 +120,9 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     // Its own process group (detached), so the time limit reaches what it starts, too.
     const group = process.platform !== "win32";
     const child = spawn(cmd, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"], detached: group });
+    running.add(child);
+    let killTimer: NodeJS.Timeout | undefined;
+    let abandoned = false;
     const kill = (signal: NodeJS.Signals): void => {
       try {
         if (group && child.pid) process.kill(-child.pid, signal);
@@ -113,11 +135,13 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      running.delete(child);
       resolve({ status: error ? null : status, signal, stdout, stderr, ...(error ? { error } : {}), timedOut });
     };
     /** Past the limit with the command gone: settle without waiting for its output to close. */
     const abandon = (): void => {
       if (!exited) return;
+      abandoned = true;
       child.stdout.destroy();
       child.stderr.destroy();
       settle(exited.status, exited.signal);
@@ -131,7 +155,7 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     const timer = setTimeout(() => {
       timedOut = true;
       kill("SIGTERM");
-      setTimeout(() => kill("SIGKILL"), 5000).unref();
+      killTimer = setTimeout(() => kill("SIGKILL"), 5000).unref();
       abandon();
     }, options.timeoutMs);
     child.once("error", (err) => {
@@ -141,7 +165,13 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
       exited = { status, signal };
       if (timedOut) abandon();
     });
-    child.once("close", settle);
+    child.once("close", (status, signal) => {
+      // Every holder of its output is gone, so its group most likely is too, and its id may be
+      // reused: no SIGKILL to it later. A command settled with a helper still holding its output
+      // keeps the SIGKILL, which that helper's group (its id held while it lives) still needs.
+      if (!abandoned) clearTimeout(killTimer);
+      settle(status, signal);
+    });
   });
 }
 
@@ -250,6 +280,7 @@ export class PreviewSupervisor {
   }
 
   private stage(p: PreviewRecord, status: PreviewStatus, text: string): void {
+    if (this.stopping) throw new Error(`stopped before ${text}: ${this.stopping}`);
     p.status = status;
     p.stage = text;
     delete p.error;
@@ -480,7 +511,13 @@ export class PreviewSupervisor {
     this.save();
   }
 
+  /** Set by {@link stopAll}: why every build stops at its next step. */
+  private stopping: string | undefined;
+
+  /** Stop every preview and every build in progress (its git or gh, and its next step): the router is closing. */
   stopAll(why: string): void {
+    this.stopping = why;
+    killRunningCommands();
     for (const p of this.all()) if (p.kind !== "local" && pidAlive(p.pid)) this.stop(p.key, why);
   }
 
