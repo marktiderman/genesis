@@ -26,7 +26,7 @@ describe("useAction", () => {
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, "invalidateQueries");
     const confirm = vi.fn().mockResolvedValue(true);
-    const { result } = renderHook(() => useAction<string>(rotate, { confirm }), { wrapper: wrapper(client) });
+    const { result } = renderHook(() => useAction(rotate, { confirm }), { wrapper: wrapper(client) });
     let done!: Awaited<ReturnType<typeof result.current.run>>;
     await act(async () => {
       done = await result.current.run({ id: "g1" });
@@ -53,7 +53,7 @@ describe("useAction", () => {
   it("keeps the newest run's result in last, whatever finishes first", async () => {
     const finish: Record<string, (v: string) => void> = {};
     const slow = defineAction({ id: "project.rename", target: "one", label: "Rename", run: ({ target }: { target: { id: string } }) => new Promise<string>((r) => (finish[target.id] = r)) });
-    const { result } = renderHook(() => useAction<string>(slow), { wrapper: wrapper(new QueryClient()) });
+    const { result } = renderHook(() => useAction(slow), { wrapper: wrapper(new QueryClient()) });
     let a!: Promise<unknown>;
     let b!: Promise<unknown>;
     act(() => {

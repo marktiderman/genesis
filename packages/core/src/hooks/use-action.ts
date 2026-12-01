@@ -2,16 +2,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useOptionalDataProvider } from "../provider/context";
 import { useViewer } from "./viewer-scope";
-import { createActionRunner, type ActionEvent, type ActionResult, type AnyActionDefinition, type ConfirmSpec, type ResolvedAvailability } from "../actions/index";
+import {
+  createActionRunner,
+  type ActionEvent,
+  type ActionInputOf,
+  type ActionResult,
+  type ActionResultOf,
+  type ActionTargetOfDefinition,
+  type AnyActionDefinition,
+  type ConfirmSpec,
+  type ResolvedAvailability,
+} from "../actions/index";
 
-/** What `useAction` gives. @stability Beta */
-export interface UseActionResult<TResult = unknown> {
-  /** Runs it on a target (with its input): availability, confirm, run once, invalidate. Never throws. */
-  run: (target?: unknown, input?: unknown) => Promise<ActionResult<TResult>>;
+/** What `useAction` gives, typed by the definition. @stability Beta */
+export interface UseActionResult<TResult = unknown, TTarget = unknown, TInput = unknown> {
+  /** Runs it on a target (with its input): availability, confirm, input check, run once, invalidate. Never throws. */
+  run: (target?: TTarget, input?: TInput) => Promise<ActionResult<TResult>>;
   /** True while a run started here is going. */
   pending: boolean;
   /** Whether it's offered for a target: enabled, disabled with its reason, or hidden. */
-  availability: (target?: unknown) => ResolvedAvailability;
+  availability: (target?: TTarget) => ResolvedAvailability;
   /** The last run's result, until the next one starts. */
   last: ActionResult<TResult> | null;
 }
@@ -21,6 +31,10 @@ export interface UseActionResult<TResult = unknown> {
  * with the app's provider, viewer and query client. Pass `confirm` (genesis-ui's `useConfirm`, the
  * system alert on the phone): an action that declares `confirm` fails closed without it (it doesn't run).
  *
+ * The run-once guard (a second press with the same target and input gets the first run's promise)
+ * belongs to this hook: two `useAction`s for the same action, or a hook and a list's runner, each keep
+ * their own. To guard across them, share one `createActionRunner` and call its `run`.
+ *
  * ```tsx
  * const { confirm, dialog } = useConfirm();
  * const remove = useAction(removeMembers, { confirm: (s) => confirm({ title: s.title, description: s.body, confirmLabel: s.confirmLabel ?? "Remove" }) });
@@ -29,10 +43,10 @@ export interface UseActionResult<TResult = unknown> {
  *
  * @stability Beta
  */
-export function useAction<TResult = unknown>(
-  action: AnyActionDefinition,
+export function useAction<A extends AnyActionDefinition>(
+  action: A,
   options: { confirm?: (spec: ConfirmSpec, action: AnyActionDefinition) => Promise<boolean>; onActionEvent?: (event: ActionEvent) => void } = {},
-): UseActionResult<TResult> {
+): UseActionResult<ActionResultOf<A>, ActionTargetOfDefinition<A>, ActionInputOf<A>> {
   const queryClient = useQueryClient();
   const provider = useOptionalDataProvider();
   const viewer = useViewer();
@@ -60,16 +74,16 @@ export function useAction<TResult = unknown>(
     [provider, viewer, queryClient],
   );
   const [pending, setPending] = useState(0);
-  const [last, setLast] = useState<ActionResult<TResult> | null>(null);
+  const [last, setLast] = useState<ActionResult<ActionResultOf<A>> | null>(null);
   // The newest run started here: an older one finishing later doesn't overwrite `last`.
   const newest = useRef(0);
   const run = useCallback(
-    async (target?: unknown, input?: unknown) => {
+    async (target?: ActionTargetOfDefinition<A>, input?: ActionInputOf<A>) => {
       const mine = ++newest.current;
       setPending((n) => n + 1);
       setLast(null);
       try {
-        const result = await runner.run<TResult>(action, target, input);
+        const result = await runner.run(action, target, input);
         if (mine === newest.current) setLast(result);
         return result;
       } finally {
@@ -78,6 +92,6 @@ export function useAction<TResult = unknown>(
     },
     [runner, action],
   );
-  const availability = useCallback((target?: unknown) => runner.availability(action, target), [runner, action]);
+  const availability = useCallback((target?: ActionTargetOfDefinition<A>) => runner.availability(action, target), [runner, action]);
   return { run, pending: pending > 0, availability, last };
 }

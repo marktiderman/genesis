@@ -1,6 +1,6 @@
 # ADR 0030: Actions: one definition for every operation a person runs, and events for the facts they leave
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Features: `view-actions`, `row-actions`, `command-registry`, `audit-log`
 - Related: ADR 0009 (one resource contract), ADR 0010 (product events), ADR 0013 (the customization
@@ -54,18 +54,21 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
      target: "none" | "one" | "many", // many: `run` gets an array; one is the n=1 case
      resource?: "teams",             // the resource it acts on, when it has one (inventory, invalidation)
      label, description?, icon?, tone?: "default" | "destructive", shortcut?,
-     input?: StandardSchemaV1<TInput>,// a generated dialog (stage b)
+     input?: StandardSchemaV1<TInput>,// checked by the runner before run; a generated dialog (stage b)
      form?: unknown,                  // or the app's own dialog component (always allowed)
      available?: (target, viewer) => true | string | { hidden: true } | { disabled: true; reason: string },
      confirm?: ConfirmSpec | ((target) => ConfirmSpec | undefined),
-     run: ({ target, input, provider, viewer, signal }) => Promise<TResult>,
+     run: ({ target, input, provider, viewer }) => Promise<TResult>,
      outcome?: (result, target) => ItemOutcome[], // per item: ok, committed with a note, failed
      invalidates?: InvalidationKey[] | ((result, target) => InvalidationKey[]),
      success?: string | ((result, target) => string),
      emits?: readonly EventDefinition[],
-     undo?: { run: (result) => Promise<void>; windowMs?: number }, // opt-in only
    })
    ```
+
+   **Planned** (`view-actions`): `undo` (opt in: `undo.run({ result, target, provider, viewer })`
+   and how long it's offered) and a cancel `signal` for `run`. Stage (a) ships neither, so an
+   action declares neither until the runner runs them.
 
    - `id` is `<resource or area>.<verb>`, camelCase segments. One id is the mutation key, the
      audit label, the `onActionEvent` name and the palette entry; that one id is the layer's
@@ -81,7 +84,9 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
      function with an explicit check for a domain verb (atomic, one name server-side). The function
      names the action and writes the audit row and its events in the same transaction (point 5).
    - `ViewAction` stays, as an action configured on a view: `defineView({ actions })` keeps taking
-     it, and `actionsOfView(view)` turns each into a definition (`id` = `<resource>.<name>`,
+     it, and `actionsOfView(view)` turns each into a definition (`id` = `<resource>.<name>`, the name
+     made a camelCase segment when it isn't one, "mark paid" → `markPaid`, and an id two would share
+     reported with the later one left out; a refused guard is hidden under `refusals: "hide"`,
      `target: "one"`, `run` = the provider's `runAction`, with its `bulk` as the many-row form).
      Nothing an app wrote changes.
    - No new package: a primitive-layer package can't be imported by core, ui and ui-native
@@ -103,13 +108,14 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
      default (`withActions(defaults, own)`); a new id adds one.
 
 3. **One runner, in core.** `createActionRunner({ provider, viewer, invalidate, confirm,
-   onActionEvent })` does, in one place: availability → confirm → run once per action and target
-   (a second press while it runs gets the same promise) → outcome → invalidate (`invalidates`,
-   else the resource's keys) → `onActionEvent({ id, phase: "start" | "success" | "error",
-   targetCount, durationMs, error? })`. The app wires `onActionEvent` to its analytics; Genesis
+   onActionEvent })` does, in one place: availability → confirm → the input's schema → run once
+   per action, target and input (a second press with the same input while it runs gets the same
+   promise; other input is its own run) → outcome → invalidate (`invalidates`, else the resource's
+   keys) → `onActionEvent({ id, phase: "start" | "success" | "error", targetCount, durationMs,
+   failedCount?, error? })`. The app wires `onActionEvent` to its analytics; Genesis
    picks no vendor. It is pessimistic: the outcome is the server's. Hooks: `useAction(def)` gives
    `{ run(target, input?), pending, availability(target) }` for a drawer, a wizard or a button;
-   `ActionRegistry` runs one by id for the palette and keyboard. genesis-ui and genesis-ui-native
+   `ActionRegistry` finds one by id for the palette and keyboard, which run it through the runner. genesis-ui and genesis-ui-native
    only draw it: the web's `useListActions` and `NativeResourceView`'s runner are replaced by it,
    and the create, edit and delete callbacks (ResourcePage, `use-native-resource-view`) become the
    default actions.
@@ -155,14 +161,15 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    `"update"`, which is what the row underwent, so an `invalidates(event)` written against it keeps
    working; `onWrite` and `invalidates` can now tell which action committed.
 
-7. **`genesis inventory`**: the app's own map, generated from code with no registry file: resources
+7. **Planned** (`view-actions`, stage e): **`genesis inventory`**, the app's own map, generated from code with no registry file: resources
    → views and record views → actions (defaults and named, with their executor) → events → screens
    (web and native) that render them. It reuses the doctor's scan, writes `--json` and an HTML
    page, is an MCP tool (`inventory`), and with `--check` asks the provider's `describe()` whether
    the server serves each declared action. `genesis client init` writes `actions.ts` (the derived
    defaults, overrides as comments) beside `view.ts`.
 
-8. **Doctor rules: proposed here, built only once the maintainer approves them.**
+8. **Planned** (`cli-doctor`): **doctor rules, proposed here and built only once the maintainer
+   approves them.**
    - `actions/declared` (warn, `newOnly`): a screen that renders a view while running
      `useMutation`, a literal `bulkActions` array or a local confirm hook.
    - `actions/one-runner`: a screen that calls `provider.runAction` itself.

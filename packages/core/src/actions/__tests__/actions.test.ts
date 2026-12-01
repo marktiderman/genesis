@@ -141,7 +141,7 @@ describe("actionsOfView", () => {
     const many = actionsOfView(bulkView).find((a) => a.id === "tasks.completeMany")!;
     const first = row();
     const done = row({ id: "t2", title: "Done one", status: "done" });
-    const result = await createActionRunner({ provider: fakeProvider() }).run<ItemOutcome[]>(many, [first, done]);
+    const result = await createActionRunner({ provider: fakeProvider() }).run(many, [first, done]);
     expect(run).toHaveBeenCalledTimes(1);
     expect(run.mock.calls[0]![0]).toEqual({ kind: "rows", rows: [first] });
     expect(result.status === "done" && result.outcomes).toEqual([
@@ -153,7 +153,7 @@ describe("actionsOfView", () => {
   it("runs the bulk form per row and reports each row's outcome, skipping refused rows with the reason", async () => {
     const provider = fakeProvider({ runAction: vi.fn(async (_r: string, p: { id: unknown }) => (p.id === "t3" ? Promise.reject(new Error("Locked by someone else.")) : { data: { id: p.id } })) } as Partial<DataProvider>);
     const many = actionsOfView(view).find((a) => a.id === "tasks.completeMany")!;
-    const result = await createActionRunner({ provider }).run<ItemOutcome[]>(many, [row(), row({ id: "t2", title: "Done one", status: "done" }), row({ id: "t3", title: "Third" })]);
+    const result = await createActionRunner({ provider }).run(many, [row(), row({ id: "t2", title: "Done one", status: "done" }), row({ id: "t3", title: "Third" })]);
     expect(result.status).toBe("done");
     expect(result.status === "done" && result.outcomes).toEqual([
       { name: "Write the ADR", ok: true },
@@ -239,7 +239,7 @@ describe("createActionRunner", () => {
     cyclic.self = cyclic;
     const one = defineAction({ id: "projects.inspect", target: "one", label: "Inspect", run: async () => "ok" });
     const runner = createActionRunner();
-    expect(await runner.run(one, cyclic)).toEqual({ status: "done", result: "ok" });
+    expect(await runner.run(one, cyclic as never)).toEqual({ status: "done", result: "ok" });
   });
 
   it("returns a promise even when a target's id getter throws", async () => {
@@ -251,7 +251,7 @@ describe("createActionRunner", () => {
     const one = defineAction({ id: "projects.inspect", target: "one", label: "Inspect", run: async () => "ok" });
     const runner = createActionRunner();
     let pending!: Promise<unknown>;
-    expect(() => (pending = runner.run(one, hostile))).not.toThrow();
+    expect(() => (pending = runner.run(one, hostile as never))).not.toThrow();
     expect(await pending).toEqual({ status: "done", result: "ok" });
   });
 
@@ -260,11 +260,11 @@ describe("createActionRunner", () => {
     const run = vi.fn(() => new Promise<string>((resolve) => (finish = () => resolve("ok"))));
     const one = defineAction({ id: "projects.inspect", target: "one", label: "Inspect", run });
     const runner = createActionRunner();
-    const a = runner.run(one, 1n);
-    const b = runner.run(one, 2n);
+    const a = runner.run(one, 1n as never);
+    const b = runner.run(one, 2n as never);
     expect(b).not.toBe(a);
     expect(run).toHaveBeenCalledTimes(2);
-    expect(runner.run(one, 1n)).toBe(a);
+    expect(runner.run(one, 1n as never)).toBe(a);
     finish();
   });
 
@@ -286,8 +286,8 @@ describe("createActionRunner", () => {
   });
 
   it("runs once per action and target: a second press while it runs gets the same promise", async () => {
-    let finish!: (v: string) => void;
-    const run = vi.fn(() => new Promise<string>((r) => (finish = r)));
+    const finish: ((v: string) => void)[] = [];
+    const run = vi.fn(() => new Promise<string>((r) => finish.push(r)));
     const a = defineAction({ id: "project.rotateKey", target: "one", label: "New key", run });
     const runner = createActionRunner();
     const first = runner.run(a, { id: "g1" });
@@ -296,8 +296,8 @@ describe("createActionRunner", () => {
     expect(runner.isRunning(a, { id: "g1" })).toBe(true);
     const other = runner.run(a, { id: "g2" });
     expect(other).not.toBe(first);
-    finish("done");
-    await first;
+    for (const f of finish) f("done");
+    await Promise.all([first, other]);
     expect(run).toHaveBeenCalledTimes(2);
   });
 
@@ -334,5 +334,132 @@ describe("ActionRegistry", () => {
     const b = defineAction({ id: "app.signOut", target: "none", label: "Leave", run: async () => null });
     expect(() => registry.register(a, b)).toThrow(ActionDefinitionError);
     expect(registry.get("app.signOut")).toBeUndefined();
+  });
+});
+
+describe("after the review of #939", () => {
+  it("runs once per action, target and input: other input is its own run (M1)", async () => {
+    const finish: (() => void)[] = [];
+    const provider = fakeProvider({
+      create: vi.fn((_r: string, p: { data: unknown }) => new Promise((resolve) => finish.push(() => resolve({ data: { id: "new", ...(p.data as object) } })))),
+      update: vi.fn((_r: string, p: { id: unknown; data: unknown }) => new Promise((resolve) => finish.push(() => resolve({ data: { id: p.id, ...(p.data as object) } })))),
+    } as Partial<DataProvider>);
+    const runner = createActionRunner({ provider });
+    const [create, update] = resourceActions(view);
+    // Two quick creates with different titles both write.
+    const a = runner.run(create!, undefined, { title: "One" });
+    const b = runner.run(create!, undefined, { title: "Two" });
+    expect(b).not.toBe(a);
+    // The same create pressed twice is one run, whatever order its keys come in.
+    expect(runner.run(create!, undefined, { title: "One" })).toBe(a);
+    // Editing field A, then field B, on one row: two writes.
+    const edit1 = runner.run(update!, row(), { title: "Renamed" });
+    const edit2 = runner.run(update!, row(), { status: "done" });
+    expect(edit2).not.toBe(edit1);
+    expect(runner.isRunning(update!, row(), { status: "done" })).toBe(true);
+    await Promise.resolve();
+    for (const f of finish) f();
+    await Promise.all([a, b, edit1, edit2]);
+    expect(provider.create).toHaveBeenCalledTimes(2);
+    expect(provider.update).toHaveBeenCalledTimes(2);
+    expect(provider.update).toHaveBeenCalledWith("public.tasks", { id: "t1", data: { status: "done" } });
+  });
+
+  it("keys an input's object by its contents, not its key order", () => {
+    let finish!: () => void;
+    const act = defineAction({ id: "projects.move", target: "none", label: "Move", run: () => new Promise<string>((r) => (finish = () => r("ok"))) });
+    const runner = createActionRunner();
+    const p = runner.run(act, undefined, { a: 1, b: 2 } as never);
+    expect(runner.run(act, undefined, { b: 2, a: 1 } as never)).toBe(p);
+    finish();
+  });
+
+  it("types run and useAction by the definition (M2)", () => {
+    const one = defineAction<"one", { id: string }, { name: string }, number>({ id: "projects.rename", target: "one", label: "Rename", run: async ({ input }) => input.name.length });
+    const runner = createActionRunner();
+    const typed: Promise<import("..").ActionResult<number>> = runner.run(one, { id: "p1" }, { name: "x" });
+    void typed;
+    // @ts-expect-error: a one-target action takes one item, not a list
+    void runner.run(one, [{ id: "p1" }]);
+    // @ts-expect-error: its input has a name
+    void runner.run(one, { id: "p1" }, { title: "x" });
+  });
+
+  it("makes ids from view action names defineView accepts, and leaves out one id two would share (M4, L7)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const named = defineView(tasks, {
+      actions: [
+        { name: "Archive", label: "Archive" },
+        { name: "mark paid", label: "Mark paid" },
+        { name: "2fa", label: "Two-factor" },
+        { name: "markPaid", label: "Paid again" },
+        { name: "Delete", label: "Delete hard" },
+      ],
+    });
+    const ids = actionsOfView(named).map((a) => a.id);
+    expect(ids).toEqual(["tasks.archive", "tasks.markPaid", "tasks.action2fa", "tasks.delete"]);
+    expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).toMatch(/"markPaid" and "mark paid" both make the action id "tasks.markPaid"/);
+    expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).toMatch(/also a default action's/);
+    warn.mockRestore();
+  });
+
+  it("names both resources when a registry refuses an id two schemas share (L7)", () => {
+    const registry = new ActionRegistry();
+    registry.register(defineAction({ id: "tasks.create", target: "none", resource: "public.tasks", label: "New", run: async () => null }));
+    expect(() => registry.register(defineAction({ id: "tasks.create", target: "none", resource: "archive.tasks", label: "New", run: async () => null }))).toThrow(/resource public\.tasks.*resource archive\.tasks/);
+  });
+
+  it("keys a null or object id by the row itself, so two such rows run apart (L2)", () => {
+    const one = defineAction({ id: "projects.inspect", target: "one", label: "Inspect", run: () => new Promise<string>(() => {}) });
+    const runner = createActionRunner();
+    expect(runner.run(one, { id: null } as never)).not.toBe(runner.run(one, { id: null } as never));
+    expect(runner.run(one, { id: { a: 1 } } as never)).not.toBe(runner.run(one, { id: { a: 2 } } as never));
+  });
+
+  it("counts a bulk run's items that weren't done, in its result and its event (L3)", async () => {
+    const onActionEvent = vi.fn();
+    const provider = fakeProvider({ runAction: vi.fn(async () => Promise.reject(new Error("No."))) } as Partial<DataProvider>);
+    const many = actionsOfView(view).find((a) => a.id === "tasks.completeMany")!;
+    const result = await createActionRunner({ provider, onActionEvent }).run(many, [row(), row({ id: "t2" })]);
+    expect(result).toMatchObject({ status: "done", failedCount: 2 });
+    expect(onActionEvent).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "success", failedCount: 2 }));
+  });
+
+  it("doesn't reject when invalidates answers something other than a list (L4), and refreshes a listed key after a failure (L8)", async () => {
+    const invalidate = vi.fn();
+    const odd = defineAction({ id: "projects.touch", target: "none", resource: "projects", label: "Touch", invalidates: () => "projects" as never, run: async () => "ok" });
+    await expect(createActionRunner({ invalidate }).run(odd)).resolves.toMatchObject({ status: "done" });
+    expect(invalidate).toHaveBeenCalledWith(["projects"]);
+    expect(() => defineAction({ id: "projects.touch", target: "none", label: "Touch", invalidates: "projects" as never, run: async () => "ok" })).toThrow(/invalidates is a list/);
+    invalidate.mockClear();
+    const failing = defineAction({ id: "projects.close", target: "none", resource: "projects", label: "Close", invalidates: [["reports"]], run: async () => Promise.reject(new Error("no")) });
+    await createActionRunner({ invalidate }).run(failing);
+    expect(invalidate.mock.calls.map((c) => c[0])).toEqual([["reports"], ["projects"]]);
+  });
+
+  it("hides a refused action when the view says refusals: hide (L5)", () => {
+    const hiding = defineView(tasks, { refusals: "hide", can: { delete: (t) => (t.locked ? "A locked task stays." : true) }, actions: [{ name: "complete", label: "Done", can: () => "No." }] });
+    const remove = resourceActions(hiding).find((a) => a.id === "tasks.delete")!;
+    expect(availabilityOf(remove, row({ locked: true }))).toEqual({ state: "hidden" });
+    expect(availabilityOf(actionsOfView(hiding)[0]!, row())).toEqual({ state: "hidden" });
+  });
+
+  it("writes only the form's writable fields, and checks an input schema before run (L6)", async () => {
+    const provider = fakeProvider();
+    const [create] = resourceActions(view);
+    await createActionRunner({ provider }).run(create!, undefined, { title: "New", sneaky: true } as never);
+    expect(provider.create).toHaveBeenCalledWith("public.tasks", { data: { title: "New" } });
+    const run = vi.fn(async ({ input }: { input: { name: string } }) => input.name);
+    const schema = {
+      "~standard": {
+        version: 1 as const,
+        vendor: "test",
+        validate: (v: unknown) => (typeof (v as { name?: unknown })?.name === "string" ? { value: { name: (v as { name: string }).name.trim() } } : { issues: [{ message: "Give it a name." }] }),
+      },
+    };
+    const named = defineAction({ id: "projects.name", target: "none", label: "Name", input: schema, run });
+    expect(await createActionRunner().run(named, undefined, {} as never)).toMatchObject({ status: "failed", message: "Give it a name." });
+    expect(run).not.toHaveBeenCalled();
+    expect(await createActionRunner().run(named, undefined, { name: " Acme " })).toMatchObject({ status: "done", result: "Acme" });
   });
 });
