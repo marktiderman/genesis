@@ -1575,7 +1575,6 @@ export const features = defineFeatures({
     horizon: "now",
     kind: "tool",
     keywords: ["preview", "local preview", "pr preview", "dev", "localhost", "worktree", "router", "genesis dev"],
-    extends: "ci-templates",
     owner: "mark",
     apps: ["cli"],
     audience: ["developer"],
