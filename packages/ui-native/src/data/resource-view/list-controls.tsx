@@ -12,6 +12,7 @@ import { calendarEvents, calendarWindow, displayZone, placeEvents, shiftAnchor, 
 import { NativeBadge } from "../../components/badge";
 import { NativeButton } from "../../components/button";
 import { NativeChip, NativeChipGroup } from "../../components/chip-group";
+import { NativeContextMenu, type NativeContextMenuAction } from "../../components/context-menu";
 import { NativeEmptyState } from "../../components/empty-state";
 import { NativeInlineAlert } from "../../components/inline-alert";
 import { NativeInput } from "../../components/input";
@@ -205,8 +206,9 @@ const COLUMN_WIDTH = 280;
 
 /**
  * The view as a board on the phone: its columns side by side, scrolled across; a card opens on a
- * press, and a long press offers its moves ("Move to …"), each through the view's guards and the
- * resource's own update (core's useViewBoard, as the web's board).
+ * press, and a long press offers its moves ("Move to …", one for every other column, in
+ * NativeContextMenu's sheet), each through the view's guards and the resource's own update (core's
+ * useViewBoard, as the web's board).
  */
 export function NativeResourceBoard({
   view,
@@ -249,25 +251,28 @@ export function NativeResourceBoard({
     },
   });
   const cancel = useNativeResourceViewMessages().common.cancel;
-  // A card's "Move to" choices: a column picker, not the row's actions, so the system alert.
-  const showMoves = (row: Row) => {
+  // The card whose "Move to" choices are showing. Kept while the sheet closes, so its choices stay
+  // drawn as it slides away; a long press on another card replaces it.
+  const [moving, setMoving] = useState<{ row: Row; open: boolean } | null>(null);
+  const showMoves = (row: Row) => setMoving({ row, open: true });
+  // A card's "Move to" choices, one for every other column: a sheet, since Android's alert holds
+  // three buttons at most and a board can have more columns than that.
+  const movesOf = (row: Row): NativeContextMenuAction[] => {
     const verdict = board.movable ? board.canMove(row) : words.notAllowed;
     const from = String(row[board.field] ?? "");
-    Alert.alert(board.titleOf(row), undefined, [
-      ...board.columns
-        .filter((c) => c.value !== from)
-        .map((c) => ({
-          text: fill(words.moveTo, { column: c.label }),
-          onPress: () => {
-            if (verdict !== true) {
-              Alert.alert(verdict, undefined, [{ text: cancel, style: "cancel" as const }]);
-              return;
-            }
-            void board.move(row, c.value).catch(() => undefined);
-          },
-        })),
-      { text: cancel, style: "cancel" as const },
-    ]);
+    return board.columns
+      .filter((c) => c.value !== from)
+      .map((c) => ({
+        id: String(c.value),
+        label: fill(words.moveTo, { column: c.label }),
+        onPress: () => {
+          if (verdict !== true) {
+            Alert.alert(verdict, undefined, [{ text: cancel, style: "cancel" as const }]);
+            return;
+          }
+          void board.move(row, c.value).catch(() => undefined);
+        },
+      }));
   };
   return (
     <View style={{ flex: 1 }} testID={`${testID}-board`}>
@@ -312,6 +317,16 @@ export function NativeResourceBoard({
           </View>
         ))}
       </ScrollView>
+      {moving ? (
+        <NativeContextMenu
+          open={moving.open}
+          onOpenChange={(open) => setMoving((m) => (m ? { ...m, open } : m))}
+          title={board.titleOf(moving.row)}
+          actions={movesOf(moving.row)}
+          cancelLabel={cancel}
+          testID={`${testID}-board-moves`}
+        />
+      ) : null}
     </View>
   );
 }

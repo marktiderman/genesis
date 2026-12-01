@@ -42,7 +42,8 @@ export interface NativeSwipeRowProps {
   appearance?: "fill" | "round";
   /**
    * Round buttons: the label under each circle. Default `true`; `false` draws the circles alone, as
-   * Messages does, and each button keeps its label as its accessibility label.
+   * Messages does, and each button keeps its label as its accessibility label. An action with no
+   * icon keeps its label either way, so its circle is never empty.
    */
   roundLabels?: boolean;
   /** At most this many actions on a side; the rest stay in the menu and the screen reader's actions. Default 3, as Mail. */
@@ -111,13 +112,26 @@ const nextFrame = (run: () => void) => (typeof requestAnimationFrame === "functi
 
 /**
  * The row with its press guarded: the first element with an `onPress` (the row, or the row inside a
- * menu wrapper, up to `PRESS_SEARCH_DEPTH` levels down) gets it wrapped. A press the guard blocks
+ * menu wrapper, up to `PRESS_SEARCH_DEPTH` levels down, or beside its siblings: a row and the
+ * separator under it) gets it wrapped. A press the guard blocks
  * does nothing but `onBlocked`. With no swipe pending the press runs at once, as it always did; while
  * a drag is still reported (it can come just after the release) it runs a frame later, unless the
  * drag turned out to be this touch's.
  */
 function withPressGuard(children: ReactNode, guard: ReturnType<typeof createSwipePressGuard>, onBlocked: () => void, depth = 0): ReactNode {
-  if (!isValidElement(children) || depth > PRESS_SEARCH_DEPTH) return children;
+  if (depth > PRESS_SEARCH_DEPTH) return children;
+  if (Array.isArray(children)) {
+    // Siblings: the first that holds a press gets the guard; the rest stay as they are.
+    let found = false;
+    const guarded = children.map((sibling: ReactNode) => {
+      if (found) return sibling;
+      const next = withPressGuard(sibling, guard, onBlocked, depth);
+      found = next !== sibling;
+      return next;
+    });
+    return found ? guarded : children;
+  }
+  if (!isValidElement(children)) return children;
   const child = children as ReactElement<Pressish>;
   const onPress = child.props.onPress;
   if (typeof onPress === "function") {
@@ -133,9 +147,10 @@ function withPressGuard(children: ReactNode, guard: ReturnType<typeof createSwip
     });
   }
   const inner = child.props.children;
-  if (!isValidElement(inner)) return children;
   const guarded = withPressGuard(inner, guard, onBlocked, depth + 1);
-  return guarded === inner ? children : cloneElement(child, { children: guarded });
+  if (guarded === inner) return children;
+  // Siblings go back as the element's own children (spread), as JSX gave them, so they need no keys.
+  return Array.isArray(guarded) ? cloneElement(child, undefined, ...(guarded as ReactNode[])) : cloneElement(child, { children: guarded });
 }
 
 let warnedUnguarded = false;
@@ -213,26 +228,53 @@ export function rowAccessibilityActions(actions: readonly RowSwipeAction[]) {
   };
 }
 
-type A11yProps = {
+/** A row's accessibility actions and their handler, as React Native's props name them. */
+export type RowAccessibilityProps = {
   accessibilityActions?: readonly { name: string; label?: string }[];
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
 };
 
+const warnedTaken = new Set<string>();
+
+/** In development, once per name: a row action left off the row because the row's own action has its name. */
+function warnTaken(name: string) {
+  if (typeof __DEV__ === "undefined" || !__DEV__ || warnedTaken.has(name)) return;
+  warnedTaken.add(name);
+  // genesis-allow-console: a development-only hint about an accessibility action left off a row, not an error to report
+  console.warn(
+    `[genesis-ui-native] The row already has an accessibility action named "${name}", so the row action "${name}" isn't added to it: a screen reader runs the row's own. Give one of them another name (or, when they're the same action, pass accessibilityActions={false} to NativeSwipeRow).`,
+  );
+}
+
+/**
+ * A row's own accessibility actions with `mine` after them, each name once, and a handler that sends
+ * each to its owner: the one place they're merged (NativeSwipeRow, NativeRowActions). On a name
+ * both have, the row's own wins and development warns once. Undefined when `mine` adds nothing.
+ */
+export function mergeAccessibilityActions(own: RowAccessibilityProps, mine: RowAccessibilityProps): Required<RowAccessibilityProps> | undefined {
+  const ownList = own.accessibilityActions ?? [];
+  const isOwn = (name: string) => ownList.some((o) => o.name === name);
+  const added = (mine.accessibilityActions ?? []).filter((a) => {
+    if (!isOwn(a.name)) return true;
+    warnTaken(a.name);
+    return false;
+  });
+  if (added.length === 0) return undefined;
+  return {
+    accessibilityActions: [...ownList, ...added],
+    onAccessibilityAction: (event) => {
+      if (isOwn(event.nativeEvent.actionName)) own.onAccessibilityAction?.(event);
+      else mine.onAccessibilityAction?.(event);
+    },
+  };
+}
+
 /** Merges the row's actions into a single child's own accessibility actions. */
 function withAccessibilityActions(children: ReactNode, actions: readonly RowSwipeAction[]): ReactNode {
   if (!isValidElement(children) || actions.length === 0) return children;
-  const child = children as ReactElement<A11yProps>;
-  const own = child.props.accessibilityActions ?? [];
-  const ownHandler = child.props.onAccessibilityAction;
-  const mine = rowAccessibilityActions(actions.filter((a) => !own.some((o) => o.name === a.id)));
-  if (mine.accessibilityActions.length === 0) return children;
-  return cloneElement(child, {
-    accessibilityActions: [...own, ...mine.accessibilityActions],
-    onAccessibilityAction: (event) => {
-      if (own.some((o) => o.name === event.nativeEvent.actionName)) ownHandler?.(event);
-      else mine.onAccessibilityAction(event);
-    },
-  });
+  const child = children as ReactElement<RowAccessibilityProps>;
+  const merged = mergeAccessibilityActions(child.props, rowAccessibilityActions(actions));
+  return merged ? cloneElement(child, merged) : children;
 }
 
 /**
@@ -372,7 +414,8 @@ export function NativeSwipeRow({
               ) : (
                 icon
               )}
-              {round && !roundLabels ? null : (
+              {/* Without its label a round button shows only its icon: one with no icon keeps its label. */}
+              {round && !roundLabels && icon ? null : (
                 <NativeText testID={`${testID}-action-${action.id}-label`} preset="label" style={{ color: round ? colors.label : foreground, fontSize: round ? 12 : 14 }} numberOfLines={1}>
                   {action.label}
                 </NativeText>

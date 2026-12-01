@@ -14,6 +14,7 @@ export {
   composeHeaderOptions,
   type ScreenContainerProps,
   type ScreenHeaderProps,
+  type ScreenHeaderItemsArgs,
   type SafeAreaEdge,
   type ScrollEdgeBehavior,
   type ScreenSearchOptions,
