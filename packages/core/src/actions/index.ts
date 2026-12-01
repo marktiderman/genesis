@@ -70,6 +70,14 @@ export interface ActionRunArgs<TTarget, TInput> {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * A callback that takes the action's result, checked bivariantly in its arguments (as a method
+ * is): a list of any actions (`AnyActionDefinition`) then holds every definition, one whose `run`
+ * only rejects (its result inferred as `never`) included. The runner only ever passes the result
+ * its own `run` returned.
+ */
+type ResultCallback<A extends unknown[], R> = { bivarianceHack(...args: A): R }["bivarianceHack"];
+
 /** What `defineAction` takes (ADR 0030). @stability Beta */
 export interface ActionDefinitionInput<K extends ActionTargetKind = ActionTargetKind, TItem = DataRow, TInput = undefined, TResult = unknown> {
   /** Stable, `<resource or area>.<verb>` in camelCase segments: the mutation key, the audit label, the analytics name. */
@@ -95,15 +103,15 @@ export interface ActionDefinitionInput<K extends ActionTargetKind = ActionTarget
   confirm?: ConfirmSpec | ((target: ActionTargetOf<K, TItem>) => ConfirmSpec | undefined);
   run: (args: ActionRunArgs<ActionTargetOf<K, TItem>, TInput>) => Promise<TResult>;
   /** For a bulk run: what happened to each item. */
-  outcome?: (result: TResult, target: ActionTargetOf<K, TItem>) => ItemOutcome[];
+  outcome?: ResultCallback<[result: TResult, target: ActionTargetOf<K, TItem>], ItemOutcome[]>;
   /** Made stale once it succeeds (by prefix). Default the resource's keys. */
-  invalidates?: readonly InvalidationKey[] | ((result: TResult, target: ActionTargetOf<K, TItem>) => readonly InvalidationKey[]);
+  invalidates?: readonly InvalidationKey[] | ResultCallback<[result: TResult, target: ActionTargetOf<K, TItem>], readonly InvalidationKey[]>;
   /** Said once it succeeds. Default nothing (a surface may say the label). */
-  success?: string | ((result: TResult, target: ActionTargetOf<K, TItem>) => string);
+  success?: string | ResultCallback<[result: TResult, target: ActionTargetOf<K, TItem>], string>;
   /** The facts its database function records with the write. */
   emits?: readonly EventDefinition[];
   /** Opt in: how to take it back, and for how long it's offered. */
-  undo?: { run: (result: TResult) => Promise<void>; windowMs?: number };
+  undo?: { run: ResultCallback<[result: TResult], Promise<void>>; windowMs?: number };
 }
 
 /** A defined action: frozen. @stability Beta */
