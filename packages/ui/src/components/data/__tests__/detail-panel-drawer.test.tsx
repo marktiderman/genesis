@@ -12,23 +12,23 @@ function Drawer({ onAction }: { onAction: () => void }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>
-        Open room
+        Open job
       </button>
       <DetailPanel<Record<string, unknown>>
         item={null}
         open={open}
         onClose={() => setOpen(false)}
-        eyebrow="Room"
-        title="Period 2"
-        subtitle="Live"
+        eyebrow="Job"
+        title="Nightly export"
+        subtitle="Running"
         width="xl"
         actions={
           <button type="button" onClick={onAction}>
-            End the game
+            Cancel the job
           </button>
         }
       >
-        <p>Players: 24</p>
+        <p>Rows: 24</p>
       </DetailPanel>
     </>
   );
@@ -37,17 +37,17 @@ function Drawer({ onAction }: { onAction: () => void }) {
 describe("DetailPanel as a drawer", () => {
   it("renders a body of its own with no record, the eyebrow and the header's actions", () => {
     render(<Drawer onAction={() => {}} />);
-    fireEvent.click(screen.getByText("Open room"));
-    expect(screen.getByText("Players: 24")).toBeTruthy();
-    expect(screen.getByTestId("detail-panel-eyebrow").textContent).toBe("Room");
-    expect(screen.getByText("End the game")).toBeTruthy();
+    fireEvent.click(screen.getByText("Open job"));
+    expect(screen.getByText("Rows: 24")).toBeTruthy();
+    expect(screen.getByTestId("detail-panel-eyebrow").textContent).toBe("Job");
+    expect(screen.getByText("Cancel the job")).toBeTruthy();
     expect(screen.queryByTestId("detail-panel-edit")).toBeNull();
   });
 
   it("opens with focus on the panel, not its first action, and gives it back to the opener", async () => {
     const onAction = vi.fn();
     render(<Drawer onAction={onAction} />);
-    const opener = screen.getByText("Open room");
+    const opener = screen.getByText("Open job");
     opener.focus();
     fireEvent.click(opener);
     const dialog = await screen.findByRole("dialog");
@@ -63,19 +63,19 @@ describe("DetailPanel as a drawer", () => {
       return (
         <>
           <button type="button" onClick={() => setOpen(true)}>
-            Find a room
+            Find a job
           </button>
           <DetailPanel<Record<string, unknown>> item={null} open={open} onClose={() => setOpen(false)} title="Find">
-            <input aria-label="Room name" autoFocus />
+            <input aria-label="Job name" autoFocus />
           </DetailPanel>
         </>
       );
     }
     render(<Search />);
-    const opener = screen.getByText("Find a room");
+    const opener = screen.getByText("Find a job");
     opener.focus();
     fireEvent.click(opener);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Room name")));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Job name")));
     fireEvent.click(screen.getByTestId("detail-panel-close"));
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });

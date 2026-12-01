@@ -408,11 +408,11 @@ describe("page-layout", () => {
       app({
         "src/routes/__root.tsx": route("<Outlet />"),
         "src/routes/_shell/route.tsx": SHELL_LAYOUT,
-        "src/routes/_shell/league.tsx": route(`<><AppShellPageHeader><h1>League</h1></AppShellPageHeader><Container><Roster /></Container></>`),
+        "src/routes/_shell/project.tsx": route(`<><AppShellPageHeader><h1>Project</h1></AppShellPageHeader><Container><Members /></Container></>`),
         // The header through one local import, the body from a layout route around it.
         "src/routes/_shell/area/route.tsx": route(`<Container><Outlet /></Container>`),
-        "src/routes/_shell/area/index.tsx": route(`<><LeagueHeader /><Roster /></>`, `import { LeagueHeader } from "../../../components/LeagueHeader";`),
-        "src/components/LeagueHeader.tsx": `import { AppShellPageHeader } from "@marktiderman/genesis-ui";\nexport const LeagueHeader = () => <AppShellPageHeader><h1>Area</h1></AppShellPageHeader>;`,
+        "src/routes/_shell/area/index.tsx": route(`<><AreaHeader /><Members /></>`, `import { AreaHeader } from "../../../components/AreaHeader";`),
+        "src/components/AreaHeader.tsx": `import { AppShellPageHeader } from "@marktiderman/genesis-ui";\nexport const AreaHeader = () => <AppShellPageHeader><h1>Area</h1></AppShellPageHeader>;`,
         "src/routes/_shell/experiments.tsx": route(`<><AppShellPageHeader><h1>Experiments</h1></AppShellPageHeader><div className="mx-auto max-w-6xl px-4 py-4"><Table /></div></>`),
         // A Container in the header is the header's: the body is still laid out by hand.
         "src/routes/_shell/boxed.tsx": route(`<><AppShellPageHeader><Container><h1>Boxed</h1></Container></AppShellPageHeader><div className="mx-auto max-w-6xl"><Table /></div></>`),

@@ -34,10 +34,10 @@ export interface DetailPanelProps<T> {
   onDelete?: ((item: T) => void) | undefined;
   /**
    * The body: a renderer given the record, or the body itself. With the body itself the panel
-   * needs no `item` (a drawer about anything: a room, a job, a person's activity).
+   * needs no `item` (a drawer about anything: a job, an order, a person's activity).
    */
   children?: ((item: T) => ReactNode) | ReactNode;
-  /** A small word above the title saying what kind of thing this is: "Room", "Invoice". */
+  /** A small word above the title saying what kind of thing this is: "Job", "Invoice". */
   eyebrow?: string | undefined;
   /**
    * The header's own actions, before Edit, Delete and Close: "Open the page", a menu. Focus opens

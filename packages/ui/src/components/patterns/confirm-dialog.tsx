@@ -24,11 +24,11 @@ import { useReturnFocus } from "../return-focus";
 export interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The question, naming the thing: "Remove 3 players from Period 2?". */
+  /** The question, naming the thing: "Remove 3 members from Design?". */
   title: string;
-  /** What happens, and what doesn't: "Their accounts and other leagues stay." Never "Are you sure?". */
+  /** What happens, and what doesn't: "Their accounts and other teams stay." Never "Are you sure?". */
   description?: ReactNode;
-  /** The button names the action: "Remove 3 players", not "OK". */
+  /** The button names the action: "Remove 3 members", not "OK". */
   confirmLabel: string;
   /** Default the messages' "Cancel". */
   cancelLabel?: string | undefined;
