@@ -1,5 +1,56 @@
 # @marktiderman/genesis-ui
 
+## 3.4.0
+
+### Minor Changes
+
+- 3ed4df7: Pieces a consumer app built for itself, now in Genesis:
+
+  - `ConfirmDialog`: the confirm step in front of any action. The button names the action, `tone` is `"destructive"` by default (`"default"` for a step that can be undone), it stays busy while `onConfirm` runs (Escape and Cancel wait, a double press runs once), closes when it resolves and shows the failure in place when it rejects. `ConfirmDeleteDialog` is now this with a delete's words (same props and test ids).
+  - `useConfirm()`: `{ confirm, dialog }`; `await confirm({ title, confirmLabel, onConfirm })` answers `true` once the action ran and `false` on Cancel, on a second ask, or on unmount.
+  - `CopyButton`: copies a value and says "Copied", or that it failed (never silently), on the button and to screen readers; `onCopy` replaces the clipboard write, `iconOnly` names it by its label.
+  - `OutcomeList` and `outcomeCounts`: what a bulk action did to each item (`ItemOutcome`: done, done with a note, or failed with why), under a counted summary.
+  - `ColorInput` (`@marktiderman/genesis-ui/color-input`) and `normalizeHexColor`: the system colour picker behind a swatch, with the hex beside it to type or paste.
+  - `DetailPanel` takes a body of its own with no record (a drawer about anything), `eyebrow` (a word above the title), `actions` in its header, and `width="xl"`; opening focuses the panel itself, not its first action, and closing gives focus back to the control that opened it.
+  - `AppShell` takes `sidebarClassName` and `sidebarStyle` for the desktop sidebar, and `contentPadding={false}` for a page that runs edge to edge.
+
+  New words in the messages: `copy.*` and `outcome.*`.
+
+- f608598: Component gaps a consumer app hit:
+
+  - `CardAction`: what acts on a card (a link, a menu, a picker) beside its title. In `CardHeader` the header becomes a grid with the action on the right, level with the title. `CardHeader` spaces its rows with `gap` instead of `space-y` (the same 6px).
+  - `CardTitle` takes `size="sm"` (1.125rem) for a card that is a section inside a page. The default stays 1.5rem, now the `card-title-size` component token, so an app style can set it; a `className` size still wins.
+  - `Tabs` takes `defaultValue` as optional, as Radix does, so it can be controlled (`value`, `onValueChange`).
+  - `Chip` takes `onRemove` (and `removeLabel`): an × after the label, for a picked person, an applied filter or a tag. Not with `onSelectedChange`.
+  - `relativeTime`'s compact style says a time ahead in its own words ("in 5m", new `time.inMinutesShort` and `time.inSecondsShort`) instead of "now".
+  - `RelativeTime` shows `fallback` (default "—") for a missing or unreadable value instead of "null" or "Invalid Date"; takes `style="compact"`; and with `seconds` counts the last minute in seconds ("12 sec ago") on a one-second clock shared by every such time on the page. `relativeTime` takes `seconds` too, with the new words `time.secondsAgo`, `time.inSeconds` and `time.secondsShort`.
+  - `ToggleGroup type="single"` is a radio group (Radix): a test pins it.
+  - `AlertDialogAction` and `AlertDialogCancel` are at least 44px tall on a touch screen (`pointer-coarse:min-h-11`, as `Button`), so `ConfirmDialog`, `ConfirmDeleteDialog` and every alert dialog's buttons meet the touch-target size; they were 40px.
+
+- eb2c149: Server components:
+
+  - `cn` is server-safe again. `utils.ts` reached the client messages module (for `fillMessage`), which could put `cn` in a "use client" chunk, so a server component rendering a presentational primitive (`Card`, `Table`, `Input`, `Textarea`) got a client reference. `fillMessage` lives beside the catalogue now (`messages-en.ts`) and is still exported from the same places.
+  - `@marktiderman/genesis-ui/themes` is server-safe: `AppearanceProvider`, the one client part, is its own chunk (also at `@marktiderman/genesis-ui/themes/appearance`), so `defineAppTheme`, `appShellBrandProps` and the starters run in a server component.
+
+  `extendClassMerge(extension)` teaches `cn` the app's own utilities (tailwind-merge's `extendTailwindMerge` configuration), so a class like `text-title-lg` or `shadow-theme-card` isn't dropped as a conflict with `text-foreground` or `shadow-sm`.
+
+### Patch Changes
+
+- 1ff2991: Actions (ADR 0030, stage a; beta). `@marktiderman/genesis-core/actions`:
+
+  - `defineAction`: one definition for an operation a person runs, on nothing, one item or many (`target`), with its words, `available` (hidden, or disabled with a reason; a hint, never a security check), `confirm`, `run` (given the provider and the viewer), `outcome` for a bulk run, `invalidates`, `success`, `emits` and `undo`.
+  - `defineEvent`: a committed fact an action `emits`, recorded by the database function in the write's transaction (the table lands with the `audit-log` feature).
+  - `resourceActions(view)`: a resource's default `create`, `update` and `delete` as actions, guarded by the view's `can`, worded by its copy, run by the provider's writes; configured by verb (`false` leaves one out). `withActions(defaults, own)` lets an app's own action of the same id replace a default.
+  - `actionsOfView(view)`: a view's named actions (and their bulk forms, reporting each row's outcome) as definitions.
+  - `createActionRunner`: the one runner (availability, confirm, run once per action and target, outcome, invalidate, `onActionEvent` for analytics); `ActionRegistry` finds actions by id. `useAction(def)` (`@marktiderman/genesis-core/hooks`) runs one from a drawer, a wizard or a button.
+
+  A provider's `WriteEvent` carries `action` when the write was `runAction`; the Supabase provider now sets it (it reported a plain update and dropped the name).
+
+  genesis-ui's `ItemOutcome` (OutcomeList) is now genesis-core's type, re-exported unchanged.
+
+- Updated dependencies [1ff2991]
+  - @marktiderman/genesis-core@2.23.0
+
 ## 3.3.0
 
 ### Minor Changes

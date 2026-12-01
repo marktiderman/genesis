@@ -1,5 +1,18 @@
 # @marktiderman/genesis
 
+## 0.11.12
+
+### Patch Changes
+
+- Updated dependencies [eb2c149]
+- Updated dependencies [1ff2991]
+- Updated dependencies [3ed4df7]
+- Updated dependencies [f608598]
+- Updated dependencies [eb2c149]
+  - @marktiderman/genesis-design-system@1.15.0
+  - @marktiderman/genesis-core@2.23.0
+  - @marktiderman/genesis-ui@3.4.0
+
 ## 0.11.11
 
 ### Patch Changes
