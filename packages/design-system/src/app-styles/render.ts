@@ -2,7 +2,7 @@
  * App brands and app styles as variables and as CSS scoped to their
  * attributes; brands checked for contrast.
  */
-import { brandRoleVariables, hslToRgb } from "../factories/brand-roles";
+import { brandExtraVariables, brandRoleVariables, hslToRgb } from "../factories/brand-roles";
 import { COMPONENT_TOKENS, componentTokenCss } from "../tokens/component-tokens";
 import { formatFontStack } from "../tokens/theme-css";
 import { parsePartSelector, type AppBrand, type AppStyle, type ThemePartStyles } from "./define";
@@ -53,14 +53,17 @@ function radiusDerivedDefaults(): Record<string, string> {
 
 /**
  * Every variable an app brand sets, per mode: its colour roles
- * (`brandRoleVariables`, web overrides applied), the roles it sets by hand,
- * then its font stacks.
+ * (`brandRoleVariables`, web overrides applied), its opt-in variables
+ * (`brandExtraVariables`: `--brand-accent-<name>` with `dark.accents` as the
+ * dark stops, `--brand-gradient-primary`, `--brand-signal`, display type),
+ * the roles it sets by hand, then its font stacks.
  *
  * @stability Beta
  */
 export function appBrandVariables(brand: AppBrand): AppCssVariables {
   const base = brandRoleVariables(brand.brand, { platform: "web" });
-  const out: AppCssVariables = { light: { ...base.light }, dark: { ...base.dark } };
+  const extra = brandExtraVariables(brand.brand, { platform: "web" });
+  const out: AppCssVariables = { light: { ...base.light, ...extra.light }, dark: { ...base.dark, ...extra.dark } };
   // Corners are a style's (its `radius` token), unless the brand names a radius itself. When it
   // does, the tokens computed from --radius are declared again in the brand's scope: a computed
   // value is resolved where it's declared (:root), so a brand set on an inner element would

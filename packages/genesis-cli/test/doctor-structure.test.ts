@@ -33,7 +33,8 @@ declare function PageHeader(): React.ReactNode;
 declare function StatusBadge(): React.ReactNode;
 declare function FormError(): React.ReactNode;
 declare function ResourceView(): React.ReactNode;
-export { FormError, AppShell, AppShellPageHeader, AppShellSubNavEnd, BreadcrumbPage, Button, Card, CardContent, DashboardPage, DetailPage, Dialog, DialogContent, PageHeader, ResourceView, StatusBadge, SubNavTabs, Tabs, TabsContent, TabsList, TabsTrigger, useAppShellSubNav };
+declare function Container(): React.ReactNode;
+export { FormError, AppShell, AppShellPageHeader, AppShellSubNavEnd, BreadcrumbPage, Button, Card, CardContent, Container, DashboardPage, DetailPage, Dialog, DialogContent, PageHeader, ResourceView, StatusBadge, SubNavTabs, Tabs, TabsContent, TabsList, TabsTrigger, useAppShellSubNav };
 `;
 const FORMS_STUDIO = {
   "node_modules/@marktiderman/genesis-forms-studio/package.json": JSON.stringify({
@@ -400,6 +401,27 @@ describe("page-layout", () => {
       "src/routes/_shell/inbox.tsx:0",
     ]);
     expect(f.find((x) => x.rule === "page-layout")!.message).toContain("DashboardPage");
+  });
+
+  it("passes a page whose header the shell draws (AppShellPageHeader) over a Container body, and names Container when the body is hand-laid", async () => {
+    const f = await run(
+      app({
+        "src/routes/__root.tsx": route("<Outlet />"),
+        "src/routes/_shell/route.tsx": SHELL_LAYOUT,
+        "src/routes/_shell/project.tsx": route(`<><AppShellPageHeader><h1>Project</h1></AppShellPageHeader><Container><Members /></Container></>`),
+        // The header through one local import, the body from a layout route around it.
+        "src/routes/_shell/area/route.tsx": route(`<Container><Outlet /></Container>`),
+        "src/routes/_shell/area/index.tsx": route(`<><AreaHeader /><Members /></>`, `import { AreaHeader } from "../../../components/AreaHeader";`),
+        "src/components/AreaHeader.tsx": `import { AppShellPageHeader } from "@marktiderman/genesis-ui";\nexport const AreaHeader = () => <AppShellPageHeader><h1>Area</h1></AppShellPageHeader>;`,
+        "src/routes/_shell/experiments.tsx": route(`<><AppShellPageHeader><h1>Experiments</h1></AppShellPageHeader><div className="mx-auto max-w-6xl px-4 py-4"><Table /></div></>`),
+        // A Container imported under another name is still the body.
+        "src/routes/_shell/aliased.tsx": route(`<><AppShellPageHeader><h1>Aliased</h1></AppShellPageHeader><Page><Members /></Page></>`, `import { Container as Page } from "@marktiderman/genesis-ui";`),
+        // A Container in the header is the header's: the body is still laid out by hand.
+        "src/routes/_shell/boxed.tsx": route(`<><AppShellPageHeader><Container><h1>Boxed</h1></Container></AppShellPageHeader><div className="mx-auto max-w-6xl"><Table /></div></>`),
+      }),
+    );
+    expect(brief(f, "page-layout")).toEqual(["src/routes/_shell/boxed.tsx:0", "src/routes/_shell/experiments.tsx:0"]);
+    expect(f.find((x) => x.rule === "page-layout")!.message).toContain("AppShellPageHeader but lays out its body by hand; put the body in Container");
   });
 
   it("is off with the native pack, which has native-screen-layout", async () => {

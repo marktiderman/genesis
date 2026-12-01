@@ -511,7 +511,7 @@ export interface LoadedConfig {
   dir: string;
 }
 
-const STRING_LISTS = ["src", "extensions", "ignore", "tokenFiles", "ignoreTokenPrefixes", "localPrimitiveDirs", "build", "componentPackages"] as const;
+const STRING_LISTS = ["src", "extensions", "ignore", "tokenFiles", "ignoreTokenPrefixes", "appBrands", "localPrimitiveDirs", "build", "componentPackages"] as const;
 const STRINGS = ["uiPackage", "rulesDoc"] as const;
 const KNOWN = new Set<string>([
   "declined",

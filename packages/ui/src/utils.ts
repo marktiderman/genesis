@@ -1,12 +1,36 @@
 import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge, twMerge } from "tailwind-merge";
 import { format, formatDistanceToNow } from "date-fns";
 import { dayIn, daysBetween, deviceTimeZone, isTimeZone } from "@marktiderman/genesis-core/dates";
 import { uiMessages, type UiMessages } from "./messages-en";
-import { fillMessage } from "./messages";
+import { fillMessage } from "./messages-en";
+
+/** What `extendClassMerge` takes: tailwind-merge's `extendTailwindMerge` configuration. */
+export type ClassMergeExtension = Parameters<typeof extendTailwindMerge>[0];
+
+let mergeClasses: (classes: string) => string = twMerge;
+
+/**
+ * Teach `cn` (every Genesis component's class merge) the app's own utilities, so a class the app
+ * adds to its theme isn't dropped as a conflict. tailwind-merge only knows Tailwind's default
+ * scale: an app's `text-title-lg` reads as a font size and replaces `text-foreground`, and its
+ * `shadow-theme-card` as a shadow colour. Declare them once, in a module both the server and the
+ * client load (the app's Genesis setup), before anything renders:
+ *
+ * ```ts
+ * extendClassMerge({ extend: { classGroups: { "font-size": [{ text: ["title-sm", "title-lg"] }], shadow: [{ shadow: ["theme-card"] }] } } });
+ * ```
+ *
+ * Each call replaces the previous extension (it doesn't stack), so declare every group in one.
+ *
+ * @stability Beta
+ */
+export function extendClassMerge(extension: ClassMergeExtension): void {
+  mergeClasses = extendTailwindMerge(extension);
+}
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  return mergeClasses(clsx(inputs));
 }
 
 export function formatDate(date: string | Date) {
@@ -29,6 +53,7 @@ export function formatRelativeTime(
   return formatDistanceToNow(new Date(date), { addSuffix: true });
 }
 
+const SECOND = 1_000;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -46,11 +71,18 @@ export interface RelativeTimeOptions {
   words?: RelativeTimeWords | undefined;
   /**
    * `"short"` (the default): "3 min ago", "2 hours ago", "yesterday", "Oct 21". `"compact"`, for a
-   * dense list such as an inbox: "now", "5m", the clock time today, "Yesterday", the weekday, "12 Mar".
+   * dense list such as an inbox: "now", "5m", the clock time today, "Yesterday", the weekday, "12 Mar";
+   * ahead, "in 5m", then the clock time today and the date after.
    */
   style?: "short" | "compact" | undefined;
   /** The locale Intl formats in, when it isn't the words' own (`words.locale`). */
   locale?: string | undefined;
+  /**
+   * Count the last minute in seconds ("12 sec ago", compact "12s") instead of "just now": for a
+   * time that changes while it's watched (a last-seen stamp that is polled, a running sync). Under
+   * a second is still "just now" ("now").
+   */
+  seconds?: boolean | undefined;
 }
 
 /** An instant as a Date, or null when it isn't one. */
@@ -83,9 +115,15 @@ export function relativeTime(value: unknown, now: Date = new Date(), options: Re
       ...(dayIn(zone, at).slice(0, 4) === dayIn(zone, now).slice(0, 4) ? {} : { year: "numeric" }),
     }).format(at);
 
+  const secs = Math.floor(Math.abs(ago) / SECOND);
   if (options.style === "compact") {
-    if (ago < MINUTE) return w.now;
-    if (ago < HOUR) return fillMessage(w.minutesShort, { n: String(Math.floor(ago / MINUTE)) });
+    if (Math.abs(ago) < MINUTE) {
+      if (!options.seconds || secs < 1) return w.now;
+      return fillMessage(ago > 0 ? w.secondsShort : w.inSecondsShort, { n: String(secs) });
+    }
+    // Ahead (a scheduled send, a deadline): its own words, never "now" or the past's "5m".
+    if (ago < 0 && -ago < HOUR) return fillMessage(w.inMinutesShort, { n: String(Math.floor(-ago / MINUTE)) });
+    if (ago < HOUR && ago > 0) return fillMessage(w.minutesShort, { n: String(Math.floor(ago / MINUTE)) });
     const d = days();
     if (d === 0) return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: zone }).format(at);
     if (d === 1) return w.yesterday;
@@ -93,7 +131,10 @@ export function relativeTime(value: unknown, now: Date = new Date(), options: Re
     return date();
   }
 
-  if (Math.abs(ago) < MINUTE) return w.justNow;
+  if (Math.abs(ago) < MINUTE) {
+    if (!options.seconds || secs < 1) return w.justNow;
+    return fillMessage(ago > 0 ? w.secondsAgo : w.inSeconds, { n: String(secs) });
+  }
   if (Math.abs(ago) < HOUR) {
     const n = String(Math.floor(Math.abs(ago) / MINUTE));
     return fillMessage(ago > 0 ? w.minutesAgo : w.inMinutes, { n });

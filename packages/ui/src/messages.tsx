@@ -47,12 +47,8 @@ export function resolveUiMessages(overrides?: UiMessagesOverrides): UiMessages {
   ) as unknown as UiMessages;
 }
 
-/** Fills `{name}` placeholders; an unknown placeholder is left as written. */
-export function fillMessage(template: string, values: Readonly<Record<string, string | number>>): string {
-  return template.replace(/\{(\w+)\}/g, (token, name: string) =>
-    values[name] !== undefined ? String(values[name]) : token,
-  );
-}
+// Lives in messages-en.ts, which loads no React context, so `cn`'s module (utils.ts) stays server-safe.
+export { fillMessage } from "./messages-en";
 
 const MessagesContext = createContext<UiMessages>(uiMessages);
 
