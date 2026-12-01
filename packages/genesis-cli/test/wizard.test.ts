@@ -15,7 +15,7 @@ import { appPackageManager, createWizardHost, installFix, packagesInstalled, wor
 import { planFix } from "../src/fix/engine.js";
 import type { Fix } from "../src/fix/types.js";
 import { checkInitChoices } from "../src/wizard/init.js";
-import { atTerminal } from "../src/wizard/interactive.js";
+import { atTerminal, headlessNotice } from "../src/wizard/interactive.js";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runSetupHeadless, withoutFix } from "../src/wizard/headless.js";
@@ -586,7 +586,29 @@ describe("CodeRabbit review on #847", () => {
     expect(atTerminal({ stdin: true, stdout: false }, {})).toBe(false);
   });
 
+  it("says plainly when setup runs headless for want of a terminal, and why", () => {
+    expect(headlessNotice({ stdin: true, stdout: true }, {})).toBeNull();
+    expect(headlessNotice({ stdin: false, stdout: false }, {})).toBe(
+      "No terminal attached (stdin and stdout not a TTY): printing the checklist instead of opening the wizard, and applying nothing. Run genesis setup in a terminal to open the wizard, or genesis setup --yes to apply the automatic fixes here.",
+    );
+    expect(headlessNotice({ stdin: false, stdout: false }, {}, "supabase")).toBe(
+      "No terminal attached (stdin and stdout not a TTY): printing step supabase's checklist instead of running it, and applying nothing. Run genesis setup --step supabase in a terminal to run it.",
+    );
+    expect(headlessNotice({ stdin: true, stdout: true }, {}, "supabase")).toBeNull();
+    expect(headlessNotice({ stdin: true, stdout: false }, {})).toMatch(/^No terminal attached \(stdout not a TTY\)/);
+    expect(headlessNotice({ stdin: true, stdout: true }, { CI: "true" })).toMatch(/^CI is set \(CI=true\): printing the checklist instead of opening the wizard/);
+  });
+
   const cli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist/cli.js");
+  it.skipIf(!existsSync(cli))("genesis setup with no terminal says it runs headless on stderr", () => {
+    const root = makeApp(null);
+    const env = { ...process.env };
+    delete env.CI;
+    const r = spawnSync(process.execPath, [cli, "setup", "--dir", root, "--offline"], { encoding: "utf8", env });
+    expect(r.stderr).toContain("No terminal attached (stdin and stdout not a TTY): printing the checklist instead of opening the wizard");
+    const yes = spawnSync(process.execPath, [cli, "setup", "--dir", root, "--offline", "--yes"], { encoding: "utf8", env });
+    expect(yes.stderr).not.toContain("No terminal attached");
+  });
   it.skipIf(!existsSync(cli))("genesis init checks --preset before writing anything, and refuses it without a template", () => {
     const parent = tempDir();
     const bad = spawnSync(process.execPath, [cli, "init", "sample-app", "--template", "native", "--preset", "huge", "--target", path.join(parent, "sample-app")], { encoding: "utf8" });

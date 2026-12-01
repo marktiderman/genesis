@@ -1,0 +1,11 @@
+---
+"@marktiderman/genesis-cli": minor
+---
+
+Doctor plugins written in TypeScript load under Node, and a TypeScript plugin in a Bun workspace runs under Bun.
+
+- `doctor.plugins` loads a `.ts`, `.mts`, `.cts` or `.tsx` plugin through jiti under Node (the loader features.ts and blocks already use), so parameter properties, namespaces, enums, extensionless relative imports and JSX in a `.tsx` plugin work. Node's own type stripping refused them, and `genesis doctor` and `genesis setup` stopped with `doctor.plugins: could not load …`. Under Bun a plugin loads natively, as before.
+- A plugin is the app's code, so it runs in the app's runtime. In a Bun workspace (a `bun.lock` or `bun.lockb` at or above the config, looking no higher than the git root and never in the home folder) whose config declares a TypeScript plugin, a run of `genesis doctor`, `setup`, `fix`, `upgrade` or `mcp` that loads the plugins, started under Node, runs itself again under Bun (`bun --bun genesis …`) when `bun` 1.2.0 or later is on the PATH, and says so on stderr, so a plugin that uses Bun's API (`Bun.*`, `import.meta.dir`) loads. `doctor --print-genesis`, `upgrade --no-doctor` and an app whose plugins are all JavaScript stay on Node.
+- `GENESIS_RUNTIME=node` keeps the command on Node. The child runs with `GENESIS_BUN_HANDOFF=1` and never hands off again: if a `bun` on the PATH runs Node, it says so and goes on under Node instead of looping. A `bun` older than 1.2.0 is named on stderr and the command stays on Node. A hand-off that can't start exits 2 (could not run) for `doctor` and `fix`. SIGTERM and SIGHUP are passed to the child; Ctrl-C reaches it from the terminal, and the parent waits for its exit code.
+- Where it can't hand off (no `bun` on the PATH, or the doctor called as a library, as the Vite plugin does), a plugin that fails to load in a Bun workspace, or with an error that names Bun, says why and the command to run, e.g. `bun --bun genesis doctor --dir apps/web`.
+- `genesis setup` with no terminal (or in CI) and no `--yes` still prints the checklist and applies nothing, and now says so on stderr: why it didn't open the wizard, and to run it in a terminal or use `--yes`. With `--step <id>` it says it printed that step's checklist, and to run `genesis setup --step <id>` in a terminal.
