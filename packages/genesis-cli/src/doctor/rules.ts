@@ -3,6 +3,7 @@
  * installed Genesis packages, never by a hardcoded component or token list.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { createJiti } from "jiti";
 import * as path from "node:path";
 import { findColorFunctions, findHexLiterals } from "../../../../scripts/lib/color-literals.mjs";
 import { globMatcher } from "./glob.js";
@@ -251,8 +252,56 @@ export function checkColors(ctx: DoctorContext): void {
   }
 }
 
-export function checkTokens(ctx: DoctorContext): void {
+/** An app brand as `defineAppBrand` returns it: what `appBrandVariables` takes. */
+function isAppBrand(value: unknown): boolean {
+  return typeof value === "object" && value !== null && typeof (value as { id?: unknown }).id === "string" && typeof (value as { brand?: unknown }).brand === "object" && (value as { brand?: unknown }).brand !== null;
+}
+
+/**
+ * The variables the app's brands write at run time, from `appBrands`: each module loaded, every
+ * app brand it exports passed through the installed design system's own `appBrandVariables`, so
+ * the set is exactly what `appBrandCss` writes. Problems are reported, never skipped in silence.
+ */
+async function appBrandTokens(ctx: DoctorContext): Promise<Set<string>> {
+  const out = new Set<string>();
+  const modules = ctx.config.appBrands ?? [];
+  if (modules.length === 0) return out;
+  const jiti = createJiti(path.join(ctx.root, "package.json"), { moduleCache: false });
+  let variables: ((brand: unknown) => { light: Record<string, string>; dark: Record<string, string> }) | undefined;
+  try {
+    const styles = (await jiti.import("@marktiderman/genesis-design-system/app-styles")) as { appBrandVariables?: typeof variables };
+    variables = styles.appBrandVariables;
+  } catch {
+    variables = undefined;
+  }
+  if (!variables) {
+    ctx.report({ rule: "undefined-token", file: "genesis config", subject: "appBrands", message: "appBrands is set, but @marktiderman/genesis-design-system/app-styles (appBrandVariables) doesn't load from the app; install the design system, or remove appBrands" });
+    return out;
+  }
+  for (const file of modules) {
+    let exported: Record<string, unknown>;
+    try {
+      exported = (await jiti.import(path.join(ctx.root, file))) as Record<string, unknown>;
+    } catch (error) {
+      ctx.report({ rule: "undefined-token", file: "genesis config", subject: file, message: `appBrands lists ${file}, which doesn't load: ${error instanceof Error ? error.message : String(error)}` });
+      continue;
+    }
+    const brands = Object.values(exported).filter(isAppBrand);
+    if (brands.length === 0) {
+      ctx.report({ rule: "undefined-token", file: "genesis config", subject: file, message: `appBrands lists ${file}, which exports no app brand (defineAppBrand)` });
+      continue;
+    }
+    for (const brand of brands) {
+      const vars = variables(brand);
+      for (const name of [...Object.keys(vars.light), ...Object.keys(vars.dark)]) out.add(name);
+    }
+  }
+  return out;
+}
+
+export async function checkTokens(ctx: DoctorContext): Promise<void> {
   const defined = new Set(ctx.genesis.tokens);
+  for (const t of await appBrandTokens(ctx)) defined.add(t);
   const isTokenFile = ctx.config.tokenFiles ? globMatcher(ctx.config.tokenFiles) : (p: string) => p.endsWith(".css");
   for (const file of ctx.files) {
     if (isTokenFile(file.path)) for (const t of declaredTokens(file.code)) defined.add(t);
@@ -273,7 +322,7 @@ export function checkTokens(ctx: DoctorContext): void {
       for (const m of text.matchAll(/var\(\s*(--[A-Za-z0-9_-]+)/g)) {
         const token = m[1];
         if (defined.has(token) || ignorePrefixes.some((p) => token.startsWith(p))) continue;
-        ctx.report({ rule: "undefined-token", file: file.path, line: i + 1, subject: token, message: `references the undefined token ${token}; define it in Genesis or the brand` });
+        ctx.report({ rule: "undefined-token", file: file.path, line: i + 1, subject: token, message: `references the undefined token ${token}; define it in Genesis or the brand (a brand written at run time: list its module in appBrands)` });
       }
     });
   }

@@ -568,3 +568,14 @@ export const uiMessages = {
 
 /** The shape a translation fills. */
 export type UiMessages = typeof uiMessages;
+
+/**
+ * Fills `{name}` placeholders; an unknown placeholder is left as written. Here, beside the
+ * catalogue, not in `messages.tsx`: that module is a client module (it creates the messages
+ * context), and `utils.ts` (`cn`, every component's class merge) imports this. Reaching a client
+ * module from utils put `cn` in a "use client" chunk, so a server component calling a
+ * presentational primitive (Card, Table, Input) got a client reference instead of the function.
+ */
+export function fillMessage(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (token, name: string) => (values[name] !== undefined ? String(values[name]) : token));
+}

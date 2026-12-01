@@ -204,6 +204,14 @@ export interface DoctorConfig {
   tokenFiles?: string[];
   /** Token prefixes never reported as undefined. Default `--tw-`, `--radix-`. */
   ignoreTokenPrefixes?: string[];
+  /**
+   * App modules that export the app's brands (`defineAppBrand`), app-relative. A brand's
+   * variables are written at run time (`appBrandCss` in a style tag), where no token file can
+   * see them, so the doctor loads each module and counts every variable `appBrandVariables`
+   * writes for each brand it exports (roles, `--brand-accent-<name>`, `--brand-gradient-primary`,
+   * fonts) as defined. A module that can't load, or exports no brand, is reported.
+   */
+  appBrands?: string[];
   /** Extra raw-tag → component mappings (`{ "img": "Avatar" }`), or `false` to stop checking a tag. */
   rawTags?: Record<string, string | false>;
   /** Extra import specifiers to forbid: regular expression → message. Added to the defaults. */

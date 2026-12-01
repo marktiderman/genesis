@@ -68,6 +68,10 @@
       "types": "./dist/themes/index.d.ts",
       "import": "./dist/themes/index.js"
     },
+    "./themes/appearance": {
+      "types": "./dist/themes/appearance.d.ts",
+      "import": "./dist/themes/appearance.js"
+    },
     "./resource": {
       "types": "./dist/components/resource/index.d.ts",
       "import": "./dist/components/resource/index.js"

@@ -1,12 +1,36 @@
 import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge, twMerge } from "tailwind-merge";
 import { format, formatDistanceToNow } from "date-fns";
 import { dayIn, daysBetween, deviceTimeZone, isTimeZone } from "@marktiderman/genesis-core/dates";
 import { uiMessages, type UiMessages } from "./messages-en";
-import { fillMessage } from "./messages";
+import { fillMessage } from "./messages-en";
+
+/** What `extendClassMerge` takes: tailwind-merge's `extendTailwindMerge` configuration. */
+export type ClassMergeExtension = Parameters<typeof extendTailwindMerge>[0];
+
+let mergeClasses: (classes: string) => string = twMerge;
+
+/**
+ * Teach `cn` (every Genesis component's class merge) the app's own utilities, so a class the app
+ * adds to its theme isn't dropped as a conflict. tailwind-merge only knows Tailwind's default
+ * scale: an app's `text-title-lg` reads as a font size and replaces `text-foreground`, and its
+ * `shadow-theme-card` as a shadow colour. Declare them once, in a module both the server and the
+ * client load (the app's Genesis setup), before anything renders:
+ *
+ * ```ts
+ * extendClassMerge({ extend: { classGroups: { "font-size": [{ text: ["title-sm", "title-lg"] }], shadow: [{ shadow: ["theme-card"] }] } } });
+ * ```
+ *
+ * Each call replaces the previous extension (it doesn't stack), so declare every group in one.
+ *
+ * @stability Beta
+ */
+export function extendClassMerge(extension: ClassMergeExtension): void {
+  mergeClasses = extendTailwindMerge(extension);
+}
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  return mergeClasses(clsx(inputs));
 }
 
 export function formatDate(date: string | Date) {

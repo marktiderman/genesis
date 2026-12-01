@@ -141,6 +141,32 @@ describe("built-in rules", () => {
     expect(brief(r.findings).map((s) => s.split(" ").pop())).toEqual(["--missing", "--brand-accent", "--nope"]);
   });
 
+  it("undefined-token: appBrands counts the variables the app's brands write at run time", async () => {
+    const files = {
+      // The installed design system's emitter, faked: one variable per accent, as appBrandVariables writes.
+      "node_modules/@marktiderman/genesis-design-system/app-styles.js":
+        'exports.appBrandVariables = (b) => ({ light: Object.fromEntries(Object.keys(b.brand.accents ?? {}).map((k) => ["--brand-accent-" + k, "#000"])), dark: { "--brand-gradient-primary": "x" } });\n',
+      "src/brand/app-brand.ts": 'export const acmeBrand = { id: "acme", brand: { accents: { gold: "#d4a017" } } };\nexport const notABrand = { id: "x" };\n',
+      "src/badge.tsx": 'export const Badge = () => <span className="text-[var(--brand-accent-gold)] bg-[image:var(--brand-gradient-primary)] ring-[var(--brand-accent-silver)]" />;\n',
+    };
+    const without = await run(null, {}, files);
+    expect(brief(without.findings, "undefined-token").map((s) => s.split(" ").pop())).toEqual(["--brand-accent-gold", "--brand-gradient-primary", "--brand-accent-silver"]);
+    const r = await run(null, { appBrands: ["src/brand/app-brand.ts"] }, files);
+    expect(brief(r.findings, "undefined-token")).toEqual(["undefined-token src/badge.tsx:1 --brand-accent-silver"]);
+  });
+
+  it("undefined-token: an appBrands module that exports no brand, or doesn't load, is reported", async () => {
+    const files = {
+      "node_modules/@marktiderman/genesis-design-system/app-styles.js": "exports.appBrandVariables = () => ({ light: {}, dark: {} });\n",
+      "src/brand/empty.ts": "export const nothing = 1;\n",
+    };
+    const r = await run(null, { appBrands: ["src/brand/empty.ts", "src/brand/missing.ts"] }, files);
+    const config = r.findings.filter((f) => f.rule === "undefined-token" && f.file === "genesis config");
+    expect(config.map((f) => f.subject)).toEqual(["src/brand/empty.ts", "src/brand/missing.ts"]);
+    expect(config[0]?.message).toContain("exports no app brand");
+    expect(config[1]?.message).toContain("doesn't load");
+  });
+
   it("shadowed-export: values only, not types", async () => {
     const r = await run("shadowed-export");
     expect(brief(r.findings)).toEqual(["shadowed-export src/button.tsx:1 Button", "shadowed-export src/button.tsx:4 Card"]);

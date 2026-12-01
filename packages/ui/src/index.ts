@@ -212,7 +212,7 @@ export {
 } from "./components/resource";
 
 // Utilities
-export { cn, touchTarget } from "./utils";
+export { cn, extendClassMerge, touchTarget, type ClassMergeExtension } from "./utils";
 
 // Router-agnostic navigation primitives
 export {

@@ -191,6 +191,14 @@ export function checkRecordViews(ctx: DoctorContext): void {
  * pages outside it (sign-in, reset password, invite, landing, public forms).
  * When PublicPage and AuthPage ship (Elite plan L3), check every route, and
  * name those two in the message for routes outside the shell.
+ *
+ * A page whose header the shell draws counts too: its header in
+ * `AppShellPageHeader` (what `resource-workspace` and BuilderLayout ask of a
+ * detail page or a builder) and its body in `Container` or `BuilderLayout`, on
+ * the page or a layout route around it. Every page layout draws its own title,
+ * so asking such a page for one would draw the header twice. A header in the
+ * shell over a hand-set width (`mx-auto max-w-6xl px-4`) is still reported,
+ * naming Container.
  */
 export function checkPageLayouts(ctx: DoctorContext): void {
   if (isNative(ctx)) return;
@@ -206,23 +214,49 @@ export function checkPageLayouts(ctx: DoctorContext): void {
     // `layout="embedded"` is set aside; an expression could be anything, so it still counts.
     return rendersRe(names)?.test(code.replace(EMBEDDED_RESOURCE_VIEW, "")) ?? false;
   };
-  const cache = new Map<RouteFile, Reach>();
-  const provides = (r: RouteFile) => {
-    if (!cache.has(r)) cache.set(r, routeReach(ctx, r, rendersLayout));
-    return cache.get(r)!;
+  const reacher = (test: (code: string) => boolean) => {
+    const cache = new Map<RouteFile, Reach>();
+    const at = (r: RouteFile) => {
+      if (!cache.has(r)) cache.set(r, routeReach(ctx, r, test));
+      return cache.get(r)!;
+    };
+    // The route or any layout route around it: "yes" wins, then "unknown", else "no".
+    return (r: RouteFile): Reach => {
+      const all = [r, ...r.parents].map(at);
+      return all.includes("yes") ? "yes" : all.includes("unknown") ? "unknown" : "no";
+    };
   };
+  const provides = reacher(rendersLayout);
+  const shellHeader = ctx.genesis.values.has("AppShellPageHeader");
+  const bodies = ["Container", "BuilderLayout"].filter((n) => ctx.genesis.values.has(n));
+  const header = shellHeader ? reacher((code) => /<AppShellPageHeader(?=[\s>/])/.test(code)) : () => "no" as Reach;
+  const bodyRe = rendersRe(bodies);
+  const body = bodyRe ? reacher((code) => bodyRe.test(code)) : () => "no" as Reach;
   const list = [...layouts].sort();
   const named = list.length > 4 ? `${list.slice(0, 4).join(", ")}, …` : list.join(", ");
   for (const r of routes) {
     // Pure layouts are judged through their pages; a page that also renders an <Outlet> is checked like any other.
     if (!r.page || r.redirectOnly || !inShell(r)) continue;
     // Report only a sure "no": when a trail runs out (an alias we can't read, the depth limit), stay quiet.
-    if (provides(r) !== "no" || r.parents.some((p) => provides(p) !== "no")) continue;
+    if (provides(r) !== "no") continue;
+    const inHeader = header(r);
+    if (inHeader === "yes") {
+      const inBody = body(r);
+      if (inBody !== "no") continue;
+      ctx.report({
+        rule: "page-layout",
+        level: "warn",
+        file: r.file.path,
+        message: `puts its header in AppShellPageHeader but lays out its body by hand; put the body in ${bodies.join(" or ") || "Container"} so its width and spacing match every other page`,
+      });
+      continue;
+    }
+    if (inHeader === "unknown") continue;
     ctx.report({
       rule: "page-layout",
       level: "warn",
       file: r.file.path,
-      message: `renders no Genesis page layout (${named}) itself, through one local import, or from a layout route around it; wrap it in one so the header, width and spacing match every other page`,
+      message: `renders no Genesis page layout (${named}) itself, through one local import, or from a layout route around it; wrap it in one${shellHeader ? " (or put its header in AppShellPageHeader and its body in Container)" : ""} so the header, width and spacing match every other page`,
     });
   }
 }
