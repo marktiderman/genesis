@@ -246,9 +246,12 @@ export interface ResourceActionsOptions<Row extends DataRow = DataRow> {
   versionOf?: (row: Row) => string | null | undefined;
 }
 
-/** An action id's first part for a resource: its name without the schema (`public.tasks` → `tasks`). */
+/**
+ * An action id's first part for a resource: its name without the schema, as a camelCase segment
+ * (`public.tasks` → `tasks`, `UserProfiles` → `userProfiles`, `2fa_codes` → `resource2fa_codes`).
+ */
 function idPrefix(resource: string): string {
-  return resource.slice(resource.lastIndexOf(".") + 1);
+  return idSegmentOf(resource.slice(resource.lastIndexOf(".") + 1), "resource") ?? "resource";
 }
 
 /**
@@ -260,11 +263,15 @@ function guardOf(view: AnyView, allowed: true | string): ActionAvailability {
   return view.definition.refusals === "hide" ? { hidden: true } : allowed;
 }
 
-/** Only the fields the view's form may write in this mode: anything else in the input is dropped. */
+/**
+ * Only the fields the view's form may write in this mode: anything else in the input is dropped. A
+ * create keeps the view's scope keys too (`league_id`): they stay out of forms, and the new row needs them.
+ */
 function writableOnly(view: AnyView, mode: "create" | "edit", input: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!input || typeof input !== "object") return out;
-  for (const name of view.writable(mode)) if (Object.prototype.hasOwnProperty.call(input, name)) out[name] = (input as Record<string, unknown>)[name];
+  const names = mode === "create" ? [...view.writable(mode), ...((view.definition.scope ?? []) as readonly string[])] : view.writable(mode);
+  for (const name of names) if (Object.prototype.hasOwnProperty.call(input, name)) out[name] = (input as Record<string, unknown>)[name];
   return out;
 }
 
@@ -275,12 +282,15 @@ const DEFAULT_VERBS = new Set(["create", "update", "delete"]);
  * any other name defineView accepts ("Archive", "mark paid", "2fa") is made one ("archive",
  * "markPaid", "action2fa"). Undefined for a name with no letters or digits.
  */
-function idSegmentOf(name: string): string | undefined {
+function idSegmentOf(name: string, lead = "action"): string | undefined {
   if (/^[a-z][a-zA-Z0-9_-]*$/.test(name)) return name;
+  const lowered = name.charAt(0).toLowerCase() + name.slice(1);
+  if (/^[a-z][a-zA-Z0-9_-]*$/.test(lowered)) return lowered;
+  if (/^[a-zA-Z0-9_-]+$/.test(name)) return `${lead}${name}`;
   const words = name.split(/[^A-Za-z0-9]+/).filter(Boolean);
   if (!words.length) return undefined;
   const joined = words.map((w, i) => (i === 0 ? w.charAt(0).toLowerCase() + w.slice(1) : w.charAt(0).toUpperCase() + w.slice(1))).join("");
-  return /^[a-z]/.test(joined) ? joined : `action${joined}`;
+  return /^[a-z]/.test(joined) ? joined : `${lead}${joined}`;
 }
 
 /**
@@ -537,19 +547,6 @@ function identityKey(t: object): string {
   return `#${key}`;
 }
 
-/** JSON with each object's keys sorted, so `{ a, b }` and `{ b, a }` key the same. Throws what JSON throws. */
-function stableJson(value: unknown): string {
-  return JSON.stringify(value ?? null, (_k, v: unknown) => {
-    if (typeof v === "bigint") return `${v}n`;
-    if (v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype) {
-      const sorted: Record<string, unknown> = {};
-      for (const k of Object.keys(v).sort()) sorted[k] = (v as Record<string, unknown>)[k];
-      return sorted;
-    }
-    return v;
-  });
-}
-
 // Never throws: an `id` getter, a string conversion or JSON that throws falls back to the value's
 // identity, so `run` always returns its promise.
 function valueKey(t: unknown): string {
@@ -563,20 +560,44 @@ function valueKey(t: unknown): string {
       if (typeof id === "number" || typeof id === "bigint") return `id:n:${String(id)}`;
       return identityKey(t);
     }
-    return stableJson(t);
+    return inputKey(t);
   } catch {
     return t && typeof t === "object" ? identityKey(t) : String(t);
+  }
+}
+
+/**
+ * An input's key: all of its contents (never an `id` shortcut: `{ id, title: "A" }` and
+ * `{ id, title: "B" }` are two inputs). An object that isn't plain data (a File, a Blob, a Map, a
+ * Set, a class instance) is keyed by its identity, since JSON writes each as `{}`. Never throws.
+ */
+function inputKey(input: unknown): string {
+  if (input === undefined) return "";
+  try {
+    return JSON.stringify(input, (_k, v: unknown) => {
+      if (typeof v === "bigint") return `${v}n`;
+      if (v && typeof v === "object" && !Array.isArray(v)) {
+        const proto = Object.getPrototypeOf(v);
+        if (proto !== Object.prototype && proto !== null) return identityKey(v);
+        const sorted: Record<string, unknown> = {};
+        for (const k of Object.keys(v).sort()) sorted[k] = (v as Record<string, unknown>)[k];
+        return sorted;
+      }
+      return v;
+    });
+  } catch {
+    return input && typeof input === "object" ? identityKey(input) : String(input);
   }
 }
 
 /** The run-once key: the action, its target, and its input (a run with other input is another run). */
 function runKey(action: AnyActionDefinition, target: unknown, input: unknown): string {
   const targetPart = action.target === "many" ? `[${(Array.isArray(target) ? target : []).map(valueKey).join(",")}]` : action.target === "none" ? "" : valueKey(target);
-  return `${action.id}:${targetPart}|${valueKey(input)}`;
+  return `${action.id}:${targetPart}|${inputKey(input)}`;
 }
 
 /**
- * The one runner every surface uses: availability → confirm → input check (`input`'s schema) →
+ * The one runner every surface uses: availability → input check (`input`'s schema) → confirm →
  * run once per action, target and input (a second press with the same input while it runs gets the
  * same promise; other input is its own run) → outcome → invalidate → `onActionEvent`.
  * Pessimistic: the result is the server's. Never throws: a failure is `{ status: "failed" }` with
@@ -635,17 +656,18 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
       const offered = availability(action, target);
       if (offered.state !== "enabled") return { status: "unavailable", ...(offered.state === "disabled" ? { reason: offered.reason } : {}) };
       if (action.target === "many" && (!Array.isArray(target) || target.length === 0)) return { status: "unavailable", reason: "Nothing is selected." };
-      const spec = typeof action.confirm === "function" ? action.confirm(target as never) : action.confirm;
-      if (spec) {
-        // Fail closed: an action that asks first never runs where nothing can ask.
-        if (!options.confirm) return failed(new Error(`"${action.label}" asks before it runs, and this screen can't ask. Pass a confirm to the runner (useConfirm on the web).`));
-        if (!(await options.confirm(spec, action))) return { status: "cancelled" };
-      }
+      // The input is checked first: nobody is asked to confirm a run that would be refused.
       const schema = action.input?.["~standard"];
       if (schema) {
         const checked = await schema.validate(input);
         if (checked.issues) return failed(new Error(checked.issues[0]?.message ?? "That input isn't valid."));
         input = checked.value;
+      }
+      const spec = typeof action.confirm === "function" ? action.confirm(target as never) : action.confirm;
+      if (spec) {
+        // Fail closed: an action that asks first never runs where nothing can ask.
+        if (!options.confirm) return failed(new Error(`"${action.label}" asks before it runs, and this screen can't ask. Pass a confirm to the runner (useConfirm on the web).`));
+        if (!(await options.confirm(spec, action))) return { status: "cancelled" };
       }
     } catch (error) {
       return failed(error);

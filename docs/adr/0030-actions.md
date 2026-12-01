@@ -108,7 +108,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
      default (`withActions(defaults, own)`); a new id adds one.
 
 3. **One runner, in core.** `createActionRunner({ provider, viewer, invalidate, confirm,
-   onActionEvent })` does, in one place: availability → confirm → the input's schema → run once
+   onActionEvent })` does, in one place: availability → the input's schema → confirm → run once
    per action, target and input (a second press with the same input while it runs gets the same
    promise; other input is its own run) → outcome → invalidate (`invalidates`, else the resource's
    keys) → `onActionEvent({ id, phase: "start" | "success" | "error", targetCount, durationMs,

@@ -463,3 +463,60 @@ describe("after the review of #939", () => {
     expect(await createActionRunner().run(named, undefined, { name: " Acme " })).toMatchObject({ status: "done", result: "Acme" });
   });
 });
+
+describe("after the second review of #939", () => {
+  const pending = () => defineAction({ id: "projects.save", target: "none", label: "Save", run: () => new Promise<string>(() => {}) });
+
+  it("keys an input by all of its contents, never by its id (M1)", () => {
+    const act = pending();
+    const runner = createActionRunner();
+    const a = runner.run(act, undefined, { id: "t1", title: "A" } as never);
+    expect(runner.run(act, undefined, { id: "t1", title: "B" } as never)).not.toBe(a);
+    expect(runner.run(act, undefined, { title: "A", id: "t1" } as never)).toBe(a);
+  });
+
+  it("keys a File, Blob, Map or Set in the input by its identity, not as {} (M1)", () => {
+    const act = pending();
+    const runner = createActionRunner();
+    for (const make of [() => new Blob(["a"]), () => new Map([["a", 1]]), () => new Set([1]), () => new File(["a"], "a.txt")]) {
+      const first = make();
+      const p = runner.run(act, undefined, { file: first } as never);
+      expect(runner.run(act, undefined, { file: make() } as never)).not.toBe(p);
+      expect(runner.run(act, undefined, { file: first } as never)).toBe(p);
+    }
+  });
+
+  it("makes an id prefix of any resource name (M4)", () => {
+    const mk = (name: string) =>
+      defineView(defineResource<{ id: string; title: string }>()({ name, key: "id", labelField: "title", fields: [{ name: "id", type: "string", hasDefault: true }, { name: "title", type: "string" }] }), {
+        actions: [{ name: "archive", label: "Archive" }],
+      });
+    expect(resourceActions(mk("public.UserProfiles"))[0]!.id).toBe("userProfiles.create");
+    expect(actionsOfView(mk("2fa_codes"))[0]!.id).toBe("resource2fa_codes.archive");
+  });
+
+  it("keeps a scoped view's scope keys on a default create (L6)", async () => {
+    type Team = { id: string; name: string; league_id: string };
+    const teams = defineResource<Team>()({
+      name: "public.teams",
+      key: "id",
+      labelField: "name",
+      fields: [{ name: "id", type: "string", hasDefault: true }, { name: "name", type: "string" }, { name: "league_id", type: "string" }],
+    });
+    const scoped = defineView(teams, { scope: ["league_id"] });
+    const provider = fakeProvider();
+    const [create, update] = resourceActions(scoped);
+    await createActionRunner({ provider }).run(create!, undefined, { name: "Acme", league_id: "l1" });
+    expect(provider.create).toHaveBeenCalledWith("public.teams", { data: { name: "Acme", league_id: "l1" } });
+    await createActionRunner({ provider }).run(update!, { id: "t1", name: "Acme", league_id: "l1" }, { name: "Acme FC", league_id: "l2" });
+    expect(provider.update).toHaveBeenCalledWith("public.teams", { id: "t1", data: { name: "Acme FC" } });
+  });
+
+  it("checks the input before asking to confirm (L6)", async () => {
+    const confirm = vi.fn(async () => true);
+    const schema = { "~standard": { version: 1 as const, vendor: "test", validate: () => ({ issues: [{ message: "Give it a name." }] }) } };
+    const named = defineAction({ id: "projects.name", target: "none", label: "Name", confirm: { title: "Sure?" }, input: schema, run: async () => "x" });
+    expect(await createActionRunner({ confirm }).run(named, undefined, {} as never)).toMatchObject({ status: "failed", message: "Give it a name." });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
