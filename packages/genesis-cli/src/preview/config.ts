@@ -1,0 +1,402 @@
+/**
+ * genesis.config.json's `preview` block: how `genesis preview` and `genesis dev` run the app on this
+ * computer, behind one router at `<name>.localhost` (docs/LOCAL-PREVIEWS.md).
+ *
+ * Every key is optional. {@link resolvePreview} fills each one from the app (its git repository,
+ * its package.json `dev` script, its lockfile's package manager), so an app with no block gets
+ * local previews too. This module reads no files and runs nothing: the commands gather the facts
+ * and pass them in, so it is tested on its own.
+ */
+import { createHash } from "node:crypto";
+
+/** The `preview` block as an app writes it. */
+export interface GenesisPreview {
+  /** The host label `genesis dev` serves the checkout at (`<name>.localhost`). Default: package.json `name`, without its scope. */
+  name?: string;
+  /** The app's folder from the repository root. Default: where the app sits in its repository. */
+  dir?: string;
+  /** The install command (an argv), run at the lockfile's folder in a preview's worktree. Default: the lockfile's package manager, frozen. */
+  install?: string[];
+  /** The dev server command (an argv), run in the app's folder. Default: `<package manager> run dev`. */
+  dev?: string[];
+  /** The variable the dev server reads its port from. Default `PORT`. */
+  portEnv?: string;
+  /** Dev servers get a port from `portBase` to `portBase + portSpan - 1`, the same one per preview while it's free. Default 4100 and 200. */
+  portBase?: number;
+  portSpan?: number;
+  /** A preview is ready when GET of this path answers below 500. Default `/`. */
+  readyPath?: string;
+  /** How long a dev server has to get ready. Default 600. */
+  readyTimeoutSeconds?: number;
+  /** The router's port. Default 3999. */
+  port?: number;
+  /** The git remote pull requests are fetched from. Default `origin`. */
+  remote?: string;
+  /** `owner/name` on GitHub, for pull request titles (through `gh`). Default: read from the remote's URL. */
+  github?: string;
+  /** Where preview worktrees go, from the repository root. Default `.worktrees`. */
+  worktreeDir?: string;
+  /** Named branch previews: `{ "main": "main" }` serves `main.localhost`. Default `{ "main": "main" }`. */
+  branches?: Record<string, string>;
+  /**
+   * The dev server's whole environment besides PATH, HOME and the port: nothing else is inherited.
+   * Values may hold `${url}`, `${host}`, `${key}`, `${label}`, `${port}` and `${secret}` (a stable
+   * secret per preview). Default none.
+   */
+  env?: Record<string, string>;
+  /** Refuse an `env` value that names any host but this computer (localhost, 127.0.0.1, ::1, *.localhost). Default true. */
+  localOnly?: boolean;
+  /** The local stack the previews talk to. */
+  stack?: GenesisPreviewStack;
+  /** A preview with no request for this many minutes is stopped. Default 45; 0 never. */
+  idleMinutes?: number;
+  /** How often a ready preview checks its pull request for new commits. Default 5; 0 never. */
+  pollMinutes?: number;
+}
+
+export interface GenesisPreviewStack {
+  /** What `genesis dev` runs first to bring the stack up (an argv, run at the repository root). Default none. */
+  up?: string[];
+  /** Health URLs shown on the router's page and checked by `genesis dev`. Default none. */
+  services?: Array<{ name: string; url: string }>;
+}
+
+/** The block with every default filled in, and the facts it was resolved against. */
+export interface ResolvedPreview {
+  name: string;
+  /** The repository's top level (absolute). */
+  repoRoot: string;
+  /** The app's folder from the repository root (`""` at the root). */
+  dir: string;
+  /** The lockfile's folder from the repository root, where install runs. */
+  installDir: string;
+  install: string[];
+  dev: string[];
+  portEnv: string;
+  portBase: number;
+  portSpan: number;
+  readyPath: string;
+  readyTimeoutSeconds: number;
+  port: number;
+  remote: string;
+  github?: string;
+  worktreeDir: string;
+  branches: Record<string, string>;
+  env: Record<string, string>;
+  localOnly: boolean;
+  stack: { up?: string[]; services: Array<{ name: string; url: string }> };
+  idleMinutes: number;
+  pollMinutes: number;
+}
+
+export type PreviewPackageManager = "pnpm" | "bun" | "yarn" | "npm";
+
+/** What {@link resolvePreview} needs to know about the app, gathered by the command. */
+export interface PreviewFacts {
+  /** The repository's top level (absolute). */
+  repoRoot: string;
+  /** The app's folder from the repository root (`""` at the root). */
+  appDir: string;
+  /** package.json `name`. */
+  packageName?: string;
+  /** Whether package.json has a `dev` script. */
+  hasDevScript: boolean;
+  /** The nearest lockfile's package manager and its folder from the repository root, or null. */
+  lockfile: { pm: PreviewPackageManager; dir: string } | null;
+  /** The remote's fetch URL, if it has one. */
+  remoteUrl?: string;
+}
+
+export const PREVIEW_KEYS = ["name", "dir", "install", "dev", "portEnv", "portBase", "portSpan", "readyPath", "readyTimeoutSeconds", "port", "remote", "github", "worktreeDir", "branches", "env", "localOnly", "stack", "idleMinutes", "pollMinutes"] as const;
+
+/** A host label: lower-case letters, digits and single dashes. `pr-<n>` is the router's own. */
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const FOLDER = /^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,59}(?:\/[A-Za-z0-9_.][A-Za-z0-9_.-]{0,59}){0,7}$/;
+const REMOTE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$/;
+const GITHUB = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
+const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+
+/** A host label the router can serve: not `pr-<n>`, which names a pull request. */
+export function isPreviewLabel(label: string): boolean {
+  return LABEL.test(label) && !/^pr-\d+$/.test(label);
+}
+
+/**
+ * Check the block's shape. `fail` throws (config.ts passes one that throws a GenesisConfigError
+ * naming the file): unknown keys and values fail, so a typo can't quietly do nothing.
+ */
+export function checkPreview(raw: unknown, fail: (msg: string) => never): GenesisPreview {
+  if (!isObject(raw)) return fail(`must be an object (docs/LOCAL-PREVIEWS.md)`);
+  for (const key of Object.keys(raw)) if (key !== "$comment" && !(PREVIEW_KEYS as readonly string[]).includes(key)) fail(`${key} isn't a setting (known: ${PREVIEW_KEYS.join(", ")})`);
+  const out: GenesisPreview = {};
+  if (raw.name !== undefined) {
+    if (typeof raw.name !== "string" || !isPreviewLabel(raw.name)) fail(`name must be a host label: lower-case letters, digits and dashes, not pr-<n> (got ${JSON.stringify(raw.name)})`);
+    out.name = raw.name as string;
+  }
+  for (const key of ["dir", "worktreeDir"] as const) {
+    if (raw[key] === undefined) continue;
+    const v = typeof raw[key] === "string" ? (raw[key] as string).replace(/^\.\//, "").replace(/\/+$/, "") : null;
+    if (v === null || (v !== "" && (!FOLDER.test(v) || v.split("/").some((part) => part === "." || part === "..")))) fail(`${key} must be a folder from the repository root, such as "apps/web" (got ${JSON.stringify(raw[key])})`);
+    if (key === "worktreeDir" && v === "") fail(`worktreeDir must name a folder, such as ".worktrees"`);
+    out[key] = v as string;
+  }
+  for (const key of ["install", "dev"] as const) {
+    if (raw[key] === undefined) continue;
+    const v = raw[key];
+    if (!Array.isArray(v) || !v.length || v.some((a) => typeof a !== "string" || !a)) fail(`${key} must be a command as a list of arguments, such as ["pnpm", "run", "dev"] (got ${JSON.stringify(v)})`);
+    out[key] = [...(v as string[])];
+  }
+  if (raw.portEnv !== undefined) {
+    if (typeof raw.portEnv !== "string" || !ENV_NAME.test(raw.portEnv)) fail(`portEnv must be an environment variable name (got ${JSON.stringify(raw.portEnv)})`);
+    out.portEnv = raw.portEnv as string;
+  }
+  const ints: Array<[keyof GenesisPreview & string, number, number]> = [["portBase", 1024, 65_000], ["portSpan", 1, 1000], ["port", 1024, 65_000], ["readyTimeoutSeconds", 1, 3600], ["idleMinutes", 0, 10_080], ["pollMinutes", 0, 1440]];
+  for (const [key, min, max] of ints) {
+    const v = raw[key];
+    if (v === undefined) continue;
+    if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) fail(`${key} must be a whole number from ${min} to ${max} (got ${JSON.stringify(v)})`);
+    (out as Record<string, unknown>)[key] = v;
+  }
+  if (out.portBase !== undefined && out.portSpan !== undefined && out.portBase + out.portSpan - 1 > 65_535) fail(`portBase + portSpan runs past port 65535`);
+  if (raw.readyPath !== undefined) {
+    if (typeof raw.readyPath !== "string" || !/^\/[^\s#]*$/.test(raw.readyPath)) fail(`readyPath must be a path starting with "/" (got ${JSON.stringify(raw.readyPath)})`);
+    out.readyPath = raw.readyPath as string;
+  }
+  if (raw.remote !== undefined) {
+    if (typeof raw.remote !== "string" || !REMOTE.test(raw.remote)) fail(`remote must be a git remote's name, such as "origin" (got ${JSON.stringify(raw.remote)})`);
+    out.remote = raw.remote as string;
+  }
+  if (raw.github !== undefined) {
+    if (typeof raw.github !== "string" || !GITHUB.test(raw.github)) fail(`github must be "owner/name" (got ${JSON.stringify(raw.github)})`);
+    out.github = raw.github as string;
+  }
+  if (raw.branches !== undefined) {
+    if (!isObject(raw.branches)) fail(`branches must map a host label to a branch, such as { "main": "main" }`);
+    for (const [label, branch] of Object.entries(raw.branches as object)) {
+      if (!isPreviewLabel(label)) fail(`branches: "${label}" must be a host label (lower-case letters, digits and dashes, not pr-<n>)`);
+      if (typeof branch !== "string" || !BRANCH.test(branch) || branch.includes("..")) fail(`branches.${label} must be a branch name (got ${JSON.stringify(branch)})`);
+    }
+    out.branches = { ...(raw.branches as Record<string, string>) };
+  }
+  if (raw.env !== undefined) {
+    if (!isObject(raw.env)) fail(`env must map a variable to its value, such as { "NEXT_PUBLIC_SITE_URL": "\${url}" }`);
+    for (const [k, v] of Object.entries(raw.env as object)) {
+      if (!ENV_NAME.test(k)) fail(`env: "${k}" isn't an environment variable name`);
+      if (typeof v !== "string") fail(`env.${k} must be a string`);
+    }
+    out.env = { ...(raw.env as Record<string, string>) };
+  }
+  if (raw.localOnly !== undefined) {
+    if (typeof raw.localOnly !== "boolean") fail(`localOnly must be true or false`);
+    out.localOnly = raw.localOnly as boolean;
+  }
+  if (raw.stack !== undefined) {
+    const s = raw.stack;
+    if (!isObject(s)) return fail(`stack must be { "up"?: [command], "services"?: [{ "name", "url" }] }`);
+    for (const key of Object.keys(s)) if (!["up", "services", "$comment"].includes(key)) fail(`stack.${key} isn't a setting (known: up, services)`);
+    const stack: GenesisPreviewStack = {};
+    if (s.up !== undefined) {
+      if (!Array.isArray(s.up) || !s.up.length || s.up.some((a) => typeof a !== "string" || !a)) fail(`stack.up must be a command as a list of arguments, such as ["supabase", "start"]`);
+      stack.up = [...(s.up as string[])];
+    }
+    if (s.services !== undefined) {
+      if (!Array.isArray(s.services)) fail(`stack.services must be a list of { "name", "url" }`);
+      stack.services = (s.services as unknown[]).map((svc, i) => {
+        if (!isObject(svc) || typeof svc.name !== "string" || !svc.name.trim() || typeof svc.url !== "string" || !/^https?:\/\/\S+$/.test(svc.url)) return fail(`stack.services[${i}] must be { "name": "<name>", "url": "http://…" }`);
+        for (const key of Object.keys(svc)) if (key !== "name" && key !== "url") fail(`stack.services[${i}].${key} isn't a setting (known: name, url)`);
+        return { name: svc.name, url: svc.url };
+      });
+    }
+    out.stack = stack;
+  }
+  if (out.name !== undefined && out.branches && Object.hasOwn(out.branches, out.name)) fail(`name "${out.name}" is also a branch preview's label; pick another`);
+  return out;
+}
+
+/** The install each package manager runs in a worktree: from the lockfile, never rewriting it. */
+export function frozenInstall(pm: PreviewPackageManager): string[] {
+  if (pm === "npm") return ["npm", "ci"];
+  return [pm, "install", "--frozen-lockfile"];
+}
+
+/** `owner/name` from a GitHub remote URL (https or ssh), else undefined. */
+export function githubFromRemote(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  const m = /github\.com[:/]([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(url.trim());
+  return m ? `${m[1]}/${m[2]}` : undefined;
+}
+
+/** A package.json name as a host label: `@acme/web` → `web`, anything else made safe; `app` when nothing usable is left. */
+export function labelFromPackageName(name: string | undefined): string {
+  const bare = (name ?? "").replace(/^@[^/]+\//, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 63).replace(/-$/, "");
+  return bare && isPreviewLabel(bare) ? bare : "app";
+}
+
+/** Fill in every default from the app's facts. Throws when the app gives nothing to run. */
+export function resolvePreview(block: GenesisPreview | undefined, facts: PreviewFacts): ResolvedPreview {
+  const b = block ?? {};
+  const pm = facts.lockfile?.pm ?? "npm";
+  if (!b.dev && !facts.hasDevScript) throw new Error(`preview: the app's package.json has no "dev" script; add one, or set genesis.config.json preview.dev to the command that starts its dev server`);
+  const branches = b.branches ?? { main: "main" };
+  const name = b.name ?? labelFromPackageName(facts.packageName);
+  if (Object.hasOwn(branches, name)) throw new Error(`preview: the app's name "${name}" is also a branch preview's label; set preview.name`);
+  const github = b.github ?? githubFromRemote(facts.remoteUrl);
+  return {
+    name,
+    repoRoot: facts.repoRoot,
+    dir: b.dir ?? facts.appDir,
+    installDir: facts.lockfile?.dir ?? b.dir ?? facts.appDir,
+    install: b.install ?? frozenInstall(pm),
+    dev: b.dev ?? [pm, "run", "dev"],
+    portEnv: b.portEnv ?? "PORT",
+    portBase: b.portBase ?? 4100,
+    portSpan: b.portSpan ?? 200,
+    readyPath: b.readyPath ?? "/",
+    readyTimeoutSeconds: b.readyTimeoutSeconds ?? 600,
+    port: b.port ?? 3999,
+    remote: b.remote ?? "origin",
+    ...(github ? { github } : {}),
+    worktreeDir: b.worktreeDir ?? ".worktrees",
+    branches,
+    env: b.env ?? {},
+    localOnly: b.localOnly ?? true,
+    stack: { ...(b.stack?.up ? { up: b.stack.up } : {}), services: b.stack?.services ?? [] },
+    idleMinutes: b.idleMinutes ?? 45,
+    pollMinutes: b.pollMinutes ?? 5,
+  };
+}
+
+/** What a preview is: a pull request, a named branch, or a checkout `genesis dev` serves. */
+export type PreviewKind = "pr" | "branch" | "local";
+
+/** The router's host suffix (RFC 6761 §6.3: browsers and resolvers send `*.localhost` to this computer). */
+export const HOST_SUFFIX = "localhost";
+
+/** A preview's host: `pr-12.localhost`, `main.localhost`, `web.localhost`. */
+export function hostFor(kind: PreviewKind, key: string): string {
+  return kind === "pr" ? `pr-${key}.${HOST_SUFFIX}` : `${key}.${HOST_SUFFIX}`;
+}
+
+/**
+ * The preview a Host header names, or undefined for the router's own pages (`localhost`,
+ * `127.0.0.1`) and anything it doesn't serve. `locals` are the labels `genesis dev` registered.
+ */
+export function keyForHost(hostHeader: string | undefined, branches: Record<string, string>, locals: Iterable<string> = []): { kind: PreviewKind; key: string } | undefined {
+  if (!hostHeader) return undefined;
+  const host = hostHeader.toLowerCase().replace(/:\d+$/, "");
+  const suffix = `.${HOST_SUFFIX}`;
+  if (!host.endsWith(suffix)) return undefined;
+  const label = host.slice(0, -suffix.length);
+  const pr = /^pr-(\d{1,9})$/.exec(label);
+  if (pr) return { kind: "pr", key: String(Number(pr[1])) };
+  if (Object.hasOwn(branches, label)) return { kind: "branch", key: label };
+  for (const local of locals) if (local === label) return { kind: "local", key: label };
+  return undefined;
+}
+
+/**
+ * Whether a Host header is one this router answers at all: `localhost`, `127.0.0.1`, `[::1]` or a
+ * `*.localhost` name, on its own port. Anything else is a name rebound to this computer (DNS
+ * rebinding) and is refused.
+ */
+export function routerHostAllowed(hostHeader: string | undefined, port: number): boolean {
+  if (!hostHeader) return false;
+  const m = /^(.+):(\d+)$/.exec(hostHeader.toLowerCase());
+  if (!m || Number(m[2]) !== port) return false;
+  const name = m[1]!;
+  return name === "localhost" || name === "127.0.0.1" || name === "[::1]" || (name.endsWith(`.${HOST_SUFFIX}`) && /^[a-z0-9.-]+$/.test(name));
+}
+
+/** The prefix of a preview's worktree folder. Prune removes only folders with it. */
+export const WORKTREE_PREFIX = "genesis-preview-";
+
+/** `genesis-preview-pr-12`, `genesis-preview-main`. */
+export function worktreeName(kind: Exclude<PreviewKind, "local">, key: string): string {
+  return `${WORKTREE_PREFIX}${kind === "pr" ? `pr-${key}` : key}`;
+}
+
+/** The remote ref a preview fetches: a pull request's head, or a branch. */
+export function refFor(kind: Exclude<PreviewKind, "local">, key: string, branches: Record<string, string>): string {
+  return kind === "pr" ? `refs/pull/${key}/head` : `refs/heads/${branches[key]}`;
+}
+
+/** A stable per-preview secret (a session cookie's key, say), the same across restarts. */
+export function secretFor(repoRoot: string, key: string): string {
+  return createHash("sha256").update(`genesis-preview:${repoRoot}:${key}`).digest("hex");
+}
+
+/** A preview's ports in the order tried: the same first one each time, so its address stays put while it's free. */
+export function portCandidates(key: string, base: number, span: number): number[] {
+  const seed = /^\d+$/.test(key) ? Number(key) : [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return Array.from({ length: span }, (_, i) => base + ((seed + i) % span));
+}
+
+/** What a preview keeps from the shell that started it: enough to find the tools. */
+export const INHERITED_ENV = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "TERM", "PNPM_HOME", "BUN_INSTALL", "COREPACK_HOME"] as const;
+
+/** The shell's variables a preview keeps ({@link INHERITED_ENV}); an install runs with these alone. */
+export function inheritedEnv(inherited: Record<string, string | undefined>): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const k of INHERITED_ENV) if (inherited[k]) env[k] = inherited[k]!;
+  return env;
+}
+
+/** The hosts `localOnly` lets an env value name: this computer only. */
+export function isLocalHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  return h === "localhost" || h.endsWith(".localhost") || h === "::1" || /^127(?:\.\d{1,3}){3}$/.test(h);
+}
+
+/** Every `scheme://host` an env value names (user info and port left out). */
+export function hostsIn(value: string): string[] {
+  const out: string[] = [];
+  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/(?:[^@/\s]*@)?(\[[^\]\s]+\]|[^/:\s?#]+)/gi)) out.push(m[1]!);
+  return out;
+}
+
+/**
+ * The dev server's whole environment: the tools' variables from `inherited`, the port, and the
+ * block's `env` with its placeholders filled. With `localOnly`, a value that names another
+ * computer throws, naming the variable (never its value).
+ */
+export function previewEnv(
+  config: Pick<ResolvedPreview, "env" | "localOnly" | "portEnv" | "port">,
+  preview: { kind: PreviewKind; key: string; host: string; port: number; secret: string },
+  inherited: Record<string, string | undefined>,
+): Record<string, string> {
+  const vars: Record<string, string> = {
+    url: `http://${preview.host}:${config.port}`,
+    host: preview.host,
+    key: preview.key,
+    port: String(preview.port),
+    label: preview.kind === "pr" ? `PR #${preview.key}` : preview.kind === "local" ? `${preview.key} (local)` : preview.key,
+    secret: preview.secret,
+  };
+  const env = inheritedEnv(inherited);
+  for (const [k, v] of Object.entries(config.env)) {
+    env[k] = v.replace(/\$\{(\w+)\}/g, (whole, n: string) => {
+      if (!Object.hasOwn(vars, n)) throw new Error(`preview.env.${k}: unknown placeholder ${whole} (known: ${Object.keys(vars).map((x) => `\${${x}}`).join(", ")})`);
+      return vars[n]!;
+    });
+  }
+  env[config.portEnv] = String(preview.port);
+  if (config.localOnly) {
+    for (const k of Object.keys(config.env)) {
+      const away = hostsIn(env[k]!).find((h) => !isLocalHost(h));
+      if (away) throw new Error(`preview.localOnly: env ${k} points at ${away}; a preview talks only to this computer's stack (set "localOnly": false to allow it)`);
+    }
+  }
+  return env;
+}
+
+/** The env as a log line, with anything that looks secret shown as <redacted>. */
+export function redactEnv(env: Record<string, string>): string {
+  return Object.entries(env)
+    .map(([k, v]) => `${k}=${/SECRET|KEY|TOKEN|PASSWORD|PASS\b/i.test(k) ? "<redacted>" : v}`)
+    .join(" ");
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
