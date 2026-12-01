@@ -69,9 +69,9 @@ describe("ConfirmDialog", () => {
     let finish!: () => void;
     const onConfirm = vi.fn(() => new Promise<void>((r) => (finish = r)));
     const onOpenChange = vi.fn();
-    render(<ConfirmDialog open onOpenChange={onOpenChange} title="Remove 3 players?" description="Their accounts stay." confirmLabel="Remove 3 players" onConfirm={onConfirm} />);
+    render(<ConfirmDialog open onOpenChange={onOpenChange} title="Remove 3 members?" description="Their accounts stay." confirmLabel="Remove 3 members" onConfirm={onConfirm} />);
     const button = screen.getByTestId("confirm-confirm");
-    expect(button.textContent).toContain("Remove 3 players");
+    expect(button.textContent).toContain("Remove 3 members");
     fireEvent.click(button);
     fireEvent.click(button);
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -115,7 +115,7 @@ describe("useConfirm", () => {
     return (
       <>
         {dialog}
-        <button type="button" onClick={async () => onAnswer(await confirm({ title: "Start the next term?", confirmLabel: "Start term", tone: "default", onConfirm }))}>
+        <button type="button" onClick={async () => onAnswer(await confirm({ title: "Publish the report?", confirmLabel: "Publish", tone: "default", onConfirm }))}>
           ask
         </button>
       </>
@@ -221,7 +221,7 @@ describe("OutcomeList", () => {
   const items: ItemOutcome[] = [
     { name: "Ada", ok: true },
     { name: "Grace", ok: false, committed: true, note: "still in a nested group" },
-    { name: "Linus", ok: false, note: "already in Period 3" },
+    { name: "Linus", ok: false, note: "already in Platform" },
   ];
 
   it("counts done (with notes) and failed", () => {
@@ -234,7 +234,7 @@ describe("OutcomeList", () => {
     expect(screen.getByLabelText("Done")).toBeTruthy();
     expect(screen.getByLabelText("Done, with something left")).toBeTruthy();
     expect(screen.getByLabelText("Not done")).toBeTruthy();
-    expect(screen.getByText("already in Period 3")).toBeTruthy();
+    expect(screen.getByText("already in Platform")).toBeTruthy();
   });
 
   it("leaves out the parts that are zero", () => {

@@ -44,16 +44,16 @@ export const Failure: Story = {
       return (
         <>
           <Button variant="outline" onClick={() => setOpen(true)}>
-            Make a new invite code
+            Make a new API key
           </Button>
           <ConfirmDialog
             open={open}
             onOpenChange={setOpen}
-            title="Make a new invite code?"
-            description="The old code stops working."
-            confirmLabel="New code"
+            title="Make a new API key?"
+            description="The old key stops working."
+            confirmLabel="New key"
             tone="default"
-            onConfirm={() => Promise.reject(new Error("Only an owner can make a new code."))}
+            onConfirm={() => Promise.reject(new Error("Only an owner can make a new key."))}
           />
         </>
       );
@@ -72,9 +72,9 @@ export const AsAPromise: Story = {
         <>
           {dialog}
           <Button
-            onClick={async () => setAnswer((await confirm({ title: "Start the next term?", confirmLabel: "Start term", tone: "default", onConfirm: () => wait(500) })) ? "Started" : "Cancelled")}
+            onClick={async () => setAnswer((await confirm({ title: "Publish the report?", confirmLabel: "Publish", tone: "default", onConfirm: () => wait(500) })) ? "Published" : "Cancelled")}
           >
-            Start the next term
+            Publish the report
           </Button>
           <p>{answer}</p>
         </>
