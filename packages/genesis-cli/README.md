@@ -1609,6 +1609,15 @@ version. `report({ rule, file, line?, level?, message, subject? })` records a fi
 that throws becomes a `plugin-error` finding rather than a crash. In TypeScript,
 `defineDoctorPlugin` from `@marktiderman/genesis-cli/doctor` types the object.
 
+A plugin can be TypeScript (`.ts`, `.mts`, `.cts`, `.tsx`). Under Node it loads through jiti, so
+parameter properties, namespaces, enums and extensionless relative imports work; under Bun it
+loads natively. A plugin is the app's code and runs in the app's runtime: in a Bun workspace (a
+`bun.lock` or `bun.lockb` at or above the config), `genesis doctor`, `setup`, `fix`, `upgrade`
+and `mcp` started under Node run themselves again under Bun (`bun --bun genesis …`) when `bun` is
+on the PATH, and say so on stderr, so a plugin may use Bun's API (`Bun.*`, `import.meta.dir`).
+Without `bun` on the PATH, or where the doctor runs as a library (the Vite plugin), such a
+plugin fails to load with that cause and the command to run instead.
+
 ### Vite
 
 ```ts

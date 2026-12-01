@@ -3,12 +3,18 @@
  *
  * A module default-exports a plugin, an array of plugins, or a function that
  * takes the options from `["./path.mjs", options]` and returns either.
+ *
+ * A TypeScript plugin loads through jiti under Node, as features.ts and blocks are: Node's own
+ * type stripping can't take parameter properties, namespaces or extensionless relative imports.
+ * Under Bun it loads natively. The runtime a plugin runs in is runtime.ts's.
  */
 import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
+import { createJiti } from "jiti";
 import { DoctorConfigError } from "./config.js";
+import { bunLoadHint, underBun } from "./runtime.js";
 import type { DoctorPlugin, PluginSpec } from "./types.js";
 
 /** Identity helper that types a plugin. */
@@ -21,13 +27,12 @@ export async function loadPlugins(specs: PluginSpec[] | undefined, configDir: st
   for (const spec of specs ?? []) {
     const [id, options] = typeof spec === "string" ? [spec, undefined] : spec;
     const file = resolvePlugin(id, configDir);
-    // The mtime query re-imports an edited module in a long-lived dev server.
-    const url = `${pathToFileURL(file).href}?mtime=${statSync(file).mtimeMs}`;
     let mod: { default?: unknown };
     try {
-      mod = await import(url);
+      mod = await importPlugin(file);
     } catch (err) {
-      throw new DoctorConfigError(`doctor.plugins: could not load ${id}: ${(err as Error).message}`);
+      const message = (err as Error).message;
+      throw new DoctorConfigError(`doctor.plugins: could not load ${id}: ${message}${bunLoadHint(configDir, message)}`);
     }
     let value = mod.default;
     if (typeof value === "function") value = await (value as (o: unknown) => unknown)(options);
@@ -40,6 +45,18 @@ export async function loadPlugins(specs: PluginSpec[] | undefined, configDir: st
     }
   }
   return plugins;
+}
+
+const TYPESCRIPT = /\.(?:[cm]?ts|tsx)$/;
+
+/** Imports a plugin fresh each time, so a long-lived dev server picks up an edit. */
+async function importPlugin(file: string): Promise<{ default?: unknown }> {
+  if (TYPESCRIPT.test(file) && !underBun()) {
+    const jiti = createJiti(file, { moduleCache: false });
+    return (await jiti.import(file)) as { default?: unknown };
+  }
+  // The mtime query is what re-imports an edited module natively.
+  return (await import(`${pathToFileURL(file).href}?mtime=${statSync(file).mtimeMs}`)) as { default?: unknown };
 }
 
 function resolvePlugin(id: string, configDir: string): string {
