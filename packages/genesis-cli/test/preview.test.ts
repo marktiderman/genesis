@@ -2,7 +2,7 @@
 // limits, the environment and localOnly, the router's checks), and the router proxying HTTP and a
 // WebSocket upgrade for real.
 import { createServer, request as httpRequest, type Server } from "node:http";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import * as net from "node:net";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -354,6 +354,27 @@ describe("security fixes to 1.37.0's router", () => {
     const missing = await runAsync("genesis-no-such-command", [], { timeoutMs: 10_000 });
     expect(missing.status).toBeNull();
     expect(missing.error).toBeDefined();
+  });
+
+  it("a preview started while prune removes its worktree stays tracked", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-prune-"));
+    try {
+      const worktree = path.join(dir, ".worktrees", "genesis-preview-pr-5");
+      writeFileSync(path.join(dir, "state.json"), JSON.stringify({ "5": { key: "5", kind: "pr", host: "pr-5.localhost", worktree, createdByTool: true, status: "stopped" } }));
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      const pruned = sup.prune();
+      // Started in the gap while prune awaits git: it must not lose its record to the prune.
+      const started = sup.up("5").catch(() => {});
+      expect(await pruned).toEqual([`5: removed ${worktree}`]);
+      await started;
+      const p = sup.get("5");
+      expect(p).toBeDefined();
+      // The build ran after the prune (and failed here, with no remote), on the record the state keeps.
+      expect(p?.status).toBe("failed");
+      expect((JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")) as Record<string, unknown>)["5"]).toBeDefined();
+    } finally {
+      removeTempDir(dir);
+    }
   });
 
   describe("cross-site requests", () => {

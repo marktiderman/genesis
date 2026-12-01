@@ -135,6 +135,8 @@ export class PreviewSupervisor {
   private readonly stateFile: string;
   private state: Record<string, PreviewRecord>;
   private readonly inflight = new Map<string, Promise<void>>();
+  /** Keys whose worktree prune is removing, settled when it's done. */
+  private readonly pruning = new Map<string, Promise<void>>();
 
   constructor(
     readonly config: ResolvedPreview,
@@ -205,6 +207,9 @@ export class PreviewSupervisor {
 
   /** Fetch, check out, install, start. Concurrent callers share one run. */
   up(key: string, options: { refresh?: boolean } = {}): Promise<void> {
+    // A prune removing this key's worktree finishes first; the preview then starts from a fresh record.
+    const pruning = this.pruning.get(key);
+    if (pruning) return pruning.then(() => this.up(key, options));
     const p = this.ensure(key);
     if (p.kind === "local") return Promise.reject(new Error(`${key} is served by genesis dev in its own checkout; run it there`));
     if (!options.refresh && p.status === "ready" && pidAlive(p.pid)) return Promise.resolve();
@@ -460,10 +465,21 @@ export class PreviewSupervisor {
         done.push(`${p.key}: kept ${p.worktree} (not made by genesis preview)`);
         continue;
       }
-      if (existsSync(p.worktree)) await this.git(p.key, ["-C", this.config.repoRoot, "worktree", "remove", "--force", p.worktree]);
-      await runAsync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`], { timeoutMs: QUERY_TIMEOUT_MS });
-      delete this.state[p.key];
-      done.push(`${p.key}: removed ${p.worktree}`);
+      if (this.inflight.has(p.key)) continue;
+      // While its worktree and ref are removed, up() for this key waits (see up), so a preview
+      // started mid-prune is never dropped from the state with its dev server still running.
+      let release!: () => void;
+      this.pruning.set(p.key, new Promise<void>((r) => (release = r)));
+      try {
+        if (existsSync(p.worktree)) await this.git(p.key, ["-C", this.config.repoRoot, "worktree", "remove", "--force", p.worktree]);
+        await runAsync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`], { timeoutMs: QUERY_TIMEOUT_MS });
+        delete this.state[p.key];
+        this.save();
+        done.push(`${p.key}: removed ${p.worktree}`);
+      } finally {
+        this.pruning.delete(p.key);
+        release();
+      }
     }
     this.save();
     return done;
