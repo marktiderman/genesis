@@ -14,6 +14,7 @@ import {
 } from "../ui/alert-dialog";
 import { Spinner } from "../ui/spinner";
 import { useUiMessages } from "../../messages";
+import { useReturnFocus } from "../return-focus";
 
 /**
  * Props for {@link ConfirmDialog}.
@@ -65,6 +66,8 @@ export function ConfirmDialog({
   testID = "confirm",
 }: ConfirmDialogProps) {
   const m = useUiMessages();
+  // It opens from the caller's own control, with no trigger, so focus goes back to that control.
+  const returnFocus = useReturnFocus(open);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Once per press: a double click must not run the action twice.
@@ -99,7 +102,7 @@ export function ConfirmDialog({
         if (!pending) onOpenChange(next);
       }}
     >
-      <AlertDialogContent data-testid={`${testID}-dialog`} aria-busy={pending || undefined}>
+      <AlertDialogContent data-testid={`${testID}-dialog`} aria-busy={pending || undefined} onCloseAutoFocus={returnFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}

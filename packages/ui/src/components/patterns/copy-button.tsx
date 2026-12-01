@@ -69,6 +69,7 @@ export function CopyButton({
   const failed = failedLabel ?? m.copy.failed;
   const shown = state === "done" ? done : state === "failed" ? failed : idle;
   return (
+    <>
     <Button
       {...props}
       type="button"
@@ -97,9 +98,11 @@ export function CopyButton({
     >
       {state === "done" ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
       {iconOnly ? null : shown}
-      <span role="status" aria-live="polite" className="sr-only">
-        {state === "idle" ? "" : shown}
-      </span>
     </Button>
+    {/* Beside the button, not in it: inside, its words would be read twice as the button's name. */}
+    <span role="status" aria-live="polite" className="sr-only">
+      {state === "idle" ? "" : shown}
+    </span>
+    </>
   );
 }

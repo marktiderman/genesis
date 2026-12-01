@@ -25,6 +25,9 @@ describe("CopyButton", () => {
     await screen.findByText("Copied", { selector: "button" });
     expect(writeText).toHaveBeenCalledWith("ABC123");
     expect(screen.getByRole("status").textContent).toBe("Copied");
+    // Named once: the status is beside the button, not part of its name.
+    expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+    expect(screen.getByTestId("copy-button").contains(screen.getByRole("status"))).toBe(false);
   });
 
   it("says it failed instead of pretending, and a new value isn't copied", async () => {
@@ -75,6 +78,26 @@ describe("ConfirmDialog", () => {
     expect((screen.getByTestId("confirm-cancel") as HTMLButtonElement).disabled).toBe(true);
     await act(async () => finish());
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("gives focus back to the control that opened it", async () => {
+    function Demo() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Remove a member
+          </button>
+          <ConfirmDialog open={open} onOpenChange={setOpen} title="Remove Ada?" confirmLabel="Remove" onConfirm={() => {}} />
+        </>
+      );
+    }
+    render(<Demo />);
+    const opener = screen.getByText("Remove a member");
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(await screen.findByTestId("confirm-cancel"));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
   it("shows a failure in place, still open", async () => {

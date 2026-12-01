@@ -414,9 +414,11 @@ describe("page-layout", () => {
         "src/routes/_shell/area/index.tsx": route(`<><LeagueHeader /><Roster /></>`, `import { LeagueHeader } from "../../../components/LeagueHeader";`),
         "src/components/LeagueHeader.tsx": `import { AppShellPageHeader } from "@marktiderman/genesis-ui";\nexport const LeagueHeader = () => <AppShellPageHeader><h1>Area</h1></AppShellPageHeader>;`,
         "src/routes/_shell/experiments.tsx": route(`<><AppShellPageHeader><h1>Experiments</h1></AppShellPageHeader><div className="mx-auto max-w-6xl px-4 py-4"><Table /></div></>`),
+        // A Container in the header is the header's: the body is still laid out by hand.
+        "src/routes/_shell/boxed.tsx": route(`<><AppShellPageHeader><Container><h1>Boxed</h1></Container></AppShellPageHeader><div className="mx-auto max-w-6xl"><Table /></div></>`),
       }),
     );
-    expect(brief(f, "page-layout")).toEqual(["src/routes/_shell/experiments.tsx:0"]);
+    expect(brief(f, "page-layout")).toEqual(["src/routes/_shell/boxed.tsx:0", "src/routes/_shell/experiments.tsx:0"]);
     expect(f.find((x) => x.rule === "page-layout")!.message).toContain("AppShellPageHeader but lays out its body by hand; put the body in Container");
   });
 
