@@ -58,6 +58,8 @@ function fakeProvider(over: Partial<DataProvider> = {}): DataProvider {
   } as unknown as DataProvider;
 }
 
+const yes = async () => true;
+
 describe("defineAction and defineEvent", () => {
   it("freeze a definition, default the tone, and list every problem at once", () => {
     const a = defineAction({ id: "group.rotateCode", target: "one", label: "New code", run: async () => "ABC" });
@@ -101,7 +103,7 @@ describe("resourceActions", () => {
 
   it("runs through the provider's writes (the resource's full name), at the row's version", async () => {
     const provider = fakeProvider();
-    const runner = createActionRunner({ provider });
+    const runner = createActionRunner({ provider, confirm: yes });
     const [create, update, remove] = resourceActions(view, { versionOf: () => "7" });
     await runner.run(create!, undefined, { title: "New" });
     expect(provider.create).toHaveBeenCalledWith("public.tasks", { data: { title: "New" } });
@@ -127,8 +129,25 @@ describe("actionsOfView", () => {
     const archive = actions.find((a) => a.id === "tasks.archive")!;
     expect(archive.tone).toBe("destructive");
     expect(archive.confirm).toEqual({ title: "Archive this task?", confirmLabel: "Archive" });
-    await createActionRunner({ provider }).run(archive, row());
+    await createActionRunner({ provider, confirm: yes }).run(archive, row());
     expect(provider.runAction).toHaveBeenCalledWith("public.tasks", { id: "t1", action: "archive" });
+  });
+
+  it("passes a bulk handler only the rows the view allows, and reports the refused ones as not done", async () => {
+    const run = vi.fn();
+    const bulkView = defineView(tasks, {
+      actions: [{ name: "complete", label: "Mark done", bulk: { run }, can: (t) => (t.status === "done" ? "It's already done." : true) }],
+    });
+    const many = actionsOfView(bulkView).find((a) => a.id === "tasks.completeMany")!;
+    const first = row();
+    const done = row({ id: "t2", title: "Done one", status: "done" });
+    const result = await createActionRunner({ provider: fakeProvider() }).run<ItemOutcome[]>(many, [first, done]);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0]![0]).toEqual({ kind: "rows", rows: [first] });
+    expect(result.status === "done" && result.outcomes).toEqual([
+      { name: "Write the ADR", ok: true },
+      { name: "Done one", ok: false, note: "It's already done." },
+    ]);
   });
 
   it("runs the bulk form per row and reports each row's outcome, skipping refused rows with the reason", async () => {
@@ -168,6 +187,47 @@ describe("createActionRunner", () => {
     expect(result).toEqual({ status: "done", result: "g1-NEW", message: "New code: g1-NEW" });
     expect(invalidate).toHaveBeenCalledWith(["groups"]);
     expect(events).toEqual(["group.rotateCode:start:1", "group.rotateCode:success:1:50"]);
+  });
+
+  it("fails closed: an action that asks first doesn't run where nothing can ask", async () => {
+    const run = vi.fn(async () => "x");
+    const result = await createActionRunner().run(defineAction({ ...rotate, run }), { id: "g1" });
+    expect(result).toMatchObject({ status: "failed" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("never throws: a guard or confirm that throws comes back as failed, and nothing ran", async () => {
+    const run = vi.fn(async () => "x");
+    const guard = defineAction({ id: "group.rotateCode", target: "one", label: "New code", available: () => { throw new Error("bad target"); }, run });
+    expect(await createActionRunner().run(guard, { id: "g1" })).toMatchObject({ status: "failed", message: "bad target" });
+    const asks = defineAction({ id: "group.rotateCode", target: "one", label: "New code", confirm: { title: "Sure?" }, run });
+    expect(await createActionRunner({ confirm: async () => { throw new Error("dialog broke"); } }).run(asks, { id: "g1" })).toMatchObject({ status: "failed", message: "dialog broke" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("keeps a committed write done when a step after it throws", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const a = defineAction({
+      id: "groups.create",
+      target: "none",
+      resource: "groups",
+      label: "New group",
+      run: async () => ({ id: "g9" }),
+      invalidates: () => { throw new Error("keys broke"); },
+      success: () => { throw new Error("words broke"); },
+    });
+    const events: string[] = [];
+    const result = await createActionRunner({
+      invalidate: () => Promise.reject(new Error("cache broke")),
+      onActionEvent: (e) => {
+        events.push(e.phase);
+        if (e.phase === "success") throw new Error("analytics broke");
+      },
+    }).run(a);
+    expect(result).toEqual({ status: "done", result: { id: "g9" } });
+    expect(events).toEqual(["start", "success"]);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
   it("stops at a cancelled confirm and at a refused target, and runs nothing", async () => {
@@ -219,6 +279,14 @@ describe("ActionRegistry", () => {
     expect(registry.get("app.signOut")).toBe(a);
     expect(() => registry.register(defineAction({ id: "app.signOut", target: "none", label: "Leave", run: async () => null }))).toThrow(ActionDefinitionError);
     off();
+    expect(registry.get("app.signOut")).toBeUndefined();
+  });
+
+  it("refuses two definitions with one id in the same call", () => {
+    const registry = new ActionRegistry();
+    const a = defineAction({ id: "app.signOut", target: "none", label: "Sign out", run: async () => null });
+    const b = defineAction({ id: "app.signOut", target: "none", label: "Leave", run: async () => null });
+    expect(() => registry.register(a, b)).toThrow(ActionDefinitionError);
     expect(registry.get("app.signOut")).toBeUndefined();
   });
 });

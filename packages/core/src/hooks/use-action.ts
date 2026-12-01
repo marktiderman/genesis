@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useOptionalDataProvider } from "../provider/context";
 import { useViewer } from "./viewer-scope";
 import { createActionRunner, type ActionEvent, type ActionResult, type AnyActionDefinition, type ConfirmSpec, type ResolvedAvailability } from "../actions/index";
@@ -19,7 +19,7 @@ export interface UseActionResult<TResult = unknown> {
 /**
  * Run one action from a drawer, a wizard or a button (ADR 0030): the same runner as the row menu,
  * with the app's provider, viewer and query client. Pass `confirm` (genesis-ui's `useConfirm`, the
- * system alert on the phone) to ask before a destructive run; without it nothing is asked.
+ * system alert on the phone): an action that declares `confirm` fails closed without it (it doesn't run).
  *
  * ```tsx
  * const { confirm, dialog } = useConfirm();
@@ -36,15 +36,24 @@ export function useAction<TResult = unknown>(
   const queryClient = useQueryClient();
   const provider = useOptionalDataProvider();
   const viewer = useViewer();
-  // The newest callbacks, read when a run starts, so the runner (and its once-per-target guard) lives as long as the screen.
+  // The newest callbacks, read when a run starts, so the runner (and its once-per-target guard) lives
+  // as long as the screen. Written after commit, never during render: a render React discards must
+  // not leave its callbacks behind.
   const latest = useRef(options);
-  latest.current = options;
+  useLayoutEffect(() => {
+    latest.current = options;
+  });
   const runner = useMemo(
     () =>
       createActionRunner({
         provider,
         viewer,
-        confirm: (spec, a) => (latest.current.confirm ? latest.current.confirm(spec, a) : Promise.resolve(true)),
+        // Fail closed: with no confirm from the screen, an action that asks first doesn't run.
+        confirm: (spec, a) => {
+          const ask = latest.current.confirm;
+          if (!ask) return Promise.reject(new Error(`"${a.label}" asks before it runs, and this screen passed useAction no confirm.`));
+          return ask(spec, a);
+        },
         invalidate: (key) => queryClient.invalidateQueries({ queryKey: [...key] }),
         onActionEvent: (event) => latest.current.onActionEvent?.(event),
       }),
@@ -52,13 +61,16 @@ export function useAction<TResult = unknown>(
   );
   const [pending, setPending] = useState(0);
   const [last, setLast] = useState<ActionResult<TResult> | null>(null);
+  // The newest run started here: an older one finishing later doesn't overwrite `last`.
+  const newest = useRef(0);
   const run = useCallback(
     async (target?: unknown, input?: unknown) => {
+      const mine = ++newest.current;
       setPending((n) => n + 1);
       setLast(null);
       try {
         const result = await runner.run<TResult>(action, target, input);
-        setLast(result);
+        if (mine === newest.current) setLast(result);
         return result;
       } finally {
         setPending((n) => n - 1);

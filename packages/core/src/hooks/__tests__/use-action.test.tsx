@@ -38,6 +38,40 @@ describe("useAction", () => {
     expect(result.current.last).toEqual(done);
   });
 
+  it("fails closed when the action asks first and the screen passed no confirm", async () => {
+    const run = vi.fn(async () => "x");
+    const asks = defineAction({ id: "group.rotateCode", target: "one", label: "New code", confirm: { title: "Sure?" }, run });
+    const { result } = renderHook(() => useAction(asks), { wrapper: wrapper(new QueryClient()) });
+    let done!: Awaited<ReturnType<typeof result.current.run>>;
+    await act(async () => {
+      done = await result.current.run({ id: "g1" });
+    });
+    expect(done.status).toBe("failed");
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("keeps the newest run's result in last, whatever finishes first", async () => {
+    const finish: Record<string, (v: string) => void> = {};
+    const slow = defineAction({ id: "group.rename", target: "one", label: "Rename", run: ({ target }: { target: { id: string } }) => new Promise<string>((r) => (finish[target.id] = r)) });
+    const { result } = renderHook(() => useAction<string>(slow), { wrapper: wrapper(new QueryClient()) });
+    let a!: Promise<unknown>;
+    let b!: Promise<unknown>;
+    act(() => {
+      a = result.current.run({ id: "a" });
+      b = result.current.run({ id: "b" });
+    });
+    await waitFor(() => expect(finish.b).toBeTypeOf("function"));
+    await act(async () => {
+      finish.b!("B");
+      await b;
+    });
+    await act(async () => {
+      finish.a!("A");
+      await a;
+    });
+    expect(result.current.last).toEqual({ status: "done", result: "B" });
+  });
+
   it("answers availability for a target", () => {
     const { result } = renderHook(() => useAction(rotate), { wrapper: wrapper(new QueryClient()) });
     expect(result.current.availability({ id: "g1", archived: true })).toEqual({ state: "disabled", reason: "An archived group has no code." });

@@ -345,8 +345,15 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
         ...(a.bulk.confirm ? { confirm: (rows: readonly Row[]) => ({ title: a.bulk!.confirm!.replace("{count}", String(rows.length)), confirmLabel: a.bulk!.label }) } : {}),
         run: async ({ target, provider, viewer }) => {
           if (bulkRun) {
-            await bulkRun({ kind: "rows", rows: target }, viewer);
-            return target.map((row) => ({ name: summary(row), ok: true }));
+            // The same check as the row action's: a refused row never reaches the app's bulk handler.
+            const refused = new Map<Row, string>();
+            for (const row of target) {
+              const allowed = v.canAction(a.name, row, viewer);
+              if (allowed !== true) refused.set(row, allowed);
+            }
+            const allowedRows = target.filter((row) => !refused.has(row));
+            if (allowedRows.length > 0) await bulkRun({ kind: "rows", rows: allowedRows }, viewer);
+            return target.map((row) => (refused.has(row) ? { name: summary(row), ok: false, note: refused.get(row) } : { name: summary(row), ok: true }));
           }
           const outcomes: ItemOutcome[] = [];
           for (const row of target) {
@@ -407,7 +414,7 @@ export type ActionResult<TResult = unknown> =
 export interface ActionRunnerOptions {
   provider?: DataProvider | null;
   viewer?: Viewer;
-  /** Ask the confirm question; answer `true` to go on. Without it, every confirm is answered `true`. */
+  /** Ask the confirm question; answer `true` to go on. Without it, an action that declares `confirm` fails closed: it doesn't run. */
   confirm?: (spec: ConfirmSpec, action: AnyActionDefinition) => Promise<boolean>;
   /** Make keys stale (the query client's `invalidateQueries`, by prefix). */
   invalidate?: (key: InvalidationKey) => void | Promise<void>;
@@ -449,29 +456,60 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
   const availability = (action: AnyActionDefinition, target?: unknown) => availabilityOf(action, target, viewer);
   const targetCount = (action: AnyActionDefinition, target: unknown) => (action.target === "none" ? 0 : action.target === "one" ? 1 : Array.isArray(target) ? target.length : 0);
 
+  // A step after the write (or an analytics call) that throws is reported to the console and
+  // skipped: the write has committed, and saying it failed would invite pressing again.
+  const afterCommit = <T>(action: AnyActionDefinition, step: string, fn: () => T): T | undefined => {
+    try {
+      return fn();
+    } catch (error) {
+      console.error(`[genesis-core] action "${action.id}": ${step} threw after the write committed:`, error);
+      return undefined;
+    }
+  };
+  const afterCommitAsync = async (action: AnyActionDefinition, step: string, fn: () => unknown): Promise<void> => {
+    try {
+      await fn();
+    } catch (error) {
+      console.error(`[genesis-core] action "${action.id}": ${step} threw after the write committed:`, error);
+    }
+  };
+  const event = (action: AnyActionDefinition, e: ActionEvent) => afterCommit(action, "onActionEvent", () => options.onActionEvent?.(e));
+  const failed = (error: unknown): ActionResult<unknown> => ({ status: "failed", error, message: messageOf(error) });
+
   async function perform(action: AnyActionDefinition, target: unknown, input: unknown): Promise<ActionResult<unknown>> {
-    const offered = availability(action, target);
-    if (offered.state !== "enabled") return { status: "unavailable", ...(offered.state === "disabled" ? { reason: offered.reason } : {}) };
-    if (action.target === "many" && (!Array.isArray(target) || target.length === 0)) return { status: "unavailable", reason: "Nothing is selected." };
-    const spec = typeof action.confirm === "function" ? action.confirm(target as never) : action.confirm;
-    if (spec && options.confirm && !(await options.confirm(spec, action))) return { status: "cancelled" };
+    // Before the write: any step that throws (a guard, the confirm) is a failure, and nothing ran.
+    try {
+      const offered = availability(action, target);
+      if (offered.state !== "enabled") return { status: "unavailable", ...(offered.state === "disabled" ? { reason: offered.reason } : {}) };
+      if (action.target === "many" && (!Array.isArray(target) || target.length === 0)) return { status: "unavailable", reason: "Nothing is selected." };
+      const spec = typeof action.confirm === "function" ? action.confirm(target as never) : action.confirm;
+      if (spec) {
+        // Fail closed: an action that asks first never runs where nothing can ask.
+        if (!options.confirm) return failed(new Error(`"${action.label}" asks before it runs, and this screen can't ask. Pass a confirm to the runner (useConfirm on the web).`));
+        if (!(await options.confirm(spec, action))) return { status: "cancelled" };
+      }
+    } catch (error) {
+      return failed(error);
+    }
     const count = targetCount(action, target);
     const started = now();
-    options.onActionEvent?.({ id: action.id, phase: "start", targetCount: count });
+    event(action, { id: action.id, phase: "start", targetCount: count });
+    let result: unknown;
     try {
-      const result = await action.run({ target: target as never, input: input as never, provider: options.provider ?? null, viewer });
-      const keys = typeof action.invalidates === "function" ? action.invalidates(result, target as never) : (action.invalidates ?? (action.resource ? [resourceKeys(action.resource).all] : []));
-      for (const key of keys) await options.invalidate?.(key);
-      const outcomes = action.outcome ? action.outcome(result, target as never) : undefined;
-      const message = typeof action.success === "function" ? action.success(result, target as never) : action.success;
-      options.onActionEvent?.({ id: action.id, phase: "success", targetCount: count, durationMs: now() - started });
-      return { status: "done", result, ...(outcomes ? { outcomes } : {}), ...(message ? { message } : {}) };
+      result = await action.run({ target: target as never, input: input as never, provider: options.provider ?? null, viewer });
     } catch (error) {
-      options.onActionEvent?.({ id: action.id, phase: "error", targetCount: count, durationMs: now() - started, error });
+      event(action, { id: action.id, phase: "error", targetCount: count, durationMs: now() - started, error });
       // A write that failed may still have changed something (part of a batch): refresh what it touches.
-      if (action.resource) await options.invalidate?.(resourceKeys(action.resource).all);
-      return { status: "failed", error, message: messageOf(error) };
+      if (action.resource) await afterCommitAsync(action, "invalidate", () => options.invalidate?.(resourceKeys(action.resource!).all));
+      return failed(error);
     }
+    // Committed. From here the result is done; each step is guarded on its own.
+    const keys = afterCommit(action, "invalidates", () => (typeof action.invalidates === "function" ? action.invalidates(result, target as never) : (action.invalidates ?? (action.resource ? [resourceKeys(action.resource).all] : [])))) ?? (action.resource ? [resourceKeys(action.resource).all] : []);
+    for (const key of keys) await afterCommitAsync(action, "invalidate", () => options.invalidate?.(key));
+    const outcomes = action.outcome ? afterCommit(action, "outcome", () => action.outcome!(result, target as never)) : undefined;
+    const message = afterCommit(action, "success", () => (typeof action.success === "function" ? action.success(result, target as never) : action.success));
+    event(action, { id: action.id, phase: "success", targetCount: count, durationMs: now() - started });
+    return { status: "done", result, ...(outcomes ? { outcomes } : {}), ...(message ? { message } : {}) };
   }
 
   return {
@@ -499,9 +537,11 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
 export class ActionRegistry {
   readonly #byId = new Map<string, AnyActionDefinition>();
   register(...actions: AnyActionDefinition[]): () => void {
+    const batch = new Map<string, AnyActionDefinition>();
     for (const a of actions) {
-      const taken = this.#byId.get(a.id);
+      const taken = this.#byId.get(a.id) ?? batch.get(a.id);
       if (taken && taken !== a) throw new ActionDefinitionError(`ActionRegistry ${a.id}`, ["an action with this id is already registered"]);
+      batch.set(a.id, a);
     }
     for (const a of actions) this.#byId.set(a.id, a);
     return () => {
