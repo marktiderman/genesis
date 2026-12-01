@@ -2,7 +2,7 @@
 // @feat:view-actions
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { defineAction } from "../../actions";
 import { useAction } from "../use-action";
@@ -94,5 +94,25 @@ describe("useAction", () => {
       await pendingA;
     });
     expect(result.current.last).toBeNull();
+  });
+
+  it("keeps the result of a run a child started while mounting", async () => {
+    const save = defineAction({ id: "project.save", target: "none", label: "Save", run: async () => "saved" });
+    const { result } = renderHook(
+      () => {
+        const action = useAction(save);
+        const started = useRef(false);
+        // A child's effect runs before this hook's own: start the run there.
+        useLayoutEffect(() => {
+          if (!started.current) {
+            started.current = true;
+            void action.run();
+          }
+        });
+        return action;
+      },
+      { wrapper: wrapper(new QueryClient()) },
+    );
+    await waitFor(() => expect(result.current.last).toEqual({ status: "done", result: "saved" }));
   });
 });
