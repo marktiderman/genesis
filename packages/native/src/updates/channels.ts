@@ -438,21 +438,23 @@ export function createChannelSwitcher(options: ChannelSwitcherOptions): ChannelS
     return unsaved.size === 0 && unsavedRelease.size === 0;
   };
   /**
-   * Where the code running now stands for `channel`: `"no"` (not one of its updates), `"waiting"` (it
-   * is, and a newer one of its updates was downloaded since this launch, so a restart loads that one)
-   * or `"newest"` (it is, and nothing newer is waiting). Only downloads made since this launch count
+   * Where this phone stands for `channel`: `"waiting"` (one of its updates, other than the running
+   * one, was downloaded since this launch and came last, so a restart loads it, whatever runs now),
+   * `"newest"` (the running update is its, and nothing newer is waiting) or `"no"` (neither). Only downloads made since this launch count
    * as waiting: they haven't been launched yet, so they can't be updates expo-updates rolled back
    * from and won't launch again, which an older id in the record can be. `"elsewhere"`: it is, but
    * the last download since this launch was another preview's or the release's, so a restart loads
    * that one, not this preview's.
    */
   const runningOf = async (channel: string | null): Promise<"newest" | "waiting" | "elsewhere" | "no"> => {
+    if (!channel) return "no";
     const running = updates?.updateId ?? null;
-    if (!channel || !running || updates?.isEmbeddedLaunch) return "no";
-    const theirs = unsaved.get(running) === channel || (parsePreviewRecord(await read(previewKey))[channel] ?? []).includes(running);
-    if (!theirs) return "no";
-    if (lastDownload && lastDownload.channel !== channel) return "elsewhere";
-    return [...downloadedSinceLaunch].some(([id, ch]) => ch === channel && id !== running) ? "waiting" : "newest";
+    const theirs = async () =>
+      !!running && !updates?.isEmbeddedLaunch && (unsaved.get(running) === channel || (parsePreviewRecord(await read(previewKey))[channel] ?? []).includes(running));
+    if (lastDownload && lastDownload.channel !== channel) return (await theirs()) ? "elsewhere" : "no";
+    // A download of this preview since launch waits, whatever runs now (the release, or the embedded build).
+    if ([...downloadedSinceLaunch].some(([id, ch]) => ch === channel && id !== running)) return "waiting";
+    return (await theirs()) ? "newest" : "no";
   };
   /** Check and fetch what the current header names. */
   const fetch = async (): Promise<ChannelCheck> => {

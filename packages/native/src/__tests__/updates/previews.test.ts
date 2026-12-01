@@ -114,6 +114,16 @@ describe("channel switching, hardened", () => {
     await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
   });
 
+  it("says a preview downloaded since this launch waits even while the release runs", async () => {
+    // The release runs. B is downloaded for pr-9; asked again, the server has nothing newer: B still waits.
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9" });
+    const on = fakeUpdates({ updateId: "release-r", next: { id: "pr-9-b" } });
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+  });
+
   it("never offers a restart into an older download that expo-updates may not launch again", async () => {
     // The record has A then B, but B came before this launch: it may have crashed and been rolled
     // back from, so it can't be counted on to load. A runs, and the server has nothing newer.
