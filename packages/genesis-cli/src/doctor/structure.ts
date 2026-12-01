@@ -230,10 +230,21 @@ export function checkPageLayouts(ctx: DoctorContext): void {
   const shellHeader = ctx.genesis.values.has("AppShellPageHeader");
   const bodies = ["Container", "BuilderLayout"].filter((n) => ctx.genesis.values.has(n));
   const header = shellHeader ? reacher((code) => /<AppShellPageHeader(?=[\s>/])/.test(code)) : () => "no" as Reach;
-  const bodyRe = rendersRe(bodies);
   // What the header slot holds is the header, so a Container inside it doesn't count as the body.
   const withoutHeader = (code: string) => code.replace(/<AppShellPageHeader(?=[\s>])[\s\S]*?<\/AppShellPageHeader>/g, "");
-  const body = bodyRe ? reacher((code) => bodyRe.test(withoutHeader(code))) : () => "no" as Reach;
+  // A body imported under another name (`Container as Page`) is still the body.
+  const bodyNames = (code: string) => {
+    const names = new Set(bodies);
+    for (const m of code.matchAll(/\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+      if (!GENESIS_PACKAGE.test(m[2]!)) continue;
+      for (const part of m[1]!.split(",")) {
+        const [imported, local] = part.trim().split(/\s+as\s+/);
+        if (local && imported && bodies.includes(imported.trim())) names.add(local.trim());
+      }
+    }
+    return names;
+  };
+  const body = bodies.length ? reacher((code) => rendersRe(bodyNames(code))?.test(withoutHeader(code)) ?? false) : () => "no" as Reach;
   const list = [...layouts].sort();
   const named = list.length > 4 ? `${list.slice(0, 4).join(", ")}, …` : list.join(", ");
   for (const r of routes) {

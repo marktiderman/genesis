@@ -186,8 +186,8 @@ export function DetailPanel<T extends Record<string, unknown>>({
   const m = useUiMessages();
   // The control that opened the panel, to give focus back to: the panel has no trigger of its own.
   // Recorded while it's closed, so content that takes focus as it mounts can't take its place.
-  const returnFocus = useReturnFocus(open);
   const body = useRef<HTMLDivElement | null>(null);
+  const returnFocus = useReturnFocus(open, body);
   const renders = typeof children === "function" ? item !== null : children !== undefined && children !== null ? true : item !== null;
   if (!open || !renders) return null;
 
