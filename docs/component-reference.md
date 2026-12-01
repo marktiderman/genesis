@@ -4,7 +4,7 @@
 
 > **Source:** [`scripts/gen-component-reference.mjs`](../scripts/gen-component-reference.mjs). Reads every entry point in each published package's `exports`, follows it to its source barrel, and reads the adjacent JSDoc and `<Name>Props` types with a lightweight regex parser.
 
-**Totals:** 912 components · 5361 other exports · 4560 standalone types across 230 entry points in 33 packages.
+**Totals:** 927 components · 5395 other exports · 4593 standalone types across 233 entry points in 33 packages.
 
 **Cross-link:** [`docs/README.md`](./README.md) — canonical Genesis docs entry point.
 
@@ -1391,7 +1391,7 @@ Platform-agnostic providers, hooks, and data layer. Use anywhere — web, native
 | [`ViewerScope`](../packages/core/src/hooks/viewer-scope.tsx) | `ViewerScopeProps` | — | Keeps one viewer's cached data from ever showing to the next. Children render only once the viewer is known, under a key of that viewer, so a sign-out or a new person signing in unmounts every screen and its queries before the cache is e... |
 | [`WorkspaceScope`](../packages/core/src/hooks/workspace-scope.tsx) | `WorkspaceScopeProps` | Beta | `ViewerScope` for an app with workspaces: use it in place of `ViewerScope`. It reads the current workspace from the URL and scopes everything under it to that workspace (its `scope`, `roles` and `timeZone`), so every view with `scope: ["... |
 
-### Other exports (101)
+### Other exports (102)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -1467,6 +1467,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`toAggregateValues`](../packages/core/src/provider/aggregate.ts) | function | Beta | The metrics' values over rows already in hand: what an in-memory provider, a test, or the paged fallback computes. `count` counts every row; the others skip rows with no number in the field and are `null` when none has one. |
 | [`toAppearancePreferenceValues`](../packages/core/src/appearance-values.ts) | function | — | Only the known values: a stored or typed-in value that isn't one is left out. |
 | [`toDataWriteError`](../packages/core/src/provider/postgrest-errors.ts) | function | — | Turns anything a write threw, or the `{ message, code }` error a Supabase client returned, into a `DataWriteError`. A `DataWriteError` passes through unchanged; anything else keeps its message and `code`, and is kept as the `cause`. |
+| [`useAction`](../packages/core/src/hooks/use-action.ts) | function | Beta | Run one action from a drawer, a wizard or a button (ADR 0030): the same runner as the row menu, with the app's provider, viewer and query client. Pass `confirm` (genesis-ui's `useConfirm`, the system alert on the phone): an action that d... |
 | [`useAggregate`](../packages/core/src/hooks/use-aggregate.ts) | function | Beta | Totals over a resource's rows (count, and sum, average, lowest or highest of a field), through the data provider: its `aggregate`, or `resolveAggregate`'s fallback. Cached under the resource's key, so any write to the resource through Ge... |
 | [`useAppearancePreferences`](../packages/core/src/appearance.tsx) | function | Beta | The person's appearance and density, resolved, with setters. Throws outside an `AppearancePreferencesProvider`; a component that works with or without one reads `useOptionalAppearancePreferences`. |
 | [`useBoardColumns`](../packages/core/src/hooks/use-board-columns.ts) | function | Beta | Load a board: one request per column page, each with the shared filters, sort and search plus the column's value. Columns page on their own (`loadMore`), and the pages a column has loaded reset when the filters, sort or search change. |
@@ -1499,7 +1500,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`writeConflict`](../packages/core/src/schema/write-state.ts) | function | — | The conflict `error` reports for a write of `mine`, or null when `error` isn't a `conflict` that carries the row as it is now. A field `mine` has and their row doesn't (a column it doesn't read) counts as different: the person decides it... |
 | [`writeOutcomeFromCode`](../packages/core/src/provider/postgrest-errors.ts) | function | — | Maps a Postgres SQLSTATE or PostgREST error code to the write outcome it means. Anything not listed is `error`: a code is only read as a refusal or a bad value when it says so. |
 
-### Types (159)
+### Types (160)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -1623,6 +1624,7 @@ export type { UndoableWrite };
 export type { UpdateOptions };
 export type { UpdateParams };
 export type { UpdateResult };
+export type { UseActionResult };
 export type { UseAggregateOptions };
 export type { UseAppearancePreferencesReturn };
 export type { UseBoardColumnsOptions };
@@ -1787,7 +1789,7 @@ export type { WriteOutcome };
 | [`ViewerScope`](../packages/core/src/hooks/viewer-scope.tsx) | `ViewerScopeProps` | — | Keeps one viewer's cached data from ever showing to the next. Children render only once the viewer is known, under a key of that viewer, so a sign-out or a new person signing in unmounts every screen and its queries before the cache is e... |
 | [`WorkspaceScope`](../packages/core/src/hooks/workspace-scope.tsx) | `WorkspaceScopeProps` | Beta | `ViewerScope` for an app with workspaces: use it in place of `ViewerScope`. It reads the current workspace from the URL and scopes everything under it to that workspace (its `scope`, `roles` and `timeZone`), so every view with `scope: ["... |
 
-### Other exports (48)
+### Other exports (49)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -1817,6 +1819,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`rememberedWorkspaceId`](../packages/core/src/hooks/workspace-scope.tsx) | function | Beta | The workspace this viewer was last in on this device, for the app's front door (`defaultWorkspace(workspaces, rememberedWorkspaceId(viewer))`). Null when unknown. |
 | [`scopeClock`](../packages/core/src/hooks/viewer-scope.tsx) | function | — | The scope's clock: `scopeTimeZone` when the runtime knows it, else the viewer's. A zone it doesn't know is never a quiet fallback: it throws in development, and in production it is reported (`reportError`, once per zone) before the viewe... |
 | [`stableJson`](../packages/core/src/hooks/draft-controller.ts) | function | — | JSON with object keys sorted, so values compare equal whatever order a store keeps keys in. |
+| [`useAction`](../packages/core/src/hooks/use-action.ts) | function | Beta | Run one action from a drawer, a wizard or a button (ADR 0030): the same runner as the row menu, with the app's provider, viewer and query client. Pass `confirm` (genesis-ui's `useConfirm`, the system alert on the phone): an action that d... |
 | [`useAggregate`](../packages/core/src/hooks/use-aggregate.ts) | function | Beta | Totals over a resource's rows (count, and sum, average, lowest or highest of a field), through the data provider: its `aggregate`, or `resolveAggregate`'s fallback. Cached under the resource's key, so any write to the resource through Ge... |
 | [`useBoardColumns`](../packages/core/src/hooks/use-board-columns.ts) | function | Beta | Load a board: one request per column page, each with the shared filters, sort and search plus the column's value. Columns page on their own (`loadMore`), and the pages a column has loaded reset when the filters, sort or search change. |
 | [`useCapabilities`](../packages/core/src/hooks/use-capabilities.ts) | function | — | What the data provider can do for `resource` (`provider.capabilities`), cached per provider and resource. `data` stays undefined for a provider that doesn't report capabilities, so a UI keeps its defaults. |
@@ -1842,7 +1845,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useWrite`](../packages/core/src/hooks/use-write.ts) | function | — | A one-off write that isn't a resource page's create, update or remove: a database function, `createOrAdopt`, several writes in a row. It invalidates what it made stale and reports failures in plain words. |
 | [`WRITE_FAILED`](../packages/core/src/hooks/use-write.ts) | const | — | _(no summary)_ |
 
-### Types (53)
+### Types (54)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -1868,6 +1871,7 @@ export type { PersistedUiStateOptions };
 export type { ResourceScope };
 export type { UndoableWrite };
 export type { UpdateOptions };
+export type { UseActionResult };
 export type { UseAggregateOptions };
 export type { UseBoardColumnsOptions };
 export type { UseBoardColumnsReturn };
@@ -2538,6 +2542,53 @@ export type { RowSwipeAction };
 
 ---
 
+## @marktiderman/genesis-core/actions
+
+**Barrel:** [`packages/core/src/actions/index.ts`](../packages/core/src/actions/index.ts)
+
+### Other exports (10)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`ActionDefinitionError`](../packages/core/src/actions/index.ts) | class | Beta | Thrown for an action or event that can't be defined, with every problem at once. @stability Beta |
+| [`ActionRegistry`](../packages/core/src/actions/index.ts) | class | Beta | Actions by id, for the palette and the keyboard: `registry.get("team.removeMembers")`. A second action under a taken id throws, so two definitions never answer to one name. |
+| [`actionsOfView`](../packages/core/src/actions/index.ts) | function | Beta | A view's named actions (`defineView({ actions })`, ADR 0017 and 0028) as definitions: `<resource>.<name>`, one row, guarded by `can`, run by the provider's `runAction` at the row's version. An action with `bulk` also gets a `many` form, ... |
+| [`availabilityOf`](../packages/core/src/actions/index.ts) | function | Beta | Whether `action` is offered for `target`. @stability Beta |
+| [`createActionRunner`](../packages/core/src/actions/index.ts) | function | Beta | The one runner every surface uses: availability → confirm → run once per action and target (a second press while it runs gets the same promise) → outcome → invalidate → `onActionEvent`. Pessimistic: the result is the server's. Never thro... |
+| [`defineAction`](../packages/core/src/actions/index.ts) | function | Beta | One operation a person runs, declared once (ADR 0030): the row menu, the bulk bar, the record header, the swipe, the palette and AI tools all read the same definition, and `useAction` or a runner (`createActionRunner`) runs it: availabil... |
+| [`defineEvent`](../packages/core/src/actions/index.ts) | function | Beta | A committed fact (ADR 0030, point 5): recorded by the database function that performs the write, in its transaction, and read by clients as a hint (Realtime). An action lists what it `emits`. |
+| [`resolveAvailability`](../packages/core/src/actions/index.ts) | function | Beta | An availability, read. @stability Beta |
+| [`resourceActions`](../packages/core/src/actions/index.ts) | function | Beta | A resource's default actions, derived from its view (ADR 0030, point 2): `<resource>.create` (the resource's name without its schema) (target none, input the form's values), `<resource>.update` (one row, input the changes) and `<resource... |
+| [`withActions`](../packages/core/src/actions/index.ts) | function | Beta | Defaults with the app's own over them (ADR 0013's Own level): an action of the same id replaces the default in its place; a new id is added after. |
+
+### Types (17)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { ActionAvailability };
+export type { ActionDefinition };
+export type { ActionDefinitionInput };
+export type { ActionEvent };
+export type { ActionResult };
+export type { ActionRunArgs };
+export type { ActionRunner };
+export type { ActionRunnerOptions };
+export type { ActionTargetKind };
+export type { ActionTargetOf };
+export type { AnyActionDefinition };
+export type { ConfirmSpec };
+export type { DefaultActionConfig };
+export type { EventDefinition };
+export type { ItemOutcome };
+export type { ResolvedAvailability };
+export type { ResourceActionsOptions };
+```
+
+---
+
 ## @marktiderman/genesis-core/urls
 
 **Barrel:** [`packages/core/src/urls.ts`](../packages/core/src/urls.ts)
@@ -2925,7 +2976,7 @@ DTCG design tokens, brand schema, theme generators. Brand-agnostic; consumer bra
 | --- | --- | --- | --- |
 | [`GenesisThemeProvider`](../packages/design-system/src/theme/index.ts) | `GenesisThemeProviderProps` | — | _(no summary)_ |
 
-### Other exports (130)
+### Other exports (133)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -2934,7 +2985,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`APP_BRAND_PAIRS`](../packages/design-system/src/app-styles/render.ts) | const | — | The pairs genesis-ui draws, foreground on background, with their WCAG minimum: 4.5:1 for text, 3:1 for the focus ring. The sidebar's active item is `text-sidebar-primary` on `bg-sidebar-accent`. |
 | [`appBrandContrastProblems`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every pair in {@link APP_BRAND_PAIRS} under its minimum, in either mode. Empty for every brand Genesis ships (a test holds it there). |
 | [`appBrandCss`](../packages/design-system/src/app-styles/render.ts) | function | Beta | An app brand as CSS, scoped to `[data-app-brand="<id>"]`: its colour roles and fonts, light and `.dark` (on the same element or an ancestor). On `<html>` it colours the whole app, portalled menus and dialogs too; on any other element, th... |
-| [`appBrandVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app brand sets, per mode: its colour roles (`brandRoleVariables`, web overrides applied), the roles it sets by hand, then its font stacks. |
+| [`appBrandVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app brand sets, per mode: its colour roles (`brandRoleVariables`, web overrides applied), its opt-in variables (`brandExtraVariables`: `--brand-accent-<name>` with `dark.accents` as the dark stops, `--brand-gradient-pri... |
 | [`appStyleCss`](../packages/design-system/src/app-styles/render.ts) | function | Beta | An app style as CSS, scoped to `[data-app-style="<id>"]`: its component tokens, its part styles (`darkParts` after `parts`), then its raw `css` nested in its scope. Its colours come from whatever brand is set. |
 | [`appStyleVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app style sets, per mode: its component tokens (`darkTokens` over `tokens` in dark mode). |
 | [`arenaBrand`](../packages/design-system/src/app-styles/starters.ts) | const | — | Arena: A black rail, a hot orange with dark text on it, condensed headings and high contrast. Best in dark mode. |
@@ -2942,7 +2993,10 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`borderRadius`](../packages/design-system/src/tokens/spacing.ts) | const | — | Tailwind `borderRadius` for the v3 and NativeWind presets: {@link RADIUS_SCALE} as `calc()`s. |
 | [`brandContrastProblems`](../packages/design-system/src/schema/brand-contrast.ts) | function | Beta | The brand's contrast problems: role pairs (per platform, when its `platformOverrides` make them differ) and extension colors. Empty when every pair reaches its minimum. Colors that aren't `#rgb` / `#rrggbb` are skipped. Assumes a brand o... |
 | [`brandExtraVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The opt-in brand variables, per mode, for what has no Genesis role: each is set only when the brand sets its field, so a brand without them gets an empty map. |
+| [`brandExtraVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The opt-in brand variables, per mode, for what has no Genesis role: each is set only when the brand sets its field, so a brand without them gets an empty map. |
 | [`brandGradientCss`](../packages/design-system/src/factories/brand-roles.ts) | function | — | `gradients.primary` as CSS (`linear-gradient(135deg, #a, #b)`), or undefined. |
+| [`brandGradientCss`](../packages/design-system/src/factories/brand-roles.ts) | function | — | `gradients.primary` as CSS (`linear-gradient(135deg, #a, #b)`), or undefined. |
+| [`brandRoleVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The theme role variables for `brand`, per mode, as `{ "--primary": "243 75% 59%", … }` maps: the same names and format as `themes/genesis.css`. |
 | [`brandRoleVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The theme role variables for `brand`, per mode, as `{ "--primary": "243 75% 59%", … }` maps: the same names and format as `themes/genesis.css`. |
 | [`CHAT_ACCENTS`](../packages/design-system/src/tokens/chat-roles.ts) | const | Beta | The + list's round icons, colored as Messages colors them. @stability Beta |
 | [`CHAT_ROLES`](../packages/design-system/src/tokens/chat-roles.ts) | const | Beta | _(no summary)_ |
@@ -3427,7 +3481,7 @@ export type { TypeStep };
 
 **Barrel:** [`packages/design-system/src/app-styles/index.ts`](../packages/design-system/src/app-styles/index.ts)
 
-### Other exports (42)
+### Other exports (45)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -3436,11 +3490,14 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`APP_BRAND_PAIRS`](../packages/design-system/src/app-styles/render.ts) | const | — | The pairs genesis-ui draws, foreground on background, with their WCAG minimum: 4.5:1 for text, 3:1 for the focus ring. The sidebar's active item is `text-sidebar-primary` on `bg-sidebar-accent`. |
 | [`appBrandContrastProblems`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every pair in {@link APP_BRAND_PAIRS} under its minimum, in either mode. Empty for every brand Genesis ships (a test holds it there). |
 | [`appBrandCss`](../packages/design-system/src/app-styles/render.ts) | function | Beta | An app brand as CSS, scoped to `[data-app-brand="<id>"]`: its colour roles and fonts, light and `.dark` (on the same element or an ancestor). On `<html>` it colours the whole app, portalled menus and dialogs too; on any other element, th... |
-| [`appBrandVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app brand sets, per mode: its colour roles (`brandRoleVariables`, web overrides applied), the roles it sets by hand, then its font stacks. |
+| [`appBrandVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app brand sets, per mode: its colour roles (`brandRoleVariables`, web overrides applied), its opt-in variables (`brandExtraVariables`: `--brand-accent-<name>` with `dark.accents` as the dark stops, `--brand-gradient-pri... |
 | [`appStyleCss`](../packages/design-system/src/app-styles/render.ts) | function | Beta | An app style as CSS, scoped to `[data-app-style="<id>"]`: its component tokens, its part styles (`darkParts` after `parts`), then its raw `css` nested in its scope. Its colours come from whatever brand is set. |
 | [`appStyleVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app style sets, per mode: its component tokens (`darkTokens` over `tokens` in dark mode). |
 | [`arenaBrand`](../packages/design-system/src/app-styles/starters.ts) | const | — | Arena: A black rail, a hot orange with dark text on it, condensed headings and high contrast. Best in dark mode. |
 | [`arenaStyle`](../packages/design-system/src/app-styles/starters.ts) | const | — | Arena layout: designed with the arena brand, at home with any. |
+| [`brandExtraVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The opt-in brand variables, per mode, for what has no Genesis role: each is set only when the brand sets its field, so a brand without them gets an empty map. |
+| [`brandGradientCss`](../packages/design-system/src/factories/brand-roles.ts) | function | — | `gradients.primary` as CSS (`linear-gradient(135deg, #a, #b)`), or undefined. |
+| [`brandRoleVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The theme role variables for `brand`, per mode, as `{ "--primary": "243 75% 59%", … }` maps: the same names and format as `themes/genesis.css`. |
 | [`checklistBrand`](../packages/design-system/src/app-styles/starters.ts) | const | — | Checklist: A warm white page, a confident red, and a warm sidebar whose open list sits on a red tint. |
 | [`checklistStyle`](../packages/design-system/src/app-styles/starters.ts) | const | — | Checklist layout: designed with the checklist brand, at home with any. |
 | [`COMPONENT_TOKENS`](../packages/design-system/src/tokens/component-tokens.ts) | const | — | Every component token, by group. |
@@ -3476,7 +3533,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`validateAppBrand`](../packages/design-system/src/app-styles/define.ts) | function | — | Every problem with an app brand input; empty when it is sound. |
 | [`validateAppStyle`](../packages/design-system/src/app-styles/define.ts) | function | — | Every problem with an app style input; empty when it is sound. |
 
-### Types (17)
+### Types (19)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -3489,6 +3546,8 @@ export type { AppCssOptions };
 export type { AppCssVariables };
 export type { AppStyle };
 export type { AppStyleInput };
+export type { BrandRoleVariables };
+export type { BrandRoleVariablesOptions };
 export type { ComponentTokenInfo };
 export type { ComponentTokenKind };
 export type { DensityLevel };
@@ -5964,7 +6023,7 @@ export type { UploadHost };
 | [`ViewerScope`](../packages/core/src/hooks/viewer-scope.tsx) | `ViewerScopeProps` | — | Keeps one viewer's cached data from ever showing to the next. Children render only once the viewer is known, under a key of that viewer, so a sign-out or a new person signing in unmounts every screen and its queries before the cache is e... |
 | [`WorkspaceScope`](../packages/core/src/hooks/workspace-scope.tsx) | `WorkspaceScopeProps` | Beta | `ViewerScope` for an app with workspaces: use it in place of `ViewerScope`. It reads the current workspace from the URL and scopes everything under it to that workspace (its `scope`, `roles` and `timeZone`), so every view with `scope: ["... |
 
-### Other exports (101)
+### Other exports (102)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -6040,6 +6099,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`toAggregateValues`](../packages/core/src/provider/aggregate.ts) | function | Beta | The metrics' values over rows already in hand: what an in-memory provider, a test, or the paged fallback computes. `count` counts every row; the others skip rows with no number in the field and are `null` when none has one. |
 | [`toAppearancePreferenceValues`](../packages/core/src/appearance-values.ts) | function | — | Only the known values: a stored or typed-in value that isn't one is left out. |
 | [`toDataWriteError`](../packages/core/src/provider/postgrest-errors.ts) | function | — | Turns anything a write threw, or the `{ message, code }` error a Supabase client returned, into a `DataWriteError`. A `DataWriteError` passes through unchanged; anything else keeps its message and `code`, and is kept as the `cause`. |
+| [`useAction`](../packages/core/src/hooks/use-action.ts) | function | Beta | Run one action from a drawer, a wizard or a button (ADR 0030): the same runner as the row menu, with the app's provider, viewer and query client. Pass `confirm` (genesis-ui's `useConfirm`, the system alert on the phone): an action that d... |
 | [`useAggregate`](../packages/core/src/hooks/use-aggregate.ts) | function | Beta | Totals over a resource's rows (count, and sum, average, lowest or highest of a field), through the data provider: its `aggregate`, or `resolveAggregate`'s fallback. Cached under the resource's key, so any write to the resource through Ge... |
 | [`useAppearancePreferences`](../packages/core/src/appearance.tsx) | function | Beta | The person's appearance and density, resolved, with setters. Throws outside an `AppearancePreferencesProvider`; a component that works with or without one reads `useOptionalAppearancePreferences`. |
 | [`useBoardColumns`](../packages/core/src/hooks/use-board-columns.ts) | function | Beta | Load a board: one request per column page, each with the shared filters, sort and search plus the column's value. Columns page on their own (`loadMore`), and the pages a column has loaded reset when the filters, sort or search change. |
@@ -6072,7 +6132,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`writeConflict`](../packages/core/src/schema/write-state.ts) | function | — | The conflict `error` reports for a write of `mine`, or null when `error` isn't a `conflict` that carries the row as it is now. A field `mine` has and their row doesn't (a column it doesn't read) counts as different: the person decides it... |
 | [`writeOutcomeFromCode`](../packages/core/src/provider/postgrest-errors.ts) | function | — | Maps a Postgres SQLSTATE or PostgREST error code to the write outcome it means. Anything not listed is `error`: a code is only read as a refusal or a bad value when it says so. |
 
-### Types (159)
+### Types (160)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -6196,6 +6256,7 @@ export type { UndoableWrite };
 export type { UpdateOptions };
 export type { UpdateParams };
 export type { UpdateResult };
+export type { UseActionResult };
 export type { UseAggregateOptions };
 export type { UseAppearancePreferencesReturn };
 export type { UseBoardColumnsOptions };
@@ -6244,7 +6305,7 @@ export type { WriteState };
 
 **Barrel:** [`packages/genesis/src/ui.ts`](../packages/genesis/src/ui.ts)
 
-### Components (72)
+### Components (77)
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
@@ -6257,14 +6318,18 @@ export type { WriteState };
 | [`BuilderLayout`](../packages/ui/src/components/layout/builder-layout.tsx) | `BuilderLayoutProps` | Beta | BuilderLayout — the three columns of a builder: an outline of the parts on the left, the editor for the selected part in the centre, a live preview on the right. |
 | [`Button`](../packages/ui/src/components/ui/button.tsx) | `ButtonProps` | Stable | Button — primary interactive control. Variants: default, secondary, outline, ghost, destructive, link, gradient (the brand's `gradients.primary`, else the primary). |
 | [`ButtonGroup`](../packages/ui/src/components/ui/button-group.tsx) | `ButtonGroupProps` | — | _(no summary)_ |
+| [`CardTitle`](../packages/ui/src/components/ui/card.tsx) | `CardTitleProps` | — | _(no summary)_ |
 | [`ChartTooltipContent`](../packages/ui/src/components/ui/chart.tsx) | `ChartTooltipContentProps` | — | _(no summary)_ |
 | [`ChipGroup`](../packages/ui/src/components/resource/chip-group.tsx) | `ChipGroupProps` | Beta | ChipGroup — filter chips that toggle together: the twin of genesis-ui-native's NativeChipGroup, with the same `mode` (default `multiple`), `value` and `onChange`; `onChange` gets a string in `single` mode and a list in `multiple`. |
 | [`ChipGroupItem`](../packages/ui/src/components/resource/chip-group.tsx) | `ChipGroupItemProps` | — | One chip of a ChipGroup: the group's toggle item, drawn as the Chip. |
 | [`ChoiceCard`](../packages/ui/src/components/ui/choice-card.tsx) | `ChoiceCardProps` | Beta | ChoiceCard — one option as a card a person picks (a plan, a class, an answer with a picture): the twin of genesis-ui-native's NativeChoiceCard, with the same `title`, `description`, `media`, `multiple`, `invalid` and `disabled`. |
+| [`ColorInput`](../packages/ui/src/components/ui/color-input.tsx) | `ColorInputProps` | — | _(no summary)_ |
 | [`Combobox`](../packages/ui/src/components/ui/combobox.tsx) | `ComboboxProps` | Beta | Combobox — pick one option from a list you can search: the twin of genesis-ui-native's NativeCombobox, built from Command in a Popover. The trigger is a button that opens a listbox; the search box inside is the combobox (arrow keys move,... |
 | [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
 | [`ComposerBar`](../packages/ui/src/components/patterns/messaging/composer-bar.tsx) | `ComposerBarProps` | — | _(no summary)_ |
+| [`ConfirmDialog`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | `ConfirmDialogProps` | Beta | The confirm step in front of an action: an `AlertDialog` (Radix owns the focus trap, Escape and focus return) with the action's words, a busy state while it runs, and a failure shown in place rather than swallowed. `ConfirmDeleteDialog` ... |
 | [`Container`](../packages/ui/src/components/layout/container.tsx) | `ContainerProps` | Beta | Container — the page gutter: a centered column with a named maximum width and responsive side padding. |
+| [`CopyButton`](../packages/ui/src/components/patterns/copy-button.tsx) | `CopyButtonProps` | Beta | A button that copies `value` and says so: "Copied" for a moment, or that it failed (never a copy that silently did nothing), on the button and to screen readers. A result belongs to the value it was for, so a value that changes while "Co... |
 | [`DashboardPage`](../packages/ui/src/components/layout/dashboard-page.tsx) | `DashboardPageProps` | Beta | DashboardPage — a stat row over a flexible region of charts, tables and sections. |
 | [`DatePicker`](../packages/ui/src/components/ui/date-picker.tsx) | `DatePickerProps` | — | _(no summary)_ |
 | [`DetailPage`](../packages/ui/src/components/layout/detail-page.tsx) | `DetailPageProps` | Beta | DetailPage — one record's full view: a title row with actions, a primary content region, and a metadata sidebar that drops below the content on small screens. |
@@ -6286,6 +6351,7 @@ export type { WriteState };
 | [`LiveIndicator`](../packages/ui/src/components/patterns/live-indicator.tsx) | `LiveIndicatorProps` | Beta | LiveIndicator — the "● Live" chip for streams, classes and sessions that are happening now. The dot pulses while live; idle it goes muted and still, offline fainter still, so the state reads at a glance as well as by colour. `detail` car... |
 | [`NotificationsPage`](../packages/ui/src/components/layout/notifications-page.tsx) | `NotificationsPageProps` | Beta | NotificationsPage — a person's notifications under day headings (Upcoming, Today, Yesterday, Earlier), unread ones marked, with Mark all read: the twin of genesis-ui-native's NotificationsPage, with the same `items`, `onMarkAllRead` and ... |
 | [`NumberInput`](../packages/ui/src/components/ui/number-input.tsx) | `NumberInputProps` | Beta | NumberInput — a number with − and + buttons: the twin of genesis-ui-native's NativeNumberInput, with the same `value`, `min`, `max`, `step` and `precision`. The field is a `spinbutton` (↑ and ↓ step it, Page Up and Page Down by ten steps... |
+| [`OutcomeList`](../packages/ui/src/components/patterns/outcome-list.tsx) | `OutcomeListProps` | Beta | What a bulk action did, item by item: a counted summary ("12 removed (1 with a note) · 2 could not be removed"), then one line per item with its mark and note. Put it in the dialog or panel the action ran from; a toast that says "2 faile... |
 | [`PageLoading`](../packages/ui/src/components/patterns/page-loading.tsx) | `PageLoadingProps` | Beta | PageLoading — full-page or in-section loading state: a centered `Spinner` with an optional message. The loading-state counterpart to `EmptyState`. Reach for `Skeleton` instead when the placeholder should mimic the shape of the content th... |
 | [`PasswordToggleField`](../packages/ui/src/components/ui/password-toggle-field.tsx) | `PasswordToggleFieldProps` | Experimental | PasswordToggleField — a password input with a show/hide control that keeps focus and caret position across the toggle. |
 | [`PasswordToggleFieldIcon`](../packages/ui/src/components/ui/password-toggle-field.tsx) | `PasswordToggleFieldIconProps` | Experimental | PasswordToggleFieldIcon — the SVG-level variant of `PasswordToggleFieldSlot`. |
@@ -6321,7 +6387,7 @@ export type { WriteState };
 | [`VisuallyHidden`](../packages/ui/src/components/ui/visually-hidden.tsx) | `VisuallyHiddenProps` | Beta | VisuallyHidden — content removed from the visual layout but kept in the accessibility tree. |
 | [`WhatsNewSheet`](../packages/ui/src/components/patterns/whats-new-sheet.tsx) | `WhatsNewSheetProps` | Beta | WhatsNewSheet — a release's notes after an update, in a dialog: the twin of genesis-ui-native's NativeWhatsNewSheet, with the same `notes`, `dismiss`, `onOpenNote` and labels. On a phone-width screen it rises as a sheet (`mobileLayout="s... |
 
-### Other exports (274)
+### Other exports (278)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -6362,11 +6428,11 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`Calendar`](../packages/ui/src/components/ui/calendar.tsx) | value | — | _(no summary)_ |
 | [`CalendarDayButton`](../packages/ui/src/components/ui/calendar.tsx) | value | — | _(no summary)_ |
 | [`Card`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
+| [`CardAction`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardContent`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardDescription`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardFooter`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardHeader`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
-| [`CardTitle`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`Carousel`](../packages/ui/src/components/ui/carousel.tsx) | value | — | _(no summary)_ |
 | [`CarouselContent`](../packages/ui/src/components/ui/carousel.tsx) | value | — | _(no summary)_ |
 | [`CarouselItem`](../packages/ui/src/components/ui/carousel.tsx) | value | — | _(no summary)_ |
@@ -6378,7 +6444,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`ChartStyle`](../packages/ui/src/components/ui/chart.tsx) | value | — | _(no summary)_ |
 | [`ChartTooltip`](../packages/ui/src/components/ui/chart.tsx) | value | — | _(no summary)_ |
 | [`Checkbox`](../packages/ui/src/components/ui/checkbox.tsx) | value | — | _(no summary)_ |
-| [`Chip`](../packages/ui/src/components/resource/chip.tsx) | function | — | A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges). With `onSelectedChange` it is a filter chip that toggles `selected`. |
+| [`Chip`](../packages/ui/src/components/resource/chip.tsx) | function | — | A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges). With `onSelectedChange` it is a filter chip that toggles `selected`; with `onRemove`, a removable chip with an × after its label. |
 | [`cn`](../packages/ui/src/utils.ts) | function | — | _(no summary)_ |
 | [`Collapsible`](../packages/ui/src/components/ui/collapsible.tsx) | value | — | _(no summary)_ |
 | [`CollapsibleContent`](../packages/ui/src/components/ui/collapsible.tsx) | value | — | _(no summary)_ |
@@ -6450,7 +6516,8 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`DropdownMenuSubTrigger`](../packages/ui/src/components/ui/dropdown-menu.tsx) | value | — | _(no summary)_ |
 | [`DropdownMenuTrigger`](../packages/ui/src/components/ui/dropdown-menu.tsx) | value | — | _(no summary)_ |
 | [`embedSnippet`](../packages/ui/src/components/resource/index.ts) | value | — | _(no summary)_ |
-| [`fillMessage`](../packages/ui/src/messages.tsx) | function | — | Fills `{name}` placeholders; an unknown placeholder is left as written. |
+| [`extendClassMerge`](../packages/ui/src/utils.ts) | function | Beta | Teach `cn` (every Genesis component's class merge) the app's own utilities, so a class the app adds to its theme isn't dropped as a conflict. tailwind-merge only knows Tailwind's default scale: an app's `text-title-lg` reads as a font si... |
+| [`fillMessage`](../packages/ui/src/messages-en.ts) | function | — | Fills `{name}` placeholders; an unknown placeholder is left as written. Here, beside the catalogue, not in `messages.tsx`: that module is a client module (it creates the messages context), and `utils.ts` (`cn`, every component's class me... |
 | [`FollowUpList`](../packages/ui/src/components/resource/FollowUpList.tsx) | function | — | Responses that need a follow-up (the host decides which; forms-studio's needsFollowUp is one rule), each with who answered, a tag, the day and context, their comment, its low score and the host's actions (Reply, Mark handled). Handled it... |
 | [`formatInboxTime`](../packages/core/src/conversation/format.ts) | function | — | The default inbox row time: `9:41`, `Yesterday`, `Monday`, then a short date. |
 | [`FormDescription`](../packages/ui/src/components/patterns/form-field.tsx) | value | — | _(no summary)_ |
@@ -6512,7 +6579,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`nextRating`](../packages/ui/src/components/patterns/rating.tsx) | function | — | The value a click on `star` produces: that star, or 0 when it is already the current value, so the one gesture also clears the rating. |
 | [`NoFeaturesFound`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for an empty roadmap / feature list. |
 | [`NoFeedbackFound`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for a feedback inbox with nothing in it yet. |
+| [`normalizeHexColor`](../packages/ui/src/components/ui/color-input.tsx) | function | Beta | `#abc` / `abc` / `#aabbcc` as lower-case `#aabbcc`, or null when it isn't a hex colour. |
 | [`NoSearchResults`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for a search or filter that matched nothing. |
+| [`outcomeCounts`](../packages/ui/src/components/patterns/outcome-list.tsx) | function | Beta | The summary's numbers: `done` counts every item the database carried out, clean or with a note (`withNote` is the subset left with something to say); `failed` is the rest. |
 | [`P`](../packages/ui/src/components/ui/typography.tsx) | value | — | _(no summary)_ |
 | [`pageLoadingVariants`](../packages/ui/src/components/patterns/page-loading.tsx) | value | — | _(no summary)_ |
 | [`Pagination`](../packages/ui/src/components/ui/pagination.tsx) | value | — | _(no summary)_ |
@@ -6599,10 +6668,11 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`UiMessagesProvider`](../packages/ui/src/messages.tsx) | function | — | Rewords or translates Genesis UI's components below it. Nested providers build on the one above, so a section can change a few words. |
 | [`useBrowserSearchParams`](../packages/ui/src/navigation.tsx) | function | Beta | Browser-native {@link SearchParamsAdapter} built on the History API. Reads the current query string and writes updates via `pushState`/`replaceState`, staying reactive to `popstate` events. No router required. |
 | [`useCommandPaletteHotkey`](../packages/ui/src/components/ui/command-palette.tsx) | function | — | Toggle a command palette with Cmd/Ctrl+K. Returns `[open, setOpen]` — pass into `<CommandPalette open onOpenChange />`. |
+| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled. A second ask while ... |
 | [`userAvatarVariants`](../packages/ui/src/components/patterns/user-avatar.tsx) | value | — | _(no summary)_ |
 | [`useUiMessages`](../packages/ui/src/messages.tsx) | function | — | The catalogue in effect: English unless a `UiMessagesProvider` says otherwise. |
 
-### Types (82)
+### Types (85)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -6627,10 +6697,12 @@ export type { ChipGroupSingleProps };
 export type { ChipTone };
 export type { ChoiceCardCheckboxProps };
 export type { ChoiceCardRadioProps };
+export type { ClassMergeExtension };
 export type { ComboboxOption };
 export type { CommandPaletteItem };
 export type { ComposerMode };
 export type { ComposerTone };
+export type { ConfirmOptions };
 export type { DialogMobileLayout };
 export type { FollowUpEntry };
 export type { GalleryItem };
@@ -6646,6 +6718,7 @@ export type { InboxSwipeAction };
 export type { InboxView };
 export type { InlineAlertVariant };
 export type { IsPathActiveOptions };
+export type { ItemOutcome };
 export type { JustifiedRow };
 export type { JustifiedTile };
 export type { LightboxLabels };
@@ -6697,23 +6770,25 @@ export type { WhatsNewNote };
 
 **Barrel:** [`packages/genesis/src/ui-utils.ts`](../packages/genesis/src/ui-utils.ts)
 
-### Other exports (5)
+### Other exports (6)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
 | Name | Kind | Stability | Summary |
 | --- | --- | --- | --- |
 | [`cn`](../packages/ui/src/utils.ts) | function | — | _(no summary)_ |
+| [`extendClassMerge`](../packages/ui/src/utils.ts) | function | Beta | Teach `cn` (every Genesis component's class merge) the app's own utilities, so a class the app adds to its theme isn't dropped as a conflict. tailwind-merge only knows Tailwind's default scale: an app's `text-title-lg` reads as a font si... |
 | [`formatDate`](../packages/ui/src/utils.ts) | function | — | _(no summary)_ |
 | [`formatRelativeTime`](../packages/ui/src/utils.ts) | function | — | A time relative to now. The default, `style: "distance"`, is date-fns' wording ("about 2 hours ago"); `style: "short"` is `relativeTime`'s ("2 hours ago", "yesterday", "Oct 21"), in `words` (a screen's `useUiMessages().time`, so a transl... |
 | [`relativeTime`](../packages/ui/src/utils.ts) | function | — | When something happens, as people say it: "just now", "3 min ago", "2 hours ago", "yesterday", "4 days ago", or ahead "in 5 min", "in 2 hours", "tomorrow"; past a week, the date ("Oct 21", with the year when it isn't this one). Days are ... |
 | [`touchTarget`](../packages/ui/src/utils.ts) | const | — | A 44×44px hit area on a coarse pointer (touch), centred on a control that draws smaller (a 24px switch, a 16px checkbox, a chip): an invisible `::after` that taps reach, while the control keeps its visual size and desktop density (WCAG 2... |
 
-### Types (3)
+### Types (4)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { ClassMergeExtension };
 export type { RelativeTimeOptions };
 export type { RelativeTimeStyle };
 export type { RelativeTimeWords };
@@ -6826,7 +6901,7 @@ export type { WizardStep };
 | --- | --- | --- | --- |
 | [`GenesisThemeProvider`](../packages/design-system/src/theme/index.ts) | `GenesisThemeProviderProps` | — | _(no summary)_ |
 
-### Other exports (130)
+### Other exports (133)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -6835,7 +6910,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`APP_BRAND_PAIRS`](../packages/design-system/src/app-styles/render.ts) | const | — | The pairs genesis-ui draws, foreground on background, with their WCAG minimum: 4.5:1 for text, 3:1 for the focus ring. The sidebar's active item is `text-sidebar-primary` on `bg-sidebar-accent`. |
 | [`appBrandContrastProblems`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every pair in {@link APP_BRAND_PAIRS} under its minimum, in either mode. Empty for every brand Genesis ships (a test holds it there). |
 | [`appBrandCss`](../packages/design-system/src/app-styles/render.ts) | function | Beta | An app brand as CSS, scoped to `[data-app-brand="<id>"]`: its colour roles and fonts, light and `.dark` (on the same element or an ancestor). On `<html>` it colours the whole app, portalled menus and dialogs too; on any other element, th... |
-| [`appBrandVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app brand sets, per mode: its colour roles (`brandRoleVariables`, web overrides applied), the roles it sets by hand, then its font stacks. |
+| [`appBrandVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app brand sets, per mode: its colour roles (`brandRoleVariables`, web overrides applied), its opt-in variables (`brandExtraVariables`: `--brand-accent-<name>` with `dark.accents` as the dark stops, `--brand-gradient-pri... |
 | [`appStyleCss`](../packages/design-system/src/app-styles/render.ts) | function | Beta | An app style as CSS, scoped to `[data-app-style="<id>"]`: its component tokens, its part styles (`darkParts` after `parts`), then its raw `css` nested in its scope. Its colours come from whatever brand is set. |
 | [`appStyleVariables`](../packages/design-system/src/app-styles/render.ts) | function | Beta | Every variable an app style sets, per mode: its component tokens (`darkTokens` over `tokens` in dark mode). |
 | [`arenaBrand`](../packages/design-system/src/app-styles/starters.ts) | const | — | Arena: A black rail, a hot orange with dark text on it, condensed headings and high contrast. Best in dark mode. |
@@ -6843,7 +6918,10 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`borderRadius`](../packages/design-system/src/tokens/spacing.ts) | const | — | Tailwind `borderRadius` for the v3 and NativeWind presets: {@link RADIUS_SCALE} as `calc()`s. |
 | [`brandContrastProblems`](../packages/design-system/src/schema/brand-contrast.ts) | function | Beta | The brand's contrast problems: role pairs (per platform, when its `platformOverrides` make them differ) and extension colors. Empty when every pair reaches its minimum. Colors that aren't `#rgb` / `#rrggbb` are skipped. Assumes a brand o... |
 | [`brandExtraVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The opt-in brand variables, per mode, for what has no Genesis role: each is set only when the brand sets its field, so a brand without them gets an empty map. |
+| [`brandExtraVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The opt-in brand variables, per mode, for what has no Genesis role: each is set only when the brand sets its field, so a brand without them gets an empty map. |
 | [`brandGradientCss`](../packages/design-system/src/factories/brand-roles.ts) | function | — | `gradients.primary` as CSS (`linear-gradient(135deg, #a, #b)`), or undefined. |
+| [`brandGradientCss`](../packages/design-system/src/factories/brand-roles.ts) | function | — | `gradients.primary` as CSS (`linear-gradient(135deg, #a, #b)`), or undefined. |
+| [`brandRoleVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The theme role variables for `brand`, per mode, as `{ "--primary": "243 75% 59%", … }` maps: the same names and format as `themes/genesis.css`. |
 | [`brandRoleVariables`](../packages/design-system/src/factories/brand-roles.ts) | function | Beta | The theme role variables for `brand`, per mode, as `{ "--primary": "243 75% 59%", … }` maps: the same names and format as `themes/genesis.css`. |
 | [`CHAT_ACCENTS`](../packages/design-system/src/tokens/chat-roles.ts) | const | Beta | The + list's round icons, colored as Messages colors them. @stability Beta |
 | [`CHAT_ROLES`](../packages/design-system/src/tokens/chat-roles.ts) | const | Beta | _(no summary)_ |
@@ -12594,7 +12672,7 @@ Shadcn-based web components. Use in Vite / RR7 / Next surfaces.
 
 **Barrel:** [`packages/ui/src/index.ts`](../packages/ui/src/index.ts)
 
-### Components (72)
+### Components (77)
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
@@ -12607,14 +12685,18 @@ Shadcn-based web components. Use in Vite / RR7 / Next surfaces.
 | [`BuilderLayout`](../packages/ui/src/components/layout/builder-layout.tsx) | `BuilderLayoutProps` | Beta | BuilderLayout — the three columns of a builder: an outline of the parts on the left, the editor for the selected part in the centre, a live preview on the right. |
 | [`Button`](../packages/ui/src/components/ui/button.tsx) | `ButtonProps` | Stable | Button — primary interactive control. Variants: default, secondary, outline, ghost, destructive, link, gradient (the brand's `gradients.primary`, else the primary). |
 | [`ButtonGroup`](../packages/ui/src/components/ui/button-group.tsx) | `ButtonGroupProps` | — | _(no summary)_ |
+| [`CardTitle`](../packages/ui/src/components/ui/card.tsx) | `CardTitleProps` | — | _(no summary)_ |
 | [`ChartTooltipContent`](../packages/ui/src/components/ui/chart.tsx) | `ChartTooltipContentProps` | — | _(no summary)_ |
 | [`ChipGroup`](../packages/ui/src/components/resource/chip-group.tsx) | `ChipGroupProps` | Beta | ChipGroup — filter chips that toggle together: the twin of genesis-ui-native's NativeChipGroup, with the same `mode` (default `multiple`), `value` and `onChange`; `onChange` gets a string in `single` mode and a list in `multiple`. |
 | [`ChipGroupItem`](../packages/ui/src/components/resource/chip-group.tsx) | `ChipGroupItemProps` | — | One chip of a ChipGroup: the group's toggle item, drawn as the Chip. |
 | [`ChoiceCard`](../packages/ui/src/components/ui/choice-card.tsx) | `ChoiceCardProps` | Beta | ChoiceCard — one option as a card a person picks (a plan, a class, an answer with a picture): the twin of genesis-ui-native's NativeChoiceCard, with the same `title`, `description`, `media`, `multiple`, `invalid` and `disabled`. |
+| [`ColorInput`](../packages/ui/src/components/ui/color-input.tsx) | `ColorInputProps` | — | _(no summary)_ |
 | [`Combobox`](../packages/ui/src/components/ui/combobox.tsx) | `ComboboxProps` | Beta | Combobox — pick one option from a list you can search: the twin of genesis-ui-native's NativeCombobox, built from Command in a Popover. The trigger is a button that opens a listbox; the search box inside is the combobox (arrow keys move,... |
 | [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
 | [`ComposerBar`](../packages/ui/src/components/patterns/messaging/composer-bar.tsx) | `ComposerBarProps` | — | _(no summary)_ |
+| [`ConfirmDialog`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | `ConfirmDialogProps` | Beta | The confirm step in front of an action: an `AlertDialog` (Radix owns the focus trap, Escape and focus return) with the action's words, a busy state while it runs, and a failure shown in place rather than swallowed. `ConfirmDeleteDialog` ... |
 | [`Container`](../packages/ui/src/components/layout/container.tsx) | `ContainerProps` | Beta | Container — the page gutter: a centered column with a named maximum width and responsive side padding. |
+| [`CopyButton`](../packages/ui/src/components/patterns/copy-button.tsx) | `CopyButtonProps` | Beta | A button that copies `value` and says so: "Copied" for a moment, or that it failed (never a copy that silently did nothing), on the button and to screen readers. A result belongs to the value it was for, so a value that changes while "Co... |
 | [`DashboardPage`](../packages/ui/src/components/layout/dashboard-page.tsx) | `DashboardPageProps` | Beta | DashboardPage — a stat row over a flexible region of charts, tables and sections. |
 | [`DatePicker`](../packages/ui/src/components/ui/date-picker.tsx) | `DatePickerProps` | — | _(no summary)_ |
 | [`DetailPage`](../packages/ui/src/components/layout/detail-page.tsx) | `DetailPageProps` | Beta | DetailPage — one record's full view: a title row with actions, a primary content region, and a metadata sidebar that drops below the content on small screens. |
@@ -12636,6 +12718,7 @@ Shadcn-based web components. Use in Vite / RR7 / Next surfaces.
 | [`LiveIndicator`](../packages/ui/src/components/patterns/live-indicator.tsx) | `LiveIndicatorProps` | Beta | LiveIndicator — the "● Live" chip for streams, classes and sessions that are happening now. The dot pulses while live; idle it goes muted and still, offline fainter still, so the state reads at a glance as well as by colour. `detail` car... |
 | [`NotificationsPage`](../packages/ui/src/components/layout/notifications-page.tsx) | `NotificationsPageProps` | Beta | NotificationsPage — a person's notifications under day headings (Upcoming, Today, Yesterday, Earlier), unread ones marked, with Mark all read: the twin of genesis-ui-native's NotificationsPage, with the same `items`, `onMarkAllRead` and ... |
 | [`NumberInput`](../packages/ui/src/components/ui/number-input.tsx) | `NumberInputProps` | Beta | NumberInput — a number with − and + buttons: the twin of genesis-ui-native's NativeNumberInput, with the same `value`, `min`, `max`, `step` and `precision`. The field is a `spinbutton` (↑ and ↓ step it, Page Up and Page Down by ten steps... |
+| [`OutcomeList`](../packages/ui/src/components/patterns/outcome-list.tsx) | `OutcomeListProps` | Beta | What a bulk action did, item by item: a counted summary ("12 removed (1 with a note) · 2 could not be removed"), then one line per item with its mark and note. Put it in the dialog or panel the action ran from; a toast that says "2 faile... |
 | [`PageLoading`](../packages/ui/src/components/patterns/page-loading.tsx) | `PageLoadingProps` | Beta | PageLoading — full-page or in-section loading state: a centered `Spinner` with an optional message. The loading-state counterpart to `EmptyState`. Reach for `Skeleton` instead when the placeholder should mimic the shape of the content th... |
 | [`PasswordToggleField`](../packages/ui/src/components/ui/password-toggle-field.tsx) | `PasswordToggleFieldProps` | Experimental | PasswordToggleField — a password input with a show/hide control that keeps focus and caret position across the toggle. |
 | [`PasswordToggleFieldIcon`](../packages/ui/src/components/ui/password-toggle-field.tsx) | `PasswordToggleFieldIconProps` | Experimental | PasswordToggleFieldIcon — the SVG-level variant of `PasswordToggleFieldSlot`. |
@@ -12671,7 +12754,7 @@ Shadcn-based web components. Use in Vite / RR7 / Next surfaces.
 | [`VisuallyHidden`](../packages/ui/src/components/ui/visually-hidden.tsx) | `VisuallyHiddenProps` | Beta | VisuallyHidden — content removed from the visual layout but kept in the accessibility tree. |
 | [`WhatsNewSheet`](../packages/ui/src/components/patterns/whats-new-sheet.tsx) | `WhatsNewSheetProps` | Beta | WhatsNewSheet — a release's notes after an update, in a dialog: the twin of genesis-ui-native's NativeWhatsNewSheet, with the same `notes`, `dismiss`, `onOpenNote` and labels. On a phone-width screen it rises as a sheet (`mobileLayout="s... |
 
-### Other exports (274)
+### Other exports (278)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -12712,11 +12795,11 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`Calendar`](../packages/ui/src/components/ui/calendar.tsx) | value | — | _(no summary)_ |
 | [`CalendarDayButton`](../packages/ui/src/components/ui/calendar.tsx) | value | — | _(no summary)_ |
 | [`Card`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
+| [`CardAction`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardContent`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardDescription`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardFooter`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`CardHeader`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
-| [`CardTitle`](../packages/ui/src/components/ui/card.tsx) | value | — | _(no summary)_ |
 | [`Carousel`](../packages/ui/src/components/ui/carousel.tsx) | value | — | _(no summary)_ |
 | [`CarouselContent`](../packages/ui/src/components/ui/carousel.tsx) | value | — | _(no summary)_ |
 | [`CarouselItem`](../packages/ui/src/components/ui/carousel.tsx) | value | — | _(no summary)_ |
@@ -12728,7 +12811,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`ChartStyle`](../packages/ui/src/components/ui/chart.tsx) | value | — | _(no summary)_ |
 | [`ChartTooltip`](../packages/ui/src/components/ui/chart.tsx) | value | — | _(no summary)_ |
 | [`Checkbox`](../packages/ui/src/components/ui/checkbox.tsx) | value | — | _(no summary)_ |
-| [`Chip`](../packages/ui/src/components/resource/chip.tsx) | function | — | A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges). With `onSelectedChange` it is a filter chip that toggles `selected`. |
+| [`Chip`](../packages/ui/src/components/resource/chip.tsx) | function | — | A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges). With `onSelectedChange` it is a filter chip that toggles `selected`; with `onRemove`, a removable chip with an × after its label. |
 | [`cn`](../packages/ui/src/utils.ts) | function | — | _(no summary)_ |
 | [`Collapsible`](../packages/ui/src/components/ui/collapsible.tsx) | value | — | _(no summary)_ |
 | [`CollapsibleContent`](../packages/ui/src/components/ui/collapsible.tsx) | value | — | _(no summary)_ |
@@ -12800,7 +12883,8 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`DropdownMenuSubTrigger`](../packages/ui/src/components/ui/dropdown-menu.tsx) | value | — | _(no summary)_ |
 | [`DropdownMenuTrigger`](../packages/ui/src/components/ui/dropdown-menu.tsx) | value | — | _(no summary)_ |
 | [`embedSnippet`](../packages/ui/src/components/resource/index.ts) | value | — | _(no summary)_ |
-| [`fillMessage`](../packages/ui/src/messages.tsx) | function | — | Fills `{name}` placeholders; an unknown placeholder is left as written. |
+| [`extendClassMerge`](../packages/ui/src/utils.ts) | function | Beta | Teach `cn` (every Genesis component's class merge) the app's own utilities, so a class the app adds to its theme isn't dropped as a conflict. tailwind-merge only knows Tailwind's default scale: an app's `text-title-lg` reads as a font si... |
+| [`fillMessage`](../packages/ui/src/messages-en.ts) | function | — | Fills `{name}` placeholders; an unknown placeholder is left as written. Here, beside the catalogue, not in `messages.tsx`: that module is a client module (it creates the messages context), and `utils.ts` (`cn`, every component's class me... |
 | [`FollowUpList`](../packages/ui/src/components/resource/FollowUpList.tsx) | function | — | Responses that need a follow-up (the host decides which; forms-studio's needsFollowUp is one rule), each with who answered, a tag, the day and context, their comment, its low score and the host's actions (Reply, Mark handled). Handled it... |
 | [`formatInboxTime`](../packages/core/src/conversation/format.ts) | function | — | The default inbox row time: `9:41`, `Yesterday`, `Monday`, then a short date. |
 | [`FormDescription`](../packages/ui/src/components/patterns/form-field.tsx) | value | — | _(no summary)_ |
@@ -12862,7 +12946,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`nextRating`](../packages/ui/src/components/patterns/rating.tsx) | function | — | The value a click on `star` produces: that star, or 0 when it is already the current value, so the one gesture also clears the rating. |
 | [`NoFeaturesFound`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for an empty roadmap / feature list. |
 | [`NoFeedbackFound`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for a feedback inbox with nothing in it yet. |
+| [`normalizeHexColor`](../packages/ui/src/components/ui/color-input.tsx) | function | Beta | `#abc` / `abc` / `#aabbcc` as lower-case `#aabbcc`, or null when it isn't a hex colour. |
 | [`NoSearchResults`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for a search or filter that matched nothing. |
+| [`outcomeCounts`](../packages/ui/src/components/patterns/outcome-list.tsx) | function | Beta | The summary's numbers: `done` counts every item the database carried out, clean or with a note (`withNote` is the subset left with something to say); `failed` is the rest. |
 | [`P`](../packages/ui/src/components/ui/typography.tsx) | value | — | _(no summary)_ |
 | [`pageLoadingVariants`](../packages/ui/src/components/patterns/page-loading.tsx) | value | — | _(no summary)_ |
 | [`Pagination`](../packages/ui/src/components/ui/pagination.tsx) | value | — | _(no summary)_ |
@@ -12949,10 +13035,11 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`UiMessagesProvider`](../packages/ui/src/messages.tsx) | function | — | Rewords or translates Genesis UI's components below it. Nested providers build on the one above, so a section can change a few words. |
 | [`useBrowserSearchParams`](../packages/ui/src/navigation.tsx) | function | Beta | Browser-native {@link SearchParamsAdapter} built on the History API. Reads the current query string and writes updates via `pushState`/`replaceState`, staying reactive to `popstate` events. No router required. |
 | [`useCommandPaletteHotkey`](../packages/ui/src/components/ui/command-palette.tsx) | function | — | Toggle a command palette with Cmd/Ctrl+K. Returns `[open, setOpen]` — pass into `<CommandPalette open onOpenChange />`. |
+| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled. A second ask while ... |
 | [`userAvatarVariants`](../packages/ui/src/components/patterns/user-avatar.tsx) | value | — | _(no summary)_ |
 | [`useUiMessages`](../packages/ui/src/messages.tsx) | function | — | The catalogue in effect: English unless a `UiMessagesProvider` says otherwise. |
 
-### Types (82)
+### Types (85)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -12977,10 +13064,12 @@ export type { ChipGroupSingleProps };
 export type { ChipTone };
 export type { ChoiceCardCheckboxProps };
 export type { ChoiceCardRadioProps };
+export type { ClassMergeExtension };
 export type { ComboboxOption };
 export type { CommandPaletteItem };
 export type { ComposerMode };
 export type { ComposerTone };
+export type { ConfirmOptions };
 export type { DialogMobileLayout };
 export type { FollowUpEntry };
 export type { GalleryItem };
@@ -12996,6 +13085,7 @@ export type { InboxSwipeAction };
 export type { InboxView };
 export type { InlineAlertVariant };
 export type { IsPathActiveOptions };
+export type { ItemOutcome };
 export type { JustifiedRow };
 export type { JustifiedTile };
 export type { LightboxLabels };
@@ -13047,12 +13137,12 @@ export type { WhatsNewNote };
 
 **Barrel:** [`packages/ui/src/components/data/index.ts`](../packages/ui/src/components/data/index.ts)
 
-### Components (26)
+### Components (27)
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
 | [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
-| [`ConfirmDeleteDialog`](../packages/ui/src/components/data/ConfirmDeleteDialog.tsx) | `ConfirmDeleteDialogProps` | Beta | The confirm step in front of a destructive delete: an `AlertDialog` (Radix owns focus trap, Escape and focus return), a pending state, and the failure shown in place rather than swallowed. `ResourcePage` renders it for `allowDelete` / `c... |
+| [`ConfirmDeleteDialog`](../packages/ui/src/components/data/ConfirmDeleteDialog.tsx) | `ConfirmDeleteDialogProps` | Beta | The confirm step in front of a destructive delete: `ConfirmDialog` with a delete's words (the title, by `kind` the description, "Delete"), busy while it runs and the failure shown in place. `ResourcePage` renders it for `allowDelete` / `... |
 | [`ConflictSheet`](../packages/ui/src/components/data/ConflictSheet.tsx) | `ConflictSheetProps` | Beta | Shown when a save met someone else's change: their value beside the one this person tried to save, for each field where the two differ, theirs first. "Keep mine" saves over theirs at the new version; "Take theirs" drops the changes. Reso... |
 | [`CustomView`](../packages/ui/src/components/data/resource-view/CustomView.tsx) | `CustomViewProps` | Beta | A screen an app draws itself over a view (ADR 0019): Genesis loads the view's data with its scope, filters, URL state, live updates and permissions, and draws loading, empty and error; the app draws the rest. |
 | [`DataList`](../packages/ui/src/components/data/DataList.tsx) | `DataListProps` | — | _(no summary)_ |
@@ -13065,6 +13155,7 @@ export type { WhatsNewNote };
 | [`PrintButton`](../packages/ui/src/components/data/calendar/PrintableAgenda.tsx) | `PrintButtonProps` | Beta | Prints the page (the browser's print dialog). Hidden on the printed page itself. @stability Beta |
 | [`RecordPeek`](../packages/ui/src/components/data/resource-view/RecordPeek.tsx) | `RecordPeekProps` | Beta | A record page in a peek: the view's record view, drawn inline in a sheet at the edge (`side-peek`) or a centered dialog (`center-peek`). |
 | [`RecordView`](../packages/ui/src/components/data/resource-view/RecordView.tsx) | `RecordViewProps` | — | One record's screen, from its record view (defineRecordView): |
+| [`RelativeTime`](../packages/ui/src/components/data/resource-view/display.tsx) | `RelativeTimeProps` | — | A time as `relativeTime` says it, in the messages' words and locale, with the exact time (in `timeZone`) on hover. The server and the first paint show the exact time, so hydration matches; after mount it turns relative and keeps itself c... |
 | [`ResourceBoard`](../packages/ui/src/components/data/resource-view/ResourceBoard.tsx) | `ResourceBoardProps` | Beta | A view's rows as a board. Prefer `<ResourceView view={v} mode="board" />`, which passes the scope and the screen's filters. |
 | [`ResourceCalendar`](../packages/ui/src/components/data/resource-view/ResourceCalendar.tsx) | `ResourceCalendarProps` | Beta | A view's rows on a calendar, as its `calendar` block describes them. Prefer `<ResourceView view={v} mode="calendar" />`, which passes the scope and the screen's filters. |
 | [`ResourceDetailPage`](../packages/ui/src/components/data/ResourceDetailPage.tsx) | `ResourceDetailPageProps` | Beta | ResourceDetailPage — `DetailPage` with a record bound to it: fetches one record by id through the mounted `DataProvider` and hands it to the title, the actions, the sidebar and the content. |
@@ -13078,7 +13169,7 @@ export type { WhatsNewNote };
 | [`WidgetGrid`](../packages/ui/src/components/data/widget/WidgetGrid.tsx) | `WidgetGridProps` | Beta | A dashboard's widgets on a responsive grid: one column on a phone, `columns` at the widest, with a chart or a list spanning more. For the stat row of a `DashboardPage`, pass `<Widget>`s to its `stats` instead: that row is a grid already. |
 | [`WidgetTile`](../packages/ui/src/components/data/widget/WidgetTile.tsx) | `WidgetTileProps` | Beta | The tile every widget draws. Use the component that names the job (`StatCard`, `HeadlineNumbers`, `SummaryCard`, `<Widget>`); reach for this one for a tile none of them draws, so it still wears the app style's tile parts. |
 
-### Other exports (77)
+### Other exports (76)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -13121,7 +13212,6 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`RelationField`](../packages/ui/src/components/data/RelationField.tsx) | function | — | _(no summary)_ |
 | [`relativeDatetimeRenderer`](../packages/ui/src/components/data/resource-view/display.tsx) | const | — | The `datetime` renderer as a relative time with the exact time on hover. Opt in under a `DisplayRenderersProvider`: `renderers={{ datetime: relativeDatetimeRenderer }}`. |
 | [`relativeTime`](../packages/ui/src/utils.ts) | function | — | When something happens, as people say it: "just now", "3 min ago", "2 hours ago", "yesterday", "4 days ago", or ahead "in 5 min", "in 2 hours", "tomorrow"; past a week, the date ("Oct 21", with the year when it isn't this one). Days are ... |
-| [`RelativeTime`](../packages/ui/src/components/data/resource-view/display.tsx) | function | — | A time as `relativeTime` says it, in the messages' words and locale, with the exact time (in `timeZone`) on hover. The server and the first paint show the exact time, so hydration matches; after mount it turns relative and keeps itself c... |
 | [`resolveNavigation`](../packages/core/src/navigation.ts) | function | Beta | Resolve where `pathname` sits in a logical navigation tree. Pure: it never reads browser history or `window`. |
 | [`resolveViewType`](../packages/ui/src/components/data/resource-view/view-types.tsx) | function | Beta | A registered view type by name, or undefined. @stability Beta |
 | [`ResourceInbox`](../packages/ui/src/components/data/resource-view/ResourceInbox.tsx) | function | Beta | A view as a three-pane inbox: the rail of its segments (with counts) and saved views, a list of rows like messages (unread in bold, a preview line, a relative time, a badge), and the open record. Narrow screens show one pane at a time wi... |
@@ -13269,12 +13359,14 @@ export type { WidgetTileVariant };
 
 **Barrel:** [`packages/ui/src/components/patterns/index.ts`](../packages/ui/src/components/patterns/index.ts)
 
-### Components (21)
+### Components (24)
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
 | [`AuthForm`](../packages/ui/src/components/patterns/auth-form.tsx) | `AuthFormProps` | Beta | The web sign-in form. See the file's header. |
 | [`ComposerBar`](../packages/ui/src/components/patterns/messaging/composer-bar.tsx) | `ComposerBarProps` | — | _(no summary)_ |
+| [`ConfirmDialog`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | `ConfirmDialogProps` | Beta | The confirm step in front of an action: an `AlertDialog` (Radix owns the focus trap, Escape and focus return) with the action's words, a busy state while it runs, and a failure shown in place rather than swallowed. `ConfirmDeleteDialog` ... |
+| [`CopyButton`](../packages/ui/src/components/patterns/copy-button.tsx) | `CopyButtonProps` | Beta | A button that copies `value` and says so: "Copied" for a moment, or that it failed (never a copy that silently did nothing), on the button and to screen readers. A result belongs to the value it was for, so a value that changes while "Co... |
 | [`EmptyState`](../packages/ui/src/components/patterns/empty-state.tsx) | `EmptyStateProps` | Beta | EmptyState — what to show when a list, page, or panel has no data. |
 | [`GalleryCard`](../packages/ui/src/components/patterns/gallery-card.tsx) | `GalleryCardProps` | Beta | GalleryCard — a cover image with badges and actions overlaid, and a title/subtitle footer. The media-first card that galleries, libraries and course lists all draw: `Card` + `AspectRatio` + the two overlay slots. |
 | [`GalleryGrid`](../packages/ui/src/components/patterns/gallery-grid.tsx) | `GalleryGridProps` | Beta | GalleryGrid — a wall of images, justified (rows that fill the width, as `justifyRows` packs them) or a plain equal-column grid, optionally grouped under sticky headers. |
@@ -13284,6 +13376,7 @@ export type { WidgetTileVariant };
 | [`InboxViews`](../packages/ui/src/components/patterns/messaging/inbox-views.tsx) | `InboxViewsProps` | — | _(no summary)_ |
 | [`Lightbox`](../packages/ui/src/components/patterns/lightbox.tsx) | `LightboxProps` | Beta | Lightbox — a full-screen image viewer over the page, built on `Dialog`. |
 | [`LiveIndicator`](../packages/ui/src/components/patterns/live-indicator.tsx) | `LiveIndicatorProps` | Beta | LiveIndicator — the "● Live" chip for streams, classes and sessions that are happening now. The dot pulses while live; idle it goes muted and still, offline fainter still, so the state reads at a glance as well as by colour. `detail` car... |
+| [`OutcomeList`](../packages/ui/src/components/patterns/outcome-list.tsx) | `OutcomeListProps` | Beta | What a bulk action did, item by item: a counted summary ("12 removed (1 with a note) · 2 could not be removed"), then one line per item with its mark and note. Put it in the dialog or panel the action ran from; a toast that says "2 faile... |
 | [`PageLoading`](../packages/ui/src/components/patterns/page-loading.tsx) | `PageLoadingProps` | Beta | PageLoading — full-page or in-section loading state: a centered `Spinner` with an optional message. The loading-state counterpart to `EmptyState`. Reach for `Skeleton` instead when the placeholder should mimic the shape of the content th... |
 | [`Rating`](../packages/ui/src/components/patterns/rating.tsx) | `RatingProps` | Beta | Rating — a row of stars, read-only or interactive. |
 | [`SettingsRow`](../packages/ui/src/components/patterns/settings-row.tsx) | `SettingsRowProps` | Beta | SettingsRow — label + description on one side, an arbitrary trailing control (Switch, Select, Button, Badge, ...) on the other. This is the shared layout behind every settings/preferences list row; see `ToggleRow` for the common label+de... |
@@ -13295,7 +13388,7 @@ export type { WidgetTileVariant };
 | [`UserAvatar`](../packages/ui/src/components/patterns/user-avatar.tsx) | `UserAvatarProps` | Beta | UserAvatar — canonical user-identity avatar. Shows the person's photo when `src` is set and loads successfully; otherwise (including a failed image load — Radix's Avatar swaps to the fallback automatically) it falls back to initials comp... |
 | [`WhatsNewSheet`](../packages/ui/src/components/patterns/whats-new-sheet.tsx) | `WhatsNewSheetProps` | Beta | WhatsNewSheet — a release's notes after an update, in a dialog: the twin of genesis-ui-native's NativeWhatsNewSheet, with the same `notes`, `dismiss`, `onOpenNote` and labels. On a phone-width screen it rises as a sheet (`mobileLayout="s... |
 
-### Other exports (22)
+### Other exports (24)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -13316,15 +13409,17 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`NoFeaturesFound`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for an empty roadmap / feature list. |
 | [`NoFeedbackFound`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for a feedback inbox with nothing in it yet. |
 | [`NoSearchResults`](../packages/ui/src/components/patterns/empty-state.tsx) | function | Beta | Preset `EmptyState` for a search or filter that matched nothing. |
+| [`outcomeCounts`](../packages/ui/src/components/patterns/outcome-list.tsx) | function | Beta | The summary's numbers: `done` counts every item the database carried out, clean or with a note (`withNote` is the subset left with something to say); `failed` is the rest. |
 | [`pageLoadingVariants`](../packages/ui/src/components/patterns/page-loading.tsx) | value | — | _(no summary)_ |
 | [`readReceiptFor`](../packages/core/src/conversation/format.ts) | function | — | The newest of my messages the other side has read, or null. Events and undelivered messages never count. |
 | [`statusBadgeVariants`](../packages/ui/src/components/patterns/status-badge.tsx) | const | — | _(no summary)_ |
 | [`THREAD_AT_BOTTOM_PX`](../packages/ui/src/components/patterns/messaging/thread-list.tsx) | const | — | Pixels from the bottom that still count as "at the bottom". |
+| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled. A second ask while ... |
 | [`userAvatarVariants`](../packages/ui/src/components/patterns/user-avatar.tsx) | value | — | _(no summary)_ |
 | [`ViewSettings`](../packages/ui/src/components/patterns/view-settings.tsx) | function | — | _(no summary)_ |
 | [`ViewToggle`](../packages/ui/src/components/patterns/view-toggle.tsx) | function | — | _(no summary)_ |
 
-### Types (38)
+### Types (40)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -13340,6 +13435,7 @@ export type { AuthFormSuccess };
 export type { AuthSignInMethod };
 export type { ComposerMode };
 export type { ComposerTone };
+export type { ConfirmOptions };
 export type { GalleryItem };
 export type { GallerySelectionDetail };
 export type { GalleryTileAspect };
@@ -13349,6 +13445,7 @@ export type { InboxRowProps };
 export type { InboxShortcuts };
 export type { InboxSwipeAction };
 export type { InboxView };
+export type { ItemOutcome };
 export type { JustifiedRow };
 export type { JustifiedTile };
 export type { LightboxLabels };
@@ -13539,6 +13636,18 @@ export type { AppThemeLayout };
 
 ---
 
+## @marktiderman/genesis-ui/themes/appearance
+
+**Barrel:** [`packages/ui/src/themes/appearance.tsx`](../packages/ui/src/themes/appearance.tsx)
+
+### Components (1)
+
+| Name | Props | Stability | Summary |
+| --- | --- | --- | --- |
+| [`AppearanceProvider`](../packages/ui/src/themes/appearance.tsx) | `AppearanceProviderProps` | Beta | The person's **appearance** (light, dark or system), by its glossary name: `GenesisThemeProvider` fed from the person's appearance preferences. Inside an `AppearancePreferencesProvider` (genesis-core) it shows their appearance in the wri... |
+
+---
+
 ## @marktiderman/genesis-ui/resource
 
 **Barrel:** [`packages/ui/src/components/resource/index.ts`](../packages/ui/src/components/resource/index.ts)
@@ -13547,7 +13656,7 @@ export type { AppThemeLayout };
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
-| [`Chip`](../packages/ui/src/components/resource/chip.tsx) | `ChipProps` | — | A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges). With `onSelectedChange` it is a filter chip that toggles `selected`. |
+| [`Chip`](../packages/ui/src/components/resource/chip.tsx) | `ChipProps` | — | A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges). With `onSelectedChange` it is a filter chip that toggles `selected`; with `onRemove`, a removable chip with an × after its label. |
 | [`ChipGroup`](../packages/ui/src/components/resource/chip-group.tsx) | `ChipGroupProps` | Beta | ChipGroup — filter chips that toggle together: the twin of genesis-ui-native's NativeChipGroup, with the same `mode` (default `multiple`), `value` and `onChange`; `onChange` gets a string in `single` mode and a list in `multiple`. |
 | [`ChipGroupItem`](../packages/ui/src/components/resource/chip-group.tsx) | `ChipGroupItemProps` | — | One chip of a ChipGroup: the group's toggle item, drawn as the Chip. |
 | [`ResourceHeader`](../packages/ui/src/components/resource/ResourceHeader.tsx) | `ResourceHeaderProps` | — | The header of a page that edits one publishable thing (a form, a course, a lesson, a worksheet): the breadcrumb ("Courses › name"), the title once, its status and save-state chips, and on the right undo and redo, Preview, Share and Publi... |
@@ -13704,23 +13813,25 @@ export type { WizardStep };
 
 **Barrel:** [`packages/ui/src/utils.ts`](../packages/ui/src/utils.ts)
 
-### Other exports (5)
+### Other exports (6)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
 | Name | Kind | Stability | Summary |
 | --- | --- | --- | --- |
 | [`cn`](../packages/ui/src/utils.ts) | function | — | _(no summary)_ |
+| [`extendClassMerge`](../packages/ui/src/utils.ts) | function | Beta | Teach `cn` (every Genesis component's class merge) the app's own utilities, so a class the app adds to its theme isn't dropped as a conflict. tailwind-merge only knows Tailwind's default scale: an app's `text-title-lg` reads as a font si... |
 | [`formatDate`](../packages/ui/src/utils.ts) | function | — | _(no summary)_ |
 | [`formatRelativeTime`](../packages/ui/src/utils.ts) | function | — | A time relative to now. The default, `style: "distance"`, is date-fns' wording ("about 2 hours ago"); `style: "short"` is `relativeTime`'s ("2 hours ago", "yesterday", "Oct 21"), in `words` (a screen's `useUiMessages().time`, so a transl... |
 | [`relativeTime`](../packages/ui/src/utils.ts) | function | — | When something happens, as people say it: "just now", "3 min ago", "2 hours ago", "yesterday", "4 days ago", or ahead "in 5 min", "in 2 hours", "tomorrow"; past a week, the date ("Oct 21", with the year when it isn't this one). Days are ... |
 | [`touchTarget`](../packages/ui/src/utils.ts) | const | — | A 44×44px hit area on a coarse pointer (touch), centred on a control that draws smaller (a 24px switch, a 16px checkbox, a chip): an invisible `::after` that taps reach, while the control keeps its visual size and desktop density (WCAG 2... |
 
-### Types (3)
+### Types (4)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { ClassMergeExtension };
 export type { RelativeTimeOptions };
 export type { RelativeTimeStyle };
 export type { RelativeTimeWords };
@@ -14133,6 +14244,28 @@ Type-only exports not consumed as a component's `Props`.
 ```ts
 export type { ChoiceCardCheckboxProps };
 export type { ChoiceCardRadioProps };
+```
+
+---
+
+## @marktiderman/genesis-ui/color-input
+
+**Barrel:** [`packages/ui/src/components/ui/color-input.tsx`](../packages/ui/src/components/ui/color-input.tsx)
+
+### Other exports (1)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`normalizeHexColor`](../packages/ui/src/components/ui/color-input.tsx) | function | Beta | `#abc` / `abc` / `#aabbcc` as lower-case `#aabbcc`, or null when it isn't a hex colour. |
+
+### Types (1)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { ColorInputProps };
 ```
 
 ---
