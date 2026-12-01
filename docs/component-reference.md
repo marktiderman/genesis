@@ -4,7 +4,7 @@
 
 > **Source:** [`scripts/gen-component-reference.mjs`](../scripts/gen-component-reference.mjs). Reads every entry point in each published package's `exports`, follows it to its source barrel, and reads the adjacent JSDoc and `<Name>Props` types with a lightweight regex parser.
 
-**Totals:** 927 components · 5395 other exports · 4593 standalone types across 233 entry points in 33 packages.
+**Totals:** 927 components · 5395 other exports · 4599 standalone types across 233 entry points in 33 packages.
 
 **Cross-link:** [`docs/README.md`](./README.md) — canonical Genesis docs entry point.
 
@@ -2556,14 +2556,14 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`ActionRegistry`](../packages/core/src/actions/index.ts) | class | Beta | Actions by id, for the palette and the keyboard: `registry.get("team.removeMembers")`. A second action under a taken id throws, so two definitions never answer to one name. |
 | [`actionsOfView`](../packages/core/src/actions/index.ts) | function | Beta | A view's named actions (`defineView({ actions })`, ADR 0017 and 0028) as definitions: `<resource>.<name>`, one row, guarded by `can`, run by the provider's `runAction` at the row's version. An action with `bulk` also gets a `many` form, ... |
 | [`availabilityOf`](../packages/core/src/actions/index.ts) | function | Beta | Whether `action` is offered for `target`. @stability Beta |
-| [`createActionRunner`](../packages/core/src/actions/index.ts) | function | Beta | The one runner every surface uses: availability → confirm → run once per action and target (a second press while it runs gets the same promise) → outcome → invalidate → `onActionEvent`. Pessimistic: the result is the server's. Never thro... |
+| [`createActionRunner`](../packages/core/src/actions/index.ts) | function | Beta | The one runner every surface uses: availability → input check (`input`'s schema) → confirm → run once per action, target and input (a second press with the same input while it runs gets the same promise; other input is its own run) → out... |
 | [`defineAction`](../packages/core/src/actions/index.ts) | function | Beta | One operation a person runs, declared once (ADR 0030): the row menu, the bulk bar, the record header, the swipe, the palette and AI tools all read the same definition, and `useAction` or a runner (`createActionRunner`) runs it: availabil... |
 | [`defineEvent`](../packages/core/src/actions/index.ts) | function | Beta | A committed fact (ADR 0030, point 5): recorded by the database function that performs the write, in its transaction, and read by clients as a hint (Realtime). An action lists what it `emits`. |
 | [`resolveAvailability`](../packages/core/src/actions/index.ts) | function | Beta | An availability, read. @stability Beta |
 | [`resourceActions`](../packages/core/src/actions/index.ts) | function | Beta | A resource's default actions, derived from its view (ADR 0030, point 2): `<resource>.create` (the resource's name without its schema) (target none, input the form's values), `<resource>.update` (one row, input the changes) and `<resource... |
-| [`withActions`](../packages/core/src/actions/index.ts) | function | Beta | Defaults with the app's own over them (ADR 0013's Own level): an action of the same id replaces the default in its place; a new id is added after. |
+| [`withActions`](../packages/core/src/actions/index.ts) | function | Beta | Defaults with the app's own over them (ADR 0013's Own level): an action of the same id replaces the default in its place; a new id is added after. Two of your own with one id throw. |
 
-### Types (17)
+### Types (23)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -2572,12 +2572,16 @@ export type { ActionAvailability };
 export type { ActionDefinition };
 export type { ActionDefinitionInput };
 export type { ActionEvent };
+export type { ActionInputOf };
 export type { ActionResult };
+export type { ActionResultOf };
 export type { ActionRunArgs };
+export type { ActionRunParams };
 export type { ActionRunner };
 export type { ActionRunnerOptions };
 export type { ActionTargetKind };
 export type { ActionTargetOf };
+export type { ActionTargetOfDefinition };
 export type { AnyActionDefinition };
 export type { ConfirmSpec };
 export type { DefaultActionConfig };
@@ -2585,6 +2589,8 @@ export type { EventDefinition };
 export type { ItemOutcome };
 export type { ResolvedAvailability };
 export type { ResourceActionsOptions };
+export type { StandardSchemaLike };
+export type { StandardSchemaResult };
 ```
 
 ---
