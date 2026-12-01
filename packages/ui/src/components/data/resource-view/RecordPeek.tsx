@@ -28,8 +28,8 @@ export interface RecordPeekProps<T extends Row = Row> extends Omit<RecordViewPro
   onClose: () => void;
   /** `side-peek` (default) or `center-peek`. A full `page` is the app's route, not a peek. */
   mode?: Exclude<RecordOpen, "page">;
-  /** A side peek's width. Default `md`. */
-  width?: "sm" | "md" | "lg";
+  /** A side peek's width. Default `md`. `xl` is DetailPanel's reading column. */
+  width?: "sm" | "md" | "lg" | "xl";
   /** Above the record page, inside the peek (a link to the full page, say). */
   header?: ReactNode;
   /**
@@ -45,8 +45,8 @@ export interface RecordPeekProps<T extends Row = Row> extends Omit<RecordViewPro
   confirmDelete?: boolean;
 }
 
-const SIDE_WIDTH = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl" } as const;
-const CENTER_WIDTH = { sm: "sm:max-w-lg", md: "sm:max-w-2xl", lg: "sm:max-w-4xl" } as const;
+const SIDE_WIDTH = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-3xl" } as const;
+const CENTER_WIDTH = { sm: "sm:max-w-lg", md: "sm:max-w-2xl", lg: "sm:max-w-4xl", xl: "sm:max-w-5xl" } as const;
 
 /**
  * A record page in a peek: the view's record view, drawn inline in a sheet at the edge
