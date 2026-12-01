@@ -1,0 +1,23 @@
+packages/core/src/hooks/use-action.ts
+  s_f1aa8511899775::t_0ab40718ff3386 85-88,90-91,94
+packages/core/src/hooks/__tests__/use-action.test.tsx
+  s_f1aa8511899775::t_0ab40718ff3386 118-126
+.changeset/core-actions-review.md
+  s_f1aa8511899775::t_0ab40718ff3386 2,5,7-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c90902e5efeedbddb979de4fb2538905f146b14",
+  "prompts": {},
+  "sessions": {
+    "s_f1aa8511899775": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18c56dc7-ac34-4eaf-92bf-016e2c3bbcb7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
