@@ -451,7 +451,8 @@ function targetKey(action: AnyActionDefinition, target: unknown): string {
       if (t && typeof t === "object" && "id" in t) return String((t as { id: unknown }).id);
       return JSON.stringify(t ?? null);
     } catch {
-      return t && typeof t === "object" ? identityKey(t) : typeof t;
+      // A primitive JSON refuses (a BigInt) keys by its value, so 1n and 2n stay apart.
+      return t && typeof t === "object" ? identityKey(t) : String(t);
     }
   };
   if (action.target === "many") return `${action.id}:[${(Array.isArray(target) ? target : []).map(keyOf).join(",")}]`;

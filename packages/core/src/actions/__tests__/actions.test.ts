@@ -255,6 +255,19 @@ describe("createActionRunner", () => {
     expect(await pending).toEqual({ status: "done", result: "ok" });
   });
 
+  it("keeps BigInt targets apart: 1n and 2n run separately", async () => {
+    let finish!: () => void;
+    const run = vi.fn(() => new Promise<string>((resolve) => (finish = () => resolve("ok"))));
+    const one = defineAction({ id: "projects.inspect", target: "one", label: "Inspect", run });
+    const runner = createActionRunner();
+    const a = runner.run(one, 1n);
+    const b = runner.run(one, 2n);
+    expect(b).not.toBe(a);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(runner.run(one, 1n)).toBe(a);
+    finish();
+  });
+
   it("keeps an action done when its outcome callback throws after the write", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const many = defineAction({ id: "team.removeMembers", target: "many", label: "Remove", run: async () => ["a"], outcome: () => { throw new Error("outcome broke"); } });
