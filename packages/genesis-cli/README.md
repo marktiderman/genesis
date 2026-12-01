@@ -32,6 +32,15 @@ Add a block to an app, copy new package migrations in, and move every Genesis pa
 release. See [Blocks: add, migrate, upgrade](#blocks-add-migrate-upgrade).
 
 ```bash
+npx @marktiderman/genesis-cli dev [--no-stack]
+npx @marktiderman/genesis-cli preview list | up <n> | refresh <n> | stop <n> | prune | router | init
+```
+
+Run the checkout at `http://<app>.localhost:3999`, and any pull request in its own worktree at
+`http://pr-<n>.localhost:3999`, against your local stack, through one router. No config is needed;
+`genesis.config.json` `preview` holds what differs. See [genesis preview and genesis dev](#genesis-preview-and-genesis-dev).
+
+```bash
 npx @marktiderman/genesis-cli doctor [--strict] [--json] [--build] [--config <path>] [--dir <dir>]
 ```
 
@@ -1995,6 +2004,30 @@ export default function Settings() { … }
 
 `12-345` (as a URL writes it) works too. The check reports a comment whose id isn't one of the
 frames named for that route (the frame was replaced, or the comment was copied).
+
+## genesis preview and genesis dev
+
+```bash
+genesis dev [--no-stack] [-d <dir>] [-c <file>]
+genesis preview up <n|branch> | refresh <n|branch> | stop <n|branch> | list | prune | router | init [--force]
+```
+
+- **`genesis dev`** runs `preview.stack.up` (unless `--no-stack`), checks `preview.stack.services`,
+  then runs the app's dev server in the foreground at `http://<app>.localhost:3999` through the
+  preview router, with `preview.env` as its whole environment.
+- **`genesis preview up 12`** fetches `refs/pull/12/head` into `<worktreeDir>/genesis-preview-pr-12`,
+  installs from the lockfile (frozen), starts the dev server and waits until it answers at
+  `http://pr-12.localhost:3999`. Opening that address does the same. `refresh` fetches new commits
+  and restarts, `stop` stops it, `prune` removes stopped previews' worktrees (only ones it made).
+- **`genesis preview router`** runs the router in the foreground; the other commands start it in
+  the background. `http://localhost:3999` lists the previews and the local stack's health.
+- **`genesis preview init`** writes the `preview` block with the values found for the app.
+
+Every setting defaults from the app: its git repository, its `dev` script and its lockfile's package
+manager. `-c <file>` reads the block from a JSON file (at its top level or under `preview`) instead
+of `genesis.config.json`. The router is the CLI's own `node:http` server on loopback only, with the
+setup wizard's request checks. The settings, the environment rules (`env`, its placeholders and
+`localOnly`) and the security model are in [docs/LOCAL-PREVIEWS.md](../../docs/LOCAL-PREVIEWS.md).
 
 ## genesis client init
 
