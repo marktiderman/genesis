@@ -18,8 +18,8 @@ A person changes data in a Genesis app in two ways that don't meet.
   are `builtIn` callbacks around the view's actions (ui `list-controls.tsx`, `rowMenu`), so an app
   can't rename, confirm, remove, list or override them the way it can a named action.
 - **Named actions (`ViewAction`, ADR 0017 and 0028) are bound to a view and a row.** The runner
-  needs both. There is no action on a collection ("start the next term"), none with input ("move
-  to which group"), and no way to run a declared action from a drawer, a wizard or a page header
+  needs both. There is no action on a collection ("close the quarter"), none with input ("move
+  to which team"), and no way to run a declared action from a drawer, a wizard or a page header
   without re-implementing the call. The provider path (`runAction`: one database function called
   with `p_id`) takes no arguments; anything richer is a screen's `onAction` switch.
 - **Two runners do the same job.** The web's `useListActions` (ui `list-controls.tsx`) and the
@@ -50,9 +50,9 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    <!-- docs-check: skip -->
    ```ts
    defineAction<TTarget, TInput, TResult>({
-     id: "group.removeMembers",       // stable: the mutation key, the audit label, the analytics name, the palette entry
+     id: "team.removeMembers",       // stable: the mutation key, the audit label, the analytics name, the palette entry
      target: "none" | "one" | "many", // many: `run` gets an array; one is the n=1 case
-     resource?: "groups",             // the resource it acts on, when it has one (inventory, invalidation)
+     resource?: "teams",             // the resource it acts on, when it has one (inventory, invalidation)
      label, description?, icon?, tone?: "default" | "destructive", shortcut?,
      input?: StandardSchemaV1<TInput>,// a generated dialog (stage b)
      form?: unknown,                  // or the app's own dialog component (always allowed)
@@ -130,10 +130,10 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
 
    <!-- docs-check: skip -->
    ```ts
-   const membersRemoved = defineEvent<{ groupId: string; memberIds: string[] }>({
-     id: "group.membersRemoved", resource: "groups", description: "Members left a group.",
+   const membersRemoved = defineEvent<{ teamId: string; memberIds: string[] }>({
+     id: "team.membersRemoved", resource: "teams", description: "Members left a team.",
    });
-   defineAction({ id: "group.removeMembers", emits: [membersRemoved] /* … */ });
+   defineAction({ id: "team.removeMembers", emits: [membersRemoved] /* … */ });
    ```
 
    - An event is a name, a typed payload, and the subject resource and id. Triggers, jobs and other
@@ -182,7 +182,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
   action shows), not "mutation" (TanStack's word for the call behind it), not "row action" (ADR
   0028's word for one way a row offers it).
 - **Default action**: `create`, `update` or `delete` of a resource, derived from its view.
-- **Event**: a fact that committed (`group.membersRemoved`), recorded with the write. Not an
+- **Event**: a fact that committed (`team.membersRemoved`), recorded with the write. Not an
   analytics event (ADR 0010's `genesis_events`), not a `WriteEvent` (the provider's notice, in the
   client, that a write committed).
 - **Outcome**: what an action did to one item of a bulk run: done, done with a note, or failed.

@@ -13,12 +13,12 @@ function wrapper(client: QueryClient) {
 
 describe("useAction", () => {
   const rotate = defineAction({
-    id: "group.rotateCode",
+    id: "project.rotateKey",
     target: "one",
-    resource: "groups",
-    label: "New code",
-    confirm: { title: "Make a new code?", confirmLabel: "New code" },
-    available: (g: { id: string; archived?: boolean }) => (g.archived ? "An archived group has no code." : true),
+    resource: "projects",
+    label: "New key",
+    confirm: { title: "Make a new key?", confirmLabel: "New key" },
+    available: (g: { id: string; archived?: boolean }) => (g.archived ? "An archived project has no key." : true),
     run: async ({ target }) => `${target.id}-NEW`,
   });
 
@@ -33,14 +33,14 @@ describe("useAction", () => {
     });
     expect(confirm).toHaveBeenCalledWith(rotate.confirm, rotate);
     expect(done).toEqual({ status: "done", result: "g1-NEW" });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["groups"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["projects"] });
     await waitFor(() => expect(result.current.pending).toBe(false));
     expect(result.current.last).toEqual(done);
   });
 
   it("fails closed when the action asks first and the screen passed no confirm", async () => {
     const run = vi.fn(async () => "x");
-    const asks = defineAction({ id: "group.rotateCode", target: "one", label: "New code", confirm: { title: "Sure?" }, run });
+    const asks = defineAction({ id: "project.rotateKey", target: "one", label: "New key", confirm: { title: "Sure?" }, run });
     const { result } = renderHook(() => useAction(asks), { wrapper: wrapper(new QueryClient()) });
     let done!: Awaited<ReturnType<typeof result.current.run>>;
     await act(async () => {
@@ -52,7 +52,7 @@ describe("useAction", () => {
 
   it("keeps the newest run's result in last, whatever finishes first", async () => {
     const finish: Record<string, (v: string) => void> = {};
-    const slow = defineAction({ id: "group.rename", target: "one", label: "Rename", run: ({ target }: { target: { id: string } }) => new Promise<string>((r) => (finish[target.id] = r)) });
+    const slow = defineAction({ id: "project.rename", target: "one", label: "Rename", run: ({ target }: { target: { id: string } }) => new Promise<string>((r) => (finish[target.id] = r)) });
     const { result } = renderHook(() => useAction<string>(slow), { wrapper: wrapper(new QueryClient()) });
     let a!: Promise<unknown>;
     let b!: Promise<unknown>;
@@ -74,7 +74,7 @@ describe("useAction", () => {
 
   it("answers availability for a target", () => {
     const { result } = renderHook(() => useAction(rotate), { wrapper: wrapper(new QueryClient()) });
-    expect(result.current.availability({ id: "g1", archived: true })).toEqual({ state: "disabled", reason: "An archived group has no code." });
+    expect(result.current.availability({ id: "g1", archived: true })).toEqual({ state: "disabled", reason: "An archived project has no key." });
     expect(result.current.availability({ id: "g1" })).toEqual({ state: "enabled" });
   });
 });

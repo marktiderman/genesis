@@ -62,12 +62,12 @@ const yes = async () => true;
 
 describe("defineAction and defineEvent", () => {
   it("freeze a definition, default the tone, and list every problem at once", () => {
-    const a = defineAction({ id: "group.rotateCode", target: "one", label: "New code", run: async () => "ABC" });
+    const a = defineAction({ id: "project.rotateKey", target: "one", label: "New key", run: async () => "ABC" });
     expect(Object.isFrozen(a)).toBe(true);
     expect(a.tone).toBe("default");
-    expect(() => defineAction({ id: "Rotate", target: "some" as never, label: " ", run: undefined as never })).toThrow(ActionDefinitionError);
+    expect(() => defineAction({ id: "Rename", target: "some" as never, label: " ", run: undefined as never })).toThrow(ActionDefinitionError);
     try {
-      defineAction({ id: "Rotate", target: "some" as never, label: " ", run: undefined as never });
+      defineAction({ id: "Rename", target: "some" as never, label: " ", run: undefined as never });
     } catch (e) {
       expect((e as ActionDefinitionError).problems).toHaveLength(4);
     }
@@ -76,10 +76,10 @@ describe("defineAction and defineEvent", () => {
 
   it("take a resource name with underscores, and events by the same grammar", () => {
     expect(defineAction({ id: "question_packs.create", target: "none", label: "New pack", run: async () => null }).id).toBe("question_packs.create");
-    const fact = defineEvent<{ groupId: string }>({ id: "group.membersRemoved", resource: "groups" });
-    expect(fact.id).toBe("group.membersRemoved");
+    const fact = defineEvent<{ teamId: string }>({ id: "team.membersRemoved", resource: "teams" });
+    expect(fact.id).toBe("team.membersRemoved");
     expect(() => defineEvent({ id: "nope" })).toThrow(ActionDefinitionError);
-    expect(defineAction({ id: "group.removeMembers", target: "many", label: "Remove", emits: [fact], run: async () => [] }).emits).toEqual([fact]);
+    expect(defineAction({ id: "team.removeMembers", target: "many", label: "Remove", emits: [fact], run: async () => [] }).emits).toEqual([fact]);
   });
 });
 
@@ -165,15 +165,15 @@ describe("actionsOfView", () => {
 
 describe("createActionRunner", () => {
   const rotate = defineAction({
-    id: "group.rotateCode",
+    id: "project.rotateKey",
     target: "one",
-    resource: "groups",
-    label: "New code",
+    resource: "projects",
+    label: "New key",
     tone: "destructive",
-    confirm: { title: "Make a new code?", body: "The old one stops working.", confirmLabel: "New code" },
-    available: (g: { id: string; archived?: boolean }) => (g.archived ? "An archived group has no code." : true),
+    confirm: { title: "Make a new key?", body: "The old key stops working.", confirmLabel: "New key" },
+    available: (g: { id: string; archived?: boolean }) => (g.archived ? "An archived project has no key." : true),
     run: async ({ target }) => `${target.id}-NEW`,
-    success: (code) => `New code: ${code}`,
+    success: (key) => `New key: ${key}`,
   });
 
   it("asks, runs, invalidates the resource and reports start and success", async () => {
@@ -184,9 +184,9 @@ describe("createActionRunner", () => {
     const runner = createActionRunner({ confirm, invalidate, now: () => (t += 50), onActionEvent: (e) => events.push(`${e.id}:${e.phase}:${e.targetCount}${e.durationMs ? `:${e.durationMs}` : ""}`) });
     const result = await runner.run(rotate, { id: "g1" });
     expect(confirm).toHaveBeenCalledWith(rotate.confirm, rotate);
-    expect(result).toEqual({ status: "done", result: "g1-NEW", message: "New code: g1-NEW" });
-    expect(invalidate).toHaveBeenCalledWith(["groups"]);
-    expect(events).toEqual(["group.rotateCode:start:1", "group.rotateCode:success:1:50"]);
+    expect(result).toEqual({ status: "done", result: "g1-NEW", message: "New key: g1-NEW" });
+    expect(invalidate).toHaveBeenCalledWith(["projects"]);
+    expect(events).toEqual(["project.rotateKey:start:1", "project.rotateKey:success:1:50"]);
   });
 
   it("fails closed: an action that asks first doesn't run where nothing can ask", async () => {
@@ -198,9 +198,9 @@ describe("createActionRunner", () => {
 
   it("never throws: a guard or confirm that throws comes back as failed, and nothing ran", async () => {
     const run = vi.fn(async () => "x");
-    const guard = defineAction({ id: "group.rotateCode", target: "one", label: "New code", available: () => { throw new Error("bad target"); }, run });
+    const guard = defineAction({ id: "project.rotateKey", target: "one", label: "New key", available: () => { throw new Error("bad target"); }, run });
     expect(await createActionRunner().run(guard, { id: "g1" })).toMatchObject({ status: "failed", message: "bad target" });
-    const asks = defineAction({ id: "group.rotateCode", target: "one", label: "New code", confirm: { title: "Sure?" }, run });
+    const asks = defineAction({ id: "project.rotateKey", target: "one", label: "New key", confirm: { title: "Sure?" }, run });
     expect(await createActionRunner({ confirm: async () => { throw new Error("dialog broke"); } }).run(asks, { id: "g1" })).toMatchObject({ status: "failed", message: "dialog broke" });
     expect(run).not.toHaveBeenCalled();
   });
@@ -208,10 +208,10 @@ describe("createActionRunner", () => {
   it("keeps a committed write done when a step after it throws", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const a = defineAction({
-      id: "groups.create",
+      id: "projects.create",
       target: "none",
-      resource: "groups",
-      label: "New group",
+      resource: "projects",
+      label: "New project",
       run: async () => ({ id: "g9" }),
       invalidates: () => { throw new Error("keys broke"); },
       success: () => { throw new Error("words broke"); },
@@ -235,14 +235,14 @@ describe("createActionRunner", () => {
     const a = defineAction({ ...rotate, run });
     const no = createActionRunner({ confirm: async () => false });
     expect(await no.run(a, { id: "g1" })).toEqual({ status: "cancelled" });
-    expect(await no.run(a, { id: "g1", archived: true })).toEqual({ status: "unavailable", reason: "An archived group has no code." });
+    expect(await no.run(a, { id: "g1", archived: true })).toEqual({ status: "unavailable", reason: "An archived project has no key." });
     expect(run).not.toHaveBeenCalled();
   });
 
   it("runs once per action and target: a second press while it runs gets the same promise", async () => {
     let finish!: (v: string) => void;
     const run = vi.fn(() => new Promise<string>((r) => (finish = r)));
-    const a = defineAction({ id: "group.rotateCode", target: "one", label: "New code", run });
+    const a = defineAction({ id: "project.rotateKey", target: "one", label: "New key", run });
     const runner = createActionRunner();
     const first = runner.run(a, { id: "g1" });
     const second = runner.run(a, { id: "g1" });
@@ -258,15 +258,15 @@ describe("createActionRunner", () => {
   it("turns a failure into plain words, refreshes what it touches and reports the error", async () => {
     const invalidate = vi.fn();
     const onActionEvent = vi.fn();
-    const a = defineAction({ id: "group.rotateCode", target: "one", resource: "groups", label: "New code", run: async () => Promise.reject(new Error("Only an owner can do that.")) });
+    const a = defineAction({ id: "project.rotateKey", target: "one", resource: "projects", label: "New key", run: async () => Promise.reject(new Error("Only an owner can do that.")) });
     const result = await createActionRunner({ invalidate, onActionEvent }).run(a, { id: "g1" });
     expect(result).toMatchObject({ status: "failed", message: "Only an owner can do that." });
-    expect(invalidate).toHaveBeenCalledWith(["groups"]);
+    expect(invalidate).toHaveBeenCalledWith(["projects"]);
     expect(onActionEvent).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "error" }));
   });
 
   it("won't run a many-target action on nothing", async () => {
-    const a = defineAction({ id: "group.removeMembers", target: "many", label: "Remove", run: async () => [] });
+    const a = defineAction({ id: "team.removeMembers", target: "many", label: "Remove", run: async () => [] });
     expect(await createActionRunner().run(a, [])).toEqual({ status: "unavailable", reason: "Nothing is selected." });
   });
 });

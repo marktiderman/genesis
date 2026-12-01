@@ -51,7 +51,7 @@ export interface ItemOutcome {
 
 /** A committed fact (`defineEvent`). @stability Beta */
 export interface EventDefinition<TPayload = unknown> {
-  /** `<resource or area>.<pastTenseFact>`: `group.membersRemoved`. */
+  /** `<resource or area>.<pastTenseFact>`: `team.membersRemoved`. */
   readonly id: string;
   /** The resource the fact is about, when it has one. */
   readonly resource?: string;
@@ -135,12 +135,12 @@ export class ActionDefinitionError extends Error {
  *
  * ```ts
  * export const removeMembers = defineAction({
- *   id: "group.removeMembers",
+ *   id: "team.removeMembers",
  *   target: "many",
  *   resource: "memberships",
- *   label: "Remove from group",
+ *   label: "Remove from the team",
  *   tone: "destructive",
- *   confirm: (rows) => ({ title: `Remove ${rows.length} from the group?`, body: "Their accounts stay.", confirmLabel: "Remove" }),
+ *   confirm: (rows) => ({ title: `Remove ${rows.length} from the team?`, body: "Their accounts stay.", confirmLabel: "Remove" }),
  *   run: ({ target, provider }) => provider!.runAction!("memberships", { id: target[0]!.id as string, action: "remove" }),
  * });
  * ```
@@ -153,7 +153,7 @@ export function defineAction<K extends ActionTargetKind, TItem = DataRow, TInput
   input: ActionDefinitionInput<K, TItem, TInput, TResult>,
 ): ActionDefinition<K, TItem, TInput, TResult> {
   const problems: string[] = [];
-  if (typeof input?.id !== "string" || !ACTION_ID.test(input.id)) problems.push(`id "${String(input?.id)}" is <area>.<verb> in camelCase segments ("group.removeMembers")`);
+  if (typeof input?.id !== "string" || !ACTION_ID.test(input.id)) problems.push(`id "${String(input?.id)}" is <area>.<verb> in camelCase segments ("team.removeMembers")`);
   if (!TARGETS.includes(input?.target)) problems.push(`target is "none", "one" or "many"`);
   if (typeof input?.label !== "string" || !input.label.trim()) problems.push("label is empty");
   if (typeof input?.run !== "function") problems.push("run isn't a function");
@@ -171,7 +171,7 @@ export function defineAction<K extends ActionTargetKind, TItem = DataRow, TInput
  * @stability Beta
  */
 export function defineEvent<TPayload = unknown>(input: { id: string; resource?: string; description?: string }): EventDefinition<TPayload> {
-  if (typeof input?.id !== "string" || !ACTION_ID.test(input.id)) throw new ActionDefinitionError(`defineEvent ${String(input?.id)}`, [`id "${String(input?.id)}" is <area>.<fact> in camelCase segments ("group.membersRemoved")`]);
+  if (typeof input?.id !== "string" || !ACTION_ID.test(input.id)) throw new ActionDefinitionError(`defineEvent ${String(input?.id)}`, [`id "${String(input?.id)}" is <area>.<fact> in camelCase segments ("team.membersRemoved")`]);
   return Object.freeze({ ...input });
 }
 
@@ -529,7 +529,7 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
 }
 
 /**
- * Actions by id, for the palette and the keyboard: `registry.get("group.removeMembers")`. A second
+ * Actions by id, for the palette and the keyboard: `registry.get("team.removeMembers")`. A second
  * action under a taken id throws, so two definitions never answer to one name.
  *
  * @stability Beta
