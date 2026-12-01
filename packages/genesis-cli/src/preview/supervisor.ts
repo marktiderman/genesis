@@ -83,16 +83,17 @@ export interface RunResult {
 }
 
 /** How to stop each command {@link runAsync} has running, in this process: see {@link killRunningCommands}. */
-const running = new Set<() => void>();
+const running = new Set<(closing: boolean) => void>();
 
 /**
  * Stop every command {@link runAsync} has running in this process (every supervisor's), with what
- * it started: SIGTERM to its process group, SIGKILL 5 s later, and its result settles once it has
- * exited. Each runs in its own process group, out of reach of the terminal's Ctrl+C, so the router
- * stops them itself when it closes.
+ * it started: SIGTERM to its process group, SIGKILL 5 s later if the group is still there, and its
+ * result settles once it has exited. Each runs in its own process group, out of reach of the
+ * terminal's Ctrl+C, so the router stops them itself when it closes, and this process stays up
+ * until each group is gone or has had its SIGKILL.
  */
 export function killRunningCommands(): void {
-  for (const stop of [...running]) stop();
+  for (const stop of [...running]) stop(true);
 }
 
 /**
@@ -139,16 +140,33 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
       child.stderr.destroy();
       settle(exited.status, exited.signal);
     };
+    /** Whether its process group (or, without groups, the command) is still there. */
+    const alive = (): boolean => {
+      if (!group || !child.pid) return child.exitCode === null && child.signalCode === null;
+      try {
+        process.kill(-child.pid, 0);
+        return true;
+      } catch (err) {
+        return (err as NodeJS.ErrnoException).code === "EPERM";
+      }
+    };
     /**
-     * SIGTERM to the group now and SIGKILL 5 s later, for a helper that ignores SIGTERM. The SIGKILL
-     * goes even when the group has emptied by then: a process that took the group's id as its own
-     * group in those 5 s would get it. That is the accepted cost of reaching the helper.
+     * SIGTERM to the group now, then SIGKILL 5 s later for a helper that ignores SIGTERM, checked
+     * every 250 ms and dropped once the group is gone, so a group id reused later is never hit.
+     * When the router is closing (`closing`) the check keeps this process up until it's done.
      */
-    function stop(): void {
+    function stop(closing: boolean): void {
       if (stopping) return;
       stopping = true;
       kill("SIGTERM");
-      killTimer = setTimeout(() => kill("SIGKILL"), 5000).unref();
+      const deadline = Date.now() + 5000;
+      const check = (): void => {
+        if (!alive()) return;
+        if (Date.now() >= deadline) return kill("SIGKILL");
+        killTimer = setTimeout(check, 250);
+        if (!closing) killTimer.unref();
+      };
+      check();
       abandon();
     }
     running.add(stop);
@@ -160,7 +178,7 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     });
     const timer = setTimeout(() => {
       timedOut = true;
-      stop();
+      stop(false);
     }, options.timeoutMs);
     child.once("error", (err) => {
       error = err;
@@ -170,7 +188,8 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
       if (stopping) abandon();
     });
     child.once("close", (status, signal) => {
-      // Its output closed on its own, not stopped: nothing is left to SIGKILL.
+      // Its output closed on its own, not stopped: nothing is left to SIGKILL. (Once stopped, the
+      // check above ends by itself when the group is gone.)
       if (!stopping) clearTimeout(killTimer);
       settle(status, signal);
     });

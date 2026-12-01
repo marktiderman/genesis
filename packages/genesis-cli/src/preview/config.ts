@@ -348,6 +348,33 @@ export function isLocalHost(host: string): boolean {
   return h === "localhost" || h.endsWith(".localhost") || h === "::1" || /^127(?:\.\d{1,3}){3}$/.test(h);
 }
 
+/**
+ * The hosts a Postgres (libpq) or MongoDB URL names, as those clients read it: user info runs to the
+ * last `@` before the first `/`, the hosts are a comma-separated list (`localhost:5432,evil.com:5432`),
+ * and libpq's `host=` and `hostaddr=` query parameters override them. A host that is a path (a Unix
+ * socket, `host=/tmp`) is this computer and isn't listed.
+ */
+function multiHosts(text: string): string[] {
+  const out: string[] = [];
+  const add = (raw: string): void => {
+    let h = raw.trim();
+    try {
+      h = decodeURIComponent(h);
+    } catch {
+      // Left as written.
+    }
+    if (!h || h.startsWith("/")) return;
+    out.push(h.startsWith("[") ? h.replace(/\].*$/, "]") : h.replace(/:.*$/, ""));
+  };
+  for (const m of text.matchAll(/\b(?:postgres(?:ql)?|mongodb(?:\+srv)?):\/\/([^\s/]*)(\S*)/gi)) {
+    const authority = m[1]!;
+    const hosts = authority.slice(authority.lastIndexOf("@") + 1).split(/[?#]/)[0]!;
+    for (const h of hosts.split(",")) add(h);
+    for (const q of `${authority}${m[2]}`.matchAll(/[?&]host(?:addr)?=([^&#\s]*)/gi)) for (const h of q[1]!.split(",")) add(h);
+  }
+  return out;
+}
+
 /** A hostname a client could connect to: a name or an IPv6 literal, not `*` or `,https`. */
 const HOSTNAME = /^(?:\[[0-9a-f:.]+\]|(?=.*[a-z0-9])[a-z0-9_.-]+)$/i;
 
@@ -366,7 +393,9 @@ const HOSTNAME = /^(?:\[[0-9a-f:.]+\]|(?=.*[a-z0-9])[a-z0-9_.-]+)$/i;
 export function hostsIn(value: string): string[] {
   const text = value.replace(/[\t\n\r]/g, "");
   const out = new Set<string>();
-  for (const m of text.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/(?:[^@/\\\s?#]*@)?(\[[^\]\s]+\]|[^/\\:\s?#@]+)/gi)) out.add(m[1]!);
+  // Postgres and MongoDB URLs are read as their own clients read them, below.
+  for (const m of text.matchAll(/(?<![a-z0-9+.-])(?!(?:postgres(?:ql)?|mongodb(?:\+srv)?):\/\/)[a-z][a-z0-9+.-]*:\/\/(?:[^@/\\\s?#]*@)?(\[[^\]\s]+\]|[^/\\:\s?#@]+)/gi)) out.add(m[1]!);
+  for (const host of multiHosts(text)) out.add(host);
   // The no-slash forms' authority text too, its host ended at punctuation that would end the URL
   // in a list, JSON or quotes (`http:evil.com,…`, `"http:evil.com"`), so the parser's reading of the
   // whole run can't hide it. `file:` counts with two separators and a host (`file:///path` names none).

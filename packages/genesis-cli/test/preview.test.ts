@@ -546,4 +546,43 @@ describe("review fixes to 1.38.0's router", () => {
       expect(() => previewEnv({ ...config, env: { LOCAL: value } }, preview, {}), value).not.toThrow();
     }
   });
+
+  it("localOnly reads a Postgres or MongoDB URL as its client does: every host in the list, libpq's host= and hostaddr=, user info to the last @", () => {
+    const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
+    const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
+    for (const value of [
+      "postgresql://localhost:5432,evil.com:5432/db",
+      "mongodb://localhost:27017,evil.com:27017/db",
+      "postgresql://localhost/db?host=evil.com",
+      "postgresql://localhost/db?sslmode=disable&hostaddr=evil.com",
+      "postgresql://localhost?@evil.com/db",
+    ]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).toThrow(/localOnly: env DB points at evil\.com/);
+    }
+    // A local host list, and a Unix socket, stay allowed.
+    for (const value of ["postgresql://localhost,127.0.0.1/db", "postgresql://[::1]:5432,localhost:5433/db", "postgresql:///db?host=/tmp", "postgres://u:p%40x@localhost/db"]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("a helper that ignores SIGTERM gets SIGKILL after its command's time limit", async () => {
+    const child = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 30000)";
+    const script = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: ['ignore', 'ignore', 'inherit'] }); process.stdout.write(String(c.pid)); setTimeout(() => {}, 60000)`;
+    const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
+    expect(r.timedOut).toBe(true);
+    const helper = Number(r.stdout);
+    expect(helper).toBeGreaterThan(0);
+    const alive = (): boolean => {
+      try {
+        process.kill(helper, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(alive()).toBe(true);
+    const deadline = Date.now() + 9000;
+    while (alive() && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+    expect(alive()).toBe(false);
+  }, 20_000);
 });
