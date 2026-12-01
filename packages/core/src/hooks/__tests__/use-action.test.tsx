@@ -77,4 +77,22 @@ describe("useAction", () => {
     expect(result.current.availability({ id: "g1", archived: true })).toEqual({ state: "disabled", reason: "An archived project has no key." });
     expect(result.current.availability({ id: "g1" })).toEqual({ state: "enabled" });
   });
+
+  it("keeps a run of the action before out of the next action's last", async () => {
+    let finishA!: (v: string) => void;
+    const a = defineAction({ id: "project.first", target: "none", label: "First", run: () => new Promise<string>((r) => (finishA = r)) });
+    const b = defineAction({ id: "project.second", target: "none", label: "Second", run: async () => "B" });
+    const { result, rerender } = renderHook(({ action }) => useAction(action), { wrapper: wrapper(new QueryClient()), initialProps: { action: a as typeof a | typeof b } });
+    let pendingA!: Promise<unknown>;
+    act(() => {
+      pendingA = result.current.run();
+    });
+    rerender({ action: b });
+    await waitFor(() => expect(finishA).toBeTypeOf("function"));
+    await act(async () => {
+      finishA("A");
+      await pendingA;
+    });
+    expect(result.current.last).toBeNull();
+  });
 });

@@ -49,7 +49,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
 
    <!-- docs-check: skip -->
    ```ts
-   defineAction<TTarget, TInput, TResult>({
+   defineAction<K, TItem, TInput, TResult>({ // K the target kind, TItem one item's type; usually inferred
      id: "team.removeMembers",       // stable: the mutation key, the audit label, the analytics name, the palette entry
      target: "none" | "one" | "many", // many: `run` gets an array; one is the n=1 case
      resource?: "teams",             // the resource it acts on, when it has one (inventory, invalidation)
@@ -63,6 +63,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
      invalidates?: InvalidationKey[] | ((result, target) => InvalidationKey[]),
      success?: string | ((result, target) => string),
      emits?: readonly EventDefinition[],
+     writes?: (result, target) => WriteEvent[], // the rows it wrote: the provider's own keys go stale too
    })
    ```
 
@@ -108,23 +109,25 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
      default (`withActions(defaults, own)`); a new id adds one.
 
 3. **One runner, in core.** `createActionRunner({ provider, viewer, invalidate, confirm,
-   onActionEvent })` does, in one place: availability → the input's schema → confirm → run once
-   per action, target and input (a second press with the same input while it runs gets the same
-   promise; other input is its own run) → outcome → invalidate (`invalidates`, else the resource's
-   keys) → `onActionEvent({ id, phase: "start" | "success" | "error", targetCount, durationMs,
-   failedCount?, error? })`. The app wires `onActionEvent` to its analytics; Genesis
+   onActionEvent })` does, in one place, in this order: availability → the input's schema →
+   confirm → `onActionEvent` `start` → `run`, once per action, target and input (a second press with
+   the same input while it runs gets the same promise; other input is its own run) → on success,
+   invalidate (`invalidates`, else the resource's keys, plus the provider's own for what it
+   `writes`) → outcome (`failedCount`) → `success` words → `onActionEvent` `success`; on failure,
+   `onActionEvent` `error` → invalidate (its listed keys and the resource's). Each event is
+   `{ id, phase, targetCount, durationMs?, failedCount?, error? }`. The app wires `onActionEvent` to its analytics; Genesis
    picks no vendor. It is pessimistic: the outcome is the server's. Hooks: `useAction(def)` gives
    `{ run(target, input?), pending, availability(target) }` for a drawer, a wizard or a button;
-   `ActionRegistry` finds one by id for the palette and keyboard, which run it through the runner. genesis-ui and genesis-ui-native
-   only draw it: the web's `useListActions` and `NativeResourceView`'s runner are replaced by it,
-   and the create, edit and delete callbacks (ResourcePage, `use-native-resource-view`) become the
-   default actions.
+   `ActionRegistry` finds one by id for the palette and keyboard, which run it through the runner.
+   **Planned** (`view-actions`, stages b and c): genesis-ui and genesis-ui-native only draw it: the
+   web's `useListActions` and `NativeResourceView`'s runner are replaced by it, and the create, edit
+   and delete callbacks (ResourcePage, `use-native-resource-view`) become the default actions.
    - The confirm is `ConfirmDialog` / `useConfirm` on the web and the system alert on the phone,
      behind one `confirm(spec) => Promise<boolean>` the runner takes.
    - A bulk run reports per item (`ItemOutcome`: ok, committed with a note, failed with why), and
      the surface shows them in `OutcomeList`, not two toasts that hide which items failed.
 
-4. **Surfaces render definitions.** ResourceView's row menu and bulk bar, RecordView's header,
+4. **Planned** (`view-actions`, stages b and c): **surfaces render definitions.** ResourceView's row menu and bulk bar, RecordView's header,
    NativeResourceView's swipe, long-press menu and screen-reader actions (ADR 0028's
    `useRowActions`) and `CommandPalette` all take the same list. `available` decides hidden, or
    disabled with its reason (ADR 0028's `reason`, which screen readers hear). The palette reads the
@@ -145,11 +148,11 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    - An event is a name, a typed payload, and the subject resource and id. Triggers, jobs and other
      apps cause facts too, several actions emit the same fact, and the inventory and AI tools read
      facts on their own; so events are not part of actions, and an action lists what it `emits`.
-   - **Recorded in the write's transaction**: the database function that performs the write
+   - **Planned** (`audit-log`): **recorded in the write's transaction**: the database function that performs the write
      inserts the event, generalising Genesis Data's `audit_log` and outbox into the planned
      `audit-log` feature (a genesis-supabase migration: a `genesis_domain_events` table with
      row-level-security-scoped reads, `auth.uid()` captured). Never from the client after the fact.
-   - **Clients subscribe through Realtime as hints**, the way `ResourceChangeEvent` already works:
+   - **Planned** (`audit-log`): **clients subscribe through Realtime as hints**, the way `ResourceChangeEvent` already works:
      a fact makes a query stale, it is never the data. The server consumes through the outbox
      worker or `genesis_jobs`; a bridge may copy chosen facts into `genesis_events` (ADR 0010) for
      analytics.

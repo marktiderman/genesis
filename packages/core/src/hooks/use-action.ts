@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useOptionalDataProvider } from "../provider/context";
 import { useViewer } from "./viewer-scope";
 import {
@@ -8,6 +8,7 @@ import {
   type ActionInputOf,
   type ActionResult,
   type ActionResultOf,
+  type ActionRunParams,
   type ActionTargetOfDefinition,
   type AnyActionDefinition,
   type ConfirmSpec,
@@ -15,9 +16,9 @@ import {
 } from "../actions/index";
 
 /** What `useAction` gives, typed by the definition. @stability Beta */
-export interface UseActionResult<TResult = unknown, TTarget = unknown, TInput = unknown> {
-  /** Runs it on a target (with its input): availability, confirm, input check, run once, invalidate. Never throws. */
-  run: (target?: TTarget, input?: TInput) => Promise<ActionResult<TResult>>;
+export interface UseActionResult<TResult = unknown, TTarget = unknown, TInput = unknown, TParams extends unknown[] = [target?: TTarget, input?: TInput]> {
+  /** Runs it on a target (with its input): availability, input check, confirm, run once, invalidate. Never throws. */
+  run: (...params: TParams) => Promise<ActionResult<TResult>>;
   /** True while a run started here is going. */
   pending: boolean;
   /** Whether it's offered for a target: enabled, disabled with its reason, or hidden. */
@@ -38,7 +39,10 @@ export interface UseActionResult<TResult = unknown, TTarget = unknown, TInput = 
  * ```tsx
  * const { confirm, dialog } = useConfirm();
  * const remove = useAction(removeMembers, { confirm: (s) => confirm({ title: s.title, description: s.body, confirmLabel: s.confirmLabel ?? "Remove" }) });
- * <Button loading={remove.pending} onClick={() => remove.run(selected)}>Remove</Button>
+ * <>
+ *   {dialog}
+ *   <Button loading={remove.pending} onClick={() => remove.run(selected)}>Remove</Button>
+ * </>
  * ```
  *
  * @stability Beta
@@ -46,7 +50,7 @@ export interface UseActionResult<TResult = unknown, TTarget = unknown, TInput = 
 export function useAction<A extends AnyActionDefinition>(
   action: A,
   options: { confirm?: (spec: ConfirmSpec, action: AnyActionDefinition) => Promise<boolean>; onActionEvent?: (event: ActionEvent) => void } = {},
-): UseActionResult<ActionResultOf<A>, ActionTargetOfDefinition<A>, ActionInputOf<A>> {
+): UseActionResult<ActionResultOf<A>, ActionTargetOfDefinition<A>, ActionInputOf<A>, ActionRunParams<A>> {
   const queryClient = useQueryClient();
   const provider = useOptionalDataProvider();
   const viewer = useViewer();
@@ -75,15 +79,20 @@ export function useAction<A extends AnyActionDefinition>(
   );
   const [pending, setPending] = useState(0);
   const [last, setLast] = useState<ActionResult<ActionResultOf<A>> | null>(null);
-  // The newest run started here: an older one finishing later doesn't overwrite `last`.
+  // The newest run started here: an older one finishing later doesn't overwrite `last`. A new
+  // action (or runner) starts over, so a run of the one before never lands in this one's `last`.
   const newest = useRef(0);
+  useEffect(() => {
+    newest.current += 1;
+    setLast(null);
+  }, [runner, action]);
   const run = useCallback(
-    async (target?: ActionTargetOfDefinition<A>, input?: ActionInputOf<A>) => {
+    async (...params: ActionRunParams<A>) => {
       const mine = ++newest.current;
       setPending((n) => n + 1);
       setLast(null);
       try {
-        const result = await runner.run(action, target, input);
+        const result = await runner.run(action, ...params);
         if (mine === newest.current) setLast(result);
         return result;
       } finally {
