@@ -349,16 +349,25 @@ export function isLocalHost(host: string): boolean {
 }
 
 /**
- * Every host an env value's `scheme://…` URLs name (user info and port left out), read two ways so
- * `localOnly` sees each host either reading finds: as a URL parser reads it (`new URL`, which is
- * what the dev server's own client does with the value), and from the authority text itself, where
- * user info can't hold `/`, `\`, `?` or `#`. A value such as `https://abc.supabase.co?x=a@localhost`
- * therefore names `abc.supabase.co`, never `localhost` alone.
+ * Where a URL starts: `scheme://`, or a special scheme (http, https, ws, wss, ftp) followed by any
+ * run of `/` and `\`, or by neither. A URL parser reads `http:evil.com`, `http:\\evil.com` and
+ * `https:/evil.com` all as the host `evil.com`.
+ */
+const URL_START = String.raw`\b(?:[a-z][a-z0-9+.-]*:\/\/|(?:https?|wss?|ftp):[/\\]*)`;
+
+/**
+ * Every host an env value's URLs name (user info and port left out), read two ways so `localOnly`
+ * sees each host either reading finds: as a URL parser reads it (`new URL`, which is what the dev
+ * server's own client does with the value), and from the authority text itself, where user info
+ * can't hold `/`, `\`, `?` or `#`. A value such as `https://abc.supabase.co?x=a@localhost` therefore
+ * names `abc.supabase.co`, never `localhost` alone. Tabs and newlines are dropped first, as a URL
+ * parser drops them, so `http://localhost<tab>.evil.com` names `localhost.evil.com`.
  */
 export function hostsIn(value: string): string[] {
+  const text = value.replace(/[\t\n\r]/g, "");
   const out = new Set<string>();
-  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/(?:[^@/\\\s?#]*@)?(\[[^\]\s]+\]|[^/\\:\s?#@]+)/gi)) out.add(m[1]!);
-  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi)) {
+  for (const m of text.matchAll(new RegExp(String.raw`${URL_START}(?:[^@/\\\s?#]*@)?(\[[^\]\s]+\]|[^/\\:\s?#@]+)`, "gi"))) out.add(m[1]!);
+  for (const m of text.matchAll(new RegExp(String.raw`${URL_START}\S+`, "gi"))) {
     let url: URL;
     try {
       url = new URL(m[0]);

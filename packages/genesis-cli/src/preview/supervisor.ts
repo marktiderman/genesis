@@ -85,7 +85,9 @@ export interface RunResult {
 /**
  * Run a command without blocking the event loop, so the router keeps serving every other preview
  * (HTTP, WebSockets, control requests) while a fetch, `gh` or `ls-remote` waits on the network.
- * Past `timeoutMs` it is killed and the result says `timedOut`.
+ * Past `timeoutMs` its whole process group is killed (git's `git-remote-https` with it) and the
+ * result, which says `timedOut`, comes once the command has exited, even while something it started
+ * still holds its output open.
  */
 export function runAsync(cmd: string, args: string[], options: { timeoutMs: number; cwd?: string; maxBuffer?: number }): Promise<RunResult> {
   const max = options.maxBuffer ?? 64 * 1024 * 1024;
@@ -94,7 +96,32 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     let stderr = "";
     let timedOut = false;
     let error: Error | undefined;
-    const child = spawn(cmd, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"] });
+    let exited: { status: number | null; signal: NodeJS.Signals | null } | undefined;
+    let settled = false;
+    // Its own process group (detached), so the time limit reaches what it starts, too.
+    const group = process.platform !== "win32";
+    const child = spawn(cmd, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"], detached: group });
+    const kill = (signal: NodeJS.Signals): void => {
+      try {
+        if (group && child.pid) process.kill(-child.pid, signal);
+        else child.kill(signal);
+      } catch {
+        // Already gone.
+      }
+    };
+    const settle = (status: number | null, signal: NodeJS.Signals | null): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ status: error ? null : status, signal, stdout, stderr, ...(error ? { error } : {}), timedOut });
+    };
+    /** Past the limit with the command gone: settle without waiting for its output to close. */
+    const abandon = (): void => {
+      if (!exited) return;
+      child.stdout.destroy();
+      child.stderr.destroy();
+      settle(exited.status, exited.signal);
+    };
     child.stdout.setEncoding("utf8").on("data", (d: string) => {
       if (stdout.length < max) stdout += d;
     });
@@ -103,16 +130,18 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     });
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill("SIGTERM");
-      setTimeout(() => child.kill("SIGKILL"), 5000).unref();
+      kill("SIGTERM");
+      setTimeout(() => kill("SIGKILL"), 5000).unref();
+      abandon();
     }, options.timeoutMs);
     child.once("error", (err) => {
       error = err;
     });
-    child.once("close", (status, signal) => {
-      clearTimeout(timer);
-      resolve({ status: error ? null : status, signal, stdout, stderr, ...(error ? { error } : {}), timedOut });
+    child.once("exit", (status, signal) => {
+      exited = { status, signal };
+      if (timedOut) abandon();
     });
+    child.once("close", settle);
   });
 }
 

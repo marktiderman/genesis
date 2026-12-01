@@ -13,7 +13,9 @@
  *   port, so a site that rebinds its own name to this computer is refused.
  * - A control request (anything but GET to its API) needs this run's token (the CLI reads it from
  *   the state folder, mode 0600) or the router page's own Origin; `Sec-Fetch-Site: cross-site` is
- *   refused. No CORS headers are sent.
+ *   refused, and so is one a frame sends. No CORS headers are sent.
+ * - No page may frame the router's own pages (`frame-ancestors 'none'`, `X-Frame-Options: DENY`),
+ *   so a page elsewhere can't frame the previews page and have its Start or Stop clicked.
  * - Opening a preview's address starts it only from a request another site didn't send, so a page
  *   elsewhere can't make this computer build and run a pull request's code by linking to it.
  */
@@ -60,6 +62,10 @@ const one = (v: string | string[] | undefined): string | undefined => (Array.isA
 export function controlRefusal(method: string, headers: IncomingHttpHeaders, port: number, token: string): string | null {
   if (method === "GET" || method === "HEAD") return null;
   if (one(headers["sec-fetch-site"]) === "cross-site") return "Cross-site requests are refused.";
+  // The router's pages are never framed, so a form a frame posts comes from a page that framed
+  // one anyway, in a browser that ignored frame-ancestors.
+  const dest = one(headers["sec-fetch-dest"]);
+  if (dest === "iframe" || dest === "frame") return "Requests from a frame are refused.";
   const auth = one(headers.authorization);
   const m = auth ? /^Bearer ([A-Za-z0-9_-]{16,128})$/.exec(auth) : null;
   if (m) {
@@ -106,13 +112,13 @@ code,pre{font:12px ui-monospace,monospace}pre{border:1px solid GrayText;padding:
 .ready,.failed{font-weight:600}.failed{text-decoration:underline wavy}.stopped{color:GrayText}button{cursor:pointer}form{display:inline}`;
 
 function send(res: ServerResponse, status: number, type: string, body: string, extra: Record<string, string> = {}): void {
-  res.writeHead(status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra });
+  res.writeHead(status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", ...extra });
   res.end(body);
 }
 
 function page(res: ServerResponse, title: string, body: string, refresh?: number, status = 200): void {
   const head = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ""}<style>${STYLE}</style></head><body>`;
-  send(res, status, "text/html; charset=utf-8", `${head}${body}</body></html>`, { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" });
+  send(res, status, "text/html; charset=utf-8", `${head}${body}</body></html>`, { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
 }
 
 function json(res: ServerResponse, status: number, body: unknown): void {
