@@ -67,7 +67,8 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const m = useUiMessages();
   // It opens from the caller's own control, with no trigger, so focus goes back to that control.
-  const returnFocus = useReturnFocus(open);
+  const content = useRef<HTMLDivElement | null>(null);
+  const returnFocus = useReturnFocus(open, content);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Once per press: a double click must not run the action twice.
@@ -102,7 +103,7 @@ export function ConfirmDialog({
         if (!pending) onOpenChange(next);
       }}
     >
-      <AlertDialogContent data-testid={`${testID}-dialog`} aria-busy={pending || undefined} onCloseAutoFocus={returnFocus}>
+      <AlertDialogContent ref={content} data-testid={`${testID}-dialog`} aria-busy={pending || undefined} onCloseAutoFocus={returnFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmDialog, useConfirm } from "../confirm-dialog";
+import { DetailPanel } from "../../data/DetailPanel";
 import { CopyButton } from "../copy-button";
 import { OutcomeList, outcomeCounts, type ItemOutcome } from "../outcome-list";
 
@@ -98,6 +99,55 @@ describe("ConfirmDialog", () => {
     fireEvent.click(opener);
     fireEvent.click(await screen.findByTestId("confirm-cancel"));
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("gives focus back to a control inside the dialog it was asked from, not to the page behind it", async () => {
+    function PeekThenConfirm() {
+      const [peek, setPeek] = useState(false);
+      const [asking, setAsking] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setPeek(true)}>
+            Open the record
+          </button>
+          <DetailPanel<Record<string, unknown>> item={null} open={peek} onClose={() => setPeek(false)} title="Nightly export">
+            <button type="button" onClick={() => setAsking(true)}>
+              Delete the record
+            </button>
+          </DetailPanel>
+          <ConfirmDialog open={asking} onOpenChange={setAsking} title="Delete it?" confirmLabel="Delete" onConfirm={() => {}} />
+        </>
+      );
+    }
+    render(<PeekThenConfirm />);
+    const row = screen.getByText("Open the record");
+    row.focus();
+    fireEvent.click(row);
+    const del = await screen.findByText("Delete the record");
+    del.focus();
+    fireEvent.click(del);
+    fireEvent.click(await screen.findByTestId("confirm-cancel"));
+    await waitFor(() => expect(document.activeElement).toBe(del));
+  });
+
+  it("useConfirm gives focus back to the control that asked", async () => {
+    function Ask() {
+      const { confirm, dialog } = useConfirm();
+      return (
+        <>
+          {dialog}
+          <button type="button" onClick={() => void confirm({ title: "Publish?", confirmLabel: "Publish", tone: "default" })}>
+            Publish the report
+          </button>
+        </>
+      );
+    }
+    render(<Ask />);
+    const ask = screen.getByText("Publish the report");
+    ask.focus();
+    fireEvent.click(ask);
+    fireEvent.click(await screen.findByTestId("confirm-cancel"));
+    await waitFor(() => expect(document.activeElement).toBe(ask));
   });
 
   it("shows a failure in place, still open", async () => {

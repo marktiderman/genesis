@@ -414,6 +414,8 @@ describe("page-layout", () => {
         "src/routes/_shell/area/index.tsx": route(`<><AreaHeader /><Members /></>`, `import { AreaHeader } from "../../../components/AreaHeader";`),
         "src/components/AreaHeader.tsx": `import { AppShellPageHeader } from "@marktiderman/genesis-ui";\nexport const AreaHeader = () => <AppShellPageHeader><h1>Area</h1></AppShellPageHeader>;`,
         "src/routes/_shell/experiments.tsx": route(`<><AppShellPageHeader><h1>Experiments</h1></AppShellPageHeader><div className="mx-auto max-w-6xl px-4 py-4"><Table /></div></>`),
+        // A Container imported under another name is still the body.
+        "src/routes/_shell/aliased.tsx": route(`<><AppShellPageHeader><h1>Aliased</h1></AppShellPageHeader><Page><Members /></Page></>`, `import { Container as Page } from "@marktiderman/genesis-ui";`),
         // A Container in the header is the header's: the body is still laid out by hand.
         "src/routes/_shell/boxed.tsx": route(`<><AppShellPageHeader><Container><h1>Boxed</h1></Container></AppShellPageHeader><div className="mx-auto max-w-6xl"><Table /></div></>`),
       }),
