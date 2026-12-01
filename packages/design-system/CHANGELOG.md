@@ -1,5 +1,26 @@
 # @marktiderman/genesis-design-system
 
+## 1.15.0
+
+### Minor Changes
+
+- eb2c149: An app brand's CSS now carries its opt-in variables. `appBrandVariables` (and so `appBrandCss` and `renderAppStylesCss`) adds what `brandExtraVariables` writes for the brand: `--brand-accent-<name>` for each of its `accents`, `--brand-gradient-primary` for `gradients.primary`, `--brand-signal` and the display type, scoped to the brand like its roles. Before, an app on an app brand got none of them, so `TierBadge` tones and `Button variant="gradient"` found no variables; an app that wrote them itself can delete that.
+
+  A brand's `dark` block takes `accents`: a dark stop for an accent by its light name (`dark: { accents: { gold: "#f5c542" } }`), written under `.dark`; an accent it leaves out keeps its light colour, and a name the light `accents` lacks is a validation error. `tailwindFromBrand` and the native theme's `accents` stay light-only.
+
+  `brandExtraVariables`, `brandRoleVariables` and `brandGradientCss` are also exported from `@marktiderman/genesis-design-system/app-styles`, which loads no React, so a server component can call them (the package root loads the theme provider's context).
+
+- f608598: Component gaps a consumer app hit:
+
+  - `CardAction`: what acts on a card (a link, a menu, a picker) beside its title. In `CardHeader` the header becomes a grid with the action on the right, level with the title. `CardHeader` spaces its rows with `gap` instead of `space-y` (the same 6px).
+  - `CardTitle` takes `size="sm"` (1.125rem) for a card that is a section inside a page. The default stays 1.5rem, now the `card-title-size` component token, so an app style can set it; a `className` size still wins.
+  - `Tabs` takes `defaultValue` as optional, as Radix does, so it can be controlled (`value`, `onValueChange`).
+  - `Chip` takes `onRemove` (and `removeLabel`): an × after the label, for a picked person, an applied filter or a tag. Not with `onSelectedChange`.
+  - `relativeTime`'s compact style says a time ahead in its own words ("in 5m", new `time.inMinutesShort` and `time.inSecondsShort`) instead of "now".
+  - `RelativeTime` shows `fallback` (default "—") for a missing or unreadable value instead of "null" or "Invalid Date"; takes `style="compact"`; and with `seconds` counts the last minute in seconds ("12 sec ago") on a one-second clock shared by every such time on the page. `relativeTime` takes `seconds` too, with the new words `time.secondsAgo`, `time.inSeconds` and `time.secondsShort`.
+  - `ToggleGroup type="single"` is a radio group (Radix): a test pins it.
+  - `AlertDialogAction` and `AlertDialogCancel` are at least 44px tall on a touch screen (`pointer-coarse:min-h-11`, as `Button`), so `ConfirmDialog`, `ConfirmDeleteDialog` and every alert dialog's buttons meet the touch-target size; they were 40px.
+
 ## 1.14.0
 
 ### Minor Changes

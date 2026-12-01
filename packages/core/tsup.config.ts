@@ -23,6 +23,7 @@ export default defineConfig({
     "src/gallery/index.ts",
     "src/conversation/index.ts",
     "src/row-actions/index.ts",
+    "src/actions/index.ts",
     "src/urls.ts",
     "src/csv.ts",
     "src/errors.ts",

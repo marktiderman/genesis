@@ -3551,6 +3551,51 @@
       "flags": []
     },
     {
+      "id": "local-previews",
+      "name": "Local previews and genesis dev",
+      "summary": "Any pull request's app on the developer's own computer at http://pr-<n>.localhost:3999 (genesis preview up, or opening the address), each in its own worktree at the pull request's head with a frozen install, and the checkout itself at http://<app>.localhost:3999 (genesis dev, after the app's declared local stack), through one node:http router that proxies HTTP and WebSockets. Every setting defaults from the app (its repository, dev script and lockfile), so an app needs no config; genesis.config.json preview holds what differs, validated with the rest of the file. The dev server's environment is preview.env alone, and localOnly refuses any host but this computer.",
+      "category": "Tooling",
+      "status": "building",
+      "horizon": "now",
+      "kind": "tool",
+      "keywords": [
+        "preview",
+        "local preview",
+        "pr preview",
+        "dev",
+        "localhost",
+        "worktree",
+        "router",
+        "genesis dev"
+      ],
+      "owner": "mark",
+      "apps": [
+        "cli"
+      ],
+      "audience": [
+        "developer"
+      ],
+      "acceptance": [
+        "With no preview block, genesis preview up <n> fetches refs/pull/<n>/head into its own genesis-preview-pr-<n> worktree, installs from the lockfile, starts the app's dev script and serves it at http://pr-<n>.localhost:3999.",
+        "genesis dev runs preview.stack.up, then this checkout's dev server with the same environment, at http://<app>.localhost:3999 through the same router.",
+        "The router listens on loopback only, refuses any other Host, refuses a control request without its token or its own page's Origin, and never starts a preview for a cross-site request.",
+        "The dev server gets preview.env and the tools' variables only; with localOnly, a value naming another computer fails, naming the variable and not the value.",
+        "Prune removes only genesis-preview-* worktrees it made in worktreeDir."
+      ],
+      "reviewedAt": "2026-12-01",
+      "links": {
+        "code": [
+          "packages/genesis-cli/src/preview"
+        ],
+        "docs": [
+          "docs/LOCAL-PREVIEWS.md"
+        ]
+      },
+      "visibility": "customer",
+      "access": "all",
+      "flags": []
+    },
+    {
       "id": "app-environments",
       "name": "App environments and on-demand previews",
       "summary": "An environments block in genesis.config.json (production, previews: on-demand | every-pr | off, the preview label and branch prefix) and genesis previews should-build, which Vercel's ignore-build script, EAS and Supabase branching read, replacing today's GENESIS_PREVIEW* environment variables with the same names and defaults.",

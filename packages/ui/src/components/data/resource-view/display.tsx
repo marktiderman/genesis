@@ -91,50 +91,83 @@ function formatInstant(value: unknown, timeZone: string | undefined): string {
   return instantFormat(timeZone).format(at);
 }
 
+const SECOND = 1_000;
 const MINUTE = 60_000;
 
-// One clock for every RelativeTime on the page: a single interval runs while any is mounted, and
-// every one of them redraws on its tick. `null` on the server and before the first subscriber.
-let clockNow: Date | null = null;
-let clockTimer: ReturnType<typeof setInterval> | undefined;
-const clockListeners = new Set<() => void>();
-function subscribeClock(listener: () => void): () => void {
-  clockListeners.add(listener);
-  if (clockTimer === undefined) {
-    clockNow = new Date();
-    clockTimer = setInterval(() => {
-      clockNow = new Date();
-      for (const l of clockListeners) l();
-    }, MINUTE);
-  }
-  return () => {
-    clockListeners.delete(listener);
-    if (clockListeners.size === 0 && clockTimer !== undefined) {
-      clearInterval(clockTimer);
-      clockTimer = undefined;
-      clockNow = null;
-    }
+// One clock per period for every RelativeTime on the page: a single interval runs while any is
+// mounted, and every one of them redraws on its tick. `null` on the server and before the first
+// subscriber. A time counted in seconds ticks on the second clock; the rest share the minute one.
+function sharedClock(period: number) {
+  let now: Date | null = null;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const listeners = new Set<() => void>();
+  return {
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      if (timer === undefined) {
+        now = new Date();
+        timer = setInterval(() => {
+          now = new Date();
+          for (const l of listeners) l();
+        }, period);
+      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0 && timer !== undefined) {
+          clearInterval(timer);
+          timer = undefined;
+          now = null;
+        }
+      };
+    },
+    snapshot: () => now,
   };
 }
-const clockSnapshot = () => clockNow;
+const minuteClock = sharedClock(MINUTE);
+const secondClock = sharedClock(SECOND);
 const serverClockSnapshot = () => null;
+
+/** What `RelativeTime` takes. */
+export interface RelativeTimeProps {
+  /** The instant: a Date, an ISO string or a timestamp. Null, undefined or not a time shows `fallback`. */
+  value: unknown;
+  /** The zone the exact time on hover (and the calendar days) are in; default the device's. */
+  timeZone?: string | undefined;
+  /** `"short"` (default): "3 min ago". `"compact"`, for a dense list: "5m", the clock time, "Yesterday". */
+  style?: "short" | "compact" | undefined;
+  /** Count the last minute in seconds and redraw every second ("12 sec ago"), for a stamp that is polled. */
+  seconds?: boolean | undefined;
+  /** Shown for a missing or unreadable value. Default the messages' empty mark ("—"). */
+  fallback?: ReactNode;
+  className?: string | undefined;
+  testID?: string | undefined;
+}
 
 /**
  * A time as `relativeTime` says it, in the messages' words and locale, with the exact time (in
  * `timeZone`) on hover. The server and the first paint show the exact time, so hydration matches;
- * after mount it turns relative and keeps itself current each minute, on one clock shared by
- * every RelativeTime on the page.
+ * after mount it turns relative and keeps itself current each minute (each second with
+ * `seconds`), on one clock shared by every RelativeTime on the page. A missing value (`null`, no
+ * time yet) shows `fallback`, never "Invalid Date" or "null".
  */
-export function RelativeTime({ value, timeZone, className }: { value: unknown; timeZone?: string | undefined; className?: string | undefined }) {
+export function RelativeTime({ value, timeZone, style, seconds, fallback, className, testID }: RelativeTimeProps) {
   const m = useUiMessages();
-  const now = useSyncExternalStore(subscribeClock, clockSnapshot, serverClockSnapshot);
-  const at = value instanceof Date ? value : new Date(String(value));
-  const exact = formatInstant(value, timeZone);
+  const clock = seconds ? secondClock : minuteClock;
+  const now = useSyncExternalStore(clock.subscribe, clock.snapshot, serverClockSnapshot);
+  const at = value == null || value === "" ? null : value instanceof Date ? value : new Date(typeof value === "number" ? value : String(value));
+  if (!at || Number.isNaN(at.getTime())) {
+    return (
+      <span className={className} data-testid={testID}>
+        {fallback ?? m.common.empty}
+      </span>
+    );
+  }
+  const exact = formatInstant(at, timeZone);
   return (
     // Without a zone the server's clock and the browser's can differ for the exact time; the
     // first paint is replaced after mount, so React is told not to compare it.
-    <time dateTime={Number.isNaN(at.getTime()) ? String(value) : at.toISOString()} title={exact} className={className} suppressHydrationWarning>
-      {now ? relativeTime(value, now, { timeZone, words: m.time }) : exact}
+    <time dateTime={at.toISOString()} title={exact} className={className} data-testid={testID} suppressHydrationWarning>
+      {now ? relativeTime(at, now, { timeZone, words: m.time, style, seconds }) : exact}
     </time>
   );
 }

@@ -340,6 +340,12 @@ export interface BrandDarkRoles {
   status?: Partial<Record<"success" | "warning" | "error" | "info", ColorScale>>;
   /** Signal colour in dark mode. */
   signal?: string;
+  /**
+   * Named accents in dark mode, by the same names as the light `accents`: an accent drawn on the
+   * dark page often needs a lighter stop. Each one replaces its light value under `.dark`; an
+   * accent left out keeps its light colour. A name the light `accents` doesn't have is an error.
+   */
+  accents?: Record<string, string>;
 }
 
 /** A two-stop linear gradient: `from` → `to`, at `angle` degrees (CSS, default 135). */
@@ -724,7 +730,7 @@ function validateBrandRoles(b: Record<string, unknown>): string[] {
   if (b.dark !== undefined) {
     if (!isPlainObject(b.dark)) errors.push("brand.dark: expected object");
     else {
-      const allowed = new Set(["surface", "text", "accent", "primaryForeground", "primaryText", "neutral", "status", "signal"]);
+      const allowed = new Set(["surface", "text", "accent", "primaryForeground", "primaryText", "neutral", "status", "signal", "accents"]);
       for (const [k, v] of Object.entries(b.dark)) {
         if (!allowed.has(k)) errors.push(`brand.dark.${k}: unknown property`);
         else if (k === "surface" || k === "text" || k === "accent") {
@@ -738,6 +744,15 @@ function validateBrandRoles(b: Record<string, unknown>): string[] {
               if (!ALLOWED_STATUS_KEYS.has(sk)) errors.push(`brand.dark.status.${sk}: unknown property`);
               else if (!isColorScale(sv)) errors.push(`brand.dark.status.${sk}: expected ColorScale`);
             }
+        } else if (k === "accents") {
+          if (!isPlainObject(v)) errors.push("brand.dark.accents: expected object map of colours");
+          else {
+            const light = isPlainObject(b.accents) ? b.accents : {};
+            for (const [ak, av] of Object.entries(v)) {
+              if (!Object.hasOwn(light, ak)) errors.push(`brand.dark.accents.${ak}: no light accent of that name (brand.accents.${ak})`);
+              if (!isText(av)) errors.push(`brand.dark.accents.${ak}: expected non-empty string`);
+            }
+          }
         } else if (k === "primaryText") {
           if (!isHexColor(v)) errors.push("brand.dark.primaryText: expected #rgb or #rrggbb");
         } else if (!isText(v)) errors.push(`brand.dark.${k}: expected non-empty string`);

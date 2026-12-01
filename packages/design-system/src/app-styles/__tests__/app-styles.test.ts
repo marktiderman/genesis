@@ -20,6 +20,7 @@ import {
   appStyleCss,
   appStyleVariables,
   arenaStyle,
+  brandExtraVariables,
   componentTokenProblem,
   defineAppBrand,
   defineAppStyle,
@@ -231,6 +232,31 @@ describe("variables", () => {
     // and declares the corners computed from it again, so it works on an inner element too.
     expect(appBrandVariables(own).light["--control-radius"]).toBe("calc(var(--radius) * 0.8)");
     expect(appBrandVariables(trackerBrand).light["--control-radius"]).toBeUndefined();
+  });
+
+  it("a brand: its accents, dark stops and primary gradient, as brandExtraVariables writes them", () => {
+    const own = defineAppBrand({
+      ...brandInput,
+      brand: {
+        ...genesisBrand,
+        name: "acme",
+        accents: { gold: "#d4a017", trail: "#0d9488" },
+        gradients: { primary: { from: "#d4a017", to: "#8a6a00", angle: 180 } },
+        dark: { accents: { gold: "#f5c542" } },
+      },
+    });
+    const vars = appBrandVariables(own);
+    expect(vars.light["--brand-accent-gold"]).toBe("#d4a017");
+    expect(vars.dark["--brand-accent-gold"]).toBe("#f5c542");
+    expect(vars.dark["--brand-accent-trail"]).toBe("#0d9488");
+    expect(vars.light["--brand-gradient-primary"]).toBe("linear-gradient(180deg, #d4a017, #8a6a00)");
+    const extra = brandExtraVariables(own.brand, { platform: "web" });
+    for (const mode of ["light", "dark"] as const) for (const [name, value] of Object.entries(extra[mode])) expect(vars[mode][name]).toBe(value);
+    const css = appBrandCss(own);
+    expect(css).toMatch(/\[data-app-brand="acme"\] \{\n[^}]*--brand-accent-gold: #d4a017;/);
+    expect(css).toMatch(/\.dark \[data-app-brand="acme"\] \{\n[^}]*--brand-accent-gold: #f5c542;/);
+    // A brand without them writes none.
+    expect(Object.keys(appBrandVariables(trackerBrand).light).some((k) => k.startsWith("--brand-accent-") || k === "--brand-gradient-primary")).toBe(false);
   });
 
   it("a style: tokens, dark tokens over light in dark mode", () => {

@@ -1,6 +1,6 @@
 {
   "name": "@marktiderman/genesis-ui",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -67,6 +67,10 @@
     "./themes": {
       "types": "./dist/themes/index.d.ts",
       "import": "./dist/themes/index.js"
+    },
+    "./themes/appearance": {
+      "types": "./dist/themes/appearance.d.ts",
+      "import": "./dist/themes/appearance.js"
     },
     "./resource": {
       "types": "./dist/components/resource/index.d.ts",
@@ -193,6 +197,10 @@
     "./collapsible": {
       "types": "./dist/components/ui/collapsible.d.ts",
       "import": "./dist/components/ui/collapsible.js"
+    },
+    "./color-input": {
+      "types": "./dist/components/ui/color-input.d.ts",
+      "import": "./dist/components/ui/color-input.js"
     },
     "./combobox": {
       "types": "./dist/components/ui/combobox.d.ts",

@@ -69,6 +69,9 @@
   proposal and build order.
 - [`APP-CI.md`](./APP-CI.md): the reusable workflows an app's CI calls (`app-ci`, `supabase-ci`,
   `genesis-upgrade`), the caller templates in `templates/ci/`, and which Genesis ref to call.
+- [`LOCAL-PREVIEWS.md`](./LOCAL-PREVIEWS.md): `genesis preview` and `genesis dev`. Any pull
+  request's app at `http://pr-<n>.localhost:3999`, and the checkout at `<app>.localhost`, against
+  the local stack, with no config needed (`genesis.config.json` `preview` holds what differs).
 - [`NATIVE-RELEASE.md`](./NATIVE-RELEASE.md): a native app's release path on EAS Workflows (pull
   request previews with `repack`, fingerprint deploys, staged updates with promote and rollback)
   and its Maestro smoke flows; templates in `templates/eas/` and `templates/maestro/`.

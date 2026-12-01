@@ -163,6 +163,28 @@ describe("Tabs — ARIA wiring", () => {
 });
 
 describe("Tabs — selection", () => {
+  it("is controlled with value and onValueChange, no defaultValue", () => {
+    const onValueChange = vi.fn();
+    const view = (value: string) => (
+      <Tabs value={value} onValueChange={onValueChange}>
+        <TabsList>
+          <TabsTrigger value="account">Account</TabsTrigger>
+          <TabsTrigger value="password">Password</TabsTrigger>
+        </TabsList>
+        <TabsContent value="account">Account panel</TabsContent>
+        <TabsContent value="password">Password panel</TabsContent>
+      </Tabs>
+    );
+    const { rerender } = render(view("password"));
+    expect(screen.getByText("Password panel")).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Account" }), { button: 0 });
+    expect(onValueChange).toHaveBeenCalledWith("account");
+    // The owner decides: until it passes the new value, the panel stays.
+    expect(screen.getByText("Password panel")).toBeTruthy();
+    rerender(view("account"));
+    expect(screen.getByText("Account panel")).toBeTruthy();
+  });
+
   it("shows the defaultValue panel and only that panel", () => {
     renderTabs();
     expect(screen.getByText("Account panel")).toBeTruthy();

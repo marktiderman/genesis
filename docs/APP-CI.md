@@ -219,6 +219,9 @@ Today these are environment variables on each platform (below). **Planned**
 `genesis previews should-build` command that read the same names and defaults, so moving them into
 config changes no behaviour. Neither exists yet.
 
+To run a pull request on your own computer instead, against your local stack, see
+[LOCAL-PREVIEWS.md](./LOCAL-PREVIEWS.md): `genesis preview up <number>`.
+
 ### Web: Vercel
 
 [`templates/vercel/ignore-build.sh`](../templates/vercel/ignore-build.sh) is Vercel's "Ignored
