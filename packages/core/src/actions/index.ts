@@ -136,7 +136,7 @@ export interface ActionDefinitionInput<K extends ActionTargetKind = ActionTarget
    * with one key and the same input are one run. Default the item's whole contents. The default
    * and view actions use the resource's declared key.
    */
-  targetKey?: (item: TItem) => string;
+  targetKey?: (item: TItem) => unknown;
   /**
    * The rows it wrote, once it succeeds, so the provider's own keys for each write
    * (`DataProvider.invalidates`, as the write hooks use) are made stale too. The default and view
@@ -342,7 +342,8 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
   const prefix = idPrefix(resource);
   const copy = v.definition.copy ?? {};
   const idOf = (row: Row) => encodeRecordKey(v.contract, row as DataRow);
-  const keyOfRow = (row: Row) => String(idOf(row));
+  // The declared key as the provider has it: `1` and `"1"` stay two ids.
+  const keyOfRow = (row: Row) => idOf(row);
   const versionArgs = (row: Row) => {
     const version = options.versionOf?.(row);
     return version == null ? {} : { expectedVersion: version };
@@ -465,7 +466,7 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
         ...(words ? { confirm: words } : {}),
         run: ({ target, provider }) => runOne(target, provider),
         writes: (_result, row) => [{ resource, kind: "update", id: encodeRecordKey(v.contract, row as DataRow), action: a.name }],
-        targetKey: (row) => String(encodeRecordKey(v.contract, row as DataRow)),
+        targetKey: (row) => encodeRecordKey(v.contract, row as DataRow),
       }),
     );
     if (!a.bulk || !claim(`${id}Many`, `${a.name}'s bulk form`)) continue;
@@ -508,7 +509,7 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
           return outcomes;
         },
         outcome: (result) => result,
-        targetKey: (row) => String(encodeRecordKey(v.contract, row as DataRow)),
+        targetKey: (row) => encodeRecordKey(v.contract, row as DataRow),
         writes: (result, rows) => rows.filter((_row, i) => result[i]?.ok || result[i]?.committed).map((row) => ({ resource, kind: "update" as const, id: encodeRecordKey(v.contract, row as DataRow), action: a.name })),
       }),
     );
@@ -589,6 +590,13 @@ const plain = (error: unknown) => (error instanceof Error ? error.message : type
 // A value JSON can't write (a cycle, a function, a BigInt inside an object) is keyed by its identity instead.
 const identityKeys = new WeakMap<object, number>();
 let nextIdentityKey = 0;
+// A symbol is its own identity: two `Symbol("x")` are two values.
+const symbolKeys = new Map<symbol, number>();
+function symbolKey(s: symbol): string {
+  let key = symbolKeys.get(s);
+  if (key === undefined) symbolKeys.set(s, (key = ++nextIdentityKey));
+  return `y${key}`;
+}
 function identityKey(t: object): string {
   let key = identityKeys.get(t);
   if (key === undefined) identityKeys.set(t, (key = ++nextIdentityKey));
@@ -615,7 +623,7 @@ function encode(value: unknown, stack: object[]): string {
     case "string":
       return `s${JSON.stringify(value)}`;
     case "symbol":
-      return `y${String(value.description)}`;
+      return symbolKey(value);
     case "function":
       return identityKey(value);
   }

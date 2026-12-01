@@ -124,4 +124,25 @@ describe("useAction", () => {
     rerender();
     expect(result.current.last).toEqual({ status: "done", result: "saved" });
   });
+
+  it("keeps the result of a run the next action started in a layout effect right after the switch", async () => {
+    const a = defineAction({ id: "project.first", target: "none", label: "First", run: async () => "A" });
+    const b = defineAction({ id: "project.second", target: "none", label: "Second", run: async () => "B" });
+    const { result, rerender } = renderHook(
+      ({ action }) => {
+        const hook = useAction(action);
+        const startedFor = useRef<string | null>(null);
+        useLayoutEffect(() => {
+          if (action.id === "project.second" && startedFor.current !== action.id) {
+            startedFor.current = action.id;
+            void hook.run();
+          }
+        });
+        return hook;
+      },
+      { wrapper: wrapper(new QueryClient()), initialProps: { action: a as typeof a | typeof b } },
+    );
+    rerender({ action: b });
+    await waitFor(() => expect(result.current.last).toEqual({ status: "done", result: "B" }));
+  });
 });

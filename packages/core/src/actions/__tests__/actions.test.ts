@@ -670,3 +670,25 @@ describe("after CodeRabbit's follow-up on #947", () => {
     expect(runner.run(update!, withKey("t1", "Renamed since"), { title: "X" })).toBe(a);
   });
 });
+
+describe("after CodeRabbit's second follow-up on #947", () => {
+  const pending = () => defineAction({ id: "projects.save", target: "none", label: "Save", run: () => new Promise<string>(() => {}) });
+
+  it("keys two symbols with one description apart", () => {
+    const act = pending();
+    const runner = createActionRunner();
+    const a = runner.run(act, undefined, { tag: Symbol("x") } as never);
+    expect(runner.run(act, undefined, { tag: Symbol("x") } as never)).not.toBe(a);
+  });
+
+  it("keeps a numeric and a string declared key apart", () => {
+    type Item = { n: number | string; title: string };
+    const items = defineResource<Item>()({ name: "public.items", key: "n", labelField: "title", fields: [{ name: "n", type: "string" }, { name: "title", type: "string" }] });
+    const provider = fakeProvider({ update: vi.fn(() => new Promise(() => {})) } as Partial<DataProvider>);
+    const [, update] = resourceActions(defineView(items, {}));
+    const runner = createActionRunner({ provider });
+    const a = runner.run(update!, { n: 1, title: "A" }, { title: "X" });
+    expect(runner.run(update!, { n: "1", title: "A" }, { title: "X" })).not.toBe(a);
+    expect(runner.run(update!, { n: 1, title: "B" }, { title: "X" })).toBe(a);
+  });
+});

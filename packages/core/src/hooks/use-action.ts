@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useOptionalDataProvider } from "../provider/context";
 import { useViewer } from "./viewer-scope";
 import {
@@ -78,28 +78,22 @@ export function useAction<A extends AnyActionDefinition>(
     [provider, viewer, queryClient],
   );
   const [pending, setPending] = useState(0);
-  const [last, setLast] = useState<ActionResult<ActionResultOf<A>> | null>(null);
-  // The newest run started here: an older one finishing later doesn't overwrite `last`. A new
-  // action (or runner) starts over, so a run of the one before never lands in this one's `last`.
+  // `last` belongs to the binding (runner and action id) whose run made it: a run of an earlier
+  // action never shows as this one's, whenever it started. The newest run started here wins
+  // over an older one that finishes later.
+  const [lastRun, setLastRun] = useState<{ runner: typeof runner; action: A; result: ActionResult<ActionResultOf<A>> } | null>(null);
+  // An action is its id (one id, one action), so a definition a screen builds inline on each render
+  // keeps its result.
+  const last = lastRun && lastRun.runner === runner && lastRun.action.id === action.id ? lastRun.result : null;
   const newest = useRef(0);
-  // Only another action (by id) or runner starts over: not the mount (a run a child started while
-  // mounting keeps its result), not Strict Mode's second setup, and not an action a screen builds
-  // inline on each render.
-  const bound = useRef({ runner, id: action.id });
-  useEffect(() => {
-    if (bound.current.runner === runner && bound.current.id === action.id) return;
-    bound.current = { runner, id: action.id };
-    newest.current += 1;
-    setLast(null);
-  }, [runner, action.id]);
   const run = useCallback(
     async (...params: ActionRunParams<A>) => {
       const mine = ++newest.current;
       setPending((n) => n + 1);
-      setLast(null);
+      setLastRun(null);
       try {
         const result = await runner.run(action, ...params);
-        if (mine === newest.current) setLast(result);
+        if (mine === newest.current) setLastRun({ runner, action, result });
         return result;
       } finally {
         setPending((n) => n - 1);
