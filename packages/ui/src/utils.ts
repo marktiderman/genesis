@@ -53,6 +53,7 @@ export function formatRelativeTime(
   return formatDistanceToNow(new Date(date), { addSuffix: true });
 }
 
+const SECOND = 1_000;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -75,6 +76,12 @@ export interface RelativeTimeOptions {
   style?: "short" | "compact" | undefined;
   /** The locale Intl formats in, when it isn't the words' own (`words.locale`). */
   locale?: string | undefined;
+  /**
+   * Count the last minute in seconds ("12 sec ago", compact "12s") instead of "just now": for a
+   * time that changes while it's watched (a last-seen stamp that is polled, a running sync). Under
+   * a second is still "just now" ("now").
+   */
+  seconds?: boolean | undefined;
 }
 
 /** An instant as a Date, or null when it isn't one. */
@@ -107,8 +114,9 @@ export function relativeTime(value: unknown, now: Date = new Date(), options: Re
       ...(dayIn(zone, at).slice(0, 4) === dayIn(zone, now).slice(0, 4) ? {} : { year: "numeric" }),
     }).format(at);
 
+  const secs = Math.floor(Math.abs(ago) / SECOND);
   if (options.style === "compact") {
-    if (ago < MINUTE) return w.now;
+    if (ago < MINUTE) return options.seconds && secs >= 1 && ago > 0 ? fillMessage(w.secondsShort, { n: String(secs) }) : w.now;
     if (ago < HOUR) return fillMessage(w.minutesShort, { n: String(Math.floor(ago / MINUTE)) });
     const d = days();
     if (d === 0) return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: zone }).format(at);
@@ -117,7 +125,10 @@ export function relativeTime(value: unknown, now: Date = new Date(), options: Re
     return date();
   }
 
-  if (Math.abs(ago) < MINUTE) return w.justNow;
+  if (Math.abs(ago) < MINUTE) {
+    if (!options.seconds || secs < 1) return w.justNow;
+    return fillMessage(ago > 0 ? w.secondsAgo : w.inSeconds, { n: String(secs) });
+  }
   if (Math.abs(ago) < HOUR) {
     const n = String(Math.floor(Math.abs(ago) / MINUTE));
     return fillMessage(ago > 0 ? w.minutesAgo : w.inMinutes, { n });

@@ -39,6 +39,10 @@ export const uiMessages = {
     now: "now",
     minutesShort: "{n}m",
     yesterday: "Yesterday",
+    /** Under a minute, when the time is counted in seconds (`seconds: true`; a stamp that is polled). */
+    secondsAgo: "{n} sec ago",
+    inSeconds: "in {n} sec",
+    secondsShort: "{n}s",
   },
   page: {
     errorTitle: "Something went wrong",

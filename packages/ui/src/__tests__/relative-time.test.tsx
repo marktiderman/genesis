@@ -25,6 +25,15 @@ describe("relativeTime", () => {
     expect(relativeTime(ago(-5 * MIN), NOW, UTC)).toBe("in 5 min");
   });
 
+  it("counts the last minute in seconds when asked, for a stamp that is polled", () => {
+    expect(relativeTime(ago(12_000), NOW, { ...UTC, seconds: true })).toBe("12 sec ago");
+    expect(relativeTime(ago(-12_000), NOW, { ...UTC, seconds: true })).toBe("in 12 sec");
+    expect(relativeTime(ago(400), NOW, { ...UTC, seconds: true })).toBe("just now");
+    expect(relativeTime(ago(12_000), NOW, { ...UTC, seconds: true, style: "compact" })).toBe("12s");
+    expect(relativeTime(ago(400), NOW, { ...UTC, seconds: true, style: "compact" })).toBe("now");
+    expect(relativeTime(ago(3 * MIN), NOW, { ...UTC, seconds: true })).toBe("3 min ago");
+  });
+
   it("says hours on the same day, and days on the viewer's calendar", () => {
     expect(relativeTime(ago(2 * HOUR), NOW, UTC)).toMatch(/2 hours ago/);
     expect(relativeTime(ago(DAY), NOW, UTC)).toBe("yesterday");
@@ -109,6 +118,34 @@ describe("relativeDatetimeRenderer", () => {
     );
     expect(setInterval.mock.calls.filter(([, ms]) => ms === 60_000)).toHaveLength(1);
     unmount();
+    setInterval.mockRestore();
+  });
+
+  it("shows the fallback, not the raw value, for no time yet", () => {
+    render(
+      <>
+        <RelativeTime value={null} testID="none" />
+        <RelativeTime value={undefined} fallback="Never" testID="never" />
+        <RelativeTime value="not a date" testID="bad" />
+      </>,
+    );
+    expect(screen.getByTestId("none").textContent).toBe(uiMessages.common.empty);
+    expect(screen.getByTestId("never").textContent).toBe("Never");
+    expect(screen.getByTestId("bad").textContent).toBe(uiMessages.common.empty);
+    expect(screen.getByTestId("none").tagName).toBe("SPAN");
+  });
+
+  it("takes the compact style, and seconds on a clock of its own", () => {
+    const setInterval = vi.spyOn(globalThis, "setInterval");
+    render(
+      <>
+        <RelativeTime value={new Date(Date.now() - 5 * MIN)} style="compact" testID="compact" />
+        <RelativeTime value={new Date(Date.now() - 12_000)} seconds testID="seconds" />
+      </>,
+    );
+    expect(screen.getByTestId("compact").textContent).toBe("5m");
+    expect(screen.getByTestId("seconds").textContent).toMatch(/^1[23] sec ago$/);
+    expect(setInterval.mock.calls.filter(([, ms]) => ms === 1_000)).toHaveLength(1);
     setInterval.mockRestore();
   });
 

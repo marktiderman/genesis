@@ -4,14 +4,12 @@ import * as React from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { cn } from "../../utils";
 
-interface TabsProps
-  extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root> {
-  /**
-   * Required here even though Radix's own `defaultValue` is optional — that is
-   * the existing contract, and loosening it is a separate decision.
-   */
-  defaultValue: string;
-}
+/**
+ * Radix's own props. Uncontrolled with `defaultValue`, controlled with `value` and
+ * `onValueChange` (a tab kept in the URL, say); with neither, no tab is selected until one is
+ * pressed.
+ */
+type TabsProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>;
 
 /**
  * Tabs — a tablist and its panels.

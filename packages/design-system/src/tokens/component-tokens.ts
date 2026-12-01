@@ -91,6 +91,7 @@ export const COMPONENT_TOKENS: readonly ComponentTokenInfo[] = Object.freeze([
   t("table-head-letter-spacing", "tracking", "normal", ["table-head"], "A column heading's letter spacing."),
 
   // Titles.
+  t("card-title-size", "length", "1.125rem", ["card-title"], "A card's title size: a section's heading inside the page, so quieter than the page title."),
   t("title-font-weight", "weight", "600", ["card-title", "dialog-title", "sheet-title"], "A card's, dialog's and sheet's title weight."),
   t("title-letter-spacing", "tracking", "-0.025em", ["card-title", "dialog-title"], "A card's and dialog's title letter spacing."),
   t("title-text-transform", "case", "none", ["card-title", "dialog-title", "sheet-title"], "Their case."),
