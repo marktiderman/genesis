@@ -71,3 +71,6 @@ export { GalleryCard, type GalleryCardProps } from "./gallery-card";
 export { LiveIndicator, type LiveIndicatorProps, type LiveIndicatorState } from "./live-indicator";
 
 export { WhatsNewSheet, type WhatsNewSheetProps, type WhatsNewNote } from "./whats-new-sheet";
+export { ConfirmDialog, useConfirm, type ConfirmDialogProps, type ConfirmOptions } from "./confirm-dialog";
+export { CopyButton, type CopyButtonProps } from "./copy-button";
+export { OutcomeList, outcomeCounts, type ItemOutcome, type OutcomeListProps } from "./outcome-list";

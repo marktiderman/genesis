@@ -20,6 +20,8 @@
  *   npx @marktiderman/genesis-cli upgrade [--version <v>] [--dry-run] [--pr]
  *   npx @marktiderman/genesis-cli figma:routes [--json] [--strict]
  *   npx @marktiderman/genesis-cli client init [--folder <dir>] [--type <name>] [--force]
+ *   npx @marktiderman/genesis-cli preview list | up <n|branch> | refresh <n|branch> | stop <n|branch> | prune | router | init [--config <path>]
+ *   npx @marktiderman/genesis-cli dev [--no-stack] [--config <path>]
  *   npx @marktiderman/genesis-cli build-stamp [--out <file>] [--channel <name>] [--app-version <v>]
  *   npx @marktiderman/genesis-cli repo protect [--dry-run] [--json] [--repo <owner/name>]
  *   npx @marktiderman/genesis-cli repo prune-staging [--dry-run] [--repo <owner/name>]
@@ -30,7 +32,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import type { FindOptions } from "@marktiderman/genesis-config";
-import { atTerminal } from "./wizard/interactive.js";
+import { atTerminal, headlessNotice } from "./wizard/interactive.js";
 
 /** The installed CLI's version, from its own package.json (dist/ sits beside it). */
 function cliVersion(): string {
@@ -50,6 +52,16 @@ program
   // The program's own options (--version, --help) only before a command, so `genesis upgrade
   // --version <v>` reaches upgrade's option instead of printing the CLI's version.
   .enablePositionalOptions();
+
+// A command run that loads the app's doctor plugins runs in the app's runtime: in a Bun
+// workspace with a TypeScript plugin, under Bun (src/doctor/runtime.ts).
+program.hook("preAction", async (_program, command) => {
+  if (command.parent !== program) return;
+  const { handOffToBun } = await import("./doctor/runtime.js");
+  const opts = command.opts<{ dir?: string; config?: string }>();
+  const code = await handOffToBun(command.name(), opts, { root: path.resolve(opts.dir ?? process.cwd()), ...(opts.config ? { configPath: opts.config } : {}), cli: process.argv[1] as string, args: process.argv.slice(2) });
+  if (code !== null) process.exit(code);
+});
 
 program
   .command("init")
@@ -334,6 +346,10 @@ program
       return;
     }
     if (opts.yes || !interactive) {
+      if (!opts.yes) {
+        const notice = headlessNotice({ stdin: process.stdin.isTTY, stdout: process.stdout.isTTY }, process.env, opts.step);
+        if (notice) console.error(notice);
+      }
       const { runSetupHeadless } = await import("./wizard/headless.js");
       process.exitCode = await runSetupHeadless({ root, network, apply: opts.yes, ...(opts.config ? { configPath: opts.config } : {}), ...(opts.step ? { step: opts.step } : {}), ...(opts.preset ? { preset: opts.preset } : {}), ...(opts.without ? { without: splitList(opts.without) } : {}), out: (l) => console.log(l), err: (l) => console.error(l) });
       return;
@@ -737,6 +753,70 @@ client
       console.log("✔ genesis.config.json (client.dir)");
     }
     for (const step of plan.steps) console.log(`→ ${step}`);
+  });
+
+type PreviewOptions = { dir: string; config?: string };
+
+// `genesis preview` and `genesis dev` (docs/LOCAL-PREVIEWS.md): the same folder and config options on each.
+const previewOptions = (cmd: Command) =>
+  cmd
+    .option("-d, --dir <dir>", "The app's folder", process.cwd())
+    .option("-c, --config <path>", "A JSON file with the preview block (at its top or under preview) instead of genesis.config.json's");
+
+/** Run a preview command: its exit code, or its error as one line and exit 1. */
+async function previewRun(run: () => Promise<number>): Promise<void> {
+  try {
+    process.exitCode = await run();
+  } catch (err) {
+    console.error(`✗ ${(err as Error).message}`);
+    process.exitCode = 1;
+  }
+}
+
+const preview = program
+  .command("preview")
+  .description("Local previews: any pull request's app at http://pr-<n>.localhost:3999, each in its own worktree, against this computer's stack (genesis.config.json preview; docs/LOCAL-PREVIEWS.md)");
+
+for (const [action, description] of [
+  ["list", "List the previews: status, head, address"],
+  ["up", "Fetch the pull request (or branch preview), make its worktree, install, start it, and wait until it answers"],
+  ["refresh", "Fetch new commits, reinstall when the lockfile changed, and restart"],
+  ["stop", "Stop a preview's dev server (its worktree stays)"],
+  ["prune", "Remove the worktrees of stopped previews (only genesis-preview-* worktrees genesis preview made)"],
+] as const) {
+  const cmd = preview.command(action).description(description);
+  if (action === "up" || action === "refresh" || action === "stop") cmd.argument("<preview>", "A pull request number, or a branch preview's name (preview.branches)");
+  previewOptions(cmd).action(async (...args: unknown[]) => {
+    const key = action === "up" || action === "refresh" || action === "stop" ? (args[0] as string) : undefined;
+    const opts = (key === undefined ? args[0] : args[1]) as PreviewOptions;
+    const { runPreviewAction } = await import("./preview/command.js");
+    await previewRun(() => runPreviewAction(action, key, opts));
+  });
+}
+
+previewOptions(preview.command("router").description("Run the router in the foreground (the other commands start it in the background when it isn't running); Ctrl-C stops it and its previews")).action(
+  async (opts: PreviewOptions) => {
+    const { runPreviewRouter } = await import("./preview/command.js");
+    await previewRun(() => runPreviewRouter(opts));
+  },
+);
+
+previewOptions(preview.command("init").description("Write genesis.config.json's preview block with the values found for this app, to edit (every key is optional)"))
+  .option("--force", "Write it again when the block exists", false)
+  .action(async (opts: PreviewOptions & { force: boolean }) => {
+    const { runPreviewInit } = await import("./preview/command.js");
+    await previewRun(() => runPreviewInit(opts));
+  });
+
+previewOptions(
+  program
+    .command("dev")
+    .description("Bring up the app's local stack (preview.stack.up), then run this checkout's dev server at http://<app>.localhost:3999 through the preview router, with preview.env as its whole environment"),
+)
+  .option("--no-stack", "Don't run preview.stack.up first")
+  .action(async (opts: PreviewOptions & { stack: boolean }) => {
+    const { runDev } = await import("./preview/command.js");
+    await previewRun(() => runDev(opts));
   });
 
 type DataInitOptions = { dir: string; host?: string; route: string; loginRole: string; force: boolean };

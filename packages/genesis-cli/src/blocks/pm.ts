@@ -5,22 +5,29 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import * as path from "node:path";
 import { readReleaseManifest } from "../doctor/versions.js";
 import { readCatalog } from "./discover.js";
 
 export type PackageManager = "pnpm" | "bun" | "yarn" | "npm";
 
-/** The nearest lockfile at or above the app: its package manager and folder (the install root). */
-export function findLockfile(root: string): { pm: PackageManager; dir: string } | null {
+/**
+ * The nearest lockfile at or above the app: its package manager and folder (the install root).
+ * It looks no higher than the app's git root, and never in the home folder or above it (unless
+ * the app is there), so a stray lockfile in ~ doesn't decide an app's package manager.
+ */
+export function findLockfile(root: string, home: string = homedir()): { pm: PackageManager; dir: string } | null {
   let dir = path.resolve(root);
+  const stopAt = path.resolve(home);
   for (;;) {
     if (existsSync(path.join(dir, "pnpm-lock.yaml"))) return { pm: "pnpm", dir };
     if (existsSync(path.join(dir, "bun.lock")) || existsSync(path.join(dir, "bun.lockb"))) return { pm: "bun", dir };
     if (existsSync(path.join(dir, "yarn.lock"))) return { pm: "yarn", dir };
     if (existsSync(path.join(dir, "package-lock.json"))) return { pm: "npm", dir };
+    if (existsSync(path.join(dir, ".git"))) return null;
     const parent = path.dirname(dir);
-    if (parent === dir) return null;
+    if (parent === dir || parent === stopAt) return null;
     dir = parent;
   }
 }

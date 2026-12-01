@@ -1,0 +1,434 @@
+/**
+ * Runs previews: each one a git worktree at a pull request's head (or a branch), installed and
+ * started with an explicit environment, on its own port. `genesis dev`'s checkout is registered
+ * here too, so one router serves both. State and logs live in the repository's git folder
+ * (`<git common dir>/genesis-preview/`), shared by every worktree of the repository and never
+ * committed.
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import * as net from "node:net";
+import * as path from "node:path";
+import { WORKTREE_PREFIX, hostFor, inheritedEnv, portCandidates, previewEnv, redactEnv, refFor, secretFor, worktreeName, type PreviewKind, type ResolvedPreview } from "./config.js";
+
+export type PreviewStatus = "stopped" | "fetching" | "installing" | "starting" | "ready" | "failed";
+
+export interface PreviewRecord {
+  /** `12` for a pull request, a branch label, or the app's name for `genesis dev`. */
+  key: string;
+  kind: PreviewKind;
+  host: string;
+  /** The worktree (or, for `genesis dev`, the checkout) it runs from. */
+  worktree: string;
+  /** Only worktrees this tool created are ever moved or removed. */
+  createdByTool: boolean;
+  status: PreviewStatus;
+  stage?: string;
+  error?: string;
+  port?: number;
+  pid?: number;
+  sha?: string;
+  /** The head last seen on the remote; the router's page flags a preview behind it. */
+  remoteSha?: string;
+  title?: string;
+  branch?: string;
+  lockHash?: string;
+  startedAt?: number;
+  lastRequest?: number;
+}
+
+/** `<git common dir>/genesis-preview` for the repository at `repoRoot`. */
+export function stateDirFor(repoRoot: string): string {
+  const r = spawnSync("git", ["-C", repoRoot, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`preview: ${repoRoot} isn't in a git repository (${(r.stderr || "").trim()})`);
+  return path.join(r.stdout.trim(), "genesis-preview");
+}
+
+export function pidAlive(pid: number | undefined): boolean {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function portInUse(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: "127.0.0.1" });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => resolve(false));
+  });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A preview's port: its first candidate that isn't the router's, taken by another preview, or listening. */
+export async function freePort(config: Pick<ResolvedPreview, "port" | "portBase" | "portSpan">, key: string, taken: ReadonlySet<number> = new Set()): Promise<number> {
+  for (const port of portCandidates(key, config.portBase, config.portSpan)) {
+    if (port === config.port || taken.has(port)) continue;
+    if (!(await portInUse(port))) return port;
+  }
+  throw new Error(`no free port from ${config.portBase} to ${config.portBase + config.portSpan - 1}`);
+}
+
+/** Prune touches a worktree only when this tool made it and it is a `genesis-preview-*` folder directly in worktreeDir. */
+export function isPrunable(p: Pick<PreviewRecord, "createdByTool" | "worktree" | "kind">, worktreeHome: string): boolean {
+  return p.kind !== "local" && p.createdByTool && path.basename(p.worktree).startsWith(WORKTREE_PREFIX) && path.dirname(path.resolve(p.worktree)) === path.resolve(worktreeHome);
+}
+
+export class PreviewSupervisor {
+  readonly logDir: string;
+  private readonly stateFile: string;
+  private state: Record<string, PreviewRecord>;
+  private readonly inflight = new Map<string, Promise<void>>();
+
+  constructor(
+    readonly config: ResolvedPreview,
+    readonly stateDir: string,
+    private readonly inherited: Record<string, string | undefined> = process.env,
+  ) {
+    this.logDir = path.join(stateDir, "logs");
+    mkdirSync(this.logDir, { recursive: true });
+    this.stateFile = path.join(stateDir, "state.json");
+    this.state = existsSync(this.stateFile) ? (JSON.parse(readFileSync(this.stateFile, "utf8")) as Record<string, PreviewRecord>) : {};
+  }
+
+  save(): void {
+    // Write, then rename, so a reader never sees half a file.
+    const tmp = `${this.stateFile}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(this.state, null, 2)}\n`);
+    renameSync(tmp, this.stateFile);
+  }
+
+  all(): PreviewRecord[] {
+    return Object.values(this.state).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  }
+
+  get(key: string): PreviewRecord | undefined {
+    return Object.hasOwn(this.state, key) ? this.state[key] : undefined;
+  }
+
+  locals(): string[] {
+    return this.all().filter((p) => p.kind === "local").map((p) => p.key);
+  }
+
+  urlFor(p: Pick<PreviewRecord, "host">): string {
+    return `http://${p.host}:${this.config.port}`;
+  }
+
+  logFile(key: string): string {
+    return path.join(this.logDir, `${key.replace(/[^\w-]/g, "_")}.log`);
+  }
+
+  log(key: string, line: string): void {
+    appendFileSync(this.logFile(key), `[${new Date().toISOString()}] ${line}\n`);
+  }
+
+  tail(key: string, lines = 40): string {
+    const file = this.logFile(key);
+    if (!existsSync(file)) return "";
+    return readFileSync(file, "utf8").split("\n").slice(-lines).join("\n");
+  }
+
+  /** The record for a pull request number or a branch label, made on first use. */
+  ensure(key: string): PreviewRecord {
+    const existing = this.get(key);
+    if (existing) return existing;
+    let kind: "pr" | "branch";
+    if (/^\d{1,9}$/.test(key)) kind = "pr";
+    else if (Object.hasOwn(this.config.branches, key)) kind = "branch";
+    else throw new Error(`no preview "${key}": give a pull request number or a branch preview (${Object.keys(this.config.branches).join(", ") || "none configured"})`);
+    const record: PreviewRecord = { key, kind, host: hostFor(kind, key), worktree: path.join(this.config.repoRoot, this.config.worktreeDir, worktreeName(kind, key)), createdByTool: false, status: "stopped" };
+    this.state[key] = record;
+    this.save();
+    return record;
+  }
+
+  /** Fetch, check out, install, start. Concurrent callers share one run. */
+  up(key: string, options: { refresh?: boolean } = {}): Promise<void> {
+    const p = this.ensure(key);
+    if (p.kind === "local") return Promise.reject(new Error(`${key} is served by genesis dev in its own checkout; run it there`));
+    if (!options.refresh && p.status === "ready" && pidAlive(p.pid)) return Promise.resolve();
+    const running = this.inflight.get(key);
+    if (running) return running;
+    const job = this.build(p, options.refresh === true).finally(() => this.inflight.delete(key));
+    this.inflight.set(key, job);
+    return job;
+  }
+
+  private stage(p: PreviewRecord, status: PreviewStatus, text: string): void {
+    p.status = status;
+    p.stage = text;
+    delete p.error;
+    this.save();
+    this.log(p.key, `== ${text}`);
+  }
+
+  private git(key: string, args: string[]): string {
+    this.log(key, `$ git ${args.join(" ")}`);
+    const r = spawnSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.stdout) appendFileSync(this.logFile(key), r.stdout);
+    if (r.stderr) appendFileSync(this.logFile(key), r.stderr);
+    if (r.status !== 0) throw new Error(`git ${args[2] ?? args[0]} exited ${r.status ?? r.signal}; see the log`);
+    return (r.stdout ?? "").trim();
+  }
+
+  private async exec(key: string, argv: string[], cwd: string, env: Record<string, string>): Promise<void> {
+    this.log(key, `$ ${argv.join(" ")}  (in ${cwd})`);
+    const fd = openSync(this.logFile(key), "a");
+    try {
+      const child = spawn(argv[0]!, argv.slice(1), { cwd, env, stdio: ["ignore", fd, fd] });
+      const code = await new Promise<number>((resolve) => {
+        child.once("error", (err) => {
+          appendFileSync(this.logFile(key), `${err.message}\n`);
+          resolve(127);
+        });
+        child.once("exit", (c) => resolve(c ?? 1));
+      });
+      if (code !== 0) throw new Error(`${argv.join(" ")} exited ${code}; see the log`);
+    } finally {
+      closeSync(fd);
+    }
+  }
+
+  private lockHash(worktree: string): string {
+    const h = createHash("sha256");
+    for (const name of ["pnpm-lock.yaml", "bun.lock", "bun.lockb", "yarn.lock", "package-lock.json"]) {
+      const file = path.join(worktree, this.config.installDir, name);
+      if (existsSync(file)) h.update(name).update(readFileSync(file));
+    }
+    return h.digest("hex");
+  }
+
+  private pickPort(key: string): Promise<number> {
+    const taken = new Set(this.all().filter((p) => p.key !== key && p.port && pidAlive(p.pid)).map((p) => p.port!));
+    return freePort(this.config, key, taken);
+  }
+
+  private title(p: PreviewRecord): void {
+    if (p.kind !== "pr") {
+      p.title ??= `branch ${this.config.branches[p.key]}`;
+      p.branch = this.config.branches[p.key];
+      return;
+    }
+    if (!this.config.github) {
+      p.title ??= `PR #${p.key}`;
+      return;
+    }
+    const r = spawnSync("gh", ["pr", "view", p.key, "--repo", this.config.github, "--json", "title,headRefName"], { encoding: "utf8" });
+    if (r.status === 0) {
+      const j = JSON.parse(r.stdout) as { title: string; headRefName: string };
+      p.title = j.title;
+      p.branch = j.headRefName;
+    } else {
+      p.title ??= "UNKNOWN (gh pr view failed)";
+      this.log(p.key, `gh pr view failed: ${(r.stderr || r.error?.message || "").trim()}`);
+    }
+  }
+
+  /** The remote's head for a preview, or undefined when it can't be read. */
+  remoteSha(p: PreviewRecord): string | undefined {
+    if (p.kind === "local") return undefined;
+    const r = spawnSync("git", ["-C", this.config.repoRoot, "ls-remote", this.config.remote, refFor(p.kind, p.key, this.config.branches)], { encoding: "utf8" });
+    return r.status === 0 ? r.stdout.split(/\s/)[0] || undefined : undefined;
+  }
+
+  private async build(p: PreviewRecord, refresh: boolean): Promise<void> {
+    const cfg = this.config;
+    const root = cfg.repoRoot;
+    try {
+      if (refresh) this.stopProcess(p, "refresh");
+      const ref = refFor(p.kind as "pr" | "branch", p.key, cfg.branches);
+      const local = `refs/genesis-preview/${p.key}`;
+      this.stage(p, "fetching", `fetching ${ref}`);
+      this.git(p.key, ["-C", root, "fetch", "--no-tags", cfg.remote, `+${ref}:${local}`]);
+      const sha = this.git(p.key, ["-C", root, "rev-parse", local]);
+      this.title(p);
+      if (!existsSync(p.worktree)) {
+        this.stage(p, "fetching", `creating the worktree ${p.worktree} at ${sha.slice(0, 10)}`);
+        this.git(p.key, ["-C", root, "worktree", "add", "--detach", p.worktree, sha]);
+        p.createdByTool = true;
+      } else {
+        if (!p.createdByTool) throw new Error(`${p.worktree} exists and wasn't made by genesis preview; it is left alone (move it, or set preview.worktreeDir)`);
+        if (p.sha !== sha) {
+          this.stage(p, "fetching", `moving the worktree to ${sha.slice(0, 10)}`);
+          this.git(p.key, ["-C", p.worktree, "checkout", "--force", "--detach", sha]);
+        }
+      }
+      p.sha = sha;
+      p.remoteSha = sha;
+      this.save();
+
+      const hash = this.lockHash(p.worktree);
+      if (hash !== p.lockHash || !existsSync(path.join(p.worktree, cfg.installDir, "node_modules"))) {
+        this.stage(p, "installing", cfg.install.join(" "));
+        const started = Date.now();
+        await this.exec(p.key, cfg.install, path.join(p.worktree, cfg.installDir), inheritedEnv(this.inherited));
+        this.log(p.key, `install took ${Math.round((Date.now() - started) / 1000)}s`);
+        p.lockHash = this.lockHash(p.worktree);
+        this.save();
+      }
+
+      const port = await this.pickPort(p.key);
+      const env = previewEnv(cfg, { kind: p.kind, key: p.key, host: p.host, port, secret: secretFor(root, p.key) }, this.inherited);
+      const appDir = path.join(p.worktree, cfg.dir);
+      this.stage(p, "starting", `${cfg.dev.join(" ")} on :${port}`);
+      this.log(p.key, `$ ${redactEnv(env)} ${cfg.dev.join(" ")}  (in ${appDir}; nothing else inherited)`);
+      const fd = openSync(this.logFile(p.key), "a");
+      // Its own process group (detached), so stopping it stops what it started.
+      const child = spawn(cfg.dev[0]!, cfg.dev.slice(1), { cwd: appDir, env, stdio: ["ignore", fd, fd], detached: true });
+      closeSync(fd);
+      child.once("error", (err) => this.log(p.key, `couldn't start ${cfg.dev[0]}: ${err.message}`));
+      child.unref();
+      p.pid = child.pid;
+      p.port = port;
+      p.startedAt = Date.now();
+      p.lastRequest = Date.now();
+      this.save();
+      child.once("exit", (code, signal) => {
+        this.log(p.key, `the dev server exited (${code ?? signal})`);
+        if (p.pid !== child.pid) return;
+        delete p.pid;
+        if (p.status !== "stopped") {
+          p.status = "failed";
+          p.error = `the dev server exited (${code ?? signal}); see the log`;
+        }
+        this.save();
+      });
+
+      this.stage(p, "starting", `waiting for GET ${cfg.readyPath} on :${port} (the first compile is slow)`);
+      await this.waitReady(p, port);
+    } catch (err) {
+      p.status = "failed";
+      p.error = (err as Error).message;
+      this.save();
+      this.log(p.key, `FAILED: ${p.error}`);
+      throw err;
+    }
+  }
+
+  private async waitReady(p: PreviewRecord, port: number): Promise<void> {
+    const deadline = Date.now() + this.config.readyTimeoutSeconds * 1000;
+    while (Date.now() < deadline) {
+      if (!pidAlive(p.pid)) throw new Error("the dev server exited while starting; see the log");
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}${this.config.readyPath}`, { redirect: "manual", signal: AbortSignal.timeout(120_000) });
+        await r.body?.cancel();
+        if (r.status < 500) {
+          this.stage(p, "ready", `ready (GET ${this.config.readyPath} → ${r.status})`);
+          return;
+        }
+        this.log(p.key, `not ready: GET ${this.config.readyPath} → ${r.status}`);
+      } catch {
+        // Not listening yet.
+      }
+      await sleep(1500);
+    }
+    throw new Error(`not ready after ${this.config.readyTimeoutSeconds}s`);
+  }
+
+  /** `genesis dev`'s checkout: a dev server it started itself, served at the app's name. */
+  register(entry: { key: string; port: number; pid: number; worktree: string; branch?: string; sha?: string }): PreviewRecord {
+    if (typeof entry?.key !== "string" || !Number.isInteger(entry.port) || !Number.isInteger(entry.pid) || typeof entry.worktree !== "string") throw new Error("register takes { key, port, pid, worktree }");
+    if (Object.hasOwn(this.config.branches, entry.key) || /^pr-\d+$/.test(entry.key)) throw new Error(`"${entry.key}" names a branch or pull request preview`);
+    const existing = this.get(entry.key);
+    if (existing && existing.kind !== "local") throw new Error(`"${entry.key}" is a ${existing.kind} preview's name`);
+    if (existing && existing.pid !== entry.pid && pidAlive(existing.pid)) throw new Error(`${entry.key} is already served by genesis dev (pid ${existing.pid}) from ${existing.worktree}`);
+    const record: PreviewRecord = {
+      key: entry.key,
+      kind: "local",
+      host: hostFor("local", entry.key),
+      worktree: entry.worktree,
+      createdByTool: false,
+      status: "ready",
+      stage: "genesis dev",
+      port: entry.port,
+      pid: entry.pid,
+      title: "this checkout (genesis dev)",
+      ...(entry.branch ? { branch: entry.branch } : {}),
+      ...(entry.sha ? { sha: entry.sha } : {}),
+      startedAt: Date.now(),
+      lastRequest: Date.now(),
+    };
+    this.state[entry.key] = record;
+    this.save();
+    return record;
+  }
+
+  private stopProcess(p: PreviewRecord, why: string): void {
+    if (p.pid && pidAlive(p.pid)) {
+      this.log(p.key, `stopping pid ${p.pid} (${why})`);
+      try {
+        process.kill(-p.pid, "SIGTERM");
+      } catch {
+        try {
+          process.kill(p.pid, "SIGTERM");
+        } catch {
+          // Already gone.
+        }
+      }
+    }
+    delete p.pid;
+  }
+
+  stop(key: string, why = "stopped"): void {
+    const p = this.get(key);
+    if (!p) throw new Error(`no preview "${key}"`);
+    // genesis dev owns its own process: the router only forgets it.
+    if (p.kind === "local") {
+      delete this.state[key];
+      this.save();
+      return;
+    }
+    this.stopProcess(p, why);
+    p.status = "stopped";
+    p.stage = why;
+    this.save();
+  }
+
+  stopAll(why: string): void {
+    for (const p of this.all()) if (p.kind !== "local" && pidAlive(p.pid)) this.stop(p.key, why);
+  }
+
+  /** Remove the worktrees of stopped previews: only ones this tool made, only `genesis-preview-*` in worktreeDir. */
+  prune(): string[] {
+    const done: string[] = [];
+    const home = path.join(this.config.repoRoot, this.config.worktreeDir);
+    for (const p of this.all()) {
+      if (p.kind === "local" || (p.status !== "stopped" && p.status !== "failed") || pidAlive(p.pid)) continue;
+      if (!isPrunable(p, home)) {
+        done.push(`${p.key}: kept ${p.worktree} (not made by genesis preview)`);
+        continue;
+      }
+      if (existsSync(p.worktree)) this.git(p.key, ["-C", this.config.repoRoot, "worktree", "remove", "--force", p.worktree]);
+      spawnSync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`]);
+      delete this.state[p.key];
+      done.push(`${p.key}: removed ${p.worktree}`);
+    }
+    this.save();
+    return done;
+  }
+
+  /** When the router starts: keep previews whose dev server still runs, mark the rest stopped, forget ended `genesis dev`s. */
+  reconcile(): void {
+    for (const p of this.all()) {
+      if (pidAlive(p.pid)) continue;
+      if (p.kind === "local") {
+        delete this.state[p.key];
+        continue;
+      }
+      if (p.status !== "stopped") {
+        p.status = "stopped";
+        p.stage = "the router restarted";
+      }
+      delete p.pid;
+    }
+    this.save();
+  }
+}
