@@ -46,6 +46,23 @@ describe("ColorInput", () => {
     expect(onValueChange).toHaveBeenLastCalledWith("#ff0000");
   });
 
+  it("doesn't change a read-only field from the swatch", () => {
+    const onValueChange = vi.fn();
+    render(<ColorInput testID="c" readOnly value="#d4a017" onValueChange={onValueChange} />);
+    const swatch = screen.getByTestId("c-swatch") as HTMLInputElement;
+    expect(swatch.disabled).toBe(true);
+    expect((screen.getByTestId("c-text") as HTMLInputElement).readOnly).toBe(true);
+  });
+
+  it("keeps the caller's aria-invalid for a good hex, and sets it for a bad one", () => {
+    const { rerender } = render(<ColorInput testID="c" aria-invalid value="#d4a017" onValueChange={() => {}} />);
+    expect(screen.getByTestId("c-text").getAttribute("aria-invalid")).toBe("true");
+    rerender(<ColorInput testID="c" value="#d4a017" onValueChange={() => {}} />);
+    expect(screen.getByTestId("c-text").hasAttribute("aria-invalid")).toBe(false);
+    fireEvent.change(screen.getByTestId("c-text"), { target: { value: "#12" } });
+    expect(screen.getByTestId("c-text").getAttribute("aria-invalid")).toBe("true");
+  });
+
   it("names the swatch and passes the label to the text field", () => {
     render(<ColorInput aria-label="Accent" value="#000" onValueChange={() => {}} />);
     expect(screen.getByLabelText("Pick a colour").getAttribute("type")).toBe("color");

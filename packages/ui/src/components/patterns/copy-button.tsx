@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button, type ButtonProps } from "../ui/button";
 import { useUiMessages } from "../../messages";
@@ -55,6 +55,10 @@ export function CopyButton({
   const m = useUiMessages();
   const [result, setResult] = useState<{ state: "done" | "failed"; value: string } | null>(null);
   const state = result && result.value === value ? result.state : "idle";
+  // One copy at a time: a second press while `onCopy` runs would race it, and a late failure would
+  // replace "Copied". Released when it settles, so the person can try again.
+  const busy = useRef(false);
+  const [copying, setCopying] = useState(false);
   useEffect(() => {
     if (!result) return;
     const t = setTimeout(() => setResult(null), result.state === "failed" ? 4000 : 1600);
@@ -71,15 +75,23 @@ export function CopyButton({
       variant={variant}
       size={size}
       testID={testID}
-      data-state={state}
+      data-state={copying ? "copying" : state}
+      aria-busy={copying || undefined}
+      disabled={copying || props.disabled}
       aria-label={iconOnly ? shown : undefined}
       onClick={async () => {
+        if (busy.current) return;
+        busy.current = true;
+        setCopying(true);
         try {
           if (onCopy) await onCopy(value);
           else await navigator.clipboard.writeText(value);
           setResult({ state: "done", value });
         } catch {
           setResult({ state: "failed", value });
+        } finally {
+          busy.current = false;
+          setCopying(false);
         }
       }}
     >

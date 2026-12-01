@@ -46,7 +46,7 @@ export function Chip({ tone, icon, children, className, testID, selected, onSele
           type="button"
           onClick={onRemove}
           aria-label={removeLabel ?? (typeof children === "string" || typeof children === "number" ? `Remove ${children}` : "Remove")}
-          className="-mr-1 ml-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-mr-1 ml-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring"
           data-testid={testID ? `${testID}-remove` : undefined}
         >
           <X className="size-3" aria-hidden />

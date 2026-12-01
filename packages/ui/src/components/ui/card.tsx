@@ -34,15 +34,26 @@ function CardHeader({
   );
 }
 
+interface CardTitleProps extends React.HTMLAttributes<HTMLDivElement> {
+  /**
+   * `"default"`: the `card-title-size` token (1.5rem unless an app style sets it). `"sm"`: 1.125rem,
+   * for a card that is a section inside a page, where the default reads as loud as the page title.
+   */
+  size?: "default" | "sm" | undefined;
+}
+
 function CardTitle({
   className,
+  size = "default",
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: CardTitleProps) {
   return (
     <div
       data-slot="card-title"
+      data-size={size === "sm" ? "sm" : undefined}
       className={cn(
         "text-[length:var(--card-title-size)] font-[number:var(--title-font-weight)] leading-none tracking-[var(--title-letter-spacing)] [text-transform:var(--title-text-transform)]",
+        size === "sm" && "text-lg",
         className
       )}
       {...props}
@@ -109,4 +120,4 @@ function CardFooter({
   );
 }
 
-export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardAction, CardContent };
+export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardAction, CardContent, type CardTitleProps };

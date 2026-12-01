@@ -36,6 +36,22 @@ describe("CopyButton", () => {
     expect(screen.getByTestId("copy-button").getAttribute("data-state")).toBe("idle");
   });
 
+  it("copies once at a time: disabled while a copy runs, free again once it settles", async () => {
+    let finish!: () => void;
+    const onCopy = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    render(<CopyButton value="ABC123" onCopy={onCopy} />);
+    const button = screen.getByTestId("copy-button") as HTMLButtonElement;
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onCopy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(button.disabled).toBe(true));
+    await act(async () => finish());
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(button.getAttribute("data-state")).toBe("done");
+    fireEvent.click(button);
+    expect(onCopy).toHaveBeenCalledTimes(2);
+  });
+
   it("takes onCopy in place of the clipboard, and is named by its label when icon only", async () => {
     const onCopy = vi.fn();
     render(<CopyButton value="v" onCopy={onCopy} iconOnly label="Copy the code" />);
@@ -104,6 +120,68 @@ describe("useConfirm", () => {
     await screen.findByTestId("confirm-dialog");
     fireEvent.click(screen.getByText("ask", { selector: "button" }), {});
     await waitFor(() => expect(answers).toEqual([false, false]));
+  });
+
+  it("keeps a replaced request's late result out of the newer one", async () => {
+    let finishA!: () => void;
+    let failA!: (e: Error) => void;
+    const answers: Record<string, boolean> = {};
+    function Two() {
+      const { confirm, dialog } = useConfirm();
+      return (
+        <>
+          {dialog}
+          <button type="button" onClick={async () => (answers.a = await confirm({ title: "A?", confirmLabel: "Do A", onConfirm: () => new Promise<void>((resolve, reject) => ((finishA = resolve), (failA = reject))) }))}>
+            ask A
+          </button>
+          <button type="button" onClick={async () => (answers.b = await confirm({ title: "B?", confirmLabel: "Do B" }))}>
+            ask B
+          </button>
+        </>
+      );
+    }
+    render(<Two />);
+    fireEvent.click(screen.getByText("ask A"));
+    fireEvent.click(await screen.findByTestId("confirm-confirm"));
+    // A is running; B replaces it.
+    fireEvent.click(screen.getByText("ask B"));
+    await waitFor(() => expect(answers.a).toBe(false));
+    expect(await screen.findByText("B?")).toBeTruthy();
+    await act(async () => finishA());
+    // A finishing doesn't close, answer or busy B.
+    expect(screen.getByText("B?")).toBeTruthy();
+    expect(answers.b).toBeUndefined();
+    expect((screen.getByTestId("confirm-confirm") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("confirm-error")).toBeNull();
+    void failA;
+  });
+
+  it("shows no error from a replaced request in the newer one", async () => {
+    let failA!: (e: Error) => void;
+    const answers: Record<string, boolean> = {};
+    function Two() {
+      const { confirm, dialog } = useConfirm();
+      return (
+        <>
+          {dialog}
+          <button type="button" onClick={async () => (answers.a = await confirm({ title: "A?", confirmLabel: "Do A", onConfirm: () => new Promise<void>((_resolve, reject) => (failA = reject)) }))}>
+            ask A
+          </button>
+          <button type="button" onClick={async () => (answers.b = await confirm({ title: "B?", confirmLabel: "Do B" }))}>
+            ask B
+          </button>
+        </>
+      );
+    }
+    render(<Two />);
+    fireEvent.click(screen.getByText("ask A"));
+    fireEvent.click(await screen.findByTestId("confirm-confirm"));
+    fireEvent.click(screen.getByText("ask B"));
+    expect(await screen.findByText("B?")).toBeTruthy();
+    await act(async () => failA(new Error("A failed")));
+    expect(screen.queryByTestId("confirm-error")).toBeNull();
+    expect(screen.getByText("B?")).toBeTruthy();
+    expect(answers.b).toBeUndefined();
   });
 
   it("answers false when it unmounts with a question open", async () => {

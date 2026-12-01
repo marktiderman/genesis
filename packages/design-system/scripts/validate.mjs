@@ -53,6 +53,20 @@ if (inputs.length === 0) {
   inputs.push(resolve(__dirname, "..", "__fixtures__", "brand-full-divergence.json"));
 }
 
+/**
+ * Rules JSON Schema can't express, the same as `validateBrand`'s: a dark accent names a light one
+ * (`dark.accents.<name>` needs `accents.<name>`), since it is that accent's dark stop.
+ */
+function crossFieldErrors(brand) {
+  const errors = [];
+  const light = brand && typeof brand.accents === "object" && brand.accents !== null ? brand.accents : {};
+  const dark = brand && brand.dark && typeof brand.dark.accents === "object" && brand.dark.accents !== null ? brand.dark.accents : {};
+  for (const name of Object.keys(dark)) {
+    if (!Object.hasOwn(light, name)) errors.push(`/dark/accents/${name} no light accent of that name (brand.accents.${name})`);
+  }
+  return errors;
+}
+
 let failures = 0;
 
 for (const arg of inputs) {
@@ -66,16 +80,16 @@ for (const arg of inputs) {
     continue;
   }
 
-  const ok = validate(json);
+  const schemaOk = validate(json);
+  const schemaErrors = schemaOk ? [] : (validate.errors ?? []).map((err) => `${err.instancePath || "/"} ${err.message}`);
+  const problems = [...schemaErrors, ...crossFieldErrors(json)];
   const rel = path.startsWith(repoRoot) ? path.slice(repoRoot.length + 1) : path;
-  if (ok) {
+  if (problems.length === 0) {
     console.log(`[validate] ${rel}: ok`);
   } else {
     failures += 1;
     console.error(`[validate] ${rel}: FAILED`);
-    for (const err of validate.errors ?? []) {
-      console.error(`  - ${err.instancePath || "/"} ${err.message}`);
-    }
+    for (const problem of problems) console.error(`  - ${problem}`);
   }
 }
 

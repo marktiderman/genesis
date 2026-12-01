@@ -300,7 +300,7 @@ function brandRadius(brand: CanonicalBrand, platform: "native" | "web"): string 
  *   - `accents.<name>` → `--brand-accent-<name>` (the colour as given)
  *   - `gradients.primary` → `--brand-gradient-primary` (`linear-gradient(…)`),
  *     what `Button variant="gradient"` paints
- *   - `dark.accents.<name>` → `--brand-accent-<name>` in dark mode only
+ *   - `dark.accents.<name>` → `--brand-accent-<name>` in dark mode only (throws for a name `accents` lacks)
  *   - `signal` / `dark.signal` → `--brand-signal`
  *   - `typography.display` → `--font-display` (the stack), `--font-weight-display`,
  *     `--font-numeric-display` (`tabular-nums` / `proportional-nums`)
@@ -327,9 +327,13 @@ export function brandExtraVariables(brand: CanonicalBrand, options: BrandRoleVar
   const dark = { ...both };
   if (merged.signal) light["--brand-signal"] = dark["--brand-signal"] = merged.signal;
   if (merged.dark?.signal) dark["--brand-signal"] = merged.dark.signal;
-  // A dark stop for an accent the light set names; one it doesn't name has no light value to replace.
+  // A dark stop for an accent the light set names. One it doesn't name is a mistake in the brand
+  // (validateBrand rejects it): thrown, never dropped in silence.
   for (const [name, colour] of Object.entries(merged.dark?.accents ?? {})) {
-    if (typeof colour === "string" && colour && typeof merged.accents?.[name] === "string") dark[`--brand-accent-${name}`] = colour;
+    if (typeof merged.accents?.[name] !== "string") {
+      throw new Error(`[genesis-design-system] brand "${brand.name}": dark.accents.${name} has no light accent of that name (brand.accents.${name}); add it, or remove the dark stop.`);
+    }
+    if (typeof colour === "string" && colour) dark[`--brand-accent-${name}`] = colour;
   }
   return { light, dark };
 }

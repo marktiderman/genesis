@@ -34,6 +34,15 @@ describe("relativeTime", () => {
     expect(relativeTime(ago(3 * MIN), NOW, { ...UTC, seconds: true })).toBe("3 min ago");
   });
 
+  it("says a time ahead compactly in its own words, and five minutes ago still as 5m", () => {
+    expect(relativeTime(ago(5 * MIN), NOW, { ...UTC, style: "compact" })).toBe("5m");
+    expect(relativeTime(ago(-5 * MIN), NOW, { ...UTC, style: "compact" })).toBe("in 5m");
+    expect(relativeTime(ago(-12_000), NOW, { ...UTC, style: "compact", seconds: true })).toBe("in 12s");
+    expect(relativeTime(ago(-20_000), NOW, { ...UTC, style: "compact" })).toBe("now");
+    // Later today, ahead: the clock time, not "now".
+    expect(relativeTime(ago(-3 * HOUR), NOW, { ...UTC, style: "compact" })).not.toBe("now");
+  });
+
   it("says hours on the same day, and days on the viewer's calendar", () => {
     expect(relativeTime(ago(2 * HOUR), NOW, UTC)).toMatch(/2 hours ago/);
     expect(relativeTime(ago(DAY), NOW, UTC)).toBe("yesterday");
