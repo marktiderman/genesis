@@ -1,0 +1,41 @@
+packages/ui/src/components/return-focus.ts
+  s_0d40ca14096e94::t_0b256e9a1ed304 1-35
+  s_0d40ca14096e94::t_79ff36c360caff 36-38
+  s_0d40ca14096e94::t_91a5cf47e7b1e1 39-46
+packages/genesis-cli/src/doctor/rules.ts
+  s_0d40ca14096e94::t_76e48fde94f8bd 295-302
+packages/genesis-cli/src/doctor/structure.ts
+  s_0d40ca14096e94::t_886c69b21213f0 234-236
+packages/genesis-cli/test/doctor-structure.test.ts
+  s_0d40ca14096e94::t_37e367b42cb425 417-418,421
+packages/ui/src/components/data/DetailPanel.tsx
+  s_0d40ca14096e94::t_580f678281acbc 11,188-189,200-201,203
+packages/ui/src/components/data/__tests__/detail-panel-drawer.test.tsx
+  s_0d40ca14096e94::t_a7462be3b10dcc 60-82
+packages/ui/src/components/patterns/__tests__/action-patterns.test.tsx
+  s_0d40ca14096e94::t_08e1b703db87ff 28-30,83-102
+packages/ui/src/components/patterns/confirm-dialog.tsx
+  s_0d40ca14096e94::t_b3a64fcabf57ae 17,69-70,105
+packages/ui/src/components/patterns/copy-button.tsx
+  s_0d40ca14096e94::t_89076238ab307d 72,102-106
+packages/ui/src/components/ui/__tests__/color-input.test.tsx
+  s_0d40ca14096e94::t_2cd775540a3d2e 49-57
+packages/ui/src/components/ui/color-input.tsx
+  s_0d40ca14096e94::t_97cb339e0002c4 87-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7951cce6be95b574312eadbe3cd350fa34df1d8e",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
