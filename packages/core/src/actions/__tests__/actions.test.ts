@@ -230,6 +230,26 @@ describe("createActionRunner", () => {
     error.mockRestore();
   });
 
+  it("never rejects: a throwing clock after a committed write, a throwing messageOf, a target JSON can't write", async () => {
+    const committed = defineAction({ id: "projects.create", target: "none", label: "New project", run: async () => ({ id: "p1" }) });
+    expect(await createActionRunner({ now: () => { throw new Error("clock broke"); } }).run(committed)).toEqual({ status: "done", result: { id: "p1" } });
+    const failing = defineAction({ id: "projects.create", target: "none", label: "New project", run: async () => Promise.reject(new Error("refused")) });
+    expect(await createActionRunner({ messageOf: () => { throw new Error("words broke"); } }).run(failing)).toMatchObject({ status: "failed", message: "refused" });
+    const cyclic: Record<string, unknown> = { name: "loop" };
+    cyclic.self = cyclic;
+    const one = defineAction({ id: "projects.inspect", target: "one", label: "Inspect", run: async () => "ok" });
+    const runner = createActionRunner();
+    expect(await runner.run(one, cyclic)).toEqual({ status: "done", result: "ok" });
+  });
+
+  it("keeps an action done when its outcome callback throws after the write", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const many = defineAction({ id: "team.removeMembers", target: "many", label: "Remove", run: async () => ["a"], outcome: () => { throw new Error("outcome broke"); } });
+    const result = await createActionRunner().run(many, [{ id: "m1" }]);
+    expect(result).toEqual({ status: "done", result: ["a"] });
+    error.mockRestore();
+  });
+
   it("stops at a cancelled confirm and at a refused target, and runs nothing", async () => {
     const run = vi.fn(async () => "x");
     const a = defineAction({ ...rotate, run });

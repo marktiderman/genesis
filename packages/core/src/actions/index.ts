@@ -434,8 +434,24 @@ export interface ActionRunner {
 
 const plain = (error: unknown) => (error instanceof Error ? error.message : typeof error === "string" ? error : "That didn't work. Try again.");
 
+// A target with no id that JSON can't write (a cycle, a BigInt) is keyed by its identity instead.
+const identityKeys = new WeakMap<object, number>();
+let nextIdentityKey = 0;
+function identityKey(t: object): string {
+  let key = identityKeys.get(t);
+  if (key === undefined) identityKeys.set(t, (key = ++nextIdentityKey));
+  return `#${key}`;
+}
+
 function targetKey(action: AnyActionDefinition, target: unknown): string {
-  const keyOf = (t: unknown) => (t && typeof t === "object" && "id" in t ? String((t as { id: unknown }).id) : JSON.stringify(t ?? null));
+  const keyOf = (t: unknown) => {
+    if (t && typeof t === "object" && "id" in t) return String((t as { id: unknown }).id);
+    try {
+      return JSON.stringify(t ?? null);
+    } catch {
+      return t && typeof t === "object" ? identityKey(t) : String(t);
+    }
+  };
   if (action.target === "many") return `${action.id}:[${(Array.isArray(target) ? target : []).map(keyOf).join(",")}]`;
   return `${action.id}:${action.target === "none" ? "" : keyOf(target)}`;
 }
@@ -451,7 +467,15 @@ function targetKey(action: AnyActionDefinition, target: unknown): string {
 export function createActionRunner(options: ActionRunnerOptions = {}): ActionRunner {
   const inFlight = new Map<string, Promise<ActionResult<unknown>>>();
   const viewer = options.viewer ?? NO_VIEWER;
-  const now = options.now ?? (() => Date.now());
+  // The clock and the words are the app's too, so neither can turn a result into a rejection.
+  const clock = options.now ?? (() => Date.now());
+  const now = () => {
+    try {
+      return clock();
+    } catch {
+      return Date.now();
+    }
+  };
   const messageOf = options.messageOf ?? plain;
   const availability = (action: AnyActionDefinition, target?: unknown) => availabilityOf(action, target, viewer);
   const targetCount = (action: AnyActionDefinition, target: unknown) => (action.target === "none" ? 0 : action.target === "one" ? 1 : Array.isArray(target) ? target.length : 0);
@@ -474,7 +498,14 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
     }
   };
   const event = (action: AnyActionDefinition, e: ActionEvent) => afterCommit(action, "onActionEvent", () => options.onActionEvent?.(e));
-  const failed = (error: unknown): ActionResult<unknown> => ({ status: "failed", error, message: messageOf(error) });
+  const words = (error: unknown) => {
+    try {
+      return messageOf(error);
+    } catch {
+      return plain(error);
+    }
+  };
+  const failed = (error: unknown): ActionResult<unknown> => ({ status: "failed", error, message: words(error) });
 
   async function perform(action: AnyActionDefinition, target: unknown, input: unknown): Promise<ActionResult<unknown>> {
     // Before the write: any step that throws (a guard, the confirm) is a failure, and nothing ran.
