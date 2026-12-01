@@ -533,7 +533,9 @@ describe("review fixes to 1.38.0's router", () => {
   it("localOnly reads a special scheme's URL however many slashes, of either kind, follow it", () => {
     const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
     const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
-    for (const value of ["http:\\\\evil.com", "http:evil.com", "https:/evil.com", "WS:evil.com", "http:/\\evil.com", "http://localhost\t.evil.com", "file:\\\\evil.com\\share", "file:/\\evil.com/x"]) {
+    for (const value of ["http:\\\\evil.com", "http:evil.com", "https:/evil.com", "WS:evil.com", "http:/\\evil.com", "http://localhost\t.evil.com", "file:\\\\evil.com\\share", "file:/\\evil.com/x", "(file:\\\\evil.com)",
+      // Inside a list, JSON or quotes the URL ends at the punctuation, as a client splitting the value reads it.
+      "http:evil.com,http:localhost:3000", '{"api":"http:evil.com"}', "'http:evil.com'", "(http:evil.com)", "http:evil.com;", "<http:evil.com>", "http:evil.com|x"]) {
       expect(() => previewEnv({ ...config, env: { REMOTE: value } }, preview, {}), value).toThrow(/localOnly: env REMOTE points at (?:localhost\.)?evil\.com/);
     }
     expect(hostsIn("http:\\\\evil.com")).toContain("evil.com");

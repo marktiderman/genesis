@@ -361,12 +361,16 @@ const HOSTNAME = /^(?:\[[0-9a-f:.]+\]|(?=.*[a-z0-9])[a-z0-9_.-]+)$/i;
  *
  * The parser also reads a special scheme (http, https, ws, wss, ftp, file) with any run of `/` and
  * `\` after its colon, or none: `http:evil.com`, `http:\\evil.com`, `https:/evil.com` and
- * `file:\\evil.com\share` all name `evil.com`. Those forms get the parser's reading only.
+ * `file:\\evil.com\share` all name `evil.com`.
  */
 export function hostsIn(value: string): string[] {
   const text = value.replace(/[\t\n\r]/g, "");
   const out = new Set<string>();
   for (const m of text.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/(?:[^@/\\\s?#]*@)?(\[[^\]\s]+\]|[^/\\:\s?#@]+)/gi)) out.add(m[1]!);
+  // The no-slash forms' authority text too, its host ended at punctuation that would end the URL
+  // in a list, JSON or quotes (`http:evil.com,…`, `"http:evil.com"`), so the parser's reading of the
+  // whole run can't hide it. `file:` counts with two separators and a host (`file:///path` names none).
+  for (const m of text.matchAll(/\b(?:(?:https?|wss?|ftp):[/\\]*|file:[/\\]{2})(?:[^@/\\\s?#,;'"()<>|]*@)?(\[[^\]\s]+\]|[a-z0-9][^/\\:\s?#@,;'"()<>|]*)/gi)) out.add(m[1]!);
   for (const m of text.matchAll(/\b(?:[a-z][a-z0-9+.-]*:\/\/|(?:https?|wss?|ftp|file):)\S+/gi)) {
     let url: URL;
     try {

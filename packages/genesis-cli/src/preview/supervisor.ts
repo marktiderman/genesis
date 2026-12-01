@@ -5,7 +5,7 @@
  * (`<git common dir>/genesis-preview/`), shared by every worktree of the repository and never
  * committed.
  */
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import * as net from "node:net";
@@ -82,23 +82,17 @@ export interface RunResult {
   timedOut: boolean;
 }
 
-/** Commands {@link runAsync} has running, each in its own process group: see {@link killRunningCommands}. */
-const running = new Set<ChildProcess>();
+/** How to stop each command {@link runAsync} has running, in this process: see {@link killRunningCommands}. */
+const running = new Set<() => void>();
 
 /**
- * Stop every command {@link runAsync} has running, with what it started. Each runs in its own
- * process group, out of reach of the terminal's Ctrl+C, so the router stops them itself when it
- * closes.
+ * Stop every command {@link runAsync} has running in this process (every supervisor's), with what
+ * it started: SIGTERM to its process group, SIGKILL 5 s later, and its result settles once it has
+ * exited. Each runs in its own process group, out of reach of the terminal's Ctrl+C, so the router
+ * stops them itself when it closes.
  */
 export function killRunningCommands(): void {
-  for (const child of running) {
-    try {
-      if (process.platform !== "win32" && child.pid) process.kill(-child.pid, "SIGTERM");
-      else child.kill("SIGTERM");
-    } catch {
-      // Already gone.
-    }
-  }
+  for (const stop of [...running]) stop();
 }
 
 /**
@@ -117,12 +111,12 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     let error: Error | undefined;
     let exited: { status: number | null; signal: NodeJS.Signals | null } | undefined;
     let settled = false;
+    /** Set once it is being stopped (its time limit, or the router closing): it settles on exit. */
+    let stopping = false;
+    let killTimer: NodeJS.Timeout | undefined;
     // Its own process group (detached), so the time limit reaches what it starts, too.
     const group = process.platform !== "win32";
     const child = spawn(cmd, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"], detached: group });
-    running.add(child);
-    let killTimer: NodeJS.Timeout | undefined;
-    let abandoned = false;
     const kill = (signal: NodeJS.Signals): void => {
       try {
         if (group && child.pid) process.kill(-child.pid, signal);
@@ -135,17 +129,29 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      running.delete(child);
+      running.delete(stop);
       resolve({ status: error ? null : status, signal, stdout, stderr, ...(error ? { error } : {}), timedOut });
     };
-    /** Past the limit with the command gone: settle without waiting for its output to close. */
+    /** Being stopped with the command gone: settle without waiting for its output to close. */
     const abandon = (): void => {
       if (!exited) return;
-      abandoned = true;
       child.stdout.destroy();
       child.stderr.destroy();
       settle(exited.status, exited.signal);
     };
+    /**
+     * SIGTERM to the group now and SIGKILL 5 s later, for a helper that ignores SIGTERM. The SIGKILL
+     * goes even when the group has emptied by then: a process that took the group's id as its own
+     * group in those 5 s would get it. That is the accepted cost of reaching the helper.
+     */
+    function stop(): void {
+      if (stopping) return;
+      stopping = true;
+      kill("SIGTERM");
+      killTimer = setTimeout(() => kill("SIGKILL"), 5000).unref();
+      abandon();
+    }
+    running.add(stop);
     child.stdout.setEncoding("utf8").on("data", (d: string) => {
       if (stdout.length < max) stdout += d;
     });
@@ -154,22 +160,18 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     });
     const timer = setTimeout(() => {
       timedOut = true;
-      kill("SIGTERM");
-      killTimer = setTimeout(() => kill("SIGKILL"), 5000).unref();
-      abandon();
+      stop();
     }, options.timeoutMs);
     child.once("error", (err) => {
       error = err;
     });
     child.once("exit", (status, signal) => {
       exited = { status, signal };
-      if (timedOut) abandon();
+      if (stopping) abandon();
     });
     child.once("close", (status, signal) => {
-      // Every holder of its output is gone, so its group most likely is too, and its id may be
-      // reused: no SIGKILL to it later. A command settled with a helper still holding its output
-      // keeps the SIGKILL, which that helper's group (its id held while it lives) still needs.
-      if (!abandoned) clearTimeout(killTimer);
+      // Its output closed on its own, not stopped: nothing is left to SIGKILL.
+      if (!stopping) clearTimeout(killTimer);
       settle(status, signal);
     });
   });
