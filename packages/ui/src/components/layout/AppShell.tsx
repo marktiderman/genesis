@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useEffect,
@@ -434,6 +435,19 @@ export interface AppShellProps {
    * @stability Beta
    */
   dock?: ReactNode;
+  /**
+   * Classes on the desktop sidebar (`<aside data-slot="shell-sidebar">`), after the shell's own:
+   * a brand's texture, a different border. Its width is the shell's (`options`), not a class.
+   */
+  sidebarClassName?: string | undefined;
+  /** Inline style on the desktop sidebar: a background image or a variable the brand sets per page. */
+  sidebarStyle?: CSSProperties | undefined;
+  /**
+   * The content column's padding (`p-4 sm:p-6 lg:p-8`). `false` for a page that runs edge to
+   * edge (a full-bleed board, a map, a projector view); the header slot and tab rows keep theirs.
+   * Default `true`.
+   */
+  contentPadding?: boolean | undefined;
   /**
    * @deprecated Prefer `options.showThemeToggle`. Kept for sample-app
    * back-compat; merges into resolved options when `options` omits it.
@@ -1398,6 +1412,9 @@ export function AppShell({
   userSlot,
   children,
   dock,
+  sidebarClassName,
+  sidebarStyle,
+  contentPadding = true,
   showThemeToggle: showThemeToggleProp,
   options: optionsProp,
   optionsStorageKey,
@@ -2255,7 +2272,9 @@ export function AppShell({
             inset && "md:border-r-0",
             scrollWindow && "sticky top-0 h-screen",
             railClass,
+            sidebarClassName,
           )}
+          style={sidebarStyle}
           ref={sidebarRef}
           data-collapsed={collapsed || undefined}
           data-slot="shell-sidebar"
@@ -2509,8 +2528,9 @@ export function AppShell({
           ) : null}
           <div
             className={cn(
-              "min-w-0 p-4 sm:p-6 lg:p-8",
-              (contentParent || hasPageHeader) && !showTabs && "pt-2 sm:pt-3 lg:pt-4",
+              "min-w-0",
+              contentPadding && "p-4 sm:p-6 lg:p-8",
+              contentPadding && (contentParent || hasPageHeader) && !showTabs && "pt-2 sm:pt-3 lg:pt-4",
               // A list level: its list beside the page on a wide screen.
               listLevel && "md:flex md:items-start md:gap-8",
             )}

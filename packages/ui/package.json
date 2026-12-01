@@ -198,6 +198,10 @@
       "types": "./dist/components/ui/collapsible.d.ts",
       "import": "./dist/components/ui/collapsible.js"
     },
+    "./color-input": {
+      "types": "./dist/components/ui/color-input.d.ts",
+      "import": "./dist/components/ui/color-input.js"
+    },
     "./combobox": {
       "types": "./dist/components/ui/combobox.d.ts",
       "import": "./dist/components/ui/combobox.js"

@@ -140,6 +140,10 @@
     "SubNavSegmented",
     "SubNavBreadcrumb",
     "SubNavList",
-    "SubNavHub"
+    "SubNavHub",
+    "ColorInput",
+    "ConfirmDialog",
+    "CopyButton",
+    "OutcomeList"
   ]
 }

@@ -141,6 +141,23 @@ export const uiMessages = {
     /** A row menu's Edit or Delete the screen doesn't allow on this row, with no reason of its own. */
     notAllowed: "Not allowed for this row",
   },
+  /** `CopyButton`. */
+  copy: {
+    copy: "Copy",
+    copied: "Copied",
+    /** The copy didn't happen (no clipboard permission, an insecure page). */
+    failed: "Couldn't copy. Select the text and copy it.",
+  },
+  /** `OutcomeList`: what a bulk action did, item by item. `{verb}` is past tense ("moved"). */
+  outcome: {
+    done: "{count} {verb}",
+    withNote: "({count} with a note)",
+    failed: "{count} could not be {verb}",
+    /** The icons' names for screen readers. */
+    doneIcon: "Done",
+    noteIcon: "Done, with something left",
+    failedIcon: "Not done",
+  },
   confirmDelete: {
     title: "Delete this record?",
     recycle: "It moves to the recycle bin, where it can be restored.",
