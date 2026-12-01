@@ -107,6 +107,9 @@ const NON_COMPONENT_FILES = new Set([
   "status-colors",
   // genesis-ui/data's internal helper for exactOptionalPropertyTypes; not exported.
   "compact",
+  // genesis-ui's internal focus-return hook for dialogs without a trigger (ConfirmDialog,
+  // DetailPanel); not exported, so not a primitive.
+  "return-focus",
   "nativewind.d",
   "supabase-provider",
   // Rich text's pure document helpers and its Tiptap node: no React
