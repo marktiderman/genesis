@@ -20,6 +20,7 @@ import {
 import { defineView } from "../../resource-view";
 import { defineResource } from "../../schema/types";
 import type { DataProvider } from "../../provider/types";
+import { setErrorReporter } from "../../errors";
 
 type Task = { id: string; title: string; status: "todo" | "done"; locked: boolean };
 
@@ -208,7 +209,8 @@ describe("createActionRunner", () => {
   });
 
   it("keeps a committed write done when a step after it throws", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.fn();
+    const restore = setErrorReporter(error);
     const a = defineAction({
       id: "projects.create",
       target: "none",
@@ -228,8 +230,8 @@ describe("createActionRunner", () => {
     }).run(a);
     expect(result).toEqual({ status: "done", result: { id: "g9" } });
     expect(events).toEqual(["start", "success"]);
-    expect(error).toHaveBeenCalled();
-    error.mockRestore();
+    expect(error).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ source: "core:actions", tags: expect.objectContaining({ action: "projects.create", after: "commit" }) }));
+    restore();
   });
 
   it("never rejects: a throwing clock after a committed write, a throwing messageOf, a target JSON can't write", async () => {
@@ -272,11 +274,11 @@ describe("createActionRunner", () => {
   });
 
   it("keeps an action done when its outcome callback throws after the write", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const restore = setErrorReporter(() => {});
     const many = defineAction({ id: "team.removeMembers", target: "many", label: "Remove", run: async () => ["a"], outcome: () => { throw new Error("outcome broke"); } });
     const result = await createActionRunner().run(many, [{ id: "m1" }]);
     expect(result).toEqual({ status: "done", result: ["a"] });
-    error.mockRestore();
+    restore();
   });
 
   it("stops at a cancelled confirm and at a refused target, and runs nothing", async () => {
@@ -557,13 +559,14 @@ describe("after CodeRabbit's review of #947", () => {
   });
 
   it("reports an async onActionEvent that rejects instead of leaving it unhandled", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const reported = vi.fn();
+    const restore = setErrorReporter(reported);
     const act = defineAction({ id: "projects.save", target: "none", label: "Save", run: async () => "ok" });
     const handler = (() => Promise.reject(new Error("analytics down"))) as unknown as (e: unknown) => void;
     await expect(createActionRunner({ onActionEvent: handler }).run(act)).resolves.toMatchObject({ status: "done" });
     await flush();
-    expect(error.mock.calls.some((c) => String(c[0]).includes("onActionEvent rejected"))).toBe(true);
-    error.mockRestore();
+    expect(reported).toHaveBeenCalledWith(expect.objectContaining({ message: "analytics down" }), { source: "core:actions", tags: { action: "projects.save", step: "onActionEvent" } });
+    restore();
   });
 
   it("refreshes the resource for a malformed key list, and nothing for an empty one", async () => {

@@ -6,6 +6,7 @@ import { relatedKeys } from "../hooks/related-keys";
 import { resourceKeys } from "../query-keys";
 import type { DataRow, ResourceContract } from "../schema/types";
 import { encodeRecordKey } from "../schema/keys";
+import { reportError } from "../errors";
 import type { ResourceView } from "../resource-view/types";
 import { NO_VIEWER, type Viewer } from "../viewer";
 
@@ -431,6 +432,7 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
   const claim = (id: string, name: string): boolean => {
     const before = taken.get(id);
     if (before !== undefined) {
+      // genesis-allow-console: a development hint about the app's own view definition; nothing failed.
       console.warn(`[genesis-core] actionsOfView(${resource}): "${name}" and "${before}" both make the action id "${id}"; "${name}" is left out. Rename one.`);
       return false;
     }
@@ -441,9 +443,11 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
     const own = declared.find((d: { name: string }) => d.name === a.name);
     const segment = idSegmentOf(a.name);
     if (!segment) {
+      // genesis-allow-console: a development hint about the app's own view definition; nothing failed.
       console.warn(`[genesis-core] actionsOfView(${resource}): the action "${a.name}" has no letters or digits for an id, so it's left out.`);
       continue;
     }
+    // genesis-allow-console: a development hint about the app's own view definition; nothing failed.
     if (DEFAULT_VERBS.has(segment)) console.warn(`[genesis-core] actionsOfView(${resource}): the action "${a.name}" has the id "${prefix}.${segment}", which is also a default action's (resourceActions): withActions puts it in the default's place, and a registry holding both refuses the second.`);
     const id = `${prefix}.${segment}`;
     if (!claim(id, a.name)) continue;
@@ -711,7 +715,7 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
     try {
       return fn();
     } catch (error) {
-      console.error(`[genesis-core] action "${action.id}": ${step} threw after the write committed:`, error);
+      reportError(error, { source: "core:actions", tags: { action: action.id, step, after: "commit" } });
       return undefined;
     }
   };
@@ -719,7 +723,7 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
     try {
       await fn();
     } catch (error) {
-      console.error(`[genesis-core] action "${action.id}": ${step} threw after the write committed:`, error);
+      reportError(error, { source: "core:actions", tags: { action: action.id, step, after: "commit" } });
     }
   };
   // Analytics never waits the write, and an async handler that rejects is reported, not left unhandled.
@@ -727,7 +731,7 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
     afterCommit(action, "onActionEvent", () => {
       const returned = (options.onActionEvent as ((e: ActionEvent) => unknown) | undefined)?.(e);
       if (returned && typeof (returned as PromiseLike<unknown>).then === "function") {
-        Promise.resolve(returned).catch((error: unknown) => console.error(`[genesis-core] action "${action.id}": onActionEvent rejected:`, error));
+        Promise.resolve(returned).catch((error: unknown) => reportError(error, { source: "core:actions", tags: { action: action.id, step: "onActionEvent" } }));
       }
     });
   const words = (error: unknown) => {
