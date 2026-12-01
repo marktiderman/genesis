@@ -1,0 +1,19 @@
+packages/ui/src/components/data/resource-view/RecordPeek.tsx
+  s_0d40ca14096e94::t_3185adb968c5e1 31-32,48-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "94df88b1dc2753ef9cd36cd4925c3040a8a5bfec",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
