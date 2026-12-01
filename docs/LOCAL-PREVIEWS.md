@@ -22,13 +22,15 @@ genesis preview router           # the router in the foreground (the commands ab
 genesis preview init             # write genesis.config.json's preview block with the values found, to edit
 ```
 
-Every command takes `--dir <app folder>` and `--config <file>` (a JSON file holding the block, at
-its top level or under `preview`, in place of `genesis.config.json`'s).
+Every command takes `--dir <app folder>`, and every command but `init` takes `--config <file>` (a
+JSON file holding the block, at its top level or under `preview`, in place of `genesis.config.json`'s).
+`init` always writes `genesis.config.json`, and refuses `--config`.
 
 Or open the address: the first request to `http://pr-12.localhost:3999` fetches, installs and starts
 PR 12 and shows a page with the log tail until the dev server answers. `http://localhost:3999` lists
 what runs, the local stack's health, and Start, Refresh and Stop buttons. `http://main.localhost:3999`
-is `main` (the `branches` setting names others).
+is `main`. The `branches` setting replaces that default rather than adding to it, so list `main`
+in it to keep `main.localhost`: `{ "main": "main", "staging": "staging/next" }`.
 
 ## What every app gets without a block
 
@@ -43,7 +45,7 @@ is `main` (the `branches` setting names others).
 | `port` | 3999, the router's |
 | `remote` / `github` | `origin` / the `owner/name` in its URL, for pull request titles through `gh` |
 | `worktreeDir` | `.worktrees`: previews go in `.worktrees/genesis-preview-pr-<n>` |
-| `branches` | `{ "main": "main" }` |
+| `branches` | `{ "main": "main" }`; a block's `branches` replaces it, so include `main` to keep it |
 | `env` | none: see below |
 | `localOnly` | `true` |
 | `stack` | none |
@@ -117,7 +119,12 @@ Every key is optional, and an unknown key or a wrong value fails: in the command
   - anything sent with `Sec-Fetch-Site: cross-site`.
 
   Opening a preview's address from another site's link shows its page but doesn't start it, so
-  no page elsewhere can make your computer build and run a pull request.
+  no page elsewhere can make your computer build and run a pull request. Such a request writes
+  nothing to `state.json` either. A request without `Sec-Fetch-Site` (curl, or an older browser)
+  starts a preview only when its Origin and Referer, if it has them, are pages on this computer.
+- **Git and `gh` run in the background.** Fetches, `gh pr view` and the pull request poll's
+  `git ls-remote` don't hold up the router, and each has a time limit, so a slow network never
+  stops the other previews from answering.
 - **Prune** removes only worktrees it made, named `genesis-preview-*`, directly in `worktreeDir`.
   A worktree already at that path that it didn't make is left alone, and the preview fails saying
   so.

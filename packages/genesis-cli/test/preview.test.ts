@@ -1,15 +1,16 @@
 // genesis preview and genesis dev: the seams (config, host routing, worktree naming and prune's
 // limits, the environment and localOnly, the router's checks), and the router proxying HTTP and a
 // WebSocket upgrade for real.
-import { createServer, type Server } from "node:http";
-import { mkdtempSync } from "node:fs";
+import { createServer, request as httpRequest, type Server } from "node:http";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import * as net from "node:net";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkPreview, githubFromRemote, hostsIn, keyForHost, labelFromPackageName, portCandidates, previewEnv, resolvePreview, routerHostAllowed, worktreeName, type PreviewFacts } from "../src/preview/config.js";
 import { controlRefusal, mayAutostart, startRouter, type RunningRouter } from "../src/preview/router.js";
-import { PreviewSupervisor, isPrunable } from "../src/preview/supervisor.js";
+import { runPreviewInit } from "../src/preview/command.js";
+import { PreviewSupervisor, isPrunable, runAsync } from "../src/preview/supervisor.js";
 import { removeTempDir } from "./temp.js";
 
 const fail = (msg: string): never => {
@@ -294,5 +295,142 @@ describe("the router", () => {
 
     const signed = await fetch(`http://127.0.0.1:${port}/api/list`, { headers: { authorization: `Bearer ${router.token}` } });
     expect(((await signed.json()) as Array<{ key: string; url: string }>).map((p) => [p.key, p.url])).toEqual([["web", `http://web.localhost:${port}`]]);
+  });
+});
+
+describe("security fixes to 1.37.0's router", () => {
+  const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
+  const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
+
+  it("localOnly reads the host a URL parser reads, so a query, fragment or backslash can't hide a remote host", () => {
+    for (const value of ["https://abc.supabase.co?x=a@localhost", "https://abc.supabase.co#a@localhost", "https://abc.supabase.co\\@localhost", "http://a@b@localhost"]) {
+      expect(() => previewEnv({ ...config, env: { REMOTE: value } }, preview, {}), value).toThrow(/localOnly: env REMOTE points at/);
+    }
+    expect(hostsIn("https://abc.supabase.co?x=a@localhost")).toContain("abc.supabase.co");
+    expect(hostsIn("https://abc.supabase.co?x=a@localhost")).not.toContain("localhost");
+    // Ordinary local values, user info included, still pass.
+    for (const value of ["postgres://postgres:p%40ss@127.0.0.1:54322/postgres", "http://localhost:54321/rest/v1?apikey=x", "http://api.localhost:3999/#/a"]) {
+      expect(() => previewEnv({ ...config, env: { LOCAL: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("a request without Sec-Fetch-Site starts a preview only when its Origin and Referer are pages on this computer", () => {
+    expect(mayAutostart({ referer: "https://attacker.example/page" })).toBe(false);
+    expect(mayAutostart({ origin: "https://attacker.example" })).toBe(false);
+    expect(mayAutostart({ origin: "null" })).toBe(false);
+    expect(mayAutostart({ referer: "http://localhost:3999/" })).toBe(true);
+    expect(mayAutostart({ referer: "http://pr-3.localhost:3999/x" })).toBe(true);
+    expect(mayAutostart({ "sec-fetch-site": "cross-site", referer: "http://localhost:3999/" })).toBe(false);
+  });
+
+  it("a block's branches replace the default, as the docs say", () => {
+    const c = resolvePreview({ branches: { staging: "staging/next" } }, facts());
+    expect(c.branches).toEqual({ staging: "staging/next" });
+    expect(keyForHost("main.localhost:3999", c.branches)).toBeUndefined();
+    expect(keyForHost("main.localhost:3999", resolvePreview({ branches: { main: "main", staging: "staging/next" } }, facts()).branches)).toEqual({ kind: "branch", key: "main" });
+  });
+
+  it("preview init refuses --config instead of rewriting genesis.config.json", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-init-"));
+    try {
+      await expect(runPreviewInit({ dir, config: "ci.json", out: () => {}, err: () => {} })).rejects.toThrow(/doesn't take --config/);
+      expect(existsSync(path.join(dir, "genesis.config.json"))).toBe(false);
+    } finally {
+      removeTempDir(dir);
+    }
+  });
+
+  it("runs git and gh without blocking the event loop, and stops them at their time limit", async () => {
+    let ticks = 0;
+    const timer = setInterval(() => ticks++, 20);
+    const started = Date.now();
+    const r = await runAsync(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], { timeoutMs: 300 });
+    clearInterval(timer);
+    expect(r.timedOut).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(ticks).toBeGreaterThan(3);
+    const ok = await runAsync(process.execPath, ["-e", "process.stdout.write('hi')"], { timeoutMs: 10_000 });
+    expect(ok).toMatchObject({ status: 0, stdout: "hi", timedOut: false });
+    const missing = await runAsync("genesis-no-such-command", [], { timeoutMs: 10_000 });
+    expect(missing.status).toBeNull();
+    expect(missing.error).toBeDefined();
+  });
+
+  it("a preview started while prune removes its worktree stays tracked", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-prune-"));
+    try {
+      const worktree = path.join(dir, ".worktrees", "genesis-preview-pr-5");
+      writeFileSync(path.join(dir, "state.json"), JSON.stringify({ "5": { key: "5", kind: "pr", host: "pr-5.localhost", worktree, createdByTool: true, status: "stopped" } }));
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      const pruned = sup.prune();
+      // Started in the gap while prune awaits git: it must not lose its record to the prune.
+      const started = sup.up("5").catch(() => {});
+      expect(await pruned).toEqual([`5: removed ${worktree}`]);
+      await started;
+      const p = sup.get("5");
+      expect(p).toBeDefined();
+      // The build ran after the prune (and failed here, with no remote), on the record the state keeps.
+      expect(p?.status).toBe("failed");
+      expect((JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")) as Record<string, unknown>)["5"]).toBeDefined();
+    } finally {
+      removeTempDir(dir);
+    }
+  });
+
+  it("two prunes at once take a key once, and a preview started between them stays tracked", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-prune2-"));
+    try {
+      const worktree = path.join(dir, ".worktrees", "genesis-preview-pr-6");
+      writeFileSync(path.join(dir, "state.json"), JSON.stringify({ "6": { key: "6", kind: "pr", host: "pr-6.localhost", worktree, createdByTool: true, status: "stopped" } }));
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      // The page and the CLI prune together: only the first removes 6.
+      const first = sup.prune();
+      const second = sup.prune();
+      const during = sup.up("6").catch(() => {});
+      expect(await first).toEqual([`6: removed ${worktree}`]);
+      // Started after the first prune ended, while the second may still be running.
+      const after = sup.up("6").catch(() => {});
+      expect(await second).toEqual([]);
+      await Promise.all([during, after]);
+      expect(sup.get("6")).toBeDefined();
+      expect((JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")) as Record<string, unknown>)["6"]).toBeDefined();
+    } finally {
+      removeTempDir(dir);
+    }
+  });
+
+  describe("cross-site requests", () => {
+    let router: RunningRouter | undefined;
+    let dir: string | undefined;
+    afterEach(async () => {
+      await router?.close();
+      if (dir) removeTempDir(dir);
+      router = dir = undefined;
+    });
+
+    it("a pull request's address opened from another site writes nothing to state.json", async () => {
+      const s = net.createServer();
+      await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
+      const port = (s.address() as net.AddressInfo).port;
+      await new Promise((r) => s.close(r));
+      dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-"));
+      const sup = new PreviewSupervisor(resolvePreview({ port, pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      router = await startRouter({ supervisor: sup });
+      const stateFile = path.join(dir, "state.json");
+      const before = readFileSync(stateFile, "utf8");
+      for (const headers of [{ "sec-fetch-site": "cross-site" }, { referer: "https://attacker.example/" }]) {
+        const status = await new Promise<number>((resolve, reject) => {
+          const req = httpRequest({ host: "127.0.0.1", port, path: "/", headers: { host: `pr-4242.localhost:${port}`, ...headers } }, (r) => {
+            r.resume();
+            resolve(r.statusCode ?? 0);
+          });
+          req.on("error", reject);
+          req.end();
+        });
+        expect(status).toBe(409);
+      }
+      expect(sup.get("4242")).toBeUndefined();
+      expect(readFileSync(stateFile, "utf8")).toBe(before);
+    });
   });
 });
