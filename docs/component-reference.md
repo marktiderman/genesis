@@ -4,7 +4,7 @@
 
 > **Source:** [`scripts/gen-component-reference.mjs`](../scripts/gen-component-reference.mjs). Reads every entry point in each published package's `exports`, follows it to its source barrel, and reads the adjacent JSDoc and `<Name>Props` types with a lightweight regex parser.
 
-**Totals:** 927 components · 5395 other exports · 4599 standalone types across 233 entry points in 33 packages.
+**Totals:** 927 components · 5396 other exports · 4602 standalone types across 233 entry points in 33 packages.
 
 **Cross-link:** [`docs/README.md`](./README.md) — canonical Genesis docs entry point.
 
@@ -7608,7 +7608,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useThreadJump`](../packages/core/src/conversation/use-thread-jump.ts) | function | — | _(no summary)_ |
 | [`useToast`](../packages/ui-native/src/components/toast.tsx) | function | — | _(no summary)_ |
 
-### Types (118)
+### Types (119)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -7707,6 +7707,7 @@ export type { PressFeedback };
 export type { PressFeedbackOptions };
 export type { RowActionsMenuProps };
 export type { SafeAreaEdge };
+export type { ScreenHeaderItemsArgs };
 export type { ScreenHeaderProps };
 export type { ScreenSearchOptions };
 export type { ScrollEdgeBehavior };
@@ -9631,7 +9632,7 @@ export type { SqliteLocalCacheOptions };
 | [`UpdateBanner`](../packages/native/src/updates/screens.tsx) | `UpdateBannerProps` | — | Non-blocking: floats over the top of the screens while an update is downloaded. Liquid Glass on iOS 26 when the app passed expo-glass-effect (`modules.glass`); the solid secondary surface otherwise. |
 | [`UpdatesRoot`](../packages/native/src/updates/block.tsx) | `UpdatesRootProps` | — | The block's parts around your screens. |
 
-### Other exports (42)
+### Other exports (43)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -9658,6 +9659,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`previewLink`](../packages/native/src/updates/preview-links.ts) | function | — | The link to share for a channel: `https://<origin>/preview?channel=…` when the app has a web origin (it opens the app where installed, the landing page elsewhere), else the scheme link. |
 | [`previewLinkChannel`](../packages/native/src/updates/preview-links.ts) | function | — | What a link says about a preview: `null` when it isn't a preview link; `{ channel }` when it names a valid channel; `{ channel: null }` when it is a preview link without a usable channel (missing, or not a channel name). |
 | [`previewPath`](../packages/native/src/updates/preview-links.ts) | function | — | The app path for a channel's preview (`/preview?channel=pr-42`). |
+| [`previewPhoneLines`](../packages/native/src/updates/preview.tsx) | function | — | What this phone has installed and runs, as lines: the build, the runtime a preview must be published for, and whose code runs now. A preview link that finds nothing is told apart from one that waits on a new build by comparing these with... |
 | [`sanitizePolicy`](../packages/native/src/updates/policy.ts) | function | — | Keeps only well-formed fields; throws when `raw` isn't an object at all (so the cache answers instead). |
 | [`staticPolicySource`](../packages/native/src/updates/policy.ts) | function | — | A policy written in the app (or a test). |
 | [`supabasePolicySource`](../packages/native/src/updates/policy.ts) | function | — | Reads one row of `public.app_release_policy` (readable by anon and authenticated, written only with the service role). No row is no policy. |
@@ -14945,7 +14947,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useThreadJump`](../packages/core/src/conversation/use-thread-jump.ts) | function | — | _(no summary)_ |
 | [`useToast`](../packages/ui-native/src/components/toast.tsx) | function | — | _(no summary)_ |
 
-### Types (118)
+### Types (119)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -15044,6 +15046,7 @@ export type { PressFeedback };
 export type { PressFeedbackOptions };
 export type { RowActionsMenuProps };
 export type { SafeAreaEdge };
+export type { ScreenHeaderItemsArgs };
 export type { ScreenHeaderProps };
 export type { ScreenSearchOptions };
 export type { ScrollEdgeBehavior };
@@ -15384,7 +15387,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`NATIVE_VIEW_TYPES`](../packages/ui-native/src/data/resource-view/list-controls.tsx) | const | Beta | The view types the phone draws. @stability Beta |
 | [`nativeDisplayRenderers`](../packages/ui-native/src/data/resource-view/display.tsx) | const | — | Genesis's native renderers. Every one shows text it can't draw, never a broken row. |
 | [`NativeRecordViewMenu`](../packages/ui-native/src/data/resource-view/NativeRecordView.tsx) | function | — | The header menu: a button that lists the record view's actions. On iOS an action sheet (ActionSheetIOS, destructive ones in red); elsewhere a sheet of rows, since Android's alert shows at most three buttons. A refused action stays listed... |
-| [`NativeResourceBoard`](../packages/ui-native/src/data/resource-view/list-controls.tsx) | function | — | The view as a board on the phone: its columns side by side, scrolled across; a card opens on a press, and a long press offers its moves ("Move to …"), each through the view's guards and the resource's own update (core's useViewBoard, as ... |
+| [`NativeResourceBoard`](../packages/ui-native/src/data/resource-view/list-controls.tsx) | function | — | The view as a board on the phone: its columns side by side, scrolled across; a card opens on a press, and a long press offers its moves ("Move to …", one for every other column, in NativeContextMenu's sheet), each through the view's guar... |
 | [`NativeResourceCalendar`](../packages/ui-native/src/data/resource-view/list-controls.tsx) | function | — | The view as a calendar on the phone: an agenda (the window's days with their events) or a month (a grid of days with dots; a tap shows that day's events below). Rows come through core's useViewCalendarRange and calendarEvents, and land b... |
 | [`NativeResourceViewMessagesProvider`](../packages/ui-native/src/data/resource-view/display.tsx) | const | — | The words NativeResourceView shows, for everything below. Pass a stable object. |
 | [`NativeResourceWorkspaceMenu`](../packages/ui-native/src/data/resource-view/NativeRecordView.tsx) | function | — | _(no summary)_ |
@@ -15562,7 +15565,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useKeyboardToolbar`](../packages/ui-native/src/layouts/keyboard.tsx) | function | — | The app's keyboard toolbar, or null when none was provided (or no scroll view to go with it). |
 | [`useTabBarHidden`](../packages/ui-native/src/layouts/tab-bar-visibility.tsx) | function | — | Whether a screen has hidden the tab bar: for chrome that sits above it (a floating bar, a mini player). |
 
-### Types (30)
+### Types (31)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -15583,6 +15586,7 @@ export type { NotificationItem };
 export type { NotificationsPageSlotMap };
 export type { PlaceExit };
 export type { SafeAreaEdge };
+export type { ScreenHeaderItemsArgs };
 export type { ScreenHeaderProps };
 export type { ScreenSearchOptions };
 export type { ScrollEdgeBehavior };
