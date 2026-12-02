@@ -654,10 +654,17 @@ describe("review fixes to 1.38.1's router", () => {
       ["postgresql://u@evil.com,x@localhost/db", "evil\\.com"],
       ["mongodb+srv://u@evil.com,x@localhost/db", "evil\\.com"],
       ["postgresql://u@evil.com@localhost/db", "evil\\.com"],
+      // A percent-encoded key is decoded, as libpq and node-postgres do.
+      ["postgresql://localhost/db?hos%74=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?%68ost=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?ho%73t=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?HoS%74=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?sslmode=disable&%68ostaddr=1.2.3.4", "1\\.2\\.3\\.4"],
+      ["postgresql://localhost/db?hostaddr%3D=x&%68%6F%73%74=%2Ftmp%2Cevil.com", "evil\\.com"],
     ] as const) {
       expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).toThrow(new RegExp(`localOnly: env DB points at ${host}`));
     }
-    for (const value of ["postgresql://u:p@localhost/db?application_name=ftp://localhost/&host=127.0.0.1", "postgresql://u:p%40x@localhost/db"]) {
+    for (const value of ["postgresql://u:p@localhost/db?application_name=ftp://localhost/&host=127.0.0.1", "postgresql://u:p%40x@localhost/db", "postgresql://localhost/db?%68ost=%2Ftmp", "postgresql://localhost/db?hos%74=127.0.0.1&bad=%E0%A4%A"]) {
       expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
     }
   });

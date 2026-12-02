@@ -390,6 +390,7 @@ function hostList(raw: string, sockets: boolean): string[] {
  * - User info: libpq ends it at the first `@` and a URL parser at the last, so the hosts after both
  *   count (`u@evil.com,x@localhost` names `evil.com`). A second raw `@` reads as part of a host,
  *   which isn't local, so such a URL is refused: failing closed.
+ * - A parameter's key counts once decoded (`hos%74=evil.com`, `%68ostaddr=…`), in any case.
  * - The authority ends where the next URL in a list starts (`…/db,postgresql://evil.com/db`), but the
  *   `host=` and `hostaddr=` scan reads the whole run to the next whitespace, so a parameter value
  *   holding a URL (`?application_name=ftp://x/&host=evil.com`) can't hide a later `host=`.
@@ -402,7 +403,18 @@ function multiHosts(text: string): string[] {
     const hostsAfter = (at: number) => hostList(authority.slice(at + 1).split(/[?#]/)[0]!, true);
     out.push(...hostsAfter(authority.indexOf("@")), ...hostsAfter(authority.lastIndexOf("@")));
     const run = text.slice(m.index! + m[0].length - authority.length).match(/^\S*/)![0];
-    for (const q of run.matchAll(/[?&]host(?:addr)?=([^&#\s]*)/gi)) out.push(...hostList(q[1]!, true));
+    // Each parameter's key is decoded on its own, as libpq does, so `hos%74=` is `host=`.
+    for (const param of run.split(/[?&]/).slice(1)) {
+      const eq = param.indexOf("=");
+      if (eq < 0) continue;
+      let key = param.slice(0, eq);
+      try {
+        key = decodeURIComponent(key);
+      } catch {
+        // Left as written.
+      }
+      if (/^host(?:addr)?$/i.test(key)) out.push(...hostList(param.slice(eq + 1).split("#")[0]!, true));
+    }
   }
   return out;
 }
