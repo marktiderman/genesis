@@ -14,6 +14,7 @@
  */
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import type { RowSwipeAction } from "@marktiderman/genesis-core/row-actions";
+import { mergeAccessibilityActions } from "./swipe-row";
 import { useRowActions, type RowActionsMenuProps } from "./use-row-actions";
 
 export { NativeSystemMenuRow, toMenuAction } from "./use-row-actions";
@@ -54,15 +55,9 @@ export function NativeRowActions({ actions, title, children, appearance, preview
   let row: ReactNode = children;
   if (actions.length && isValidElement(children)) {
     const child = children as ReactElement<RowProps>;
-    const own = child.props.accessibilityActions ?? [];
-    const mine = rowProps.accessibilityActions ?? [];
     row = cloneElement(child, {
       // The child's own actions first; ours after, each name once.
-      accessibilityActions: [...own, ...mine.filter((a) => !own.some((o) => o.name === a.name))],
-      onAccessibilityAction: (event) => {
-        if (own.some((o) => o.name === event.nativeEvent.actionName)) child.props.onAccessibilityAction?.(event);
-        else rowProps.onAccessibilityAction?.(event);
-      },
+      ...mergeAccessibilityActions(child.props, rowProps),
       // With the system menu, the long press is the menu's own gesture; without it, the child's own
       // long press still runs, then the menu opens.
       ...(rowProps.onLongPress

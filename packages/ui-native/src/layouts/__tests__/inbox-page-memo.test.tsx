@@ -1,5 +1,5 @@
 // @feat:inbox-thread
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Text } from "react-native";
@@ -50,6 +50,41 @@ describe("InboxPage rows", () => {
     clock = new Date(2026, 9, 25, 0, 1);
     act(() => bump());
     expect(screen.getByTestId("inbox-row-a-time").textContent).toBe("Yesterday");
+  });
+
+  it("keeps each row with a formatter of the app's own while its label reads the same, on a moving clock", () => {
+    // The row's swipe redraws whenever the row is built again, so it counts the row's own redraws.
+    const renders: Record<string, number> = {};
+    const Row = (row: InboxPageSlotMap["row"]) => <Text testID={`${row.testID}-label`}>{row.timeLabel}</Text>;
+    function Swipe({ children, testID }: { children?: ReactNode; testID?: string }) {
+      renders[testID ?? ""] = (renders[testID ?? ""] ?? 0) + 1;
+      return <>{children}</>;
+    }
+    const slots = { row: Row, swipeable: Swipe };
+    const swipeActions = [{ id: "pin", label: "Pin", onPress: () => undefined }];
+    const withActions: InboxItem[] = items.map((item) => ({ ...item, swipeActions }));
+    let ms = new Date(2026, 9, 24, 12, 0, 0).getTime();
+    // A new Date every call, as the default clock gives.
+    const nowFn = () => new Date(ms);
+    const dayOf = (date: Date, now: Date) => (date.getDate() === now.getDate() ? "Today" : "Earlier");
+    let bump: () => void = () => undefined;
+    function Screen() {
+      const [n, setN] = useState(0);
+      bump = () => setN((x) => x + 1);
+      return <InboxPage testID="inbox" items={withActions} now={nowFn} formatTime={dayOf} slots={slots} header={<Text>{String(n)}</Text>} />;
+    }
+    render(<Screen />);
+    expect(Object.keys(renders)).toHaveLength(2);
+    const before = { ...renders };
+    ms += 1500;
+    act(() => bump());
+    ms += 1500;
+    act(() => bump());
+    expect(renders).toEqual(before);
+    // A label that reads differently builds the rows again.
+    ms = new Date(2026, 9, 25, 8, 0).getTime();
+    act(() => bump());
+    expect(screen.getByTestId("inbox-row-a-label").textContent).toBe("Earlier");
   });
 
   it("gives a formatter of the app's own the exact clock, every render (the default reads only minutes)", () => {

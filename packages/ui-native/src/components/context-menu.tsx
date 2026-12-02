@@ -8,6 +8,9 @@
  * `onLongPress`. Offer the same actions as accessibility actions on the
  * pressable too (`accessibilityActions`), since VoiceOver doesn't long press.
  *
+ * Many actions (a board's "Move to" for every column) scroll inside the sheet,
+ * which stops at 90% of the screen; Cancel stays under them, always in reach.
+ *
  * An action runs once, and once the sheet has gone: iOS won't present an alert
  * or another modal over one that's still dismissing.
  *
@@ -17,7 +20,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useHaptics } from "../hooks/use-haptics";
 import { useThemeRoles } from "../hooks/use-theme-roles";
-import { NativeSheet } from "./sheet";
+import { NativeSheet, NativeSheetScrollView } from "./sheet";
 import { NativeText } from "./text";
 
 export interface NativeContextMenuAction {
@@ -76,29 +79,32 @@ export function NativeContextMenu({ open, onOpenChange, actions, title, preview,
 
   return (
     <NativeSheet open={open} onOpenChange={onOpenChange} fitContent onDismissed={runTapped} testID={testID}>
-      <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-        {preview ? (
-          <View testID={`${testID}-preview`} style={{ borderRadius: 16, overflow: "hidden", marginBottom: 8, backgroundColor: colors.surface }}>
-            {preview}
-          </View>
-        ) : null}
-        {title ? (
-          <NativeText testID={`${testID}-title`} accessibilityRole="header" numberOfLines={2} style={{ paddingVertical: 8, color: colors.secondaryLabel, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
-            {title}
-          </NativeText>
-        ) : null}
-        {actions.map((action) => (
-          <Pressable
-            key={action.id}
-            testID={`${testID}-action-${action.id}`}
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-            onPress={() => run(action)}
-            style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}
-          >
-            <NativeText style={{ color: action.destructive ? colors.destructive : colors.tint, fontSize: 17, lineHeight: 22 }}>{action.label}</NativeText>
-          </Pressable>
-        ))}
+      <View style={{ paddingHorizontal: 16, paddingBottom: 8, flexShrink: 1 }}>
+        {/* The peek, the title and the actions scroll once they pass the sheet's 90%; Cancel stays below, in reach. */}
+        <NativeSheetScrollView testID={`${testID}-scroll`} style={{ flexShrink: 1 }}>
+          {preview ? (
+            <View testID={`${testID}-preview`} style={{ borderRadius: 16, overflow: "hidden", marginBottom: 8, backgroundColor: colors.surface }}>
+              {preview}
+            </View>
+          ) : null}
+          {title ? (
+            <NativeText testID={`${testID}-title`} accessibilityRole="header" numberOfLines={2} style={{ paddingVertical: 8, color: colors.secondaryLabel, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
+              {title}
+            </NativeText>
+          ) : null}
+          {actions.map((action) => (
+            <Pressable
+              key={action.id}
+              testID={`${testID}-action-${action.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+              onPress={() => run(action)}
+              style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}
+            >
+              <NativeText style={{ color: action.destructive ? colors.destructive : colors.tint, fontSize: 17, lineHeight: 22 }}>{action.label}</NativeText>
+            </Pressable>
+          ))}
+        </NativeSheetScrollView>
         <Pressable testID={`${testID}-cancel`} accessibilityRole="button" accessibilityLabel={cancelLabel} onPress={() => onOpenChange(false)} style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
           <NativeText style={{ color: colors.label, fontSize: 17, lineHeight: 22, fontWeight: "600" }}>{cancelLabel}</NativeText>
         </Pressable>

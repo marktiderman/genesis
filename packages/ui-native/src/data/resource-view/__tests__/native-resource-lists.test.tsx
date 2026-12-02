@@ -158,8 +158,40 @@ describe("the switcher, the board and the calendar on the phone", () => {
     await within(todo).findByText("Write the plan");
     expect(store.forViewer!(null).readCurrent!("tasks")).toEqual({ type: "board" });
     fireEvent.contextMenu(screen.getByTestId("native-resource-view-board-card-a"));
-    pressAlert("Move to Done");
+    fireEvent.click(await screen.findByTestId("native-resource-view-board-moves-action-done"));
     await waitFor(() => expect(p.update).toHaveBeenCalledWith("tasks", expect.objectContaining({ id: "a", data: { status: "done" } })));
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it("offers a move to every other column, however many (Android's alert holds three buttons)", async () => {
+    const stages = ["new", "triage", "doing", "review", "done"] as const;
+    type Card = { id: string; title: string; stage: (typeof stages)[number] };
+    const cards = defineResource<Card>()({
+      name: "cards",
+      key: "id",
+      labelField: "title",
+      fields: [
+        { name: "id", type: "string", hasDefault: true },
+        { name: "title", type: "string" },
+        { name: "stage", type: "string", enumValues: [...stages] },
+      ],
+    });
+    const rows: Card[] = [{ id: "k", title: "Card", stage: "new" }];
+    const update = vi.fn(async (_r: string, { id, data }: { id: string; data: Partial<Card> }) => ({ data: { ...rows.find((r) => r.id === id)!, ...data } }));
+    const p = provider({
+      getList: vi.fn(async (_r: string, params: ListParams) => {
+        const data = rows.filter((row) => (params.filters ?? []).every((f) => f.operator !== "eq" || row[f.field as keyof Card] === f.value));
+        return { data, total: data.length };
+      }),
+      update,
+    } as Partial<DataProvider>);
+    render(<NativeResourceView view={defineView(cards, { types: ["board"], board: { field: "stage" } })} type="board" />, { wrapper: wrap(p) });
+    fireEvent.contextMenu(await screen.findByTestId("native-resource-view-board-card-k"));
+    await screen.findByTestId("native-resource-view-board-moves");
+    for (const to of ["triage", "doing", "review", "done"]) expect(screen.getByTestId(`native-resource-view-board-moves-action-${to}`)).toBeTruthy();
+    expect(screen.queryByTestId("native-resource-view-board-moves-action-new")).toBeNull();
+    fireEvent.click(screen.getByTestId("native-resource-view-board-moves-action-review"));
+    await waitFor(() => expect(update).toHaveBeenCalledWith("cards", expect.objectContaining({ id: "k", data: { stage: "review" } })));
   });
 
   it("draws the calendar's agenda and month from the view's calendar block", async () => {

@@ -22,6 +22,11 @@ tags:
 - extendedWaitUntil:
     visible: "Ran pin on Ada Lovelace"
     timeout: 5000
+# A tap on the row opens it: the row's press works beside its separator (NativeSwipeRow's guard).
+- tapOn: "Grace Hopper"
+- extendedWaitUntil:
+    visible: "Opened Grace Hopper"
+    timeout: 5000
 # The large title collapses as the list scrolls (the screenshot shows it in the bar).
 - swipe:
     direction: UP

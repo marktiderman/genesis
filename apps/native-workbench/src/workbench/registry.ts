@@ -8,6 +8,7 @@
  * (`pnpm workbench:prove`); the screen's testIDs are `workbench-<id>-…`.
  */
 import type { ComponentType } from "react";
+import { componentsBoard } from "./screens/board";
 import { componentsCards, componentsControls, componentsFeedback } from "./screens/components";
 import { headerDrilldown, headerLarge } from "./screens/header";
 import { layoutsDetailPage, layoutsSettingsPage } from "./screens/layouts";
@@ -45,6 +46,7 @@ export const workbenchScreens: readonly WorkbenchScreen[] = [
   componentsControls,
   componentsFeedback,
   componentsCards,
+  componentsBoard,
   layoutsSettingsPage,
   layoutsDetailPage,
   messagesInbox,

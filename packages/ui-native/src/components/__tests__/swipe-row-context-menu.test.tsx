@@ -103,6 +103,42 @@ describe("NativeContextMenu", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it("scrolls many actions inside the sheet, with Cancel below them, always in reach", async () => {
+    // A board of fourteen columns: thirteen "Move to" choices, more than the sheet's 90% holds.
+    const actions = Array.from({ length: 13 }, (_, i) => ({ id: `c${i}`, label: `Move to Column ${i}`, onPress: vi.fn() }));
+    render(<NativeContextMenu {...base} title="Card" actions={actions} preview={<span>peek</span>} />);
+    await act(async () => {});
+    const scroll = screen.getByTestId("m-scroll");
+    for (const id of ["m-preview", "m-title", "m-action-c0", "m-action-c12"]) expect(scroll.contains(screen.getByTestId(id))).toBe(true);
+    expect(scroll.contains(screen.getByTestId("m-cancel"))).toBe(false);
+  });
+
+  it("scrolls with the sheet library's own scroll view, shrinking to the sheet", async () => {
+    const scrollProps: Record<string, any>[] = [];
+    const library = {
+      BottomSheetModal: forwardRef<unknown, Record<string, any>>(function Modal(props, ref) {
+        useImperativeHandle(ref, () => ({ present: () => undefined, dismiss: () => props.onDismiss?.() }));
+        return <div>{props.children}</div>;
+      }),
+      BottomSheetView: ({ children, testID }: { children?: ReactNode; testID?: string }) => <div data-testid={testID}>{children}</div>,
+      BottomSheetScrollView: (props: Record<string, any>) => {
+        scrollProps.push(props);
+        return <div data-testid={props.testID}>{props.children}</div>;
+      },
+      BottomSheetBackdrop: () => null,
+      BottomSheetModalProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
+    };
+    render(
+      <NativeSheetProvider bottomSheet={library}>
+        <NativeContextMenu {...base} actions={[{ id: "a", label: "Archive", onPress: vi.fn() }]} />
+      </NativeSheetProvider>,
+    );
+    await act(async () => {});
+    expect(screen.getByTestId("m-scroll").contains(screen.getByTestId("m-action-a"))).toBe(true);
+    // It shrinks to the sheet (which stops at 90%), so it scrolls instead of pushing Cancel off the screen.
+    expect(scrollProps.at(-1)?.style).toEqual(expect.arrayContaining([expect.objectContaining({ flexShrink: 1 })]));
+  });
+
   const onPlatform = (name: string) => {
     const os = Platform.OS;
     (Platform as { OS: string }).OS = name;

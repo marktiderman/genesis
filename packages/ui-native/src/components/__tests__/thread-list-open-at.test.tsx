@@ -212,6 +212,8 @@ describe("NativeThreadList openAt", () => {
       </GenesisModulesProvider>,
     );
     await tick(300);
+    // The jump scrolled (so the check below isn't of nothing), and only the jump did.
+    expect(calls.scrollToIndex).toHaveBeenCalled();
     expect(calls.scrollToIndex.mock.calls.every(([o]) => o.viewPosition === 0.5)).toBe(true);
   });
 });

@@ -40,7 +40,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useGenesisModules } from "../native-modules";
 import { useHideTabBar } from "./tab-bar-visibility";
-import { ScrollView, StatusBar, View, type ViewStyle } from "react-native";
+import { ScrollView, StatusBar, View, type ColorValue, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { cn } from "../utils";
 import { useThemeMode } from "../hooks/use-theme-mode";
@@ -152,11 +152,17 @@ export interface ScreenHeaderProps {
    * Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar
    * buttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`.
    */
-  headerRightItems?: () => readonly unknown[];
+  headerRightItems?: (args: ScreenHeaderItemsArgs) => readonly unknown[];
   /** Native header items on the left (`unstable_headerLeftItems`). */
-  headerLeftItems?: () => readonly unknown[];
+  headerLeftItems?: (args: ScreenHeaderItemsArgs) => readonly unknown[];
   /** Direct passthrough merged INTO the resolved options object. Wins over named props. */
   headerOptions?: Record<string, unknown>;
+}
+
+/** What the stack passes `headerRightItems` / `headerLeftItems` (react-native-screens): the header's tint, and whether it can go back. */
+export interface ScreenHeaderItemsArgs {
+  tintColor?: ColorValue;
+  canGoBack?: boolean;
 }
 
 /** `headerSearchBarOptions`, written structurally: the fields Genesis names, and the rest passed through. */
@@ -228,6 +234,9 @@ export function composeHeaderOptions(
   }
   return opts;
 }
+
+declare const __DEV__: boolean | undefined;
+let warnedNoStackScreen = false;
 
 /**
  * Hides the tab bar while the screen is focused. A component of its own, so only a screen that
@@ -311,6 +320,15 @@ export function ScreenContainer({
     for (const key of appliedKeys) if (!(key in nextOptions)) out[key] = undefined;
     return out;
   }, [nextOptions, appliedKeys]);
+  const hasHeader = !!header;
+  useEffect(() => {
+    if (!hasHeader || StackScreen || warnedNoStackScreen || typeof __DEV__ === "undefined" || !__DEV__) return;
+    warnedNoStackScreen = true;
+    // genesis-allow-console: a development-only setup hint, not an error to report
+    console.warn(
+      "[genesis-ui-native] ScreenContainer's header needs GenesisModules.router.StackScreen (expo-router's Stack.Screen): without it the header isn't set. Pass the router module, or set <Stack.Screen options={composeHeaderOptions(…)}> yourself.",
+    );
+  }, [hasHeader, StackScreen]);
   useEffect(() => {
     const keys = nextOptions ? Object.keys(nextOptions) : [];
     setAppliedKeys((prev) => (prev.length === keys.length && prev.every((k, i) => k === keys[i]) ? prev : keys));

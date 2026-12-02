@@ -117,7 +117,12 @@ export interface InboxPageProps extends ScreenHeaderProps {
   /** A button in the empty state ("Send feedback"). */
   emptyActionLabel?: string;
   onEmptyAction?: () => void;
-  /** How a row's time reads. Default: the time today, "Yesterday", the weekday this week, else the date. */
+  /**
+   * How a row's time reads. Default: the time today, "Yesterday", the weekday this week, else the
+   * date. A formatter of your own gets the exact clock on every render; the rows are built again only
+   * when a label reads differently, so a row's memo holds. Keep it stable (useCallback), as
+   * `slotProps`, `menuPreview` and `slots` (a new one redraws every row).
+   */
   formatTime?: (date: Date, now: Date) => string;
   /** The clock, for tests. */
   now?: () => Date;
@@ -200,25 +205,36 @@ export function InboxPage({
   const colors = useThemeRoles();
   const plain = variant === "plain";
   const page = background ?? (plain ? colors.background : colors.groupedBackground);
-  // Built again only when the items change, or the minute does (so "Yesterday" and the times turn
-  // over at midnight on a re-render): each row's props otherwise stay equal and its memo holds. The
-  // default formatter reads only minutes; a formatter of the app's own gets the exact clock, every render.
+  // Built again only when the items change, or what a row's time reads does (so "Yesterday" and the
+  // times turn over at midnight on a re-render): each row's props otherwise stay equal and its memo
+  // holds. The default formatter reads only minutes, so the minute stands for its labels. A formatter
+  // of the app's own gets the exact clock: its labels are read every render, and only a label that
+  // reads differently builds the rows again.
   const exactClock = formatTime !== formatInboxTime;
   const nowMs = now().getTime();
-  const tick = exactClock ? nowMs : Math.floor(nowMs / 60_000) * 60_000;
-  const rows: InboxPageSlotMap["row"][] = useMemo(() => {
-    const clock = new Date(tick);
-    return items.map((item, index) => ({
-      ...item,
-      testID: item.testID ?? `${testID}-row-${item.id}`,
-      isFirst: index === 0,
-      isLast: index === items.length - 1,
-      timeLabel: item.timestamp ? formatTime(typeof item.timestamp === "string" ? new Date(item.timestamp) : item.timestamp, clock) : null,
-      mutedLabel: item.muted ? mutedLabel : null,
-      pinnedLabel: item.pinned ? pinnedLabel : null,
-      ...(plain ? { variant: "plain" as const } : {}),
-    }));
-  }, [items, tick, formatTime, testID, mutedLabel, pinnedLabel, plain]);
+  const tick = exactClock ? 0 : Math.floor(nowMs / 60_000) * 60_000;
+  const timeLabelOf = (item: InboxItem, clock: Date) => (item.timestamp ? formatTime(typeof item.timestamp === "string" ? new Date(item.timestamp) : item.timestamp, clock) : null);
+  const ownLabels = exactClock ? items.map((item) => timeLabelOf(item, new Date(nowMs))) : null;
+  const ownLabelsKey = ownLabels ? JSON.stringify(ownLabels) : "";
+  const rows: InboxPageSlotMap["row"][] = useMemo(
+    () => {
+      const clock = new Date(tick);
+      return items.map((item, index) => ({
+        ...item,
+        testID: item.testID ?? `${testID}-row-${item.id}`,
+        isFirst: index === 0,
+        isLast: index === items.length - 1,
+        timeLabel: ownLabels ? (ownLabels[index] ?? null) : timeLabelOf(item, clock),
+        mutedLabel: item.muted ? mutedLabel : null,
+        pinnedLabel: item.pinned ? pinnedLabel : null,
+        ...(plain ? { variant: "plain" as const } : {}),
+      }));
+    },
+    // The labels by what they read (`ownLabelsKey`) and the default formatter by the minute (`tick`),
+    // not the formatter or the clock themselves, so a re-render whose labels read the same keeps the rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, tick, ownLabelsKey, testID, mutedLabel, pinnedLabel, plain],
+  );
   const rowSlot = slots.row;
   const swipeSlot = slots.swipeable;
   const rowProps = slotProps.row;
