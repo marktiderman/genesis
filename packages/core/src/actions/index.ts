@@ -1,10 +1,12 @@
 // @marktiderman/genesis-core/actions: one definition for every operation a person runs (ADR 0030),
 // and the facts they leave. No React: `useAction` is in ./hooks; genesis-ui and genesis-ui-native draw it.
 
-import type { DataProvider, Identifier, InvalidationKey } from "../provider/types";
+import type { DataProvider, Identifier, InvalidationKey, WriteEvent } from "../provider/types";
+import { relatedKeys } from "../hooks/related-keys";
 import { resourceKeys } from "../query-keys";
 import type { DataRow, ResourceContract } from "../schema/types";
 import { encodeRecordKey } from "../schema/keys";
+import { reportError } from "../errors";
 import type { ResourceView } from "../resource-view/types";
 import { NO_VIEWER, type Viewer } from "../viewer";
 
@@ -67,7 +69,6 @@ export interface ActionRunArgs<TTarget, TInput> {
   /** The app's data provider: an action reaches the database through it, or through the client layer's own client. */
   readonly provider: DataProvider | null;
   readonly viewer: Viewer;
-  readonly signal?: AbortSignal;
 }
 
 /**
@@ -77,6 +78,23 @@ export interface ActionRunArgs<TTarget, TInput> {
  * its own `run` returned.
  */
 type ResultCallback<A extends unknown[], R> = { bivarianceHack(...args: A): R }["bivarianceHack"];
+
+/**
+ * The part of a Standard Schema (https://standardschema.dev) the runner reads: `validate`, which
+ * answers the value or its issues, at once or as a promise.
+ *
+ * @stability Beta
+ */
+export interface StandardSchemaLike<TOutput = unknown> {
+  readonly "~standard": {
+    readonly version: 1;
+    readonly vendor: string;
+    readonly validate: (value: unknown) => StandardSchemaResult<TOutput> | Promise<StandardSchemaResult<TOutput>>;
+  };
+}
+
+/** What a Standard Schema's `validate` answers. @stability Beta */
+export type StandardSchemaResult<TOutput> = { readonly value: TOutput; readonly issues?: undefined } | { readonly issues: readonly { readonly message: string }[] };
 
 /** What `defineAction` takes (ADR 0030). @stability Beta */
 export interface ActionDefinitionInput<K extends ActionTargetKind = ActionTargetKind, TItem = DataRow, TInput = undefined, TResult = unknown> {
@@ -93,8 +111,12 @@ export interface ActionDefinitionInput<K extends ActionTargetKind = ActionTarget
   tone?: "default" | "destructive";
   /** A keyboard shortcut for the palette (`mod+shift+r`). */
   shortcut?: string;
-  /** A Standard Schema for its input: the generated dialog (genesis-ui, ADR 0030 stage b). */
-  input?: { readonly "~standard": unknown };
+  /**
+   * A Standard Schema for its input. The runner validates the input against it before `run` (a
+   * refused input fails with the schema's first message, and nothing runs) and passes `run` the
+   * schema's output. The generated dialog is ADR 0030 stage b.
+   */
+  input?: StandardSchemaLike<TInput>;
   /** The app's own dialog for its input, when a generated one won't do. Always allowed. */
   form?: unknown;
   /** Whether it's offered for a target: sync and cheap. Default offered. */
@@ -110,8 +132,18 @@ export interface ActionDefinitionInput<K extends ActionTargetKind = ActionTarget
   success?: string | ResultCallback<[result: TResult, target: ActionTargetOf<K, TItem>], string>;
   /** The facts its database function records with the write. */
   emits?: readonly EventDefinition[];
-  /** Opt in: how to take it back, and for how long it's offered. */
-  undo?: { run: ResultCallback<[result: TResult], Promise<void>>; windowMs?: number };
+  /**
+   * How one target item is known for run once: the provider's id for a row. Two runs on items
+   * with one key and the same input are one run. Default the item's whole contents. The default
+   * and view actions use the resource's declared key.
+   */
+  targetKey?: (item: TItem) => unknown;
+  /**
+   * The rows it wrote, once it succeeds, so the provider's own keys for each write
+   * (`DataProvider.invalidates`, as the write hooks use) are made stale too. The default and view
+   * actions say theirs.
+   */
+  writes?: ResultCallback<[result: TResult, target: ActionTargetOf<K, TItem>], readonly WriteEvent[]>;
 }
 
 /** A defined action: frozen. @stability Beta */
@@ -119,6 +151,31 @@ export type ActionDefinition<K extends ActionTargetKind = ActionTargetKind, TIte
   ActionDefinitionInput<K, TItem, TInput, TResult> & { tone: "default" | "destructive" }
 >;
 
+/** What an action's `run` takes as its target: nothing, one item or a list. @stability Beta */
+export type ActionTargetOfDefinition<A extends AnyActionDefinition> = A["run"] extends (args: ActionRunArgs<infer T, infer _I>) => unknown ? T : unknown;
+/** What an action's `run` takes as its input. @stability Beta */
+export type ActionInputOf<A extends AnyActionDefinition> = A["run"] extends (args: ActionRunArgs<infer _T, infer I>) => unknown ? I : unknown;
+/** What an action's `run` resolves to. @stability Beta */
+export type ActionResultOf<A extends AnyActionDefinition> = A["run"] extends (args: never) => Promise<infer R> ? R : unknown;
+
+/**
+ * What running an action takes after the action: its target and its input, each required when its
+ * `run` needs it (`run(save)`, `run(rename, row, { name })`); both optional for any action whose
+ * types aren't known (`AnyActionDefinition`).
+ *
+ * @stability Beta
+ */
+export type ActionRunParams<A extends AnyActionDefinition> = 0 extends 1 & ActionTargetOfDefinition<A>
+  ? [target?: ActionTargetOfDefinition<A>, input?: ActionInputOf<A>]
+  : undefined extends ActionTargetOfDefinition<A>
+    ? undefined extends ActionInputOf<A>
+      ? [target?: ActionTargetOfDefinition<A>, input?: ActionInputOf<A>]
+      : [target: ActionTargetOfDefinition<A>, input: ActionInputOf<A>]
+    : undefined extends ActionInputOf<A>
+      ? [target: ActionTargetOfDefinition<A>, input?: ActionInputOf<A>]
+      : [target: ActionTargetOfDefinition<A>, input: ActionInputOf<A>];
+
+/** Any action, for lists and registries: what a surface or a registry holds. @stability Beta */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any action, for lists and registries
 export type AnyActionDefinition = ActionDefinition<ActionTargetKind, any, any, any>;
 
@@ -168,6 +225,8 @@ export function defineAction<K extends ActionTargetKind, TItem = DataRow, TInput
   if (input?.tone !== undefined && input.tone !== "default" && input.tone !== "destructive") problems.push(`tone is "default" or "destructive"`);
   if (input?.outcome !== undefined && input.target !== "many") problems.push("outcome is for a many-target action");
   for (const e of input?.emits ?? []) if (!e || typeof e.id !== "string") problems.push("emits takes events from defineEvent");
+  if (input?.input !== undefined && typeof (input.input as { "~standard"?: { validate?: unknown } })?.["~standard"]?.validate !== "function") problems.push("input is a Standard Schema (it has ~standard.validate)");
+  if (input?.invalidates !== undefined && typeof input.invalidates !== "function" && !Array.isArray(input.invalidates)) problems.push("invalidates is a list of keys or a function that returns one");
   if (problems.length) throw new ActionDefinitionError(`defineAction ${String(input?.id)}`, problems);
   return Object.freeze({ ...input, tone: input.tone ?? "default" });
 }
@@ -218,14 +277,53 @@ export interface ResourceActionsOptions<Row extends DataRow = DataRow> {
   versionOf?: (row: Row) => string | null | undefined;
 }
 
-/** An action id's first part for a resource: its name without the schema (`public.tasks` → `tasks`). */
+/**
+ * An action id's first part for a resource: its name without the schema, as a camelCase segment
+ * (`public.tasks` → `tasks`, `UserProfiles` → `userProfiles`, `2fa_codes` → `resource2fa_codes`).
+ */
 function idPrefix(resource: string): string {
-  return resource.slice(resource.lastIndexOf(".") + 1);
+  return idSegmentOf(resource.slice(resource.lastIndexOf(".") + 1), "resource") ?? "resource";
 }
 
-/** A view guard's answer as an availability: `true`, or the reason it's disabled. */
-function guardOf(allowed: true | string): ActionAvailability {
-  return allowed === true ? true : allowed;
+/**
+ * A view guard's answer as an availability: `true`, or the reason it's disabled; hidden instead
+ * when the view says `refusals: "hide"`.
+ */
+function guardOf(view: AnyView, allowed: true | string): ActionAvailability {
+  if (allowed === true) return true;
+  return view.definition.refusals === "hide" ? { hidden: true } : allowed;
+}
+
+/**
+ * Only the fields the view's form may write in this mode: anything else in the input is dropped. A
+ * create keeps the view's scope keys too (`league_id`): they stay out of forms, and the new row needs them.
+ */
+function writableOnly(view: AnyView, mode: "create" | "edit", input: unknown): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!input || typeof input !== "object") return out;
+  const names = mode === "create" ? [...view.writable(mode), ...((view.definition.scope ?? []) as readonly string[])] : view.writable(mode);
+  for (const name of names) if (Object.prototype.hasOwnProperty.call(input, name)) out[name] = (input as Record<string, unknown>)[name];
+  return out;
+}
+
+const DEFAULT_VERBS = new Set(["create", "update", "delete"]);
+
+/**
+ * A view action's name as an id segment. A name that's already a camelCase segment stays as it is;
+ * any other name defineView accepts ("Archive", "mark paid", "2fa") is made one ("archive",
+ * "markPaid", "action2fa"), and one with no ASCII letter or digit by its code points. Undefined only
+ * for a blank name.
+ */
+function idSegmentOf(name: string, lead = "action"): string | undefined {
+  if (/^[a-z][a-zA-Z0-9_-]*$/.test(name)) return name;
+  const lowered = name.charAt(0).toLowerCase() + name.slice(1);
+  if (/^[a-z][a-zA-Z0-9_-]*$/.test(lowered)) return lowered;
+  if (/^[a-zA-Z0-9_-]+$/.test(name)) return `${lead}${name}`;
+  const words = name.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  // A name with no ASCII letter or digit ("保存") is spelled by its code points: "actionU4fdd_U5b58".
+  if (!words.length) return name.trim() ? `${lead}${[...name.trim()].map((c) => `U${c.codePointAt(0)!.toString(16)}`).join("_")}` : undefined;
+  const joined = words.map((w, i) => (i === 0 ? w.charAt(0).toLowerCase() + w.slice(1) : w.charAt(0).toUpperCase() + w.slice(1))).join("");
+  return /^[a-z]/.test(joined) ? joined : `${lead}${joined}`;
 }
 
 /**
@@ -245,6 +343,8 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
   const prefix = idPrefix(resource);
   const copy = v.definition.copy ?? {};
   const idOf = (row: Row) => encodeRecordKey(v.contract, row as DataRow);
+  // The declared key as the provider has it: `1` and `"1"` stay two ids.
+  const keyOfRow = (row: Row) => idOf(row);
   const versionArgs = (row: Row) => {
     const version = options.versionOf?.(row);
     return version == null ? {} : { expectedVersion: version };
@@ -263,9 +363,10 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
         resource,
         label: c.label ?? copy.create ?? `New ${v.noun}`,
         icon: c.icon ?? "plus",
-        available: (_t, viewer) => guardOf(v.can("create", viewer)),
+        available: (_t, viewer) => guardOf(v, v.can("create", viewer)),
         ...(c.confirm ? { confirm: c.confirm } : {}),
-        run: async ({ input, provider }) => (await need(provider).create(resource, { data: (input ?? {}) as Partial<Row & { id: Identifier }> })).data,
+        run: async ({ input, provider }) => (await need(provider).create(resource, { data: writableOnly(v, "create", input) as Partial<Row & { id: Identifier }> })).data,
+        writes: (result) => (result && typeof result === "object" ? [{ resource, kind: "create", id: encodeRecordKey(v.contract, result as DataRow), record: result as WriteEvent["record"] }] : []),
       }),
     );
   }
@@ -278,9 +379,11 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
         resource,
         label: c.label ?? copy.form?.editTitle ?? `Edit ${v.noun}`,
         icon: c.icon ?? "pencil",
-        available: (row, viewer) => guardOf(v.can("update", row, viewer)),
+        available: (row, viewer) => guardOf(v, v.can("update", row, viewer)),
         ...(c.confirm ? { confirm: c.confirm } : {}),
-        run: async ({ target, input, provider }) => (await need(provider).update(resource, { id: idOf(target), data: (input ?? {}) as Partial<Row & { id: Identifier }>, ...versionArgs(target) })).data,
+        run: async ({ target, input, provider }) => (await need(provider).update(resource, { id: idOf(target), data: writableOnly(v, "edit", input) as Partial<Row & { id: Identifier }>, ...versionArgs(target) })).data,
+        writes: (_result, row) => [{ resource, kind: "update", id: idOf(row) }],
+        targetKey: keyOfRow,
       }),
     );
   }
@@ -295,9 +398,11 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
         label: c.label ?? `Delete ${v.noun}`,
         icon: c.icon ?? "trash",
         tone: "destructive",
-        available: (row, viewer) => guardOf(v.can("delete", row, viewer)),
+        available: (row, viewer) => guardOf(v, v.can("delete", row, viewer)),
         ...(confirm ? { confirm } : {}),
         run: async ({ target, provider }) => need(provider).deleteOne(resource, { id: idOf(target), ...versionArgs(target) }),
+        writes: (_result, row) => [{ resource, kind: "delete", id: idOf(row) }],
+        targetKey: keyOfRow,
       }),
     );
   }
@@ -310,6 +415,10 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
  * version. An action with `bulk` also gets a `many` form, `<resource>.<name>Many`, that runs its
  * own `bulk.run` or the row action per row, reporting each row's outcome.
  *
+ * A view's `bulk.run` writes all the rows it's given or none (one database function, one
+ * transaction): when it rejects, the run is `failed` for the whole selection and the resource is
+ * refreshed. A handler that can't commit all or none runs per row instead (leave out `bulk.run`).
+ *
  * @stability Beta
  */
 export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceContract, Row> | AnyView, options: Pick<ResourceActionsOptions<Row>, "versionOf"> = {}): AnyActionDefinition[] {
@@ -317,9 +426,31 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
   const resource = v.resource;
   const out: AnyActionDefinition[] = [];
   const declared = v.definition.actions ?? [];
+  const prefix = idPrefix(resource);
+  const taken = new Map<string, string>();
+  // An id two actions would share is reported, and the later one left out: one id, one action.
+  const claim = (id: string, name: string): boolean => {
+    const before = taken.get(id);
+    if (before !== undefined) {
+      // genesis-allow-console: a development hint about the app's own view definition; nothing failed.
+      console.warn(`[genesis-core] actionsOfView(${resource}): "${name}" and "${before}" both make the action id "${id}"; "${name}" is left out. Rename one.`);
+      return false;
+    }
+    taken.set(id, name);
+    return true;
+  };
   for (const a of v.actions()) {
     const own = declared.find((d: { name: string }) => d.name === a.name);
-    const id = `${idPrefix(resource)}.${a.name}`;
+    const segment = idSegmentOf(a.name);
+    if (!segment) {
+      // genesis-allow-console: a development hint about the app's own view definition; nothing failed.
+      console.warn(`[genesis-core] actionsOfView(${resource}): the action "${a.name}" has no letters or digits for an id, so it's left out.`);
+      continue;
+    }
+    // genesis-allow-console: a development hint about the app's own view definition; nothing failed.
+    if (DEFAULT_VERBS.has(segment)) console.warn(`[genesis-core] actionsOfView(${resource}): the action "${a.name}" has the id "${prefix}.${segment}", which is also a default action's (resourceActions): withActions puts it in the default's place, and a registry holding both refuses the second.`);
+    const id = `${prefix}.${segment}`;
+    if (!claim(id, a.name)) continue;
     const words = a.confirm ? { title: a.confirm, confirmLabel: a.label } : undefined;
     const runOne = async (row: Row, provider: DataProvider | null) => {
       if (!provider?.runAction) throw new Error(`[${resource}] the data provider runs no actions, so "${a.name}" can't run here.`);
@@ -335,12 +466,14 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
         ...(a.description ? { description: a.description } : {}),
         ...(a.icon ? { icon: a.icon } : {}),
         tone: a.destructive ? "destructive" : "default",
-        available: (row, viewer) => guardOf(v.canAction(a.name, row, viewer)),
+        available: (row, viewer) => guardOf(v, v.canAction(a.name, row, viewer)),
         ...(words ? { confirm: words } : {}),
         run: ({ target, provider }) => runOne(target, provider),
+        writes: (_result, row) => [{ resource, kind: "update", id: encodeRecordKey(v.contract, row as DataRow), action: a.name }],
+        targetKey: (row) => encodeRecordKey(v.contract, row as DataRow),
       }),
     );
-    if (!a.bulk) continue;
+    if (!a.bulk || !claim(`${id}Many`, `${a.name}'s bulk form`)) continue;
     const bulkRun = own && typeof own.bulk === "object" ? own.bulk.run : undefined;
     const summary = (row: Row) => v.summary(row).title;
     out.push(
@@ -380,6 +513,8 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
           return outcomes;
         },
         outcome: (result) => result,
+        targetKey: (row) => encodeRecordKey(v.contract, row as DataRow),
+        writes: (result, rows) => rows.filter((_row, i) => result[i]?.ok || result[i]?.committed).map((row) => ({ resource, kind: "update" as const, id: encodeRecordKey(v.contract, row as DataRow), action: a.name })),
       }),
     );
   }
@@ -388,11 +523,13 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
 
 /**
  * Defaults with the app's own over them (ADR 0013's Own level): an action of the same id replaces
- * the default in its place; a new id is added after.
+ * the default in its place; a new id is added after. Two of your own with one id throw.
  *
  * @stability Beta
  */
 export function withActions(defaults: readonly AnyActionDefinition[], own: readonly AnyActionDefinition[]): AnyActionDefinition[] {
+  const repeated = [...new Set(own.map((a) => a.id).filter((id, i, ids) => ids.indexOf(id) !== i))];
+  if (repeated.length) throw new ActionDefinitionError("withActions", repeated.map((id) => `two of your own actions have the id "${id}"`));
   const byId = new Map(own.map((a) => [a.id, a]));
   const out = defaults.map((a) => byId.get(a.id) ?? a);
   for (const a of own) if (!defaults.some((d) => d.id === a.id)) out.push(a);
@@ -409,11 +546,18 @@ export interface ActionEvent {
   /** From start, on success and error. */
   readonly durationMs?: number;
   readonly error?: unknown;
+  /** On success of a bulk run that reports outcomes: how many items weren't done. */
+  readonly failedCount?: number;
 }
 
-/** What a run came to. @stability Beta */
+/**
+ * What a run came to. A bulk run whose write committed is `done` even when items failed: read
+ * `failedCount` (the outcomes not done) to tell "all done" from "some" or "none".
+ *
+ * @stability Beta
+ */
 export type ActionResult<TResult = unknown> =
-  | { readonly status: "done"; readonly result: TResult; readonly outcomes?: readonly ItemOutcome[]; readonly message?: string }
+  | { readonly status: "done"; readonly result: TResult; readonly outcomes?: readonly ItemOutcome[]; readonly failedCount?: number; readonly message?: string }
   | { readonly status: "cancelled" }
   | { readonly status: "unavailable"; readonly reason?: string }
   | { readonly status: "failed"; readonly error: unknown; readonly message: string };
@@ -432,44 +576,118 @@ export interface ActionRunnerOptions {
   now?: () => number;
 }
 
-/** Runs actions the one way (ADR 0030, point 3). @stability Beta */
+/**
+ * Runs actions the one way (ADR 0030, point 3). Typed by the definition: `target` is what its
+ * `run` takes (nothing, one item or a list), `input` its input, and the result its `run`'s.
+ *
+ * @stability Beta
+ */
 export interface ActionRunner {
-  run<TResult>(action: AnyActionDefinition, target?: unknown, input?: unknown): Promise<ActionResult<TResult>>;
-  availability(action: AnyActionDefinition, target?: unknown): ResolvedAvailability;
-  /** Whether this action is running for this target now. */
-  isRunning(action: AnyActionDefinition, target?: unknown): boolean;
+  run<A extends AnyActionDefinition>(action: A, ...params: ActionRunParams<A>): Promise<ActionResult<ActionResultOf<A>>>;
+  availability<A extends AnyActionDefinition>(action: A, target?: ActionTargetOfDefinition<A>): ResolvedAvailability;
+  /** Whether this action is running for this target and input now. */
+  isRunning<A extends AnyActionDefinition>(action: A, target?: ActionTargetOfDefinition<A>, input?: ActionInputOf<A>): boolean;
 }
 
 const plain = (error: unknown) => (error instanceof Error ? error.message : typeof error === "string" ? error : "That didn't work. Try again.");
 
-// A target with no id that JSON can't write (a cycle, a BigInt) is keyed by its identity instead.
+// A value JSON can't write (a cycle, a function, a BigInt inside an object) is keyed by its identity instead.
 const identityKeys = new WeakMap<object, number>();
 let nextIdentityKey = 0;
+// A symbol is its own identity: two `Symbol("x")` are two values.
+const symbolKeys = new Map<symbol, number>();
+function symbolKey(s: symbol): string {
+  let key = symbolKeys.get(s);
+  if (key === undefined) symbolKeys.set(s, (key = ++nextIdentityKey));
+  return `y${key}`;
+}
 function identityKey(t: object): string {
   let key = identityKeys.get(t);
   if (key === undefined) identityKeys.set(t, (key = ++nextIdentityKey));
   return `#${key}`;
 }
 
-function targetKey(action: AnyActionDefinition, target: unknown): string {
-  // Never throws: an `id` getter, a string conversion or JSON that throws falls back to the
-  // target's identity, so `run` always returns its promise.
-  const keyOf = (t: unknown) => {
-    try {
-      if (t && typeof t === "object" && "id" in t) return String((t as { id: unknown }).id);
-      return JSON.stringify(t ?? null);
-    } catch {
-      // A primitive JSON refuses (a BigInt) keys by its value, so 1n and 2n stay apart.
-      return t && typeof t === "object" ? identityKey(t) : String(t);
+/**
+ * A value's key by its contents, with each kind tagged so no two kinds meet (`1n` isn't `"1n"`, a
+ * Date isn't its string): plain objects by their keys sorted, arrays element by element, a Date by
+ * its time. Anything else that's an object (a File, a Blob, a Map, a Set, a class instance, a
+ * function) and a cycle are keyed by identity, since their contents don't serialise. Throws what a
+ * getter throws.
+ */
+function encode(value: unknown, stack: object[]): string {
+  switch (typeof value) {
+    case "undefined":
+      return "u";
+    case "boolean":
+      return value ? "T" : "F";
+    case "number":
+      return `d${String(value)}`;
+    case "bigint":
+      return `g${String(value)}`;
+    case "string":
+      return `s${JSON.stringify(value)}`;
+    case "symbol":
+      return symbolKey(value);
+    case "function":
+      return identityKey(value);
+  }
+  if (value === null) return "n";
+  const obj = value as object;
+  if (stack.includes(obj)) return identityKey(obj);
+  if (obj instanceof Date) return `t${obj.getTime()}`;
+  const proto = Object.getPrototypeOf(obj);
+  if (!Array.isArray(obj) && proto !== Object.prototype && proto !== null) return identityKey(obj);
+  stack.push(obj);
+  try {
+    if (Array.isArray(obj)) {
+      // Every slot, holes included, so `[]` and `Array(1)` stay apart.
+      const parts: string[] = [];
+      for (let i = 0; i < obj.length; i++) parts.push(i in obj ? encode(obj[i], stack) : "_");
+      return `[${obj.length}:${parts.join(",")}]`;
     }
-  };
-  if (action.target === "many") return `${action.id}:[${(Array.isArray(target) ? target : []).map(keyOf).join(",")}]`;
-  return `${action.id}:${action.target === "none" ? "" : keyOf(target)}`;
+    const record = obj as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${encode(record[k], stack)}`)
+      .join(",")}}`;
+  } finally {
+    stack.pop();
+  }
+}
+
+/** A value's key; never throws (a getter that throws keys the value by identity). */
+function contentKey(value: unknown): string {
+  try {
+    return encode(value, []);
+  } catch {
+    return value !== null && (typeof value === "object" || typeof value === "function") ? identityKey(value) : String(value);
+  }
 }
 
 /**
- * The one runner every surface uses: availability → confirm → run once per action and target (a
- * second press while it runs gets the same promise) → outcome → invalidate → `onActionEvent`.
+ * The run-once key: the action, its target and its input. A target item is keyed by the action's
+ * `targetKey` (a row's declared key, for the default and view actions), else by all of its contents,
+ * never by an `id` alone (an `id` that isn't the resource's key, or repeats, would join two rows);
+ * a selection element by element, so its boundaries can't blur.
+ */
+function runKey(action: AnyActionDefinition, target: unknown, input: unknown): string {
+  const keyOf = action.targetKey;
+  const itemKey = (item: unknown): string => {
+    if (!keyOf) return contentKey(item);
+    try {
+      return `k${contentKey(keyOf(item))}`;
+    } catch {
+      return contentKey(item);
+    }
+  };
+  const targetPart = action.target === "none" ? "" : action.target === "many" && Array.isArray(target) ? `[${target.length}:${target.map(itemKey).join(",")}]` : itemKey(target);
+  return `${action.id}|${targetPart}|${contentKey(input)}`;
+}
+
+/**
+ * The one runner every surface uses: availability → input check (`input`'s schema) → confirm →
+ * run once per action, target and input (a second press with the same input while it runs gets the
+ * same promise; other input is its own run) → outcome → invalidate → `onActionEvent`.
  * Pessimistic: the result is the server's. Never throws: a failure is `{ status: "failed" }` with
  * plain words, for the surface to show.
  *
@@ -497,7 +715,7 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
     try {
       return fn();
     } catch (error) {
-      console.error(`[genesis-core] action "${action.id}": ${step} threw after the write committed:`, error);
+      reportError(error, { source: "core:actions", tags: { action: action.id, step, after: "commit" } });
       return undefined;
     }
   };
@@ -505,10 +723,17 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
     try {
       await fn();
     } catch (error) {
-      console.error(`[genesis-core] action "${action.id}": ${step} threw after the write committed:`, error);
+      reportError(error, { source: "core:actions", tags: { action: action.id, step, after: "commit" } });
     }
   };
-  const event = (action: AnyActionDefinition, e: ActionEvent) => afterCommit(action, "onActionEvent", () => options.onActionEvent?.(e));
+  // Analytics never waits the write, and an async handler that rejects is reported, not left unhandled.
+  const event = (action: AnyActionDefinition, e: ActionEvent) =>
+    afterCommit(action, "onActionEvent", () => {
+      const returned = (options.onActionEvent as ((e: ActionEvent) => unknown) | undefined)?.(e);
+      if (returned && typeof (returned as PromiseLike<unknown>).then === "function") {
+        Promise.resolve(returned).catch((error: unknown) => reportError(error, { source: "core:actions", tags: { action: action.id, step: "onActionEvent" } }));
+      }
+    });
   const words = (error: unknown) => {
     try {
       return messageOf(error);
@@ -517,6 +742,16 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
     }
   };
   const failed = (error: unknown): ActionResult<unknown> => ({ status: "failed", error, message: words(error) });
+  const resourceDefault = (action: AnyActionDefinition): InvalidationKey[] => (action.resource ? [resourceKeys(action.resource).all] : []);
+  // A list of keys, each a list itself (`[["projects"]]`, never `["projects"]`); anything else is
+  // skipped for the resource's own. An empty list stays empty: the action said nothing goes stale.
+  const keyList = (keys: unknown): InvalidationKey[] | undefined => (Array.isArray(keys) && keys.every((k) => Array.isArray(k)) ? (keys as InvalidationKey[]) : undefined);
+  const providerKeys = (action: AnyActionDefinition, result: unknown, target: unknown): InvalidationKey[] => {
+    const provider = options.provider;
+    if (!provider?.invalidates || !action.writes) return [];
+    const events = afterCommit(action, "writes", () => action.writes!(result, target as never));
+    return Array.isArray(events) ? events.flatMap((e) => relatedKeys(provider, e, undefined)) : [];
+  };
 
   async function perform(action: AnyActionDefinition, target: unknown, input: unknown): Promise<ActionResult<unknown>> {
     // Before the write: any step that throws (a guard, the confirm) is a failure, and nothing ran.
@@ -524,6 +759,16 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
       const offered = availability(action, target);
       if (offered.state !== "enabled") return { status: "unavailable", ...(offered.state === "disabled" ? { reason: offered.reason } : {}) };
       if (action.target === "many" && (!Array.isArray(target) || target.length === 0)) return { status: "unavailable", reason: "Nothing is selected." };
+      // The selection as it is now: the confirm's words and the write cover the same rows, whatever
+      // the caller does to its array while the question is open.
+      if (Array.isArray(target)) target = [...target];
+      // The input is checked first: nobody is asked to confirm a run that would be refused.
+      const schema = action.input?.["~standard"];
+      if (schema) {
+        const checked = await schema.validate(input);
+        if (checked.issues) return failed(new Error(checked.issues[0]?.message ?? "That input isn't valid."));
+        input = checked.value;
+      }
       const spec = typeof action.confirm === "function" ? action.confirm(target as never) : action.confirm;
       if (spec) {
         // Fail closed: an action that asks first never runs where nothing can ask.
@@ -541,31 +786,40 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
       result = await action.run({ target: target as never, input: input as never, provider: options.provider ?? null, viewer });
     } catch (error) {
       event(action, { id: action.id, phase: "error", targetCount: count, durationMs: now() - started, error });
-      // A write that failed may still have changed something (part of a batch): refresh what it touches.
-      if (action.resource) await afterCommitAsync(action, "invalidate", () => options.invalidate?.(resourceKeys(action.resource!).all));
+      // A write that failed may still have changed something (part of a batch): refresh what it
+      // touches, its own keys (a list of them; a function needs the result it didn't get) and its resource's.
+      const failedKeys = [...(keyList(action.invalidates) ?? []), ...resourceDefault(action)];
+      for (const key of failedKeys) await afterCommitAsync(action, "invalidate", () => options.invalidate?.(key));
       return failed(error);
     }
     // Committed. From here the result is done; each step is guarded on its own.
-    const keys = afterCommit(action, "invalidates", () => (typeof action.invalidates === "function" ? action.invalidates(result, target as never) : (action.invalidates ?? (action.resource ? [resourceKeys(action.resource).all] : [])))) ?? (action.resource ? [resourceKeys(action.resource).all] : []);
+    const own = keyList(afterCommit(action, "invalidates", () => (typeof action.invalidates === "function" ? action.invalidates(result, target as never) : (action.invalidates ?? resourceDefault(action))))) ?? resourceDefault(action);
+    const keys = [...own, ...providerKeys(action, result, target)];
     for (const key of keys) await afterCommitAsync(action, "invalidate", () => options.invalidate?.(key));
-    const outcomes = action.outcome ? afterCommit(action, "outcome", () => action.outcome!(result, target as never)) : undefined;
+    const reported = action.outcome ? afterCommit(action, "outcome", () => action.outcome!(result, target as never)) : undefined;
+    const outcomes = Array.isArray(reported) ? reported : undefined;
+    const failedCount = outcomes ? outcomes.filter((o) => !o.ok && !o.committed).length : undefined;
     const message = afterCommit(action, "success", () => (typeof action.success === "function" ? action.success(result, target as never) : action.success));
-    event(action, { id: action.id, phase: "success", targetCount: count, durationMs: now() - started });
-    return { status: "done", result, ...(outcomes ? { outcomes } : {}), ...(message ? { message } : {}) };
+    event(action, { id: action.id, phase: "success", targetCount: count, durationMs: now() - started, ...(failedCount === undefined ? {} : { failedCount }) });
+    return { status: "done", result, ...(outcomes ? { outcomes, failedCount } : {}), ...(message ? { message } : {}) };
   }
 
   return {
-    availability,
-    isRunning: (action, target) => inFlight.has(targetKey(action, target)),
-    run<TResult>(action: AnyActionDefinition, target?: unknown, input?: unknown) {
-      const key = targetKey(action, target);
+    availability: (action, target) => availability(action, target),
+    isRunning: (action, target, input) => inFlight.has(runKey(action, target, input)),
+    run<A extends AnyActionDefinition>(action: A, ...[target, input]: ActionRunParams<A>) {
+      const key = runKey(action, target, input);
       const running = inFlight.get(key);
-      if (running) return running as Promise<ActionResult<TResult>>;
-      const p = perform(action, target, input).finally(() => {
-        if (inFlight.get(key) === p) inFlight.delete(key);
-      });
+      if (running) return running as Promise<ActionResult<ActionResultOf<A>>>;
+      // Registered before any of the app's code runs (a guard, the confirm, onActionEvent's start),
+      // so that code already sees it running and a second run with this key gets this promise.
+      const p: Promise<ActionResult<unknown>> = Promise.resolve()
+        .then(() => perform(action, target, input))
+        .finally(() => {
+          if (inFlight.get(key) === p) inFlight.delete(key);
+        });
       inFlight.set(key, p);
-      return p as Promise<ActionResult<TResult>>;
+      return p as Promise<ActionResult<ActionResultOf<A>>>;
     },
   };
 }
@@ -577,24 +831,44 @@ export function createActionRunner(options: ActionRunnerOptions = {}): ActionRun
  * @stability Beta
  */
 export class ActionRegistry {
-  readonly #byId = new Map<string, AnyActionDefinition>();
+  readonly #byId = new Map<string, { action: AnyActionDefinition; owners: number }>();
+  /**
+   * Registers actions; returns what takes them back. The same definition registered twice is held
+   * until both take it back, and each take-back works once.
+   */
   register(...actions: AnyActionDefinition[]): () => void {
     const batch = new Map<string, AnyActionDefinition>();
     for (const a of actions) {
-      const taken = this.#byId.get(a.id) ?? batch.get(a.id);
-      if (taken && taken !== a) throw new ActionDefinitionError(`ActionRegistry ${a.id}`, ["an action with this id is already registered"]);
+      const taken = this.#byId.get(a.id)?.action ?? batch.get(a.id);
+      if (taken && taken !== a) {
+        const of = (x: AnyActionDefinition) => (x.resource ? ` (resource ${x.resource})` : "");
+        throw new ActionDefinitionError(`ActionRegistry ${a.id}`, [`an action with this id is already registered${of(taken)}; this one${of(a)} can't share it. Two resources with the same name in different schemas make the same ids: give one its own actions`]);
+      }
       batch.set(a.id, a);
     }
-    for (const a of actions) this.#byId.set(a.id, a);
+    const mine = [...batch.values()];
+    for (const a of mine) {
+      const entry = this.#byId.get(a.id);
+      if (entry) entry.owners += 1;
+      else this.#byId.set(a.id, { action: a, owners: 1 });
+    }
+    let done = false;
     return () => {
-      for (const a of actions) if (this.#byId.get(a.id) === a) this.#byId.delete(a.id);
+      if (done) return;
+      done = true;
+      for (const a of mine) {
+        const entry = this.#byId.get(a.id);
+        if (!entry || entry.action !== a) continue;
+        entry.owners -= 1;
+        if (entry.owners <= 0) this.#byId.delete(a.id);
+      }
     };
   }
   get(id: string): AnyActionDefinition | undefined {
-    return this.#byId.get(id);
+    return this.#byId.get(id)?.action;
   }
   list(): readonly AnyActionDefinition[] {
-    return [...this.#byId.values()];
+    return [...this.#byId.values()].map((e) => e.action);
   }
 }
 

@@ -1619,6 +1619,21 @@ version. `report({ rule, file, line?, level?, message, subject? })` records a fi
 that throws becomes a `plugin-error` finding rather than a crash. In TypeScript,
 `defineDoctorPlugin` from `@marktiderman/genesis-cli/doctor` types the object.
 
+A plugin can be TypeScript (`.ts`, `.mts`, `.cts`, `.tsx`). Under Node it loads through jiti, so
+parameter properties, namespaces, enums, extensionless relative imports and JSX in a `.tsx`
+plugin work; under Bun it loads natively. A plugin is the app's code and runs in the app's
+runtime: in a Bun workspace (a `bun.lock` or `bun.lockb` at or above the config, no higher than
+the git root and never in the home folder) whose config declares a TypeScript plugin, a run of
+`genesis doctor`, `setup`, `fix`, `upgrade` or `mcp` that loads the plugins, started under Node,
+runs itself again under Bun (`bun --bun genesis …`) when `bun` 1.2.0 or later is on the PATH,
+and says so on stderr, so a plugin may use Bun's API (`Bun.*`, `import.meta.dir`). A JavaScript
+plugin stays on Node, as do `doctor --print-genesis` and `upgrade --no-doctor`.
+`GENESIS_RUNTIME=node` keeps a command on Node. The child runs with `GENESIS_BUN_HANDOFF=1` and
+never hands off again; if it still isn't under Bun (a `bun` on the PATH that runs Node), it says
+so. A hand-off that can't start exits 2 for `doctor` and `fix`. Without a usable `bun`, or where
+the doctor runs as a library (the Vite plugin), a plugin that needs Bun fails to load with that
+cause and the command to run instead.
+
 ### Vite
 
 ```ts

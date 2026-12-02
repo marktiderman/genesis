@@ -1,5 +1,16 @@
 # @marktiderman/genesis-cli
 
+## 1.37.0
+
+### Minor Changes
+
+- eb2c149: `genesis doctor`:
+
+  - `undefined-token` reads the app's brands. List the modules that export them in `appBrands` (`"appBrands": ["src/brand/app-brand.ts"]`); every variable the installed design system's `appBrandVariables` writes for each exported brand (`--brand-accent-<name>`, `--brand-gradient-primary`, roles, fonts) counts as defined. A brand written at run time in a style tag had no token file, so its accents were reported as undefined. A listed module that doesn't load or exports no brand is reported.
+  - `page-layout` passes a page whose header the shell draws: its header in `AppShellPageHeader` (as `resource-workspace` and `BuilderLayout` ask) and its body in `Container` or `BuilderLayout`, on the page or a layout route around it. Every page layout draws its own title, so such a page had no way to pass without a second header. A shell header over a body laid out by hand is still reported, naming `Container`.
+
+- e4ccfe6: `genesis preview` and `genesis dev`: any pull request's app on your own computer at `http://pr-<n>.localhost:3999` (`genesis preview up <n>`, or just open the address), each in its own worktree at the pull request's head, and the checkout you're in at `http://<app>.localhost:3999` (`genesis dev`, after the app's declared local stack), through one router the CLI runs. Every setting defaults from the app (its git repository, its `dev` script and its lockfile's package manager), so an app needs no config; a `preview` block in `genesis.config.json` holds what differs, and the doctor checks it with the rest of the file. A preview's dev server gets `preview.env` and nothing else from the shell, and `localOnly` (on by default) refuses any host but this computer. The router is `node:http` on loopback only and takes the setup wizard's request checks. The agent guide (`genesis agents`) names the two commands. docs/LOCAL-PREVIEWS.md.
+
 ## 1.36.1
 
 ### Patch Changes

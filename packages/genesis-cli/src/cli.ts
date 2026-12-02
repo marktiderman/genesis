@@ -32,7 +32,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import type { FindOptions } from "@marktiderman/genesis-config";
-import { atTerminal } from "./wizard/interactive.js";
+import { atTerminal, headlessNotice } from "./wizard/interactive.js";
 
 /** The installed CLI's version, from its own package.json (dist/ sits beside it). */
 function cliVersion(): string {
@@ -52,6 +52,16 @@ program
   // The program's own options (--version, --help) only before a command, so `genesis upgrade
   // --version <v>` reaches upgrade's option instead of printing the CLI's version.
   .enablePositionalOptions();
+
+// A command run that loads the app's doctor plugins runs in the app's runtime: in a Bun
+// workspace with a TypeScript plugin, under Bun (src/doctor/runtime.ts).
+program.hook("preAction", async (_program, command) => {
+  if (command.parent !== program) return;
+  const { handOffToBun } = await import("./doctor/runtime.js");
+  const opts = command.opts<{ dir?: string; config?: string }>();
+  const code = await handOffToBun(command.name(), opts, { root: path.resolve(opts.dir ?? process.cwd()), ...(opts.config ? { configPath: opts.config } : {}), cli: process.argv[1] as string, args: process.argv.slice(2) });
+  if (code !== null) process.exit(code);
+});
 
 program
   .command("init")
@@ -336,6 +346,10 @@ program
       return;
     }
     if (opts.yes || !interactive) {
+      if (!opts.yes) {
+        const notice = headlessNotice({ stdin: process.stdin.isTTY, stdout: process.stdout.isTTY }, process.env, opts.step);
+        if (notice) console.error(notice);
+      }
       const { runSetupHeadless } = await import("./wizard/headless.js");
       process.exitCode = await runSetupHeadless({ root, network, apply: opts.yes, ...(opts.config ? { configPath: opts.config } : {}), ...(opts.step ? { step: opts.step } : {}), ...(opts.preset ? { preset: opts.preset } : {}), ...(opts.without ? { without: splitList(opts.without) } : {}), out: (l) => console.log(l), err: (l) => console.error(l) });
       return;

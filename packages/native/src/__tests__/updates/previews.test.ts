@@ -90,6 +90,103 @@ describe("channel switching, hardened", () => {
     expect(updates.reloadAsync).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the server's \"nothing\" as up to date when the phone already runs that preview's newest", async () => {
+    // A phone following pr-9 and running its update (recorded at launch) asks again: the server says
+    // nothing, because it already has the newest. That's "nothing newer", not "nothing to open".
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9" });
+    const on = fakeUpdates({ updateId: "pr-9-update" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "latest", running: true });
+    await expect(switcher.state()).resolves.toMatchObject({ running: "pr-9" });
+    // The same answer for another preview is still nothing to open: this phone runs pr-9's code.
+    await expect(switcher.prepare("pr-8")).resolves.toEqual({ kind: "nothing", reason: "none" });
+  });
+
+  it("says a newer download of the same preview, made since this launch, waits for a restart", async () => {
+    // pr-9's A runs. B is downloaded now; then the server's newest goes back to A (B was withdrawn):
+    // B is still waiting, so a restart loads it.
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9" });
+    const on = fakeUpdates({ updateId: "pr-9-a", next: { id: "pr-9-b" } });
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+  });
+
+  it("says a preview downloaded since this launch waits even while the release runs", async () => {
+    // The release runs. B is downloaded for pr-9; asked again, the server has nothing newer: B still waits.
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:release-updates": JSON.stringify(["release-r"]) });
+    const on = fakeUpdates({ updateId: "release-r", next: { id: "pr-9-b" } });
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.state()).resolves.toMatchObject({ running: null });
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+  });
+
+  it("never offers a restart into an older download that expo-updates may not launch again", async () => {
+    // The record has A then B, but B came before this launch: it may have crashed and been rolled
+    // back from, so it can't be counted on to load. A runs, and the server has nothing newer.
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-9": ["pr-9-a", "pr-9-b"] } }) });
+    const on = fakeUpdates({ updateId: "pr-9-a" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "latest", running: true });
+  });
+
+  it("never says up to date or ready when another preview's download would load on restart", async () => {
+    // pr-9's A runs. C is downloaded for pr-10, and the person comes back to pr-9 without a restart.
+    // expo-updates saved pr-10's filters with that download, so a restart loads C, not pr-9's code.
+    const nothing = { isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never;
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-9": ["pr-9-a"] } }) });
+    const on = fakeUpdates({ updateId: "pr-9-a", next: { id: "pr-10-c" } });
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.prepare("pr-10")).resolves.toEqual({ kind: "downloaded" });
+    on.checkForUpdateAsync.mockResolvedValue(nothing);
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "latest" });
+  });
+
+  it("drops a waiting download of the preview once another preview downloads after it", async () => {
+    // B for pr-9, then C for pr-10, then back to pr-9 with B withdrawn: a restart loads C, so B isn't "ready".
+    const nothing = { isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never;
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-9": ["pr-9-a"] } }) });
+    const on = fakeUpdates({ updateId: "pr-9-a", next: { id: "pr-9-b" } });
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+    await expect(switcher.noteDownloaded("pr-10-c", "pr-10")).resolves.toBe(true);
+    on.checkForUpdateAsync.mockResolvedValue(nothing);
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "latest" });
+  });
+
+  it("never says up to date once the release was downloaded since this launch", async () => {
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-9": ["pr-9-a"] } }) });
+    const on = fakeUpdates({ updateId: "pr-9-a" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await switcher.noteRelease("release-r");
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "latest" });
+  });
+
+  it("counts the update checker's download of the preview as waiting too", async () => {
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-9", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-9": ["pr-9-a"] } }) });
+    const on = fakeUpdates({ updateId: "pr-9-a" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.noteDownloaded("pr-9-b", "pr-9")).resolves.toBe(true);
+    await expect(switcher.prepare("pr-9")).resolves.toEqual({ kind: "downloaded" });
+  });
+
+  it("keeps another preview's running update as that preview's, so it never reads as the picked one's newest", async () => {
+    // pr-a's update still runs after a switch to pr-b that never landed.
+    const storage = memoryStorage({ "genesis:updates:channel": "pr-b", "genesis:updates:channel:preview-update": JSON.stringify({ channels: { "pr-a": ["a-update"] } }) });
+    const on = fakeUpdates({ updateId: "a-update" });
+    on.checkForUpdateAsync.mockResolvedValue({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
+    const switcher = createChannelSwitcher({ updates: on, enabled: true, guard: createReloadGuard(), storage });
+    await expect(switcher.state()).resolves.toMatchObject({ requested: "pr-b", running: "pr-a" });
+    await expect(switcher.prepare("pr-b")).resolves.toEqual({ kind: "nothing", reason: "none" });
+  });
+
   it("says why there's nothing to load", async () => {
     const none = fakeUpdates();
     none.checkForUpdateAsync.mockResolvedValueOnce({ isAvailable: false, isRollBackToEmbedded: false, reason: "noUpdateAvailableOnServer" } as never);
