@@ -34,7 +34,12 @@ tags:
     id: "workbench-board-view-board-moves-cancel"
 - waitForAnimationToEnd
 - takeScreenshot: board-moves
-# The moves scroll inside the sheet, down to the last column's.
+# The moves scroll inside the sheet, down to the last column's. Maestro counts a row the sheet
+# clips as visible, so swipe the list up first; scrollUntilVisible alone never scrolls.
+- swipe:
+    start: 50%, 75%
+    end: 50%, 40%
+    duration: 900
 - scrollUntilVisible:
     element:
       id: "workbench-board-view-board-moves-action-archived"
