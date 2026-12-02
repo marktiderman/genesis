@@ -34,12 +34,15 @@ tags:
     id: "workbench-board-view-board-moves-cancel"
 - waitForAnimationToEnd
 - takeScreenshot: board-moves
-# The moves scroll inside the sheet, down to the last column's.
-- scrollUntilVisible:
-    element:
-      id: "workbench-board-view-board-moves-action-archived"
-    direction: DOWN
-    timeout: 10000
+# Maestro's scrollUntilVisible treats clipped sheet rows as visible (iOS still
+# reports their bounds), so it never swipes. Swipe inside the sheet instead.
+- swipe:
+    start: 50%, 75%
+    end: 50%, 40%
+    duration: 800
+- waitForAnimationToEnd
+- assertVisible:
+    id: "workbench-board-view-board-moves-action-archived"
 - assertVisible:
     id: "workbench-board-view-board-moves-cancel"
 - takeScreenshot: board-moves-scrolled
