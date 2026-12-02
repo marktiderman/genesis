@@ -2,7 +2,9 @@
 // limits, the environment and localOnly, the router's checks), and the router proxying HTTP and a
 // WebSocket upgrade for real.
 import { createServer, request as httpRequest, type Server } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as net from "node:net";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -10,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { checkPreview, githubFromRemote, hostsIn, keyForHost, labelFromPackageName, portCandidates, previewEnv, resolvePreview, routerHostAllowed, worktreeName, type PreviewFacts } from "../src/preview/config.js";
 import { controlRefusal, mayAutostart, startRouter, type RunningRouter } from "../src/preview/router.js";
 import { runPreviewInit } from "../src/preview/command.js";
-import { PreviewSupervisor, isPrunable, runAsync } from "../src/preview/supervisor.js";
+import { PreviewSupervisor, isPrunable, killRunningCommands, runAsync, runningCommandCount } from "../src/preview/supervisor.js";
 import { removeTempDir } from "./temp.js";
 
 const fail = (msg: string): never => {
@@ -584,5 +586,145 @@ describe("review fixes to 1.38.0's router", () => {
     const deadline = Date.now() + 9000;
     while (alive() && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
     expect(alive()).toBe(false);
+  }, 20_000);
+});
+
+describe("review fixes to 1.38.1's router", () => {
+  const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
+  const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const gone = async (pid: number, ms: number): Promise<boolean> => {
+    const deadline = Date.now() + ms;
+    while (alive(pid) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+    return !alive(pid);
+  };
+  const killQuietly = (pid: number): void => {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  };
+
+  it("localOnly reads each URL in a list on its own, and every host of a host list, whatever the scheme", () => {
+    for (const value of [
+      // 1.38.0 refused these; the first database URL's path swallowed the next URL.
+      "postgresql://localhost/db,postgresql://evil.com/db",
+      "mongodb://localhost/db;mongodb://evil.com/db",
+      "postgresql://localhost/db?x=1,mongodb://evil.com/db",
+      // libpq decodes a host, then splits it on commas.
+      "postgresql://%2Ftmp%2Cevil.com/db",
+      "postgresql:///db?host=%2Ftmp%2Cevil.com",
+      // A driver suffix, and other schemes' host lists.
+      "postgresql+psycopg://localhost:5432,evil.com:5432/db",
+      "postgresql+psycopg://localhost/db?host=evil.com",
+      "mysql://localhost:3306,evil.com:3306/db",
+      "redis+sentinel://localhost:26379,evil.com:26379",
+      "http://localhost:3000,http://evil.com",
+    ]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).toThrow(/localOnly: env DB points at evil\.com/);
+    }
+    for (const value of [
+      "postgresql://%2Ftmp/db",
+      "postgresql:///db?host=%2Ftmp",
+      "postgresql://localhost/db,postgresql://127.0.0.1/db",
+      "postgresql+psycopg://localhost:5432,127.0.0.1:5433/db",
+      "mysql://localhost:3306,127.0.0.1:3307/db",
+      "redis+sentinel://localhost:26379,[::1]:26380",
+      "http://localhost:3000,http://127.0.0.1:3000",
+    ]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("localOnly reads URLs only: a libpq keyword string or a bare host isn't read (documented)", () => {
+    expect(hostsIn("host=evil.com dbname=app")).toEqual([]);
+    expect(hostsIn("evil.com")).toEqual([]);
+  });
+
+  it("a timed-out command stays registered until its group is gone, so the router closing in its 5 s grace still kills it", async () => {
+    const before = runningCommandCount();
+    // The command exits on SIGTERM; its helper ignores it and holds no output.
+    const child = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 30000)";
+    const script = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: 'ignore' }); process.stdout.write(String(c.pid)); setTimeout(() => {}, 60000)`;
+    const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
+    const helper = Number(r.stdout);
+    try {
+      expect(r.timedOut).toBe(true);
+      expect(helper).toBeGreaterThan(0);
+      expect(alive(helper)).toBe(true);
+      // Settled, but still reachable by the router's shutdown.
+      expect(runningCommandCount()).toBe(before + 1);
+      killRunningCommands();
+      expect(await gone(helper, 9000)).toBe(true);
+      expect(runningCommandCount()).toBe(before);
+    } finally {
+      if (helper > 0) killQuietly(helper);
+    }
+  }, 25_000);
+
+  it("a process that closes during a timed-out command's grace stays up until its helper has had SIGKILL", async () => {
+    // A separate node process runs the command, lets it time out, then closes as the router does
+    // (killRunningCommands) and returns: its event loop must stay up for the SIGKILL.
+    const pkg = fileURLToPath(new URL("..", import.meta.url));
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-grace-"));
+    let helper = 0;
+    try {
+      const supervisor = pathToFileURL(path.join(pkg, "src/preview/supervisor.ts")).href;
+      const child = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 30000)";
+      const inner = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: 'ignore' }); process.stdout.write(String(c.pid)); setTimeout(() => {}, 60000)`;
+      const file = path.join(dir, "close.mts");
+      writeFileSync(
+        file,
+        `import { runAsync, killRunningCommands } from ${JSON.stringify(supervisor)};\n` +
+          `const r = await runAsync(process.execPath, ["-e", ${JSON.stringify(inner)}], { timeoutMs: 3000 });\n` +
+          `process.stdout.write(r.stdout);\n` +
+          `killRunningCommands();\n`,
+      );
+      const proc = spawn(process.execPath, ["--import", "tsx", file], { cwd: pkg, stdio: ["ignore", "pipe", "inherit"] });
+      let out = "";
+      proc.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
+      await new Promise((res) => proc.once("exit", res));
+      helper = Number(out);
+      expect(helper).toBeGreaterThan(0);
+      // Before: the process exited at once with the SIGKILL check unreferenced, and the helper lived on.
+      expect(await gone(helper, 2000)).toBe(true);
+    } finally {
+      if (helper > 0) killQuietly(helper);
+      removeTempDir(dir);
+    }
+  }, 30_000);
+
+  it("the router closing mid-fetch saves the build as stopped, and git never prompts for credentials", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-stopped-"));
+    const bin = path.join(dir, "bin");
+    const seen = path.join(dir, "prompt.txt");
+    const savedPath = process.env.PATH;
+    try {
+      // A git that records GIT_TERMINAL_PROMPT, then hangs like a fetch waiting on the network.
+      mkdirSync(bin);
+      writeFileSync(path.join(bin, "git"), `#!/bin/sh\nprintf '%s' "$GIT_TERMINAL_PROMPT" > ${JSON.stringify(seen)}\nexec sleep 30\n`);
+      chmodSync(path.join(bin, "git"), 0o755);
+      process.env.PATH = `${bin}${path.delimiter}${savedPath ?? ""}`;
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      const building = sup.up("5");
+      const deadline = Date.now() + 5000;
+      while (!existsSync(seen) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 50));
+      sup.stopAll("the router stopped");
+      await expect(building).rejects.toThrow();
+      expect(sup.get("5")).toMatchObject({ status: "stopped", stage: "the router stopped" });
+      expect(sup.get("5")?.error).toBeUndefined();
+      expect(readFileSync(seen, "utf8")).toBe("0");
+    } finally {
+      process.env.PATH = savedPath;
+      removeTempDir(dir);
+    }
   }, 20_000);
 });

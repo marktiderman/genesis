@@ -72,6 +72,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const GIT_TIMEOUT_MS = 10 * 60_000;
 /** A query's limit (`gh pr view`, `git ls-remote`): it reads one small answer. */
 const QUERY_TIMEOUT_MS = 60_000;
+/**
+ * git runs in its own process group, away from the terminal, so it must never wait on a credential
+ * prompt: it fails instead (as `genesis upgrade`'s git does).
+ */
+const GIT_ENV = { GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" };
 
 export interface RunResult {
   status: number | null;
@@ -96,14 +101,23 @@ export function killRunningCommands(): void {
   for (const stop of [...running]) stop(true);
 }
 
+/** How many commands {@link runAsync} still has registered for {@link killRunningCommands} (for tests). */
+export function runningCommandCount(): number {
+  return running.size;
+}
+
 /**
  * Run a command without blocking the event loop, so the router keeps serving every other preview
  * (HTTP, WebSockets, control requests) while a fetch, `gh` or `ls-remote` waits on the network.
  * Past `timeoutMs` its whole process group is killed (git's `git-remote-https` with it) and the
  * result, which says `timedOut`, comes once the command has exited, even while something it started
  * still holds its output open.
+ *
+ * A command that exits 0 but leaves something it started holding its output (a daemon it spawned)
+ * reports `timedOut` with status 0 once the limit passes: its result waits for the output to close,
+ * and only the time limit ends that wait. `env` is added to this process's environment.
  */
-export function runAsync(cmd: string, args: string[], options: { timeoutMs: number; cwd?: string; maxBuffer?: number }): Promise<RunResult> {
+export function runAsync(cmd: string, args: string[], options: { timeoutMs: number; cwd?: string; maxBuffer?: number; env?: Record<string, string> }): Promise<RunResult> {
   const max = options.maxBuffer ?? 64 * 1024 * 1024;
   return new Promise((resolve) => {
     let stdout = "";
@@ -115,9 +129,11 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     /** Set once it is being stopped (its time limit, or the router closing): it settles on exit. */
     let stopping = false;
     let killTimer: NodeJS.Timeout | undefined;
+    /** Set once the router is closing: the SIGKILL check then keeps this process up until it's done. */
+    let closingNow = false;
     // Its own process group (detached), so the time limit reaches what it starts, too.
     const group = process.platform !== "win32";
-    const child = spawn(cmd, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"], detached: group });
+    const child = spawn(cmd, args, { cwd: options.cwd, env: options.env ? { ...process.env, ...options.env } : process.env, stdio: ["ignore", "pipe", "pipe"], detached: group });
     const kill = (signal: NodeJS.Signals): void => {
       try {
         if (group && child.pid) process.kill(-child.pid, signal);
@@ -130,7 +146,8 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      running.delete(stop);
+      // Once stopped, it stays registered until its group is gone or has had SIGKILL (see stop).
+      if (!stopping) running.delete(stop);
       resolve({ status: error ? null : status, signal, stdout, stderr, ...(error ? { error } : {}), timedOut });
     };
     /** Being stopped with the command gone: settle without waiting for its output to close. */
@@ -153,18 +170,30 @@ export function runAsync(cmd: string, args: string[], options: { timeoutMs: numb
     /**
      * SIGTERM to the group now, then SIGKILL 5 s later for a helper that ignores SIGTERM, checked
      * every 250 ms and dropped once the group is gone, so a group id reused later is never hit.
-     * When the router is closing (`closing`) the check keeps this process up until it's done.
+     * It stays in `running` until then, even after its result settles, so the router closing during
+     * those 5 s still reaches it. When the router is closing (`closing`, now or on a later call) the
+     * check keeps this process up until it's done.
      */
     function stop(closing: boolean): void {
+      if (closing && !closingNow) {
+        closingNow = true;
+        killTimer?.ref();
+      }
       if (stopping) return;
       stopping = true;
       kill("SIGTERM");
       const deadline = Date.now() + 5000;
+      const done = (): void => {
+        running.delete(stop);
+      };
       const check = (): void => {
-        if (!alive()) return;
-        if (Date.now() >= deadline) return kill("SIGKILL");
+        if (!alive()) return done();
+        if (Date.now() >= deadline) {
+          kill("SIGKILL");
+          return done();
+        }
         killTimer = setTimeout(check, 250);
-        if (!closing) killTimer.unref();
+        if (!closingNow) killTimer.unref();
       };
       check();
       abandon();
@@ -300,8 +329,13 @@ export class PreviewSupervisor {
     return job;
   }
 
-  private stage(p: PreviewRecord, status: PreviewStatus, text: string): void {
+  /** Throw once {@link stopAll} has run, so nothing new starts while the router closes. */
+  private halt(text: string): void {
     if (this.stopping) throw new Error(`stopped before ${text}: ${this.stopping}`);
+  }
+
+  private stage(p: PreviewRecord, status: PreviewStatus, text: string): void {
+    this.halt(text);
     p.status = status;
     p.stage = text;
     delete p.error;
@@ -310,8 +344,9 @@ export class PreviewSupervisor {
   }
 
   private async git(key: string, args: string[]): Promise<string> {
+    this.halt(`git ${args[2] ?? args[0]}`);
     this.log(key, `$ git ${args.join(" ")}`);
-    const r = await runAsync("git", args, { timeoutMs: GIT_TIMEOUT_MS });
+    const r = await runAsync("git", args, { timeoutMs: GIT_TIMEOUT_MS, env: GIT_ENV });
     if (r.stdout) appendFileSync(this.logFile(key), r.stdout);
     if (r.stderr) appendFileSync(this.logFile(key), r.stderr);
     if (r.timedOut) throw new Error(`git ${args[2] ?? args[0]} took longer than ${GIT_TIMEOUT_MS / 1000}s; see the log`);
@@ -361,6 +396,7 @@ export class PreviewSupervisor {
       p.title ??= `PR #${p.key}`;
       return;
     }
+    this.halt("gh pr view");
     const r = await runAsync("gh", ["pr", "view", p.key, "--repo", this.config.github, "--json", "title,headRefName"], { timeoutMs: QUERY_TIMEOUT_MS });
     if (r.status === 0) {
       const j = JSON.parse(r.stdout) as { title: string; headRefName: string };
@@ -375,7 +411,7 @@ export class PreviewSupervisor {
   /** The remote's head for a preview, or undefined when it can't be read. */
   async remoteSha(p: PreviewRecord): Promise<string | undefined> {
     if (p.kind === "local") return undefined;
-    const r = await runAsync("git", ["-C", this.config.repoRoot, "ls-remote", this.config.remote, refFor(p.kind, p.key, this.config.branches)], { timeoutMs: QUERY_TIMEOUT_MS });
+    const r = await runAsync("git", ["-C", this.config.repoRoot, "ls-remote", this.config.remote, refFor(p.kind, p.key, this.config.branches)], { timeoutMs: QUERY_TIMEOUT_MS, env: GIT_ENV });
     return r.status === 0 ? r.stdout.split(/\s/)[0] || undefined : undefined;
   }
 
@@ -445,6 +481,15 @@ export class PreviewSupervisor {
       this.stage(p, "starting", `waiting for GET ${cfg.readyPath} on :${port} (the first compile is slow)`);
       await this.waitReady(p, port);
     } catch (err) {
+      if (this.stopping) {
+        // The router closing stopped it: it didn't fail.
+        p.status = "stopped";
+        p.stage = this.stopping;
+        delete p.error;
+        this.save();
+        this.log(p.key, `STOPPED: ${(err as Error).message}`);
+        throw err;
+      }
       p.status = "failed";
       p.error = (err as Error).message;
       this.save();
@@ -562,7 +607,7 @@ export class PreviewSupervisor {
       this.pruning.set(p.key, mark);
       try {
         if (existsSync(p.worktree)) await this.git(p.key, ["-C", this.config.repoRoot, "worktree", "remove", "--force", p.worktree]);
-        await runAsync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`], { timeoutMs: QUERY_TIMEOUT_MS });
+        await runAsync("git", ["-C", this.config.repoRoot, "update-ref", "-d", `refs/genesis-preview/${p.key}`], { timeoutMs: QUERY_TIMEOUT_MS, env: GIT_ENV });
         delete this.state[p.key];
         this.save();
         done.push(`${p.key}: removed ${p.worktree}`);
