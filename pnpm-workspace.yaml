@@ -81,9 +81,15 @@ overrides:
   "happy-dom@<21.0.4": ^21.0.4
   "js-yaml@>=3.0.0 <3.15.2": ^3.15.2
   "js-yaml@>=4.0.0 <4.3.2": ^4.3.2
+  # No 10.x fix exists (GHSA-c859-jr93-m5j4 covers 7.4.0 to 11.0.7); @expo/fingerprint and
+  # test-exclude ask for ^10. 11 removes makeRe(), regexp, AST, debug and matchOne(); they (and
+  # typescript-estree) call only minimatch() and Minimatch's match, negate and pattern, which stay.
+  "minimatch@>=7.4.0 <11.0.8": ^11.0.8
   "morgan@<1.12.1": ^1.12.1
   # xcode only calls uuid.v4(), so the v3/v5/v6 flaw never ran; 11.1.1 is the first fixed version.
   "uuid@<11.1.1": ^11.1.1
+  # metro asks for ^7.5.10 and keeps its locked 7.5.13 on a plain update.
+  "ws@>=7.0.0 <7.5.14": ^7.5.14
 
 patchedDependencies:
   # tsup 8.5.1's declaration build forces `baseUrl: "."` into the compiler options, and TypeScript 6
