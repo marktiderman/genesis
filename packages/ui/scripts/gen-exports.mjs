@@ -193,6 +193,13 @@ const baseExports = {
     types: "./dist/themes/index.d.ts",
     import: "./dist/themes/index.js",
   },
+  // AppearanceProvider alone: a client module (it reads React context). Its own entry puts it in
+  // its own "use client" chunk, so `./themes` (defineAppTheme, appShellBrandProps, the starters)
+  // stays callable from a server component.
+  "./themes/appearance": {
+    types: "./dist/themes/appearance.d.ts",
+    import: "./dist/themes/appearance.js",
+  },
   // The resource workspace (a form's, a course's page: header, readiness, settings,
   // share) and its pure rules, safe on a server. Each needs its `tsup.config.ts` entry.
   "./resource": {

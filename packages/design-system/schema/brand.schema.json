@@ -132,7 +132,13 @@
             "info": { "$ref": "#/$defs/ColorScale" }
           }
         },
-        "signal": { "type": "string", "minLength": 1 }
+        "signal": { "type": "string", "minLength": 1 },
+        "accents": {
+          "type": "object",
+          "description": "Named accents in dark mode, by the light accents' names: each replaces its light value under .dark.",
+          "patternProperties": { "^[a-z][a-zA-Z0-9-]*$": { "type": "string", "minLength": 1 } },
+          "additionalProperties": false
+        }
       }
     },
     "accents": {

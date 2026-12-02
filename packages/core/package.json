@@ -1,6 +1,6 @@
 {
   "name": "@marktiderman/genesis-core",
-  "version": "2.22.0",
+  "version": "2.23.0",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -99,6 +99,10 @@
     "./row-actions": {
       "types": "./dist/row-actions/index.d.ts",
       "import": "./dist/row-actions/index.js"
+    },
+    "./actions": {
+      "types": "./dist/actions/index.d.ts",
+      "import": "./dist/actions/index.js"
     },
     "./urls": {
       "types": "./dist/urls.d.ts",

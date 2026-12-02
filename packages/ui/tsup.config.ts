@@ -44,6 +44,9 @@ export default defineConfig({
     "src/components/layout/index.ts",
     // App themes (a brand, a style and a layout), on their own subpath.
     "src/themes/index.ts",
+    // AppearanceProvider on its own (a client module), so the chunk the stamp marks "use client"
+    // is its own and `themes/index.js` stays server-safe.
+    "src/themes/appearance.tsx",
     // Page templates (FRAMEWORK.md step 8), listed one by one for the same
     // mirror-the-exports-map reason as the patterns entries above. A
     // `layout/*.tsx` glob would be WIDER than the map: it would also emit

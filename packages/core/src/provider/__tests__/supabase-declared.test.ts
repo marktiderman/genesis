@@ -189,6 +189,13 @@ describe("runAction", () => {
     expect(res.data).toEqual({ id: "t1", archived: true });
   });
 
+  it("names the action in the write it reports (onWrite, invalidates)", async () => {
+    queue.push(ok({ id: "t1", archived: true }));
+    const onWrite = vi.fn();
+    await provider({ ...TASKS, onWrite }).runAction!("tasks", { id: "t1", action: "archive" });
+    expect(onWrite).toHaveBeenCalledWith(expect.objectContaining({ resource: "tasks", kind: "update", id: "t1", action: "archive" }));
+  });
+
   it("reads the record back when the function returns its id or true", async () => {
     queue.push(ok(true), ok([{ id: "t1", archived: true }]));
     const res = await provider(TASKS).runAction!("tasks", { id: "t1", action: "archive" });

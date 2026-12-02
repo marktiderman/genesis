@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback } from "react";
 import { useOptionalAppearancePreferences } from "@marktiderman/genesis-core";
 import { GenesisThemeProvider, type GenesisThemeProviderProps, type ResolvedThemeMode } from "@marktiderman/genesis-design-system/theme";

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-25",
+  "generatedAt": "2026-12-01",
   "surfaces": {
     "web": {
       "package": "@marktiderman/genesis-ui",
@@ -7,7 +7,7 @@
         "@marktiderman/genesis-ui",
         "@marktiderman/genesis-ui/data"
       ],
-      "count": 196
+      "count": 200
     },
     "native": {
       "package": "@marktiderman/genesis-ui-native",
@@ -14137,6 +14137,13 @@
               "description": "Compact slot shown in the **collapsed** desktop rail, where `headerSlot`\nis hidden for space. Use it to keep a core affordance reachable without\nexpanding — e.g. an icon-only product switcher. Omit to hide the header\nregion entirely while collapsed."
             },
             {
+              "name": "contentPadding",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "true",
+              "description": "The content column's padding (`p-4 sm:p-6 lg:p-8`). `false` for a page that runs edge to\nedge (a full-bleed board, a map, a projector view); the header slot and tab rows keep theirs.\nDefault `true`."
+            },
+            {
               "name": "defaultCollapsed",
               "type": "boolean",
               "required": false,
@@ -14268,6 +14275,20 @@
               "required": false,
               "defaultValue": null,
               "description": "@deprecated Prefer `options.showThemeToggle`. Kept for sample-app\nback-compat; merges into resolved options when `options` omits it."
+            },
+            {
+              "name": "sidebarClassName",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "Classes on the desktop sidebar (`<aside data-slot=\"shell-sidebar\">`), after the shell's own:\na brand's texture, a different border. Its width is the shell's (`options`), not a class."
+            },
+            {
+              "name": "sidebarStyle",
+              "type": "CSSProperties",
+              "required": false,
+              "defaultValue": null,
+              "description": "Inline style on the desktop sidebar: a background image or a variable the brand sets per page."
             },
             {
               "name": "subNav",
@@ -15305,11 +15326,24 @@
         {
           "name": "CardTitle",
           "summary": "",
-          "props": []
+          "props": [
+            {
+              "name": "size",
+              "type": "enum",
+              "required": false,
+              "defaultValue": "default",
+              "description": "`\"default\"`: the `card-title-size` token (1.5rem unless an app style sets it). `\"sm\"`: 1.125rem,\nfor a card that is a section inside a page, where the default reads as loud as the page title."
+            }
+          ]
         },
         {
           "name": "CardDescription",
           "summary": "",
+          "props": []
+        },
+        {
+          "name": "CardAction",
+          "summary": "CardAction — what acts on the whole card, beside its title: a \"View all\" link, a menu, a\nperiod picker. Put it in `CardHeader` with the title (and description); the header becomes a\ngrid with the action on the right, level with the title, spanning both rows.\n\n```tsx\n<CardHeader>\n  <CardTitle>Members</CardTitle>\n  <CardDescription>Who can open this workspace.</CardDescription>\n  <CardAction><Button variant=\"outline\" size=\"sm\">Invite</Button></CardAction>\n</CardHeader>\n```",
           "props": []
         },
         {
@@ -15515,7 +15549,7 @@
             },
             {
               "name": "words",
-              "type": "{ locale: string; justNow: string; minutesAgo: string; inMinutes: string; now: string; minutesShort: string; yesterday: string; }",
+              "type": "{ locale: string; justNow: string; minutesAgo: string; inMinutes: string; now: string; minutesShort: string; yesterday: string; secondsAgo: string; inSeconds: string; secondsShort: string; inMinutesShort: string; inSecondsShort: string; }",
               "required": false,
               "defaultValue": null,
               "description": ""
@@ -17215,12 +17249,12 @@
       "subpath": "@marktiderman/genesis-ui",
       "filePath": "packages/ui/src/components/resource/chip.tsx",
       "stability": "stable",
-      "summary": "A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges).\nWith `onSelectedChange` it is a filter chip that toggles `selected`.",
+      "summary": "A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges).\nWith `onSelectedChange` it is a filter chip that toggles `selected`; with `onRemove`, a\nremovable chip with an × after its label.",
       "primaryComponent": "Chip",
       "components": [
         {
           "name": "Chip",
-          "summary": "A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges).\nWith `onSelectedChange` it is a filter chip that toggles `selected`.",
+          "summary": "A small status chip in one of the resource workspace's tones (tinted, AA-safe Genesis badges).\nWith `onSelectedChange` it is a filter chip that toggles `selected`; with `onRemove`, a\nremovable chip with an × after its label.",
           "props": [
             {
               "name": "tone",
@@ -17251,11 +17285,25 @@
               "description": ""
             },
             {
+              "name": "onRemove",
+              "type": "(() => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Removable: an × after the label that calls this (a picked person, an applied filter, a tag).\nNot with `onSelectedChange`: a chip is either a toggle or removable, never a button in a button."
+            },
+            {
               "name": "onSelectedChange",
               "type": "((selected: boolean) => void)",
               "required": false,
               "defaultValue": null,
               "description": "Makes the chip pressable: called with the new state when it is pressed."
+            },
+            {
+              "name": "removeLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "The × button's name for screen readers. Default \"Remove <label>\" when the label is text, else \"Remove\"."
             },
             {
               "name": "selected",
@@ -17521,6 +17569,57 @@
             {
               "name": "asChild",
               "type": "boolean",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "color-input",
+      "aliases": [],
+      "surface": "web",
+      "subpath": "@marktiderman/genesis-ui",
+      "filePath": "packages/ui/src/components/ui/color-input.tsx",
+      "stability": "beta",
+      "summary": "A colour field: the system colour picker behind a swatch, and the hex beside it to type or\npaste. Text that isn't a hex colour is marked invalid and isn't passed on until it is; leaving\nthe field puts back the last good colour. `id`, `aria-*` and `name` go to the text field, so a\n`<Label htmlFor>` names it.\n\n```tsx\n<Label htmlFor=\"accent\">Accent</Label>\n<ColorInput id=\"accent\" value={accent} onValueChange={setAccent} />\n```",
+      "primaryComponent": "ColorInput",
+      "components": [
+        {
+          "name": "normalizeHexColor",
+          "summary": "`#abc` / `abc` / `#aabbcc` as lower-case `#aabbcc`, or null when it isn't a hex colour.",
+          "props": []
+        },
+        {
+          "name": "ColorInput",
+          "summary": "A colour field: the system colour picker behind a swatch, and the hex beside it to type or\npaste. Text that isn't a hex colour is marked invalid and isn't passed on until it is; leaving\nthe field puts back the last good colour. `id`, `aria-*` and `name` go to the text field, so a\n`<Label htmlFor>` names it.\n\n```tsx\n<Label htmlFor=\"accent\">Accent</Label>\n<ColorInput id=\"accent\" value={accent} onValueChange={setAccent} />\n```",
+          "props": [
+            {
+              "name": "onValueChange",
+              "type": "(value: string) => void",
+              "required": true,
+              "defaultValue": null,
+              "description": "Called with `#rrggbb` (lower case) when the swatch picks one, or the text is a hex colour."
+            },
+            {
+              "name": "value",
+              "type": "string",
+              "required": true,
+              "defaultValue": null,
+              "description": "The colour, `#rrggbb`."
+            },
+            {
+              "name": "swatchLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": "Pick a colour",
+              "description": "The swatch's accessible name. Default \"Pick a colour\"."
+            },
+            {
+              "name": "testID",
+              "type": "string",
               "required": false,
               "defaultValue": null,
               "description": ""
@@ -18126,12 +18225,12 @@
       "subpath": "@marktiderman/genesis-ui/data",
       "filePath": "packages/ui/src/components/data/ConfirmDeleteDialog.tsx",
       "stability": "beta",
-      "summary": "The confirm step in front of a destructive delete: an `AlertDialog` (Radix\nowns focus trap, Escape and focus return), a pending state, and the\nfailure shown in place rather than swallowed. `ResourcePage` renders it\nfor `allowDelete` / `confirmDelete`, as its `deleteDialog` slot.",
+      "summary": "The confirm step in front of a destructive delete: `ConfirmDialog` with a delete's words\n(the title, by `kind` the description, \"Delete\"), busy while it runs and the failure shown in\nplace. `ResourcePage` renders it for `allowDelete` / `confirmDelete`, as its `deleteDialog` slot.",
       "primaryComponent": "ConfirmDeleteDialog",
       "components": [
         {
           "name": "ConfirmDeleteDialog",
-          "summary": "The confirm step in front of a destructive delete: an `AlertDialog` (Radix\nowns focus trap, Escape and focus return), a pending state, and the\nfailure shown in place rather than swallowed. `ResourcePage` renders it\nfor `allowDelete` / `confirmDelete`, as its `deleteDialog` slot.",
+          "summary": "The confirm step in front of a destructive delete: `ConfirmDialog` with a delete's words\n(the title, by `kind` the description, \"Delete\"), busy while it runs and the failure shown in\nplace. `ResourcePage` renders it for `allowDelete` / `confirmDelete`, as its `deleteDialog` slot.",
           "props": [
             {
               "name": "onConfirm",
@@ -18190,6 +18289,99 @@
               "description": "Default \"Delete this record?\"."
             }
           ]
+        }
+      ]
+    },
+    {
+      "slug": "confirm-dialog",
+      "aliases": [],
+      "surface": "web",
+      "subpath": "@marktiderman/genesis-ui/patterns",
+      "filePath": "packages/ui/src/components/patterns/confirm-dialog.tsx",
+      "stability": "beta",
+      "summary": "The confirm step in front of an action: an `AlertDialog` (Radix owns the focus trap, Escape and\nfocus return) with the action's words, a busy state while it runs, and a failure shown in\nplace rather than swallowed. `ConfirmDeleteDialog` is this with a delete's words;\n{@link useConfirm} asks it as a promise.",
+      "primaryComponent": "ConfirmDialog",
+      "components": [
+        {
+          "name": "ConfirmDialog",
+          "summary": "The confirm step in front of an action: an `AlertDialog` (Radix owns the focus trap, Escape and\nfocus return) with the action's words, a busy state while it runs, and a failure shown in\nplace rather than swallowed. `ConfirmDeleteDialog` is this with a delete's words;\n{@link useConfirm} asks it as a promise.",
+          "props": [
+            {
+              "name": "confirmLabel",
+              "type": "string",
+              "required": true,
+              "defaultValue": null,
+              "description": "The button names the action: \"Remove 3 members\", not \"OK\"."
+            },
+            {
+              "name": "onConfirm",
+              "type": "() => void | Promise<void>",
+              "required": true,
+              "defaultValue": null,
+              "description": "Runs the action. The dialog stays open and busy while it's pending (Escape and Cancel wait),\ncloses when it resolves, and shows the error's message in place, still open, when it rejects."
+            },
+            {
+              "name": "onOpenChange",
+              "type": "(open: boolean) => void",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "open",
+              "type": "boolean",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "required": true,
+              "defaultValue": null,
+              "description": "The question, naming the thing: \"Remove 3 members from Design?\"."
+            },
+            {
+              "name": "cancelLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "Default the messages' \"Cancel\"."
+            },
+            {
+              "name": "children",
+              "type": "ReactNode",
+              "required": false,
+              "defaultValue": null,
+              "description": "More inside the dialog, under the description: what's affected, an option."
+            },
+            {
+              "name": "description",
+              "type": "ReactNode",
+              "required": false,
+              "defaultValue": null,
+              "description": "What happens, and what doesn't: \"Their accounts and other teams stay.\" Never \"Are you sure?\"."
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": "confirm",
+              "description": "Test ids: the dialog is `<testID>-dialog`, its buttons and error `-confirm`, `-cancel` and `-error`. Default `confirm`."
+            },
+            {
+              "name": "tone",
+              "type": "enum",
+              "required": false,
+              "defaultValue": "destructive",
+              "description": "`\"destructive\"` (the default: red) or `\"default\"` (the primary) for a step that can be undone."
+            }
+          ]
+        },
+        {
+          "name": "useConfirm",
+          "summary": "Ask a question as a promise, outside a view (a view action carries its own `confirm`): render\n`dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false`\nwhen the person cancelled. A second ask while one is open answers the first `false`; unmounting\nwith one open answers it `false`, so every await settles.\n\n```tsx\nconst { confirm, dialog } = useConfirm();\nconst remove = async () => {\n  if (await confirm({ title: `Remove ${name}?`, description: \"Their account stays.\", confirmLabel: \"Remove\", onConfirm: () => removeMember(id) })) toast(\"Removed\");\n};\nreturn <>{dialog}<Button onClick={remove}>Remove</Button></>;\n```",
+          "props": []
         }
       ]
     },
@@ -18496,6 +18688,122 @@
               "type": "boolean",
               "required": false,
               "defaultValue": null,
+              "description": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "copy-button",
+      "aliases": [],
+      "surface": "web",
+      "subpath": "@marktiderman/genesis-ui/patterns",
+      "filePath": "packages/ui/src/components/patterns/copy-button.tsx",
+      "stability": "beta",
+      "summary": "A button that copies `value` and says so: \"Copied\" for a moment, or that it failed (never a\ncopy that silently did nothing), on the button and to screen readers. A result belongs to the\nvalue it was for, so a value that changes while \"Copied\" shows never reads as copied.\n\n```tsx\n<CopyButton value={inviteLink} />\n<CopyButton value={code} iconOnly label=\"Copy the code\" variant=\"ghost\" />\n```",
+      "primaryComponent": "CopyButton",
+      "components": [
+        {
+          "name": "CopyButton",
+          "summary": "A button that copies `value` and says so: \"Copied\" for a moment, or that it failed (never a\ncopy that silently did nothing), on the button and to screen readers. A result belongs to the\nvalue it was for, so a value that changes while \"Copied\" shows never reads as copied.\n\n```tsx\n<CopyButton value={inviteLink} />\n<CopyButton value={code} iconOnly label=\"Copy the code\" variant=\"ghost\" />\n```",
+          "props": [
+            {
+              "name": "value",
+              "type": "string",
+              "required": true,
+              "defaultValue": null,
+              "description": "What goes on the clipboard."
+            },
+            {
+              "name": "asChild",
+              "type": "false",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "copiedLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "Shown for a moment after a copy. Default \"Copied\"."
+            },
+            {
+              "name": "endIcon",
+              "type": "ReactNode",
+              "required": false,
+              "defaultValue": null,
+              "description": "Optional trailing icon slot. Ignored when `asChild`."
+            },
+            {
+              "name": "failedLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "Shown when the copy failed. Default \"Couldn't copy. Select the text and copy it.\""
+            },
+            {
+              "name": "iconOnly",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "false",
+              "description": "Icon only: the label becomes the button's accessible name."
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "Default \"Copy\"."
+            },
+            {
+              "name": "loading",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": null,
+              "description": "Marks the control busy: renders a spinner in the leading slot and makes\nthe control inert (see `disabled`). In `asChild` mode the spinner is not\ninjected — there is no button chrome to put it in — but the control is\nstill made inert, so a \"loading\" link can't be activated mid-flight."
+            },
+            {
+              "name": "onCopy",
+              "type": "((value: string) => void | Promise<void>)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Replaces the clipboard write (a copy that also toasts, or copies a richer format). Throw to say\nit failed: the button then says so instead of \"Copied\"."
+            },
+            {
+              "name": "ref",
+              "type": "Ref<HTMLButtonElement>",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "size",
+              "type": "\"default\" | \"sm\" | \"lg\" | \"icon\" | null",
+              "required": false,
+              "defaultValue": "iconOnly ? \"icon\" : \"sm\"",
+              "description": ""
+            },
+            {
+              "name": "startIcon",
+              "type": "ReactNode",
+              "required": false,
+              "defaultValue": null,
+              "description": "Optional leading icon slot (replaced by the spinner while loading). Ignored when `asChild`."
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": "copy-button",
+              "description": "Stable test/automation selector (emitted as `data-testid`)."
+            },
+            {
+              "name": "variant",
+              "type": "\"default\" | \"destructive\" | \"outline\" | \"secondary\" | \"ghost\" | \"link\" | \"gradient\" | null",
+              "required": false,
+              "defaultValue": "outline",
               "description": ""
             }
           ]
@@ -20327,11 +20635,25 @@
               "description": "Whether panel is visible"
             },
             {
-              "name": "children",
-              "type": "((item: T) => ReactNode)",
+              "name": "actions",
+              "type": "ReactNode",
               "required": false,
               "defaultValue": null,
-              "description": "Custom content renderer"
+              "description": "The header's own actions, before Edit, Delete and Close: \"Open the page\", a menu. Focus opens\non the panel itself, not on the first of them, so none reads as the default."
+            },
+            {
+              "name": "children",
+              "type": "ReactNode | ((item: T) => ReactNode)",
+              "required": false,
+              "defaultValue": null,
+              "description": "The body: a renderer given the record, or the body itself. With the body itself the panel\nneeds no `item` (a drawer about anything: a job, an order, a person's activity)."
+            },
+            {
+              "name": "eyebrow",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "A small word above the title saying what kind of thing this is: \"Job\", \"Invoice\"."
             },
             {
               "name": "fields",
@@ -20524,22 +20846,50 @@
       "subpath": "@marktiderman/genesis-ui/data",
       "filePath": "packages/ui/src/components/data/resource-view/display.tsx",
       "stability": "stable",
-      "summary": "A time as `relativeTime` says it, in the messages' words and locale, with the exact time (in\n`timeZone`) on hover. The server and the first paint show the exact time, so hydration matches;\nafter mount it turns relative and keeps itself current each minute, on one clock shared by\nevery RelativeTime on the page.",
+      "summary": "A time as `relativeTime` says it, in the messages' words and locale, with the exact time (in\n`timeZone`) on hover. The server and the first paint show the exact time, so hydration matches;\nafter mount it turns relative and keeps itself current each minute (each second with\n`seconds`), on one clock shared by every RelativeTime on the page. A missing value (`null`, no\ntime yet) shows `fallback`, never \"Invalid Date\" or \"null\".",
       "primaryComponent": "RelativeTime",
       "components": [
         {
           "name": "RelativeTime",
-          "summary": "A time as `relativeTime` says it, in the messages' words and locale, with the exact time (in\n`timeZone`) on hover. The server and the first paint show the exact time, so hydration matches;\nafter mount it turns relative and keeps itself current each minute, on one clock shared by\nevery RelativeTime on the page.",
+          "summary": "A time as `relativeTime` says it, in the messages' words and locale, with the exact time (in\n`timeZone`) on hover. The server and the first paint show the exact time, so hydration matches;\nafter mount it turns relative and keeps itself current each minute (each second with\n`seconds`), on one clock shared by every RelativeTime on the page. A missing value (`null`, no\ntime yet) shows `fallback`, never \"Invalid Date\" or \"null\".",
           "props": [
             {
               "name": "value",
               "type": "unknown",
               "required": true,
               "defaultValue": null,
-              "description": ""
+              "description": "The instant: a Date, an ISO string or a timestamp. Null, undefined or not a time shows `fallback`."
             },
             {
               "name": "className",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "fallback",
+              "type": "ReactNode",
+              "required": false,
+              "defaultValue": null,
+              "description": "Shown for a missing or unreadable value. Default the messages' empty mark (\"—\")."
+            },
+            {
+              "name": "seconds",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": null,
+              "description": "Count the last minute in seconds and redraw every second (\"12 sec ago\"), for a stamp that is polled."
+            },
+            {
+              "name": "style",
+              "type": "enum",
+              "required": false,
+              "defaultValue": null,
+              "description": "`\"short\"` (default): \"3 min ago\". `\"compact\"`, for a dense list: \"5m\", the clock time, \"Yesterday\"."
+            },
+            {
+              "name": "testID",
               "type": "string",
               "required": false,
               "defaultValue": null,
@@ -20550,7 +20900,7 @@
               "type": "string",
               "required": false,
               "defaultValue": null,
-              "description": ""
+              "description": "The zone the exact time on hover (and the calendar days) are in; default the device's."
             }
           ]
         },
@@ -24103,6 +24453,13 @@
               "description": ""
             },
             {
+              "name": "copy",
+              "type": "DeepPartial<{ copy: string; copied: string; failed: string; }>",
+              "required": false,
+              "defaultValue": null,
+              "description": "`CopyButton`."
+            },
+            {
               "name": "detail",
               "type": "DeepPartial<{ fallbackTitle: string; }>",
               "required": false,
@@ -24152,6 +24509,13 @@
               "description": "A link's picker in a form (RelationField)."
             },
             {
+              "name": "outcome",
+              "type": "DeepPartial<{ done: string; withNote: string; failed: string; doneIcon: string; noteIcon: string; failedIcon: string; }>",
+              "required": false,
+              "defaultValue": null,
+              "description": "`OutcomeList`: what a bulk action did, item by item. `{verb}` is past tense (\"moved\")."
+            },
+            {
               "name": "page",
               "type": "DeepPartial<{ errorTitle: string; errorBody: string; retry: string; create: string; countOne: string; countOther: string; countFiltered: string; notAllowed: string; stillSaving: string; loadMore: string; ... 15 more ...; deleteFailed: string; }>",
               "required": false,
@@ -24188,7 +24552,7 @@
             },
             {
               "name": "time",
-              "type": "DeepPartial<{ locale: string; justNow: string; minutesAgo: string; inMinutes: string; now: string; minutesShort: string; yesterday: string; }>",
+              "type": "DeepPartial<{ locale: string; justNow: string; minutesAgo: string; inMinutes: string; now: string; minutesShort: string; yesterday: string; secondsAgo: string; inSeconds: string; secondsShort: string; inMinutesShort: string; inSecondsShort: string; }>",
               "required": false,
               "defaultValue": null,
               "description": "Relative times (`relativeTime`): `{n}` is a count. Hours, days and dates are Intl's words in\n`locale`; a translation sets its own."
@@ -24217,17 +24581,12 @@
           ]
         },
         {
-          "name": "fillMessage",
-          "summary": "Fills `{name}` placeholders; an unknown placeholder is left as written.",
-          "props": []
-        },
-        {
           "name": "UiMessagesProvider",
           "summary": "Rewords or translates Genesis UI's components below it. Nested providers\nbuild on the one above, so a section can change a few words.",
           "props": [
             {
               "name": "messages",
-              "type": "DeepPartial<{ common: { empty: string; hiddenLink: string; untitled: string; yes: string; no: string; cancel: string; save: string; close: string; edit: string; delete: string; clear: string; open: string; openItem: string; loading: string; saving: string; }; ... 21 more ...; shell: { ...; }; }>",
+              "type": "DeepPartial<{ common: { empty: string; hiddenLink: string; untitled: string; yes: string; no: string; cancel: string; save: string; close: string; edit: string; delete: string; clear: string; open: string; openItem: string; loading: string; saving: string; }; ... 23 more ...; shell: { ...; }; }>",
               "required": true,
               "defaultValue": null,
               "description": ""
@@ -24255,6 +24614,16 @@
           "props": []
         },
         {
+          "name": "copy",
+          "summary": "`CopyButton`.",
+          "props": []
+        },
+        {
+          "name": "outcome",
+          "summary": "`OutcomeList`: what a bulk action did, item by item. `{verb}` is past tense (\"moved\").",
+          "props": []
+        },
+        {
           "name": "inbox",
           "summary": "A view drawn as an inbox (`type=\"inbox\"`).",
           "props": []
@@ -24278,6 +24647,11 @@
           "name": "UiMessages",
           "summary": "The shape a translation fills.",
           "props": []
+        },
+        {
+          "name": "fillMessage",
+          "summary": "Fills `{name}` placeholders; an unknown placeholder is left as written. Here, beside the\ncatalogue, not in `messages.tsx`: that module is a client module (it creates the messages\ncontext), and `utils.ts` (`cn`, every component's class merge) imports this. Reaching a client\nmodule from utils put `cn` in a \"use client\" chunk, so a server component calling a\npresentational primitive (Card, Table, Input) got a client reference instead of the function.",
+          "props": []
         }
       ]
     },
@@ -24288,9 +24662,14 @@
       "subpath": "@marktiderman/genesis-ui",
       "filePath": "packages/ui/src/messages-en.ts",
       "stability": "stable",
-      "summary": "Every word Genesis UI's data components show or announce, in English.\n`{name}` marks a value filled in at run time; keep it in a translation.\nOverride any part through `UiMessagesProvider` (see `messages.tsx`).",
-      "primaryComponent": "uiMessages",
+      "summary": "Fills `{name}` placeholders; an unknown placeholder is left as written. Here, beside the\ncatalogue, not in `messages.tsx`: that module is a client module (it creates the messages\ncontext), and `utils.ts` (`cn`, every component's class merge) imports this. Reaching a client\nmodule from utils put `cn` in a \"use client\" chunk, so a server component calling a\npresentational primitive (Card, Table, Input) got a client reference instead of the function.",
+      "primaryComponent": "fillMessage",
       "components": [
+        {
+          "name": "fillMessage",
+          "summary": "Fills `{name}` placeholders; an unknown placeholder is left as written. Here, beside the\ncatalogue, not in `messages.tsx`: that module is a client module (it creates the messages\ncontext), and `utils.ts` (`cn`, every component's class merge) imports this. Reaching a client\nmodule from utils put `cn` in a \"use client\" chunk, so a server component calling a\npresentational primitive (Card, Table, Input) got a client reference instead of the function.",
+          "props": []
+        },
         {
           "name": "uiMessages",
           "summary": "Every word Genesis UI's data components show or announce, in English.\n`{name}` marks a value filled in at run time; keep it in a translation.\nOverride any part through `UiMessagesProvider` (see `messages.tsx`).",
@@ -24304,6 +24683,16 @@
         {
           "name": "link",
           "summary": "A link's picker in a form (RelationField).",
+          "props": []
+        },
+        {
+          "name": "copy",
+          "summary": "`CopyButton`.",
+          "props": []
+        },
+        {
+          "name": "outcome",
+          "summary": "`OutcomeList`: what a bulk action did, item by item. `{verb}` is past tense (\"moved\").",
           "props": []
         },
         {
@@ -24790,6 +25179,62 @@
         {
           "name": "recordOpen",
           "summary": "ResourcePage's `detail` or a record open mode, as a record open mode (`none` stays).",
+          "props": []
+        }
+      ]
+    },
+    {
+      "slug": "outcome-list",
+      "aliases": [],
+      "surface": "web",
+      "subpath": "@marktiderman/genesis-ui/patterns",
+      "filePath": "packages/ui/src/components/patterns/outcome-list.tsx",
+      "stability": "beta",
+      "summary": "What a bulk action did, item by item: a counted summary (\"12 removed (1 with a note) · 2 could\nnot be removed\"), then one line per item with its mark and note. Put it in the dialog or panel\nthe action ran from; a toast that says \"2 failed\" and hides which is what it replaces.",
+      "primaryComponent": "OutcomeList",
+      "components": [
+        {
+          "name": "outcomeCounts",
+          "summary": "The summary's numbers: `done` counts every item the database carried out, clean or with a note\n(`withNote` is the subset left with something to say); `failed` is the rest.",
+          "props": []
+        },
+        {
+          "name": "OutcomeList",
+          "summary": "What a bulk action did, item by item: a counted summary (\"12 removed (1 with a note) · 2 could\nnot be removed\"), then one line per item with its mark and note. Put it in the dialog or panel\nthe action ran from; a toast that says \"2 failed\" and hides which is what it replaces.",
+          "props": [
+            {
+              "name": "items",
+              "type": "readonly ItemOutcome[]",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "verb",
+              "type": "string",
+              "required": true,
+              "defaultValue": null,
+              "description": "Past tense: \"moved\", \"added\", \"removed\"."
+            },
+            {
+              "name": "className",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": "outcome-list",
+              "description": "Default `outcome-list`."
+            }
+          ]
+        },
+        {
+          "name": "ItemOutcome",
+          "summary": "What an action did to one item of a bulk run: done (`ok`), done with something left to say\n(`ok: false, committed: true`, counted as done) or not done, with why (`note`).",
           "props": []
         }
       ]
@@ -26141,7 +26586,7 @@
               "type": "enum",
               "required": false,
               "defaultValue": "md",
-              "description": "A side peek's width. Default `md`."
+              "description": "A side peek's width. Default `md`. `xl` is DetailPanel's reading column."
             }
           ]
         },
@@ -35922,13 +36367,6 @@
           "name": "Tabs",
           "summary": "Tabs — a tablist and its panels.\n\nBacked by Radix `Tabs`. The hand-rolled version was a React context plus a\nrow of plain `<button>`s: it tracked the selected value correctly and\nnothing else. Every keyboard and screen-reader affordance the WAI-ARIA tabs\npattern asks for was missing — `role=\"tablist\"`/`\"tab\"`/`\"tabpanel\"`, the\n`aria-selected` state, the `aria-controls`/`aria-labelledby` link between a\ntab and its panel, the roving `tabindex` that makes the whole tablist ONE\ntab stop instead of N, and Arrow/Home/End navigation between tabs. Radix\nsupplies all of it, plus the selection state the old version already\nhandled.\n\nOne behavioural note worth knowing: Radix selects on `mousedown` rather than\n`click`. Pointer users see no difference, but a synthetic `fireEvent.click`\non a trigger no longer changes tabs.",
           "props": [
-            {
-              "name": "defaultValue",
-              "type": "string",
-              "required": true,
-              "defaultValue": null,
-              "description": "Required here even though Radix's own `defaultValue` is optional — that is\nthe existing contract, and loosening it is a separate decision."
-            },
             {
               "name": "asChild",
               "type": "boolean",
