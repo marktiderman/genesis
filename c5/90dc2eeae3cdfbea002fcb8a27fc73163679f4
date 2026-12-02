@@ -1,0 +1,32 @@
+packages/genesis-cli/src/preview/router.ts
+  s_0d40ca14096e94::t_9085297fe23ad0 16-18
+  s_0d40ca14096e94::t_3dc0e342ef02f2 65-68,115,121
+.changeset/preview-router-hardening.md
+  s_0d40ca14096e94::t_45b5c143e2203d 1-5
+packages/genesis-cli/src/doctor/settings.ts
+  s_0d40ca14096e94::t_5653ddd7a79a4b 74
+packages/genesis-cli/src/preview/config.ts
+  s_0d40ca14096e94::t_7412bad0453c8a 352-364,367,369-370
+packages/genesis-cli/src/preview/supervisor.ts
+  s_0d40ca14096e94::t_1787b054eaca3a 88-90,99-124,133-135,140-142,144
+packages/genesis-cli/test/doctor-settings.test.ts
+  s_0d40ca14096e94::t_222b11ecde7df8 162-166
+packages/genesis-cli/test/preview.test.ts
+  s_0d40ca14096e94::t_681bb9a2e92a66 437-528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c590dc2eeae3cdfbea002fcb8a27fc73163679f4",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
