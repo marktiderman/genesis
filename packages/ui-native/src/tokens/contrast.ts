@@ -48,6 +48,15 @@ function channels(color: string): [number, number, number] | undefined {
   return undefined;
 }
 
+/** Whether a color string is fully transparent: alpha 0 in `#rgba`, `#rrggbbaa`, `rgba()` or `hsla()`. */
+function clear(color: string): boolean {
+  const s = color.trim();
+  const hex = /^#([0-9a-f]{4}|[0-9a-f]{8})$/i.exec(s)?.[1];
+  if (hex) return /^0+$/.test(hex.slice(hex.length === 4 ? 3 : 6));
+  const alpha = RGB.exec(s)?.[7] ?? HSL.exec(s)?.[4];
+  return alpha !== undefined && Number(alpha) === 0;
+}
+
 /** Relative luminance of a color string, or undefined for anything else (a PlatformColor, a named color). */
 function luminance(color: unknown): number | undefined {
   if (typeof color !== "string") return undefined;
@@ -59,10 +68,13 @@ function luminance(color: unknown): number | undefined {
 
 /**
  * White or black, whichever reads better on `background`, else undefined. It reads hex (`#rgb`,
- * `#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (alpha is ignored:
- * the color as if opaque); a PlatformColor or a named color gives undefined.
+ * `#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (a partial alpha is
+ * ignored: the color as if opaque); a fully transparent color (alpha 0, as `"transparent"` is), a
+ * PlatformColor or a named color gives undefined.
  */
 export function readableOn(background: unknown): string | undefined {
+  // Fully transparent: no color of its own to read on, whatever its channels say.
+  if (typeof background === "string" && clear(background)) return undefined;
   const l = luminance(background);
   if (l === undefined) return undefined;
   // Contrast with white is 1.05 / (l + 0.05); with black, (l + 0.05) / 0.05.

@@ -189,7 +189,8 @@ export function useRowActions(actions: readonly RowSwipeAction[], options: UseRo
             open={open}
             onOpenChange={setOpen}
             {...(title ? { title } : {})}
-            {...(preview && open ? { preview: preview() } : {})}
+            // The peek stays while the sheet shows, closing included, so the panel doesn't shrink as it slides away.
+            {...(preview && sheetShown ? { preview: preview() } : {})}
             {...(cancelLabel ? { cancelLabel } : {})}
             actions={actions.map((a) => ({ id: a.id, label: a.label, onPress: a.onPress, ...(a.destructive ? { destructive: true } : {}) }))}
             testID={sheetTestID ?? `${testID}-sheet`}

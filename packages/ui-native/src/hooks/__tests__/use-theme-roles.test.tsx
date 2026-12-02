@@ -62,6 +62,10 @@ describe("readableOn", () => {
     // What tripletToHsl emits for a brand triplet reads too.
     const { tripletToHsl } = await import("../use-theme-roles");
     expect(readableOn(tripletToHsl("243.4 75.4% 58.6%"))).toBe("#FFFFFF");
+    // A fully transparent color has nothing to read on; a partial alpha reads as if opaque.
+    for (const clear of ["#00000000", "#fff0", "rgba(255, 255, 255, 0)", "hsla(0, 0%, 100%, 0.0)"]) expect(readableOn(clear), clear).toBeUndefined();
+    expect(readableOn("rgba(0, 0, 0, 0.5)")).toBe("#FFFFFF");
+    expect(readableOn("#00000080")).toBe("#FFFFFF");
     // Anything it can't read is left to the caller's fallback.
     for (const other of [{ semantic: ["systemRed"] }, "red", "rgb(1, 2)", "hsl(10, 20, 30)", undefined]) expect(readableOn(other)).toBeUndefined();
   });
@@ -74,6 +78,10 @@ describe("readableOn", () => {
     expect(renderHook(() => useThemeRoles({ tint: "navy" })).result.current.onPrimary).toBe("#FFFFFF");
     // Transparent has nothing to read on: the scheme's token, as before.
     expect(renderHook(() => useThemeRoles({ tint: "transparent" })).result.current.onPrimary).toBe(nativeThemeLight.primaryForeground);
+    // However it's spelled: alpha 0 has no color to read on, not black.
+    for (const clear of ["#00000000", "#0000", "rgba(0, 0, 0, 0)", "rgb(0 0 0 / 0%)", "hsla(0, 0%, 0%, 0)"]) {
+      expect(renderHook(() => useThemeRoles({ tint: clear })).result.current.onPrimary, clear).toBe(nativeThemeLight.primaryForeground);
+    }
     expect(renderHook(() => useThemeRoles({ tint: "hsl(48, 96%, 77%)" })).result.current.onPrimary).toBe("#000000");
   });
 });

@@ -1,0 +1,72 @@
+# Components: a view as a board (NativeResourceView type="board"). Long press a card: its fifteen
+# "Move to" choices open in NativeContextMenu's sheet (not the system alert), more than the sheet
+# holds, so they scroll with Cancel under them; the last one moves the card through the provider.
+appId: com.streamlineddigital.genesis.dev
+tags:
+  - workbench
+  - components
+---
+- runFlow: ../subflows/open-workbench.yaml
+- tapOn: "Components"
+- scrollUntilVisible:
+    element:
+      id: "workbench-open-board"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "workbench-open-board"
+- extendedWaitUntil:
+    visible: "Launch checklist"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: board
+- longPressOn: "Launch checklist"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-board-view-board-moves-action-backlog"
+    timeout: 5000
+- assertVisible: "Move to Backlog"
+# The card's own column isn't a move.
+- assertNotVisible:
+    id: "workbench-board-view-board-moves-action-idea"
+# Cancel stays in reach under the moves, however many there are.
+- assertVisible:
+    id: "workbench-board-view-board-moves-cancel"
+- waitForAnimationToEnd
+- takeScreenshot: board-moves
+# The moves scroll inside the sheet, down to the last column's. Maestro counts a row the sheet
+# clips as visible, so swipe the list up first; scrollUntilVisible alone never scrolls.
+- swipe:
+    start: 50%, 75%
+    end: 50%, 40%
+    duration: 900
+- scrollUntilVisible:
+    element:
+      id: "workbench-board-view-board-moves-action-archived"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "workbench-board-view-board-moves-cancel"
+- takeScreenshot: board-moves-scrolled
+- tapOn:
+    id: "workbench-board-view-board-moves-action-archived"
+- extendedWaitUntil:
+    visible: "Moved Launch checklist to Archived"
+    timeout: 5000
+- assertNotVisible:
+    id: "workbench-board-view-board-moves"
+- takeScreenshot: board-moved
+# Cancel only closes: the next card stays where it was.
+- longPressOn: "Login loop fix"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-board-view-board-moves-cancel"
+    timeout: 5000
+- tapOn:
+    id: "workbench-board-view-board-moves-cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "workbench-board-view-board-moves"
+    timeout: 5000
+- assertVisible: "Moved Launch checklist to Archived"
+- assertVisible: "Login loop fix"
