@@ -1,0 +1,36 @@
+apps/native-workbench/__tests__/components/board.test.tsx
+  s_4ce53122b30ab8::t_fca0d01e919ee8 1-25
+  s_4ce53122b30ab8::t_b8bbbc91568a7f 26-45
+apps/native-workbench/src/workbench/screens/board.tsx
+  s_4ce53122b30ab8::t_4a0c0ff2de1e8e 1-105
+.changeset/ui-native-review-followups.md
+  s_4ce53122b30ab8::t_4d34fb6497dcde 8
+apps/native-workbench/.maestro/workbench/board.yaml
+  s_4ce53122b30ab8::t_948978e828e184 1-67
+apps/native-workbench/.maestro/workbench/inbox.yaml
+  s_4ce53122b30ab8::t_08c8f813a87eb0 1-2,22-34
+apps/native-workbench/.maestro/workbench/row-actions-list.yaml
+  s_4ce53122b30ab8::t_6f927acca5a7a2 25-29
+apps/native-workbench/src/workbench/registry.ts
+  s_4ce53122b30ab8::t_4a46c607f94918 11,49
+packages/ui-native/src/components/__tests__/swipe-row-context-menu.test.tsx
+  s_4ce53122b30ab8::t_1d6adb41ccf1dc 106-141
+packages/ui-native/src/components/context-menu.tsx
+  s_4ce53122b30ab8::t_0a3aa2417aed4c 11-13,23,82-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c1f02b0b7e29294c5cf0b3ecb7ae87ce84adc550",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
