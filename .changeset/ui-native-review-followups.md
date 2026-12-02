@@ -11,7 +11,7 @@ Review follow-ups on the phone's rows, board and header:
 - `NativeSwipeRow` and `NativeRowActions` merge a row's accessibility actions in one place. When the row's own action has a row action's name, the row's own still wins, and development now warns once for that name instead of dropping the row action silently.
 - The long-press menu's peek (`preview`) stays while the sheet slides away, so the panel no longer shrinks as it closes.
 - `InboxPage` with a `formatTime` of the app's own keeps its rows (and their memo) across re-renders while every label reads the same; it still gets the exact clock. The docs say which props to keep stable.
-- `ScreenHeaderProps.headerRightItems` / `headerLeftItems` take the stack's arguments (`ScreenHeaderItemsArgs`: `tintColor`, `canGoBack`), so a callback can read them without a cast. A zero-argument callback still fits.
+- `ScreenHeaderProps.headerRightItems` / `headerLeftItems` take the stack's arguments (`ScreenHeaderItemsArgs`: `tintColor`, `canGoBack`), so a callback can read them without a cast. A zero-argument callback still fits; code that calls the prop itself (`base.headerRightItems?.()`) now passes those arguments.
 - `ScreenContainer` warns once in development when it has a `header` but no `GenesisModules.router.StackScreen` to set it, rather than doing nothing.
 - `readableOn` gives undefined for a fully transparent color however it's spelled (`#00000000`, `#0000`, `rgba(0, 0, 0, 0)`, `hsla(…, 0)`), as for `"transparent"`, so `useThemeRoles` falls back to the theme's `primaryForeground` instead of reading it as black.
 - Tests: the test setup puts back every test's spies and `__DEV__` after it, pass or fail; a jump test checks the list scrolled before checking how.
