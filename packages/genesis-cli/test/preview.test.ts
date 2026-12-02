@@ -549,7 +549,7 @@ describe("review fixes to 1.38.0's router", () => {
     }
   });
 
-  it("localOnly reads a Postgres or MongoDB URL as its client does: every host in the list, libpq's host= and hostaddr=, user info to the last @", () => {
+  it("localOnly reads a Postgres or MongoDB URL as its client does: every host in the list, libpq's host= and hostaddr=, user info to the first and last @", () => {
     const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
     const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
     for (const value of [
@@ -640,6 +640,24 @@ describe("review fixes to 1.38.1's router", () => {
       "redis+sentinel://localhost:26379,[::1]:26380",
       "http://localhost:3000,http://127.0.0.1:3000",
     ]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("localOnly reads every host= after a parameter value holding a URL, and user info to the first @ as libpq does", () => {
+    for (const [value, host] of [
+      // A URL in a parameter value doesn't end the query: the later host= still counts.
+      ["postgresql://localhost/db?application_name=ftp://localhost/&host=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?options=a://localhost/&hostaddr=1.2.3.4", "1\\.2\\.3\\.4"],
+      ["postgresql://localhost/db?options=a://localhost/&HOST=evil.com", "evil\\.com"],
+      // libpq ends user info at the first @; a URL parser at the last.
+      ["postgresql://u@evil.com,x@localhost/db", "evil\\.com"],
+      ["mongodb+srv://u@evil.com,x@localhost/db", "evil\\.com"],
+      ["postgresql://u@evil.com@localhost/db", "evil\\.com"],
+    ] as const) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).toThrow(new RegExp(`localOnly: env DB points at ${host}`));
+    }
+    for (const value of ["postgresql://u:p@localhost/db?application_name=ftp://localhost/&host=127.0.0.1", "postgresql://u:p%40x@localhost/db"]) {
       expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
     }
   });

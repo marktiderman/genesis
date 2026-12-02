@@ -382,18 +382,27 @@ function hostList(raw: string, sockets: boolean): string[] {
 }
 
 /**
- * The hosts a Postgres (libpq) or MongoDB URL names, as those clients read it: user info runs to the
- * last `@` before the first `/`, the hosts are a comma-separated list (`localhost:5432,evil.com:5432`),
- * and libpq's `host=` and `hostaddr=` query parameters override them. A host that is a path (a Unix
- * socket, `host=/tmp`) is this computer and isn't listed. Each URL ends where the next one starts.
+ * The hosts a Postgres (libpq) or MongoDB URL names, as those clients read it: the hosts are a
+ * comma-separated list (`localhost:5432,evil.com:5432`), and libpq's `host=` and `hostaddr=` query
+ * parameters override them. A host that is a path (a Unix socket, `host=/tmp`) is this computer and
+ * isn't listed.
+ *
+ * - User info: libpq ends it at the first `@` and a URL parser at the last, so the hosts after both
+ *   count (`u@evil.com,x@localhost` names `evil.com`). A second raw `@` reads as part of a host,
+ *   which isn't local, so such a URL is refused: failing closed.
+ * - The authority ends where the next URL in a list starts (`…/db,postgresql://evil.com/db`), but the
+ *   `host=` and `hostaddr=` scan reads the whole run to the next whitespace, so a parameter value
+ *   holding a URL (`?application_name=ftp://x/&host=evil.com`) can't hide a later `host=`.
  */
 function multiHosts(text: string): string[] {
   const out: string[] = [];
-  const url = new RegExp(String.raw`(?<![a-z0-9])${DB_SCHEME}:\/\/((?:${NOT_NEXT_URL}[^\s/])*)((?:${NOT_NEXT_URL}\S)*)`, "gi");
+  const url = new RegExp(String.raw`(?<![a-z0-9])${DB_SCHEME}:\/\/((?:${NOT_NEXT_URL}[^\s/])*)`, "gi");
   for (const m of text.matchAll(url)) {
     const authority = m[1]!;
-    out.push(...hostList(authority.slice(authority.lastIndexOf("@") + 1).split(/[?#]/)[0]!, true));
-    for (const q of `${authority}${m[2]}`.matchAll(/[?&]host(?:addr)?=([^&#\s]*)/gi)) out.push(...hostList(q[1]!, true));
+    const hostsAfter = (at: number) => hostList(authority.slice(at + 1).split(/[?#]/)[0]!, true);
+    out.push(...hostsAfter(authority.indexOf("@")), ...hostsAfter(authority.lastIndexOf("@")));
+    const run = text.slice(m.index! + m[0].length - authority.length).match(/^\S*/)![0];
+    for (const q of run.matchAll(/[?&]host(?:addr)?=([^&#\s]*)/gi)) out.push(...hostList(q[1]!, true));
   }
   return out;
 }
