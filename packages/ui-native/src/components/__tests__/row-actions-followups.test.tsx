@@ -68,6 +68,31 @@ describe("NativeSwipeRow's press guard", () => {
     expect(warn.mock.calls.some(([m]) => String(m).includes("no onPress"))).toBe(false);
   });
 
+  it("guards a press among NativeSwipeRow's own siblings, with no missing-key warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { Swipeable, seen, close } = recordingSwipeable();
+    const onPress = vi.fn();
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeSwipeRow actions={make()} testID="s">
+          <Pressable testID="row" onPress={onPress}>
+            <Text>Ada</Text>
+          </Pressable>
+          <View testID="separator" />
+        </NativeSwipeRow>
+      </GenesisModulesProvider>,
+    );
+    expect(screen.getByTestId("separator")).toBeTruthy();
+    act(() => seen.at(-1)!.onSwipeableOpen());
+    fireEvent.click(screen.getByTestId("row"));
+    expect(onPress).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+    act(() => seen.at(-1)!.onSwipeableClose());
+    fireEvent.click(screen.getByTestId("row"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls.some((args) => args.map(String).join(" ").includes("unique \"key\""))).toBe(false);
+  });
+
   it("guards only the first sibling that has a press", () => {
     const { Swipeable, seen } = recordingSwipeable();
     const first = vi.fn();

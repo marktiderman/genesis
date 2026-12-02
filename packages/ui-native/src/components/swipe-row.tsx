@@ -24,7 +24,7 @@
  *
  * @stability Beta
  */
-import { cloneElement, isValidElement, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Fragment, cloneElement, createElement, isValidElement, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { I18nManager, Platform, PlatformColor, Pressable, View } from "react-native";
 import { rowActionLabel, rowActionSwipe, type RowSwipeAction } from "@marktiderman/genesis-core/row-actions";
 import { useHaptics } from "../hooks/use-haptics";
@@ -129,7 +129,11 @@ function withPressGuard(children: ReactNode, guard: ReturnType<typeof createSwip
       found = next !== sibling;
       return next;
     });
-    return found ? guarded : children;
+    if (!found) return children;
+    // NativeSwipeRow's own children: back as a fragment's spread children, as JSX gave them, so
+    // they need no keys (a plain array would be a list, and React warns about its missing keys).
+    // Deeper down, the parent element below takes them spread the same way.
+    return depth === 0 ? createElement(Fragment, null, ...(guarded as ReactNode[])) : guarded;
   }
   if (!isValidElement(children)) return children;
   const child = children as ReactElement<Pressish>;

@@ -1,5 +1,5 @@
 ---
-"@marktiderman/genesis-ui-native": patch
+"@marktiderman/genesis-ui-native": minor
 ---
 
 Review follow-ups on the phone's rows, board and header:
