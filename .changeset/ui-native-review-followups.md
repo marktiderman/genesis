@@ -5,6 +5,7 @@
 Review follow-ups on the phone's rows, board and header:
 
 - The board's "Move to" choices open in `NativeContextMenu`'s sheet, one for every other column. They were the system alert, which holds three buttons at most on Android, so a board with four or more columns lost some of its moves there.
+- `NativeContextMenu` scrolls its peek, title and actions inside the sheet once they pass its 90% height, with Cancel kept under them, so a long list (a board with a dozen or more columns) no longer leaves its last moves and Cancel out of reach.
 - `NativeSwipeRow` guards a row whose press sits beside its siblings (a row and the separator under it, as NativeResourceView's rows are): a tap on a swiped-open row closes it instead of opening the record, and the "no onPress" development warning no longer fires for it.
 - A round swipe button with no icon keeps its label when `roundLabels={false}`, so its circle is never empty.
 - `NativeSwipeRow` and `NativeRowActions` merge a row's accessibility actions in one place. When the row's own action has a row action's name, the row's own still wins, and development now warns once for that name instead of dropping the row action silently.
