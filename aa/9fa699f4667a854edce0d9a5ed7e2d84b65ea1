@@ -1,0 +1,29 @@
+packages/ui-native/src/components/stat-card.tsx
+  s_4ce53122b30ab8::t_0de3f0cd895379 71-77
+packages/chat/src/native/messages-look.tsx
+  s_4ce53122b30ab8::t_4fe6d1f53c6da6 489-501
+.changeset/stat-trend-tone-and-adjustable-controls.md
+  s_4ce53122b30ab8::t_5fb8aadffeb1b0 10
+packages/ui-native/src/components/__tests__/parity-display.test.tsx
+  s_4ce53122b30ab8::t_0de3f0cd895379 94-100
+packages/chat/src/native/__tests__/messages-look.test.tsx
+  s_4ce53122b30ab8::t_eee671506a3e57 255-256
+  s_4ce53122b30ab8::t_271cae1f630b4f 252-254
+  s_4ce53122b30ab8::t_c2792be058ad52 233-251,257-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aa9fa699f4667a854edce0d9a5ed7e2d84b65ea1",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
