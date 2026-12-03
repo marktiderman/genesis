@@ -1,0 +1,24 @@
+packages/chat/src/native/message-menu.tsx
+  s_4ce53122b30ab8::t_fe1972cac9aab8 151-152
+packages/ui-native/src/components/__tests__/inline-alert-dismiss.test.tsx
+  s_4ce53122b30ab8::t_09a47ded24b079 17
+  s_4ce53122b30ab8::t_e77fed676b7527 18
+packages/ui-native/src/components/inline-alert.tsx
+  s_4ce53122b30ab8::t_0da640c27d5ec7 65-68,76-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a4dd77e5bc35a70bb4ec17f3cf0cc5b957e29a82",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
