@@ -486,9 +486,19 @@ export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeig
             {above}
           </Animated.View>
         ) : null}
-        <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: pY, left: pX, width: pW, height: anchor && !clipped ? undefined : shownH, overflow: clipped ? "hidden" : undefined }, lift]}>
-          {preview}
-        </Animated.View>
+        {clipped ? (
+          // Cut short at the bottom only: the box spans the screen's width and starts `previewRise`
+          // higher, so the tapbacks that rise over the preview and past its side stay in view.
+          <View testID={`${testID}-preview-clip`} pointerEvents="box-none" style={{ position: "absolute", top: pY - previewRise, left: 0, width: W, height: shownH + previewRise, overflow: "hidden" }}>
+            <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: previewRise, left: pX, width: pW }, lift]}>
+              {preview}
+            </Animated.View>
+          </View>
+        ) : (
+          <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: pY, left: pX, width: pW, height: anchor ? undefined : pH }, lift]}>
+            {preview}
+          </Animated.View>
+        )}
         <Animated.View onLayout={(e) => setMenuH(e.nativeEvent.layout.height)} style={[{ position: "absolute", top: pY + shownH + GAP }, side, pop]}>
           <ChatGlassMenu
             testID={`${testID}-menu`}

@@ -91,6 +91,13 @@ describe("stat card, status badge, avatar", () => {
     expect(screen.getByText(inLocale(12345.678))).toBeTruthy();
   });
 
+  it("StatCard writes a value too small for 20 decimal places in scientific notation, not 0", () => {
+    render(<NativeStatCard label="Drift" value={1e-21} testID="drift" />);
+    const sci = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 17 }).format(1e-21);
+    expect(sci).not.toMatch(/^0$/);
+    expect(screen.getByText(sci)).toBeTruthy();
+  });
+
   it("StatCard speaks its trend in the words it is given", () => {
     render(<NativeStatCard label="Churn" value="2%" trend={{ value: -0.8, label: "sur un mois", good: "down" }} trendWords={{ down: "en baisse de", better: "mieux" }} onPress={() => {}} />);
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe("Churn, 2%, en baisse de 0.8% sur un mois, mieux");

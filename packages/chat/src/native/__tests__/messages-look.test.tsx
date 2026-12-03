@@ -230,6 +230,33 @@ describe("the lifted bubble", () => {
     expect(screen.getByTestId("menu-menu-reply").getAttribute("role")).toBe("button");
   });
 
+  it("cut short when too tall, it still shows its risen tapbacks: only the bottom is clipped", () => {
+    const message = msg(1, SAM, new Date().toISOString(), { reactions: [{ emoji: "❤️", userId: ME }] });
+    render(
+      <ChatNativeProvider>
+        <ChatMessageMenu
+          target={{ message, rect: { x: 16, y: 40, width: 200, height: 1000 } }}
+          context={{ me: ME, role: "member", canPost: false, pinned: false, canPin: false, canCopy: true }}
+          onClose={vi.fn()}
+          onReact={vi.fn()}
+          onAction={vi.fn()}
+          testID="menu"
+        />
+      </ChatNativeProvider>,
+    );
+    const clip = document.querySelector("[data-testid$='-preview-clip']") as HTMLElement;
+    expect(clip).toBeTruthy();
+    const box = JSON.parse(clip.getAttribute("data-style") ?? "{}");
+    // The clip spans the screen's width, so a tapback past the bubble's side isn't cut off.
+    expect(box).toMatchObject({ left: 0, width: 375, overflow: "hidden" });
+    // The clip starts the tapbacks' rise above the bubble, inside the screen's top margin, so the
+    // chips over the bubble are inside it.
+    expect(box.top).toBeGreaterThanOrEqual(8);
+    const inner = [JSON.parse((clip.firstElementChild as HTMLElement).getAttribute("data-style") ?? "[]")].flat();
+    expect(inner[0]).toMatchObject({ top: 22 });
+    expect(clip.querySelector("[data-testid='menu-reactions']")).toBeTruthy();
+  });
+
   it("shows the bubble's own chips: the first three, then +N, each one element to VoiceOver", () => {
     const message = msg(1, SAM, new Date().toISOString(), {
       reactions: ["❤️", "👍", "😂", "🎉", "😮"].map((emoji) => ({ emoji, userId: ME })),

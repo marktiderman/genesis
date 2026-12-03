@@ -68,8 +68,13 @@ const TREND_TONE: Record<TrendTone, string> = {
 };
 
 // A number value grouped in the reader's locale ("1,284"), every fractional digit it was given
-// kept (0.001 stays 0.001, not "0"): genesis-core's widget text, with no rounding.
-const statValueText = (value: number) => toWidgetText(value, (v) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 }).format(v));
+// kept (0.001 stays 0.001, not "0"): genesis-core's widget text, with no rounding. A value too small
+// for 20 decimal places to hold all of it (1e-21) is written in scientific notation instead ("1E-21").
+const statNumber = (v: number) =>
+  v !== 0 && Math.abs(v) < 1e-6
+    ? new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 17 }).format(v)
+    : new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 }).format(v);
+const statValueText = (value: number) => toWidgetText(value, statNumber);
 
 export function NativeStatCard({ label, value, icon, color = "primary", trend, trendWords, onPress, className, testID = "native-stat-card" }: NativeStatCardProps) {
   const t = trend ? formatTrend(trend, trendWords) : null;
