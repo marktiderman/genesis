@@ -129,7 +129,7 @@ export function ChatDetailsHero({ title, subtitle, self, avatarUrl, testID }: Ch
   );
 }
 
-/** The round glass buttons: Search, Pin or Unpin, Scheduled. */
+/** The round glass buttons: Search, Pin or Unpin, Scheduled, each with its word under it, as Messages draws them. */
 export function ChatDetailsActions({ item, onSearch, onOpenScheduled, testID }: ChatDetailsSlotMap["actions"]) {
   const c = useChatColors();
   const { copy } = useChatNative();
@@ -139,20 +139,45 @@ export function ChatDetailsActions({ item, onSearch, onOpenScheduled, testID }: 
   return (
     <View style={{ flexDirection: "row", justifyContent: "center", gap: 16, marginTop: 16 }}>
       {onSearch ? (
-        <ChatGlassCircle size={size} testID={`${testID}-search`} label={copy.searchInConversation} onPress={onSearch}>
-          <ChatSymbol icon="search" sf="magnifyingglass" size={19} color={c.label} />
-        </ChatGlassCircle>
+        <Captioned caption={copy.searchCaption ?? copy.search} testID={`${testID}-search-caption`}>
+          <ChatGlassCircle size={size} testID={`${testID}-search`} label={copy.searchInConversation} onPress={onSearch}>
+            <ChatSymbol icon="search" sf="magnifyingglass" size={19} color={c.label} />
+          </ChatGlassCircle>
+        </Captioned>
       ) : null}
       {item ? (
-        <ChatGlassCircle size={size} testID={`${testID}-pin`} label={item.pinned ? copy.unpin : copy.pin} onPress={() => void act.togglePinned(item).catch(fail)}>
-          <ChatSymbol icon={item.pinned ? "pin-off" : "pin"} sf={item.pinned ? "pin.slash.fill" : "pin.fill"} size={19} color={c.label} />
-        </ChatGlassCircle>
+        <Captioned caption={item.pinned ? copy.unpin : copy.pin} testID={`${testID}-pin-caption`}>
+          <ChatGlassCircle size={size} testID={`${testID}-pin`} label={item.pinned ? copy.unpin : copy.pin} onPress={() => void act.togglePinned(item).catch(fail)}>
+            <ChatSymbol icon={item.pinned ? "pin-off" : "pin"} sf={item.pinned ? "pin.slash.fill" : "pin.fill"} size={19} color={c.label} />
+          </ChatGlassCircle>
+        </Captioned>
       ) : null}
       {onOpenScheduled ? (
-        <ChatGlassCircle size={size} testID={`${testID}-scheduled`} label={copy.scheduledMessages} onPress={onOpenScheduled}>
-          <ChatSymbol icon="clock" sf="clock" size={19} color={c.label} />
-        </ChatGlassCircle>
+        <Captioned caption={copy.scheduledCaption ?? "Scheduled"} testID={`${testID}-scheduled-caption`}>
+          <ChatGlassCircle size={size} testID={`${testID}-scheduled`} label={copy.scheduledMessages} onPress={onOpenScheduled}>
+            <ChatSymbol icon="clock" sf="clock" size={19} color={c.label} />
+          </ChatGlassCircle>
+        </Captioned>
       ) : null}
+    </View>
+  );
+}
+
+/** A round button with its word under it. The button carries the name for a screen reader, so the word is hidden from it. */
+function Captioned({ caption, testID, children }: { caption: string; testID: string; children: ReactNode }) {
+  const c = useChatColors();
+  return (
+    <View style={{ alignItems: "center", minWidth: CHAT_METRICS.detailsButton + 16 }}>
+      {children}
+      <NativeText
+        testID={testID}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+        numberOfLines={1}
+        style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: c.secondaryLabel }}
+      >
+        {caption}
+      </NativeText>
     </View>
   );
 }
@@ -170,22 +195,26 @@ export function ChatDetailsSettings({ item, testID }: ChatDetailsSlotMap["settin
   );
 }
 
-/** A group's members (up to 50), with Admin beside an owner or admin. */
+/** A group's members (up to 50), you first as "You", with Admin beside an owner or admin. */
 export function ChatDetailsMembers({ conversation, members, testID }: ChatDetailsSlotMap["members"]) {
   const { userId } = useChat();
   const { copy, person } = useChatNative();
   const others = members.filter((m) => m.userId !== userId);
-  const people = usePeople(others.map((m) => m.userId));
+  const mine = members.find((m) => m.userId === userId);
+  const people = usePeople([...(mine ? [mine.userId] : []), ...others.map((m) => m.userId)]);
   if (!conversation?.title || !others.length) return null;
+  // The count under the name includes you, so the list does too.
+  const shown = [...(mine ? [mine] : []), ...others].slice(0, 50);
   return (
     <Card>
-      {others.slice(0, 50).map((m, i) => {
+      {shown.map((m, i) => {
         const p = person(m.userId) ?? people[m.userId];
-        const name = p?.name ?? copy.member;
+        const me = m.userId === userId;
+        const name = me ? copy.you : (p?.name ?? copy.member);
         return (
           <View key={m.userId}>
             {i ? <Divider inset={62} /> : null}
-            <DetailsRow testID={`${testID}-member-${m.userId}`} title={name} subtitle={m.role === "owner" || m.role === "admin" ? copy.admin : undefined} leading={<ChatFace name={name} src={p?.avatarUrl ?? null} size={32} />} />
+            <DetailsRow testID={`${testID}-member-${m.userId}`} title={name} subtitle={m.role === "owner" || m.role === "admin" ? copy.admin : undefined} leading={<ChatFace name={p?.name ?? name} src={p?.avatarUrl ?? null} size={32} />} />
           </View>
         );
       })}

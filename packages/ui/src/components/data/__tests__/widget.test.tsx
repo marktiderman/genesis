@@ -159,4 +159,20 @@ describe("the older tiles draw the one tile", () => {
     expect(summary.getAttribute("aria-label")).toBe("Answers");
     expect(summary.querySelector("h3")?.textContent).toBe("Answers");
   });
+
+  it("StatCard colours a trend by whether the change is good news", () => {
+    const { container } = render(
+      <>
+        <StatCard label="Revenue" value="1" trend={{ value: 12, label: "a" }} />
+        <StatCard label="Churn" value="2" trend={{ value: -0.8, label: "b", good: "down" }} />
+        <StatCard label="Churn" value="3" trend={{ value: 0.8, label: "c", good: "down" }} />
+        <StatCard label="Flat" value="4" trend={{ value: 0, label: "d" }} />
+      </>,
+    );
+    const tones = [...container.querySelectorAll('[data-slot="widget-detail"]')].map((d) => d.className);
+    expect(tones[0]).toContain("text-success");
+    expect(tones[1]).toContain("text-success");
+    expect(tones[2]).toContain("text-destructive");
+    expect(tones[3]).toContain("text-muted-foreground");
+  });
 });

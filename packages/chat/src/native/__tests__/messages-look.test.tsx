@@ -13,13 +13,13 @@ import { GenesisModulesProvider } from "@marktiderman/genesis-ui-native/componen
 import type { ChatClient } from "../../core/client";
 import type { ChatInboxItem, ChatMessage } from "../../core/types";
 import { ChatProvider } from "../../react/index";
-import { chatNativeCopy } from "../copy";
+import { chatNativeCopy, countText } from "../copy";
 import { ChatNativeProvider } from "../context";
 import { ChatDetailsScreen, isSelfMembers } from "../details-screen";
 import { applyInboxFilter, ChatInboxScreen, defaultInboxFilters, inboxHeaderItems, isGroupConversation, isSelfConversation, matchesInboxSearch, pinnedConversations } from "../inbox-screen";
 import { ChatMessageMenu, TAPBACKS } from "../message-menu";
 import { ChatBubbleShape } from "../conversation-preview";
-import { MessageBubble } from "../message-bubble";
+import { MessageBubble, reactionChipLabel } from "../message-bubble";
 import { chatColors } from "../messages-look";
 import { chatThreadStackOptions } from "../stack-options";
 import { startsTimeSeparator, timeSeparatorLabel } from "../messages-time";
@@ -263,9 +263,37 @@ describe("a bubble's tapbacks", () => {
     expect((JSON.parse(screen.getByTestId("b-row").dataset.style!) as { backgroundColor: unknown }).backgroundColor).toBe("transparent");
     const more = screen.getByTestId("b-reactions-more");
     expect(more.getAttribute("aria-label")).toBe("2 more reactions");
+    // A chip names itself as reactions, and says whether one is yours.
+    expect(screen.getByTestId("b-reaction-❤️").getAttribute("aria-label")).toBe("❤️, 1 reaction");
     fireEvent.click(more);
     expect(screen.getByTestId("b-reaction-🎉")).toBeTruthy();
     expect(screen.getByTestId("b-reaction-🙏")).toBeTruthy();
+  });
+});
+
+describe("reaction words", () => {
+  it("are singular for one: 1 reaction, 1 more reaction; and a chip says when one is yours", () => {
+    expect(countText(chatNativeCopy.reactions, chatNativeCopy.reactionsOne, 1)).toBe("1 reaction");
+    expect(countText(chatNativeCopy.reactions, chatNativeCopy.reactionsOne, 2)).toBe("2 reactions");
+    expect(countText(chatNativeCopy.moreReactionsCount, chatNativeCopy.moreReactionsCountOne, 1)).toBe("1 more reaction");
+    // An app that overrides only the plural keeps it for one too.
+    expect(countText("{count} Reaktionen", undefined, 1)).toBe("1 Reaktionen");
+    expect(reactionChipLabel(chatNativeCopy, { emoji: "🎉", count: 2, mine: true })).toBe("🎉, 2 reactions, including you");
+    expect(reactionChipLabel(chatNativeCopy, { emoji: "👍", count: 1, mine: false })).toBe("👍, 1 reaction");
+  });
+
+  it("read the bubble's reaction count in the singular, and give a chip its hint and a 44pt touch area", () => {
+    const message = msg(1, SAM, new Date().toISOString(), { reactions: [{ emoji: "👍", userId: ME }] });
+    const row = { type: "message" as const, key: "c:c1", item: { type: "message" as const, message }, mine: false, senderId: SAM, groupStart: true, groupEnd: true, showName: false, showAvatar: false };
+    render(
+      <ChatNativeProvider>
+        <MessageBubble row={row} me={ME} urls={{}} group={false} reducedMotion onToggleReaction={vi.fn()} testID="b" />
+      </ChatNativeProvider>,
+    );
+    expect(document.body.innerHTML).toContain("1 reaction");
+    expect(document.body.innerHTML).not.toContain("1 reactions");
+    const chip = screen.getByTestId("b-reaction-👍");
+    expect(chip.getAttribute("aria-label")).toBe("👍, 1 reaction, including you");
   });
 });
 
@@ -363,6 +391,32 @@ describe("ChatDetailsScreen", () => {
     expect(drawnSwitch?.closest("[aria-hidden='true']")).toBeTruthy();
     await act(async () => fireEvent.click(row));
     await waitFor(() => expect(client.setMySettings).toHaveBeenCalledWith(C, expect.objectContaining({ mutedUntil: expect.any(String) })));
+  });
+
+  it("lists you first as You, so the members match the count under the name", async () => {
+    const client = fakeClient({
+      inbox: vi.fn(async () => [item({ kind: "group", title: "Team", otherUserId: null, memberCount: 2 })]),
+      conversation: vi.fn(async () => ({ id: C, kind: "group", title: "Team", settings: {}, status: "open", archivedAt: null })),
+      members: vi.fn(async () => [
+        { conversationId: C, userId: SAM, role: "admin", lastReadSeq: 0, joinedAt: "2026-10-01T00:00:00Z" },
+        { conversationId: C, userId: ME, role: "member", lastReadSeq: 0, joinedAt: "2026-10-01T00:00:00Z" },
+      ]),
+    });
+    render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} testID="details" />));
+    await waitFor(() => expect(screen.getByText("2 members")).toBeTruthy());
+    const rows = screen.getAllByTestId(/^details-member-/);
+    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["You", "Sam Lee, Admin"]);
+  });
+
+  it("puts each round button's word under it: Search, Pin or Unpin, Scheduled", async () => {
+    const client = fakeClient({ inbox: vi.fn(async () => [item({ pinned: true })]) });
+    render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} onSearch={vi.fn()} onOpenScheduled={vi.fn()} testID="details" />));
+    await waitFor(() => expect(screen.getByTestId("details-pin-caption")).toBeTruthy());
+    expect(screen.getByTestId("details-search-caption").textContent).toBe("Search");
+    expect(screen.getByTestId("details-pin-caption").textContent).toBe("Unpin");
+    expect(screen.getByTestId("details-scheduled-caption").textContent).toBe("Scheduled");
+    // The button carries the name for VoiceOver; the word under it isn't read twice.
+    expect(screen.getByTestId("details-pin-caption").closest("[aria-hidden='true']")).toBeTruthy();
   });
 
   it("archives through the inbox's own action, then says so to the app", async () => {

@@ -15,6 +15,8 @@ export interface WidgetTileProps {
   value?: ReactNode;
   detail?: ReactNode;
   detailClassName?: string | undefined;
+  /** What a screen reader says for the detail, when its words differ from what's shown. */
+  detailLabel?: string | undefined;
   icon?: ReactNode;
   meta?: ReactNode;
   children?: ReactNode;
@@ -26,8 +28,8 @@ export interface WidgetTileProps {
 const asText = (node: ReactNode, className: string) =>
   typeof node === "string" || typeof node === "number" ? <Text className={className}>{node}</Text> : node;
 
-export function WidgetTile({ variant, label, value, detail, detailClassName, icon, meta, children, onPress, className, testID }: WidgetTileProps) {
-  const spoken = [label, typeof value === "string" || typeof value === "number" ? String(value) : null, typeof detail === "string" ? detail : null]
+export function WidgetTile({ variant, label, value, detail, detailClassName, detailLabel, icon, meta, children, onPress, className, testID }: WidgetTileProps) {
+  const spoken = [label, typeof value === "string" || typeof value === "number" ? String(value) : null, detailLabel ?? (typeof detail === "string" ? detail : null)]
     .filter(Boolean)
     .join(", ");
   const body = (

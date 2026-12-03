@@ -234,6 +234,19 @@ export interface ChatNativeCopy extends ChatOrganiseCopy, ChatInboxActionLabels 
   atTime: string;
   /** The "+N" chip after the first three tapbacks on a bubble. */
   moreReactionsCount: string;
+  /** `reactions` and `moreReactionsCount` for one (`countText` picks it). Optional: without it the plural is used. */
+  reactionsOne?: string;
+  moreReactionsCountOne?: string;
+  /** A tapback chip, to a screen reader: "🎉, 2 reactions, including you". */
+  reactionChip?: string;
+  /** Added to `reactionChip` when one of the reactions is yours. */
+  includingYou?: string;
+  /** A tapback chip's hint: what a tap does. */
+  addReactionHint?: string;
+  removeReactionHint?: string;
+  /** The words under the details screen's round buttons; Pin and Unpin are `pin` and `unpin`. */
+  searchCaption?: string;
+  scheduledCaption?: string;
 }
 
 export const chatNativeCopy: ChatNativeCopy = {
@@ -427,12 +440,28 @@ export const chatNativeCopy: ChatNativeCopy = {
   yesterday: "Yesterday",
   atTime: "at {time}",
   moreReactionsCount: "{count} more reactions",
+  reactionsOne: "1 reaction",
+  moreReactionsCountOne: "1 more reaction",
+  reactionChip: "{emoji}, {reactions}",
+  includingYou: "including you",
+  addReactionHint: "Adds your reaction.",
+  removeReactionHint: "Removes your reaction.",
+  searchCaption: "Search",
+  scheduledCaption: "Scheduled",
 };
 
 export type ChatNativeCopyOverrides = Partial<ChatNativeCopy>;
 
 export function resolveChatCopy(overrides?: ChatNativeCopyOverrides): ChatNativeCopy {
   return overrides ? { ...chatNativeCopy, ...overrides } : chatNativeCopy;
+}
+
+/**
+ * A `{count}` phrase with its singular: `countText(copy.reactions, copy.reactionsOne, 1)` is "1 reaction".
+ * Without a singular the plural is used.
+ */
+export function countText(other: string, one: string | undefined, count: number): string {
+  return fill(count === 1 && one ? one : other, { count });
 }
 
 /** `fill("Replying to {name}", { name: "Sam" })`. */

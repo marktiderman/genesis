@@ -276,46 +276,51 @@ export function NativeResourceBoard({
   };
   return (
     <View style={{ flex: 1 }} testID={`${testID}-board`}>
-      {header}
-      {board.refusal ? <NativeInlineAlert variant="destructive" description={board.refusal} onDismiss={board.clearRefusal} testID={`${testID}-board-refusal`} /> : null}
-      <ScrollView horizontal contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 16 }}>
-        {board.columns.map((column) => (
-          <View key={column.value} testID={`${testID}-board-column-${column.value}`} style={{ width: COLUMN_WIDTH, gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8 }}>
-              <NativeText preset="label" accessibilityRole="header">
-                {column.label}
-              </NativeText>
-              <NativeBadge variant={badgeVariant(column.tone)}>{String(column.total ?? column.items.length)}</NativeBadge>
+      {/* A vertical scroll view around the board: under a translucent or large-title header only a
+          scroll view's automatic inset moves the content below the bar, so the header, the
+          refusal and the column titles never sit under it. The columns grow in it, and it scrolls. */}
+      <ScrollView testID={`${testID}-board-scroll`} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 16 }}>
+        {header}
+        {board.refusal ? <NativeInlineAlert variant="destructive" description={board.refusal} onDismiss={board.clearRefusal} testID={`${testID}-board-refusal`} /> : null}
+        <ScrollView horizontal contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 16 }}>
+          {board.columns.map((column) => (
+            <View key={column.value} testID={`${testID}-board-column-${column.value}`} style={{ width: COLUMN_WIDTH, gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8 }}>
+                <NativeText preset="label" accessibilityRole="header">
+                  {column.label}
+                </NativeText>
+                <NativeBadge variant={badgeVariant(column.tone)}>{String(column.total ?? column.items.length)}</NativeBadge>
+              </View>
+              <View style={{ gap: 8 }}>
+                {column.items.map((row) => {
+                  const key = board.keyOf(row);
+                  const summary = view.summary(row as Row & DataRow);
+                  return (
+                    <Pressable
+                      key={key}
+                      testID={`${testID}-board-card-${key}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={summary.title}
+                      accessibilityActions={[{ name: "move", label: words.moveTo.replace(" {column}", "") }]}
+                      onAccessibilityAction={() => showMoves(row)}
+                      onPress={() => onOpen(row)}
+                      onLongPress={() => showMoves(row)}
+                      style={{ backgroundColor: colors.surface as string, borderRadius: 12, opacity: board.saving.has(key) ? 0.5 : 1 }}
+                    >
+                      <NativeListItem title={summary.title} subtitle={summary.subtitle} className="bg-transparent" />
+                    </Pressable>
+                  );
+                })}
+                {column.loading ? <NativeLoadingState fullScreen={false} size="small" /> : null}
+                {column.hasMore ? (
+                  <NativeButton size="sm" variant="ghost" onPress={() => board.loadMore(column.value)} testID={`${testID}-board-more-${column.value}`}>
+                    {words.loadMore}
+                  </NativeButton>
+                ) : null}
+              </View>
             </View>
-            <ScrollView style={{ maxHeight: "100%" }} contentContainerStyle={{ gap: 8 }}>
-              {column.items.map((row) => {
-                const key = board.keyOf(row);
-                const summary = view.summary(row as Row & DataRow);
-                return (
-                  <Pressable
-                    key={key}
-                    testID={`${testID}-board-card-${key}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={summary.title}
-                    accessibilityActions={[{ name: "move", label: words.moveTo.replace(" {column}", "") }]}
-                    onAccessibilityAction={() => showMoves(row)}
-                    onPress={() => onOpen(row)}
-                    onLongPress={() => showMoves(row)}
-                    style={{ backgroundColor: colors.surface as string, borderRadius: 12, opacity: board.saving.has(key) ? 0.5 : 1 }}
-                  >
-                    <NativeListItem title={summary.title} subtitle={summary.subtitle} className="bg-transparent" />
-                  </Pressable>
-                );
-              })}
-              {column.loading ? <NativeLoadingState fullScreen={false} size="small" /> : null}
-              {column.hasMore ? (
-                <NativeButton size="sm" variant="ghost" onPress={() => board.loadMore(column.value)} testID={`${testID}-board-more-${column.value}`}>
-                  {words.loadMore}
-                </NativeButton>
-              ) : null}
-            </ScrollView>
-          </View>
-        ))}
+          ))}
+        </ScrollView>
       </ScrollView>
       {moving ? (
         <NativeContextMenu
@@ -437,7 +442,7 @@ export function NativeResourceCalendar({
   ) : null;
   if (failed) {
     return (
-      <ScrollView testID={`${testID}-calendar-failed`} contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
+      <ScrollView testID={`${testID}-calendar-failed`} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
         {header}
         {toolbar}
         {failed}
@@ -450,6 +455,8 @@ export function NativeResourceCalendar({
     return (
       <SectionList<PlacedEvent<Row>, { key: string; title: string; data: PlacedEvent<Row>[] }>
         testID={`${testID}-calendar-agenda`}
+        // Under a translucent or large-title header, the automatic inset keeps the toolbar below the bar.
+        contentInsetAdjustmentBehavior="automatic"
         sections={sections}
         keyExtractor={(p) => `${p.day}:${p.event.key}`}
         renderItem={({ item }) => eventRow(item)}
@@ -478,7 +485,7 @@ export function NativeResourceCalendar({
   const today = dayIn(zone);
   const ofPicked = byDay.get(picked) ?? [];
   return (
-    <ScrollView testID={`${testID}-calendar-month`} contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
+    <ScrollView testID={`${testID}-calendar-month`} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
       {header}
       {toolbar}
       <View style={{ paddingHorizontal: 16 }}>

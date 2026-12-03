@@ -8,8 +8,16 @@
  * - **Full swipe:** the first `full` action on a side runs when the row is let go past
  *   `fullSwipeRatio` (0.6) of its width on that side, as Mail's Delete does (`fullSwipeSide`).
  * - **Appearance:** `"fill"` draws each action as a colored block with its icon and label;
- *   `"round"` draws iOS 26's round icon buttons (50pt, 10pt apart) with the label under them,
- *   and while they're open the row itself becomes a pill (systemGray5, inset 6pt), as Messages does.
+ *   `"round"` draws iOS 26's round icon buttons (50pt, 10pt apart, smaller in a row too short for
+ *   them), icon only as Messages and Mail draw them (`roundLabels` puts the label under each),
+ *   and while they're open the row itself becomes a pill (systemGray5, inset 6pt), as Messages does:
+ *   a row that reads `useInSwipePill()` (NativeListItem does) goes clear then, so the pill shows.
+ * - **One open row:** as on iOS, opening a row's actions closes the row already open, and so does
+ *   touching another swipe row (that touch only closes it); a list closes it as it starts to
+ *   scroll (`closeOpenSwipeRow`, which NativeResourceView and InboxPage call).
+ * - **Inset rows:** the swipe's whole surface (the row and its buttons) is the element it's given,
+ *   so put an inset group's margin, corner radius and `overflow: "hidden"` on a view around the
+ *   NativeSwipeRow, not on the row inside it: the buttons are then clipped to the cell, as iOS does.
  * - **Screen readers:** the buttons behind the row are hidden from VoiceOver (a screen reader
  *   doesn't swipe); the same actions go on the row as `accessibilityActions` instead (and so
  *   Maestro and XCUITest can run them), unless `accessibilityActions={false}` says the row
@@ -24,7 +32,7 @@
  *
  * @stability Beta
  */
-import { Fragment, cloneElement, createElement, isValidElement, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Fragment, cloneElement, createContext, createElement, isValidElement, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { I18nManager, Platform, PlatformColor, Pressable, View } from "react-native";
 import { rowActionLabel, rowActionSwipe, type RowSwipeAction } from "@marktiderman/genesis-core/row-actions";
 import { useHaptics } from "../hooks/use-haptics";
@@ -41,8 +49,8 @@ export interface NativeSwipeRowProps {
   /** `"fill"` (colored blocks, the default) or `"round"` (iOS 26's round icon buttons). */
   appearance?: "fill" | "round";
   /**
-   * Round buttons: the label under each circle. Default `true`; `false` draws the circles alone, as
-   * Messages does, and each button keeps its label as its accessibility label. An action with no
+   * Round buttons: the label under each circle. Default `false`: the circles alone, as Messages and
+   * Mail draw them, each button keeping its label as its accessibility label. An action with no
    * icon keeps its label either way, so its circle is never empty.
    */
   roundLabels?: boolean;
@@ -72,9 +80,12 @@ export function createSwipePressGuard(now: () => number = () => Date.now()) {
   let open = false;
   let dragAt: number | null = null;
   let touchAt: number | null = null;
+  // This touch closed another row's open actions: it does only that, as on iOS.
+  let swallowed = false;
   return {
-    touchStart() {
+    touchStart(closedAnother = false) {
       touchAt = now();
+      swallowed = closedAnother;
     },
     dragStart() {
       dragAt = now();
@@ -92,7 +103,7 @@ export function createSwipePressGuard(now: () => number = () => Date.now()) {
       return !open && dragAt === null;
     },
     blocks() {
-      if (open) return true;
+      if (open || swallowed) return true;
       if (dragAt === null) return false;
       // This touch became a drag.
       if (touchAt !== null && dragAt >= touchAt) return true;
@@ -169,6 +180,43 @@ function warnUnguarded(testID: string) {
   );
 }
 
+/** The one row whose actions are open: iOS keeps one row open at a time. */
+let openRow: { close: () => void } | null = null;
+
+/**
+ * Closes the swipe row whose actions are open, if any: a list calls it as it starts to scroll
+ * (NativeResourceView and InboxPage do), as iOS closes an open row then.
+ *
+ * @internal
+ */
+export function closeOpenSwipeRow(): void {
+  const row = openRow;
+  openRow = null;
+  row?.close();
+}
+
+/** `me` is opening: the row open before it closes. */
+function claimOpen(me: { close: () => void }) {
+  if (openRow && openRow !== me) openRow.close();
+  openRow = me;
+}
+
+function releaseOpen(me: { close: () => void }) {
+  if (openRow === me) openRow = null;
+}
+
+const SwipePillContext = createContext(false);
+
+/**
+ * True inside a round swipe row while it's open as a pill: a row with a background of its own
+ * draws clear then, so the pill's color shows (NativeListItem does).
+ *
+ * @internal
+ */
+export function useInSwipePill(): boolean {
+  return useContext(SwipePillContext);
+}
+
 /** How far past a side's open actions a full swipe must go, in points. */
 export const FULL_SWIPE_CLEARANCE = 40;
 
@@ -187,7 +235,21 @@ export const SWIPE_METRICS = {
   /** The open row as a pill: its inset from the row's edges and its corner radius. */
   pillInset: 6,
   pillRadius: 26,
+  /** The smallest a round button's circle draws in a short row. */
+  roundCircleMin: 28,
+  /** What a label under a round circle takes: its gap and its line. */
+  roundLabelSpace: 20,
 } as const;
+
+/**
+ * A round button's circle in a row `height` points tall: iOS 26's 50pt, smaller in a row too short
+ * for it (and its label, when drawn) inside the pill's inset, so it is never cut off.
+ */
+export function roundCircleSize(height: number, labelled: boolean): number {
+  const m = SWIPE_METRICS;
+  if (!height) return m.roundCircle;
+  return Math.max(m.roundCircleMin, Math.min(m.roundCircle, height - 2 * m.pillInset - (labelled ? m.roundLabelSpace : 0)));
+}
 
 /** The width a side's `n` actions open to: fill buttons side by side, or round ones with their gaps. */
 export function openWidth(n: number, appearance: "fill" | "round"): number {
@@ -356,7 +418,7 @@ export function NativeSwipeRow({
   actions,
   children,
   appearance = "fill",
-  roundLabels = true,
+  roundLabels = false,
   fullSwipeRatio = 0.6,
   maxPerSide = 3,
   accessibilityActions = true,
@@ -369,13 +431,24 @@ export function NativeSwipeRow({
   const swipe = useRef<{ close?: () => void } | null>(null);
   const guard = useRef(createSwipePressGuard()).current;
   const offset = useRef<{ value: number } | null>(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const width = size.width;
+  // This row in the one-open-row registry; leaves it when it unmounts.
+  const me = useRef({ close: () => swipe.current?.close?.() }).current;
+  useEffect(() => () => releaseOpen(me), [me]);
   // The row off its resting place: from a drag starting (or a ref opening it) until it is back home.
   // It makes the open row a pill (round) and, without Reanimated, shows the buttons, which stay
   // mounted (the swipe measures them) but unseen at rest, so they never show in an inset row's margins.
   const [open, setOpen] = useState(false);
   // A touch's start, without taking it (no responder): the guard tells a press that became a drag.
-  const touchStart = { onTouchStart: () => guard.touchStart() } as Record<string, unknown>;
+  // A touch on this row while another is open closes that one, and does nothing else.
+  const touchStart = {
+    onTouchStart: () => {
+      const other = openRow !== null && openRow !== me;
+      if (other) closeOpenSwipeRow();
+      guard.touchStart(other);
+    },
+  } as Record<string, unknown>;
   const row = accessibilityActions ? withAccessibilityActions(children, actions) : children;
   const { leading, trailing, fullLeading, fullTrailing } = splitSwipeActions(actions, maxPerSide);
   // Nothing to swipe (no actions on a side, or no gesture-handler): the row as it is, unguarded.
@@ -394,6 +467,8 @@ export function NativeSwipeRow({
   const m = SWIPE_METRICS;
   const group = (list: readonly RowSwipeAction[]) => (_progress?: unknown, translation?: { value: number }) => {
     if (translation) offset.current = translation;
+    // The circle fits the row (with a label under it when one is drawn on this side).
+    const circle = roundCircleSize(size.height, list.some((a) => roundLabels || !(a.icon && isNativeIconName(a.icon))));
     return (
       <ActionGroup
         {...(reanimated ? { R: reanimated } : {})}
@@ -414,7 +489,7 @@ export function NativeSwipeRow({
               style={{ width: round ? m.roundSlot : m.fillWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: round ? "transparent" : background }}
             >
               {round ? (
-                <View style={{ width: m.roundCircle, height: m.roundCircle, borderRadius: m.roundCircle / 2, alignItems: "center", justifyContent: "center", backgroundColor: background }}>{icon}</View>
+                <View testID={`${testID}-action-${action.id}-circle`} style={{ width: circle, height: circle, borderRadius: circle / 2, alignItems: "center", justifyContent: "center", backgroundColor: background }}>{icon}</View>
               ) : (
                 icon
               )}
@@ -434,7 +509,12 @@ export function NativeSwipeRow({
   const [left, right, fullLeft, fullRight] = I18nManager.isRTL ? [trailing, leading, fullTrailing, fullLeading] : [leading, trailing, fullLeading, fullTrailing];
 
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        setSize((s) => (s.width === w && s.height === h ? s : { width: w, height: h }));
+      }}
+    >
       <Swipeable
         ref={swipe}
         testID={testID}
@@ -455,21 +535,26 @@ export function NativeSwipeRow({
             run(action);
           } else {
             play("medium");
+            claimOpen(me);
             // A row opening onto its buttons (a drag already set this; a ref's openLeft() didn't).
             setOpen(true);
           }
         }}
         onSwipeableOpenStartDrag={() => {
           guard.dragStart();
+          // The row already open closes as this one starts to open.
+          claimOpen(me);
           setOpen(true);
         }}
         onSwipeableOpen={() => {
           guard.opened();
+          claimOpen(me);
           setOpen(true);
         }}
         // Cleared once the row is home, not as it starts back: the buttons stay seen while it slides.
         onSwipeableClose={() => {
           guard.closed();
+          releaseOpen(me);
           setOpen(false);
         }}
         renderLeftActions={left.length ? group(left) : undefined}
@@ -479,7 +564,7 @@ export function NativeSwipeRow({
           {round ? (
             // Always the same wrapper, so opening never remounts the row; only its style changes.
             <View testID={`${testID}-pill`} style={open && round ? { marginHorizontal: m.pillInset, borderRadius: m.pillRadius, overflow: "hidden", backgroundColor: Platform.OS === "ios" ? PlatformColor(ROW_PILL.ios) : ROW_PILL.fallback } : undefined}>
-              {content}
+              <SwipePillContext.Provider value={open}>{content}</SwipePillContext.Provider>
             </View>
           ) : (
             content

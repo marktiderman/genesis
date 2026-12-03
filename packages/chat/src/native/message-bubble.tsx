@@ -30,7 +30,7 @@ import type { ChatAttachmentKind } from "../react/index";
 import { AppAttachment, attachmentKindOf, attachmentPreview, cardAction, cardTitle, splitCardAttachments, useCardRuns, type ChatAttachmentSlot, type OpenAttachment } from "./attachment-cards";
 import { ChatLinkPreviewCard, linkHost, openChatLink } from "./link-preview";
 import { cycleVideoRate, fullScreenVideo, toggleVideo, toggleVideoMute, usePlayingVideo } from "./video-player";
-import { fill } from "./copy";
+import { countText, fill, type ChatNativeCopy } from "./copy";
 import { useChatNative } from "./context";
 import { ChatFace, useChatColors, type ChatRect } from "./messages-look";
 import { fromPending, fromPendingInput, fromServer, MessageAttachments, type BubbleAttachment } from "./media";
@@ -96,6 +96,14 @@ const SWIPE_REPLY = 56;
 const REACTIONS_SHOWN = 3;
 /** How far the tapbacks rise above the bubble's top corner: they overlap only its corner, as Messages draws them. */
 const TAPBACK_RISE = 22;
+/** A tapback chip is 30pt high; this slop makes its touch area the 44pt minimum. */
+const TAPBACK_HIT_SLOP = 7;
+
+/** A tapback chip, to a screen reader: "🎉, 2 reactions, including you". */
+export function reactionChipLabel(copy: ChatNativeCopy, r: { emoji: string; count: number; mine: boolean }): string {
+  const label = fill(copy.reactionChip ?? "{emoji}, {reactions}", { emoji: r.emoji, reactions: countText(copy.reactions, copy.reactionsOne, r.count) });
+  return r.mine ? `${label}, ${copy.includingYou ?? "including you"}` : label;
+}
 const SWIPE_MAX = 80;
 
 /** Where a bubble sits in its run of one sender's messages. */
@@ -294,7 +302,7 @@ function MessageBubbleImpl(props: MessageBubbleProps) {
     message?.editedAt ? copy.edited : null,
     statusText,
     moderation ? moderationText(moderation, copy) : null,
-    reactions.length ? fill(copy.reactions, { count: reactions.reduce((n, r) => n + r.count, 0) }) : null,
+    reactions.length ? countText(copy.reactions, copy.reactionsOne, reactions.reduce((n, r) => n + r.count, 0)) : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -458,10 +466,11 @@ function MessageBubbleImpl(props: MessageBubbleProps) {
                   testID={`${testID}-reaction-${r.emoji}`}
                   accessibilityRole="button"
                   accessibilityState={{ selected: r.mine }}
-                  accessibilityLabel={`${r.emoji} ${r.count}`}
+                  accessibilityLabel={reactionChipLabel(copy, r)}
+                  accessibilityHint={message && props.onToggleReaction ? (r.mine ? (copy.removeReactionHint ?? "Removes your reaction.") : (copy.addReactionHint ?? "Adds your reaction.")) : undefined}
                   disabled={!message || !props.onToggleReaction}
                   onPress={() => message && props.onToggleReaction?.(message, r.emoji, !r.mine)}
-                  hitSlop={6}
+                  hitSlop={TAPBACK_HIT_SLOP}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -486,9 +495,9 @@ function MessageBubbleImpl(props: MessageBubbleProps) {
                 <Pressable
                   testID={`${testID}-reactions-more`}
                   accessibilityRole="button"
-                  accessibilityLabel={fill(copy.moreReactionsCount, { count: reactions.length - REACTIONS_SHOWN })}
+                  accessibilityLabel={countText(copy.moreReactionsCount, copy.moreReactionsCountOne, reactions.length - REACTIONS_SHOWN)}
                   onPress={() => setAllReactions(true)}
-                  hitSlop={6}
+                  hitSlop={TAPBACK_HIT_SLOP}
                   style={{ minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: chat.roles.received, borderWidth: 2, borderColor: chat.roles.pageSolid }}
                 >
                   <NativeText style={{ fontSize: 12, fontWeight: "700", color: chat.roles.onReceived }}>{`+${reactions.length - REACTIONS_SHOWN}`}</NativeText>

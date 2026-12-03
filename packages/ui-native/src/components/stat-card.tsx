@@ -1,7 +1,10 @@
 /**
  * StatCard — a labelled number on a dashboard: the twin of genesis-ui's StatCard, with the same
  * `label`, `value`, `color` and `trend`. `onPress` makes the tile a button (the web's `href`).
- * The trend line ("+12% vs last week") is genesis-core's `formatTrend`, as on the web.
+ * The trend line ("+12% vs last week") is genesis-core's `formatTrend`, as on the web: green when
+ * the change is good news, red when it's bad (`trend.good: "down"` for churn, where a fall is good),
+ * grey when nothing changed, and read aloud with its direction ("down 0.8% vs last month, better"). A number value is grouped in the reader's locale ("1,284"),
+ * genesis-core's `toWidgetText`.
  *
  * StatusBadge — a goal or task status as a tinted badge: the twin of genesis-ui's StatusBadge,
  * the status's tone from genesis-core's `STATUS_BADGE_TONES`, drawn by NativeBadge.
@@ -12,8 +15,8 @@
  * @stability Beta
  */
 import type { ReactNode } from "react";
-import { formatTrend, STATUS_BADGE_TONES, statusBadgeLabel, type StatusBadgeStatus } from "@marktiderman/genesis-core/headless";
-import { initialsOf } from "@marktiderman/genesis-core/resource-view";
+import { formatTrend, STATUS_BADGE_TONES, statusBadgeLabel, type StatusBadgeStatus, type TrendInput, type TrendTone } from "@marktiderman/genesis-core/headless";
+import { initialsOf, toWidgetText } from "@marktiderman/genesis-core/resource-view";
 import { NativeAvatar } from "./avatar";
 import { NativeBadge } from "./badge";
 import { WidgetTile } from "./widget-tile";
@@ -38,12 +41,22 @@ export interface NativeStatCardProps {
   icon?: ReactNode;
   /** The icon's tone. Default `primary`. */
   color?: NativeStatCardColor;
-  trend?: { value: number; label: string };
+  /**
+   * The change, in percent, and what it's against. `good` is the direction that is good news:
+   * `up` (the default) or `down` (churn, open tickets), which sets the colour.
+   */
+  trend?: TrendInput;
   /** Makes the tile a button (open the list behind the number). */
   onPress?: () => void;
   className?: string;
   testID?: string;
 }
+
+const TREND_TONE: Record<TrendTone, string> = {
+  good: "text-success",
+  bad: "text-destructive",
+  neutral: "text-muted-foreground",
+};
 
 export function NativeStatCard({ label, value, icon, color = "primary", trend, onPress, className, testID = "native-stat-card" }: NativeStatCardProps) {
   const t = trend ? formatTrend(trend) : null;
@@ -51,10 +64,11 @@ export function NativeStatCard({ label, value, icon, color = "primary", trend, o
     <WidgetTile
       variant="stat"
       label={label}
-      value={value}
+      value={typeof value === "number" ? toWidgetText(value) : value}
       icon={icon ? <View className={ICON_TONE[color]}>{icon}</View> : undefined}
       detail={t?.text}
-      detailClassName={t ? (t.positive ? "text-primary-text" : "text-destructive") : undefined}
+      detailLabel={t?.spoken}
+      detailClassName={t ? TREND_TONE[t.tone] : undefined}
       onPress={onPress}
       className={className}
       testID={testID}

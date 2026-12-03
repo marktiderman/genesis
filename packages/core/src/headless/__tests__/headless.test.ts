@@ -303,8 +303,18 @@ describe("forms", () => {
 
 describe("display", () => {
   it("formats a trend and a status", () => {
-    expect(formatTrend({ value: 12, label: "vs last week" })).toEqual({ text: "+12% vs last week", positive: true });
+    expect(formatTrend({ value: 12, label: "vs last week" })).toEqual({
+      text: "+12% vs last week",
+      positive: true,
+      tone: "good",
+      spoken: "up 12% vs last week, better",
+    });
     expect(formatTrend({ value: -3, label: "" }).positive).toBe(false);
+    expect(formatTrend({ value: -3, label: "" }).tone).toBe("bad");
+    // A fall in churn is good news; a rise is bad, though the number went up.
+    expect(formatTrend({ value: -0.8, label: "vs last month", good: "down" })).toMatchObject({ text: "-0.8% vs last month", tone: "good", spoken: "down 0.8% vs last month, better" });
+    expect(formatTrend({ value: 2, label: "vs last month", good: "down" })).toMatchObject({ tone: "bad", spoken: "up 2% vs last month, worse" });
+    expect(formatTrend({ value: 0, label: "this week" })).toMatchObject({ tone: "neutral", spoken: "no change this week" });
     expect(STATUS_BADGE_TONES.blocked).toBe("danger");
     expect(statusBadgeLabel("inProgress")).toBe("In progress");
     expect([0, 1, 2].map((i) => stepState(i, 1))).toEqual(["complete", "current", "upcoming"]);

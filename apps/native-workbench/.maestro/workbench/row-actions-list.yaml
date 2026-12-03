@@ -20,7 +20,7 @@ tags:
 - takeScreenshot: row-actions-list-menu
 - tapOn: "Pin"
 - extendedWaitUntil:
-    visible: "Ran pin on Ada Lovelace"
+    visible: "Pin: Ada Lovelace"
     timeout: 5000
 # A tap on the row opens it: the row's press works beside its separator (NativeSwipeRow's guard).
 - tapOn: "Grace Hopper"

@@ -73,9 +73,25 @@ describe("stat card, status badge, avatar", () => {
     const onPress = vi.fn();
     render(<NativeStatCard label="Members" value={42} trend={{ value: -3, label: "this week" }} onPress={onPress} />);
     const button = screen.getByRole("button");
-    expect(button.getAttribute("aria-label")).toBe("Members, 42, -3% this week");
+    expect(button.getAttribute("aria-label")).toBe("Members, 42, down 3% this week, worse");
     fireEvent.click(button);
     expect(onPress).toHaveBeenCalled();
+  });
+
+  it("StatCard colours a trend by whether it's good news, and groups a number value", () => {
+    render(
+      <>
+        <NativeStatCard label="Revenue" value={1284} trend={{ value: 12, label: "vs last month" }} testID="up" />
+        <NativeStatCard label="Churn" value="2.1%" trend={{ value: -0.8, label: "vs last month", good: "down" }} testID="churn-down" />
+        <NativeStatCard label="Churn" value="2.9%" trend={{ value: 0.8, label: "vs last month", good: "down" }} testID="churn-up" />
+        <NativeStatCard label="Flat" value={5} trend={{ value: 0, label: "this week" }} testID="flat" />
+      </>
+    );
+    expect(screen.getByText("1,284")).toBeTruthy();
+    expect(screen.getByText("+12% vs last month").className).toContain("text-success");
+    expect(screen.getByText("-0.8% vs last month").className).toContain("text-success");
+    expect(screen.getByText("+0.8% vs last month").className).toContain("text-destructive");
+    expect(screen.getByText("+0% this week").className).toContain("text-muted-foreground");
   });
 
   it("StatusBadge words and tint come from the status", () => {

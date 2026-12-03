@@ -39,7 +39,7 @@ import { NativeRefreshControl } from "../../components/refresh-control";
 import { NativeSearchBar } from "../../components/search-bar";
 import { NativeSectionListHeader } from "../../components/section-list";
 import { NativeSheet } from "../../components/sheet";
-import { NativeSwipeRow } from "../../components/swipe-row";
+import { NativeSwipeRow, closeOpenSwipeRow } from "../../components/swipe-row";
 import { useRowActions, type RowActionsMenuProps, type RowActionsSwipeProps } from "../../components/use-row-actions";
 import { NativeText } from "../../components/text";
 import { useGenesisModules } from "../../native-modules";
@@ -354,23 +354,10 @@ const ResourceRow = memo(function ResourceRow<T extends Row>({
   const chip = item.chips[0];
   const picture = item.picture;
   const rowTestID = pressableProps.testID;
+  // The cell's contents; on iOS its inset, corners and clipping are on the view around the swipe
+  // (below), so a swiped row and its buttons stay inside the inset group, as iOS draws them.
   const content = (
-    <View
-      testID={`${rowTestID}-cell`}
-      style={[
-        { backgroundColor: surface },
-        IOS
-          ? {
-              marginHorizontal: IOS_GROUP_MARGIN,
-              borderTopLeftRadius: first ? GROUP_RADIUS : 0,
-              borderTopRightRadius: first ? GROUP_RADIUS : 0,
-              borderBottomLeftRadius: last ? GROUP_RADIUS : 0,
-              borderBottomRightRadius: last ? GROUP_RADIUS : 0,
-              overflow: "hidden",
-            }
-          : null,
-      ]}
-    >
+    <View testID={`${rowTestID}-cell`} style={{ backgroundColor: surface }}>
       <Pressable {...pressableProps}>
         <NativeListItem
           testID={`${rowTestID}-item`}
@@ -391,7 +378,22 @@ const ResourceRow = memo(function ResourceRow<T extends Row>({
       {!last ? <View style={{ height: 0.5, marginLeft: 16, backgroundColor: separator }} /> : null}
     </View>
   );
-  return <>{wrap(content)}</>;
+  if (!IOS) return <>{wrap(content)}</>;
+  return (
+    <View
+      testID={`${rowTestID}-inset`}
+      style={{
+        marginHorizontal: IOS_GROUP_MARGIN,
+        borderTopLeftRadius: first ? GROUP_RADIUS : 0,
+        borderTopRightRadius: first ? GROUP_RADIUS : 0,
+        borderBottomLeftRadius: last ? GROUP_RADIUS : 0,
+        borderBottomRightRadius: last ? GROUP_RADIUS : 0,
+        overflow: "hidden",
+      }}
+    >
+      {wrap(content)}
+    </View>
+  );
 }) as <T extends Row>(props: RowProps<T>) => ReactNode;
 
 type RenderCard<T extends Row> = NonNullable<NativeResourceViewProps<T>["renderCard"]>;
@@ -950,6 +952,8 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
           stickySectionHeadersEnabled={false}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
+          // A row's open swipe closes as the list starts to scroll, as on iOS.
+          onScrollBeginDrag={closeOpenSwipeRow}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={empty}
           ListFooterComponent={

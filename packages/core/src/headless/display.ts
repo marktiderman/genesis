@@ -4,10 +4,28 @@
 import { addDays, dayIn, type Day } from "../dates";
 import { dayOfDate } from "./calendar";
 
-/** A stat's change: "+12% vs last week", and whether it went up. */
-export function formatTrend(trend: { value: number; label: string }): { text: string; positive: boolean } {
+/** A stat's change in percent, what it's measured against, and which way is good. */
+export interface TrendInput {
+  value: number;
+  label: string;
+  /** The direction that is good news: `up` (revenue, the default) or `down` (churn, open tickets). */
+  good?: "up" | "down" | undefined;
+}
+
+/** Whether a change is good news, bad news, or no change. */
+export type TrendTone = "good" | "bad" | "neutral";
+
+/**
+ * A stat's change: "+12% vs last week", whether it went up (`positive`, kept for older callers),
+ * whether that is good news (`tone`, from `good`: a fall in churn is good), and the words a screen
+ * reader says ("down 0.8% vs last month, better").
+ */
+export function formatTrend(trend: TrendInput): { text: string; positive: boolean; tone: TrendTone; spoken: string } {
   const positive = trend.value >= 0;
-  return { text: `${positive ? "+" : ""}${trend.value}% ${trend.label}`, positive };
+  const tone: TrendTone = trend.value === 0 ? "neutral" : trend.value > 0 === (trend.good !== "down") ? "good" : "bad";
+  const change = trend.value === 0 ? "no change" : `${trend.value > 0 ? "up" : "down"} ${Math.abs(trend.value)}%`;
+  const spoken = `${change} ${trend.label}`.trim() + (tone === "good" ? ", better" : tone === "bad" ? ", worse" : "");
+  return { text: `${positive ? "+" : ""}${trend.value}% ${trend.label}`, positive, tone, spoken };
 }
 
 /** The goal and task statuses StatusBadge draws. */

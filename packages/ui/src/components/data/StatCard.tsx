@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { LinkComponent } from "../../navigation";
-import { formatTrend } from "@marktiderman/genesis-core/headless";
+import { formatTrend, type TrendInput, type TrendTone } from "@marktiderman/genesis-core/headless";
 import { WidgetTile } from "./widget/WidgetTile";
 
 export type StatCardColor = "primary" | "success" | "warning" | "info" | "destructive" | "muted";
@@ -27,9 +27,20 @@ export interface StatCardProps {
    * `<a>` (no router). Pass a router adapter for client-side navigation.
    */
   linkComponent?: LinkComponent;
-  trend?: { value: number; label: string };
+  /**
+   * The change, in percent, and what it's against. `good` is the direction that is good news:
+   * `up` (the default) or `down` (churn, open tickets): green when good, red when bad.
+   */
+  trend?: TrendInput;
   className?: string;
 }
+
+// A trend's colour follows whether the change is good news, as NativeStatCard's.
+const trendTone: Record<TrendTone, string> = {
+  good: "text-success",
+  bad: "text-destructive",
+  neutral: "text-muted-foreground",
+};
 
 function resolveColor(color: string): string {
   return (colorMap as Record<string, string>)[color] ?? color;
@@ -65,7 +76,7 @@ export function StatCard({
       {...(linkComponent ? { linkComponent } : {})}
       className={className}
       detail={t?.text}
-      detailClassName={t ? (t.positive ? "text-primary-text" : "text-destructive") : undefined}
+      detailClassName={t ? trendTone[t.tone] : undefined}
     />
   );
 }

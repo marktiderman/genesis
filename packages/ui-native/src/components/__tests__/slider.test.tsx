@@ -17,7 +17,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PanResponder } from "react-native";
-import { NativeSlider } from "../slider";
+import { NativeRangeSlider, NativeSlider } from "../slider";
 
 describe("NativeSlider", () => {
   it("renders the current value via accessibilityValue", () => {
@@ -130,5 +130,77 @@ describe("NativeSlider", () => {
     expect(() => latest?.onPanResponderGrant?.({} as never, {} as never)).not.toThrow();
 
     spy.mockRestore();
+  });
+});
+
+describe("Slider gestures and VoiceOver", () => {
+  function fireA11y(el: HTMLElement, name: string) {
+    el.dispatchEvent(new CustomEvent("accessibilityaction", { detail: name }));
+  }
+
+  it("keeps a drag that started on it: a parent ScrollView can't take it over", () => {
+    const configs: Array<Parameters<typeof PanResponder.create>[0]> = [];
+    const spy = vi.spyOn(PanResponder, "create").mockImplementation((cfg) => {
+      configs.push(cfg);
+      return { panHandlers: {} } as unknown as ReturnType<typeof PanResponder.create>;
+    });
+    render(<NativeSlider value={10} onChange={() => {}} />);
+    render(<NativeRangeSlider value={[10, 20]} onChange={() => {}} />);
+    expect(configs.length).toBeGreaterThanOrEqual(3);
+    for (const cfg of configs) {
+      expect(cfg.onPanResponderTerminationRequest?.({} as never, {} as never)).toBe(false);
+      expect(cfg.onShouldBlockNativeResponder?.({} as never, {} as never)).toBe(true);
+    }
+    spy.mockRestore();
+  });
+
+  it("is one adjustable element, named and valued, that swipe up and down step", () => {
+    const onChange = vi.fn();
+    render(<NativeSlider value={40} step={5} onChange={onChange} accessibilityLabel="Volume" formatValue={(v) => `${v}%`} testID="s" />);
+    const root = screen.getByTestId("s");
+    expect(root.getAttribute("role")).toBe("adjustable");
+    expect(root.getAttribute("aria-label")).toBe("Volume");
+    expect(root.getAttribute("aria-valuetext")).toBe("40%");
+    expect(root.getAttribute("data-a11y-actions")).toBe("increment,decrement");
+    fireA11y(root, "increment");
+    expect(onChange).toHaveBeenLastCalledWith(45);
+    fireA11y(root, "decrement");
+    expect(onChange).toHaveBeenLastCalledWith(35);
+  });
+
+  it("doesn't step past its ends", () => {
+    const onChange = vi.fn();
+    render(<NativeSlider value={100} onChange={onChange} testID="s" />);
+    fireA11y(screen.getByTestId("s"), "increment");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("range: each thumb is adjustable, named, and stops at the other thumb", () => {
+    const onChange = vi.fn();
+    render(<NativeRangeSlider value={[20, 30]} min={0} max={200} step={10} onChange={onChange} accessibilityLabel="Price" testID="r" />);
+    const low = screen.getByTestId("r-thumb-low");
+    const high = screen.getByTestId("r-thumb-high");
+    expect(low.getAttribute("role")).toBe("adjustable");
+    expect(low.getAttribute("aria-label")).toBe("Price, Minimum");
+    expect(high.getAttribute("aria-label")).toBe("Price, Maximum");
+    expect(high.getAttribute("aria-valuenow")).toBe("30");
+    fireA11y(low, "increment");
+    expect(onChange).toHaveBeenLastCalledWith([30, 30]);
+    fireA11y(high, "increment");
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    onChange.mockClear();
+    fireA11y(low, "decrement");
+    expect(onChange).toHaveBeenLastCalledWith([10, 30]);
+  });
+});
+
+describe("NativeRangeSlider thumbs", () => {
+  it("each thumb is a 44pt touch target around the visible 24pt knob", () => {
+    render(<NativeRangeSlider value={[10, 20]} onChange={() => {}} thumbClassName="border-info" testID="r" />);
+    const low = screen.getByTestId("r-thumb-low");
+    expect(low.className).toContain("h-11 w-11");
+    const knob = low.firstElementChild as HTMLElement;
+    expect(knob.className).toContain("h-6 w-6");
+    expect(knob.className).toContain("border-info");
   });
 });

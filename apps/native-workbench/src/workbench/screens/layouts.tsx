@@ -17,6 +17,7 @@ import {
   type NativeIconName,
 } from "@marktiderman/genesis-ui-native";
 import { DetailPage, ScreenContainer, SettingsPage, type SettingsPageSection } from "@marktiderman/genesis-ui-native/layouts";
+import { WorkbenchTry } from "../try-line";
 import type { WorkbenchScreen } from "../registry";
 
 /** The Settings app's leading tile: a white glyph on a colored rounded square. */
@@ -123,9 +124,8 @@ function SettingsPageScreen() {
             <NativeText preset="body-sm" className="text-muted-foreground">grace@acme.example</NativeText>
           </View>
         </View>
-        <NativeText testID="workbench-settings-page-last" preset="caption" className="text-muted-foreground">
-          {last || "Tap a row or flip a switch."}
-        </NativeText>
+        {/* Inside the layout's children, which are already 16pt in. */}
+        <WorkbenchTry last={last} lastTestID="workbench-settings-page-last" inset={0} />
       </SettingsPage>
     </ScreenContainer>
   );
@@ -192,6 +192,8 @@ function DetailPageScreen() {
         }
         testID="workbench-detail-page-layout"
       >
+        {/* DetailPage has no slot above its title, so the line leads the content. */}
+        <WorkbenchTry inset={0} />
         <View className="gap-1 rounded-xl border border-border bg-card px-4 py-2">
           {LINES.map((l, i) => (
             <View key={l.item}>
@@ -219,7 +221,7 @@ function DetailPageScreen() {
 export const layoutsSettingsPage: WorkbenchScreen = {
   id: "settings-page",
   title: "Settings page",
-  summary: "Inset grouped sections with leading icon tiles, live switches, drill-in rows with values, footnotes, a disabled row, a profile header and the destructive footer.",
+  summary: "Flip a switch, tap a row to drill in, or try Sign out at the bottom.",
   section: "Layouts",
   package: "genesis-ui-native",
   covers: ["SettingsPage", "NativeSwitch", "NativeIcon", "NativeBadge", "NativeUserAvatar", "NativeText"],
@@ -229,7 +231,7 @@ export const layoutsSettingsPage: WorkbenchScreen = {
 export const layoutsDetailPage: WorkbenchScreen = {
   id: "detail-page",
   title: "Detail page",
-  summary: "A record's page: breadcrumb, title and subtitle, actions (Mark as paid updates the status), the body, and the side column below it on a phone.",
+  summary: "Tap Mark as paid and watch the invoice's status change.",
   section: "Layouts",
   package: "genesis-ui-native",
   covers: ["DetailPage", "NativeButton", "NativeStatusBadge", "NativeUserAvatar", "NativeSeparator"],

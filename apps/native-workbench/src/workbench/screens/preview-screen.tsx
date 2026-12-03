@@ -15,6 +15,7 @@ import {
   type UpdatesModuleLike,
   type UpdatesStorageLike,
 } from "@marktiderman/genesis-native/updates";
+import { WorkbenchTry } from "../try-line";
 import type { WorkbenchScreen } from "../registry";
 
 type Scenario = "none" | "failed";
@@ -80,6 +81,7 @@ function Preview() {
   };
   return (
     <ScreenContainer header={header} scroll testID="workbench-preview-screen">
+      <WorkbenchTry />
       <View style={{ flexDirection: "row", gap: 8, padding: 12 }}>
         <NativeButton testID="workbench-preview-screen-none" variant={scenario === "none" ? "default" : "outline"} onPress={() => restart("none")}>
           Not published yet
@@ -98,8 +100,7 @@ function Preview() {
 export const previewScreen: WorkbenchScreen = {
   id: "preview-screen",
   title: "Preview link",
-  summary:
-    "PreviewScreen when the preview isn't on the phone yet: it says a fresh push may still be publishing and offers Try again first (which loads it here), or says a preview that crashed before won't load again.",
+  summary: "Tap Try again to load a preview that wasn't ready; see what a broken one says.",
   section: "Standards",
   package: "genesis-native",
   covers: ["PreviewScreen"],

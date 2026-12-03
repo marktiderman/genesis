@@ -22,7 +22,9 @@ import {
   ChatPlusList,
   ChatSymbol,
   ChatTypingBubble,
+  chatNativeCopy,
   MessageBubble,
+  receiptText,
   useChatColors,
   type ChatDetailsContext,
   type ChatPerson,
@@ -32,6 +34,7 @@ import {
 } from "@marktiderman/genesis-chat/native";
 import { NativeText, NativeUserAvatar, useThemeRoles } from "@marktiderman/genesis-ui-native";
 import { InboxPage, ScreenContainer, type InboxItem, type InboxSwipeAction } from "@marktiderman/genesis-ui-native/layouts";
+import { WorkbenchTry } from "../try-line";
 import type { WorkbenchScreen } from "../registry";
 import { SAMPLE_MESSAGES } from "../sample-data";
 
@@ -205,16 +208,7 @@ function Inbox() {
         items={items}
         refreshing={refreshing}
         onRefresh={refresh}
-        header={
-          <NativeText
-            testID="workbench-inbox-last"
-            preset="body-sm"
-            className="px-5 pb-2 pt-3 text-muted-foreground"
-          >
-            {last ||
-              "Swipe a row either way, long press it, or pull to refresh."}
-          </NativeText>
-        }
+        header={<WorkbenchTry last={last} lastTestID="workbench-inbox-last" />}
         emptyTitle="Inbox zero"
         emptyBody="Everything's archived. Pull to bring the samples back."
         emptyActionLabel="Restore samples"
@@ -315,6 +309,11 @@ function sampleMessage(
 
 const NO_URLS: Record<string, string> = {};
 
+/** The status line after a tapback, in Messages' words: "Reacted 🎉 to “…”", "Removed 🎉 from “…”". */
+function reactedLine(message: ChatMessage, emoji: string, on: boolean): string {
+  return on ? `Reacted ${emoji} to “${message.body}”` : `Removed ${emoji} from “${message.body}”`;
+}
+
 function Bubbles() {
   const header = useMemo(
     () => ({ headerTitle: "Message bubbles", large: false }),
@@ -337,8 +336,22 @@ function Bubbles() {
     [messages],
   );
   const lastMine = useMemo(
-    () => [...messages].reverse().find((m) => m.senderId === ME)?.id,
+    () => [...messages].reverse().find((m) => m.senderId === ME),
     [messages],
+  );
+  // Read a minute after it was sent, in the thread's own receipt words and time format.
+  const receipt = useMemo(
+    () =>
+      lastMine
+        ? receiptText(
+            {
+              state: "read",
+              at: new Date(Date.parse(lastMine.createdAt) + 60_000).toISOString(),
+            },
+            chatNativeCopy,
+          )
+        : null,
+    [lastMine],
   );
 
   const onToggleReaction = useCallback(
@@ -357,7 +370,7 @@ function Bubbles() {
               },
         ),
       );
-      setLast(`${on ? "Reacted" : "Took back"} ${emoji}`);
+      setLast(reactedLine(message, emoji, on));
     },
     [],
   );
@@ -382,14 +395,7 @@ function Bubbles() {
     >
       <View style={{ flexGrow: 1, backgroundColor: backdrop }}>
         <ChatNativeProvider getPerson={getPerson}>
-          <NativeText
-            testID="workbench-bubbles-last"
-            preset="body-sm"
-            className="px-5 pb-1 pt-4 text-muted-foreground"
-          >
-            {last ||
-              "Swipe a bubble right to reply, long press it, or tap a reaction."}
-          </NativeText>
+          <WorkbenchTry last={last} lastTestID="workbench-bubbles-last" />
           <View style={{ paddingHorizontal: 8, paddingBottom: 24 }}>
             {rows.map((row) => {
               if (row.type === "day") {
@@ -414,7 +420,7 @@ function Bubbles() {
                   urls={NO_URLS}
                   group
                   reducedMotion={false}
-                  receipt={id === lastMine ? "Read 9:41" : null}
+                  receipt={id === lastMine?.id ? receipt : null}
                   onToggleReaction={onToggleReaction}
                   onReply={onReply}
                   onLongPress={onLongPress}
@@ -442,8 +448,7 @@ function Bubbles() {
 export const messagesInbox: WorkbenchScreen = {
   id: "inbox",
   title: "Inbox",
-  summary:
-    "Twelve threads with avatars, unread dots and counts, a pinned and a muted row; swipe for Read or Unread and Pin, Hide Alerts and Archive (a full swipe archives); pull to refresh restores them.",
+  summary: "Swipe a conversation either way; pull down to bring back what you archived.",
   section: "Messages",
   package: "genesis-ui-native",
   covers: ["InboxPage", "NativeUserAvatar"],
@@ -453,8 +458,7 @@ export const messagesInbox: WorkbenchScreen = {
 export const messagesBubbles: WorkbenchScreen = {
   id: "bubbles",
   title: "Message bubbles",
-  summary:
-    "A group conversation from memory: runs of bubbles with names and avatars, a day divider, reactions you can toggle, a read receipt on your last message, swipe to reply and the typing bubble.",
+  summary: "Tap a reaction to add or remove yours; swipe a bubble right to reply.",
   section: "Messages",
   package: "genesis-chat",
   covers: ["MessageBubble", "ChatTypingBubble", "ChatNativeProvider"],
@@ -531,9 +535,7 @@ function ChatInbox() {
   const pageProps = useMemo(
     () => ({
       header: (
-        <NativeText testID="workbench-chat-inbox-last" preset="body-sm" className="px-5 pb-2 pt-3 text-muted-foreground">
-          {last || "Tap, swipe or long press a row; type in the search field."}
-        </NativeText>
+        <WorkbenchTry last={last} lastTestID="workbench-chat-inbox-last" />
       ),
     }),
     [last],
@@ -561,16 +563,21 @@ const LOOK_LINES: { id: string; mine: boolean; body: string; position: "single" 
   { id: "l4", mine: false, body: "Long press a bubble for the tapbacks and the menu.", position: "single" },
 ];
 
-function lookMessage(line: (typeof LOOK_LINES)[number], i: number): ChatMessage {
-  return { ...sampleMessage(i, { from: line.mine ? ME : ADA, body: line.body, minutesAgo: 10 - i }, Date.now()), id: line.id };
+function lookMessage(line: (typeof LOOK_LINES)[number], i: number, mine: readonly string[]): ChatMessage {
+  const message = sampleMessage(i, { from: line.mine ? ME : ADA, body: line.body, minutesAgo: 10 - i }, Date.now());
+  return { ...message, id: line.id, reactions: mine.map((emoji) => ({ emoji, userId: ME })) };
 }
 
-function LookBubble({ line, onLongPress }: { line: (typeof LOOK_LINES)[number]; onLongPress: (message: ChatMessage, rect: ChatRect) => void }) {
+/** How far a tapback rises above the bubble's corner, as MessageBubble draws it. */
+const LOOK_TAPBACK_RISE = 22;
+
+function LookBubble({ line, reactions, onLongPress }: { line: (typeof LOOK_LINES)[number]; reactions: readonly string[]; onLongPress: (message: ChatMessage, rect: ChatRect) => void }) {
   const c = useChatColors();
   const ref = useRef<ComponentRef<typeof View> | null>(null);
-  const message = useMemo(() => lookMessage(line, LOOK_LINES.indexOf(line)), [line]);
+  const message = useMemo(() => lookMessage(line, LOOK_LINES.indexOf(line), reactions), [line, reactions]);
+  const top = line.position === "middle" || line.position === "last" ? 2 : 10;
   return (
-    <View style={{ alignItems: line.mine ? "flex-end" : "flex-start", marginTop: line.position === "middle" || line.position === "last" ? 2 : 10, paddingHorizontal: 16 }}>
+    <View style={{ alignItems: line.mine ? "flex-end" : "flex-start", marginTop: reactions.length ? Math.max(top, LOOK_TAPBACK_RISE + 4) : top, paddingHorizontal: 16 }}>
       <View ref={ref} collapsable={false} style={{ maxWidth: "75%" }}>
         <Pressable
           testID={`workbench-messages-look-bubble-${line.id}`}
@@ -583,10 +590,30 @@ function LookBubble({ line, onLongPress }: { line: (typeof LOOK_LINES)[number]; 
             <NativeText style={{ fontSize: 17, lineHeight: 22, color: line.mine ? c.roles.onSent : c.roles.onReceived }}>{line.body}</NativeText>
           </ChatBubbleShape>
         </Pressable>
+        {reactions.length ? (
+          // Your tapbacks on the bubble's top corner, away from the sender's side, as Messages puts them.
+          <View
+            pointerEvents="none"
+            testID={`workbench-messages-look-bubble-${line.id}-reactions`}
+            style={{ position: "absolute", top: -LOOK_TAPBACK_RISE, ...(line.mine ? { start: -12 } : { end: -12 }), flexDirection: "row", gap: 2 }}
+          >
+            {reactions.map((emoji) => (
+              <View
+                key={emoji}
+                accessibilityLabel={`${emoji}, 1 reaction, including you`}
+                style={{ minWidth: 30, height: 30, borderRadius: 15, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: c.roles.sent, borderWidth: 2, borderColor: c.roles.pageSolid }}
+              >
+                <NativeText style={{ fontSize: 15 }}>{emoji}</NativeText>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );
 }
+
+const NO_REACTIONS: readonly string[] = [];
 
 function MessagesLook() {
   const header = useMemo(() => ({ headerTitle: "Messages look", large: false }), []);
@@ -603,6 +630,8 @@ function MessagesLook() {
 function MessagesLookBody() {
   const c = useChatColors();
   const [last, setLast] = useState("");
+  // Your tapbacks on each bubble, by its id: the menu reads them back as chosen.
+  const [reactions, setReactions] = useState<Record<string, readonly string[]>>({});
   const [target, setTarget] = useState<{ message: ChatMessage; rect: ChatRect } | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
   const plusItems: ChatPlusItem[] = useMemo(
@@ -617,28 +646,29 @@ function MessagesLookBody() {
   );
   return (
     <View style={{ flexGrow: 1, backgroundColor: c.roles.pageSolid }}>
-      <NativeText testID="workbench-messages-look-last" preset="body-sm" className="px-5 pb-1 pt-4 text-muted-foreground">
-        {last || "Long press a bubble, or tap + for the list."}
-      </NativeText>
+      <WorkbenchTry last={last} lastTestID="workbench-messages-look-last" />
       <View style={{ paddingTop: 8, paddingBottom: 24 }}>
         {LOOK_LINES.map((line) => (
-          <LookBubble key={line.id} line={line} onLongPress={(message, rect) => setTarget({ message, rect })} />
+          <LookBubble key={line.id} line={line} reactions={reactions[line.id] ?? NO_REACTIONS} onLongPress={(message, rect) => setTarget({ message, rect })} />
         ))}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 24 }}>
         <ChatGlassCircle size={40} testID="workbench-messages-look-plus" label="More" onPress={() => setPlusOpen(true)}>
           <ChatSymbol icon="plus" sf="plus" size={19} weight="medium" color={c.label} />
         </ChatGlassCircle>
-        <NativeText preset="body-sm" className="text-muted-foreground">
-          The composer&apos;s + list
-        </NativeText>
       </View>
       <ChatPlusList open={plusOpen} onClose={() => setPlusOpen(false)} items={plusItems} testID="workbench-messages-look-plus-list" />
       <ChatMessageMenu
         target={target}
         context={{ me: ME, role: "member", canPost: true, pinned: false, canPin: true, canCopy: true }}
         onClose={() => setTarget(null)}
-        onReact={(message, emoji, on) => setLast(`${on ? "Reacted" : "Took back"} ${emoji} on “${message.body}”`)}
+        onReact={(message, emoji, on) => {
+          setReactions((all) => {
+            const mine = all[message.id] ?? NO_REACTIONS;
+            return { ...all, [message.id]: on ? [...mine.filter((e) => e !== emoji), emoji] : mine.filter((e) => e !== emoji) };
+          });
+          setLast(reactedLine(message, emoji, on));
+        }}
         onAction={(message, action: MessageActionId) => setLast(`${action} “${message.body}”`)}
         testID="workbench-messages-look-menu"
       />
@@ -650,9 +680,7 @@ function DetailsHeroWithLast({ last, ...props }: ChatDetailsContext & { last: st
   return (
     <>
       <ChatDetailsHero {...props} />
-      <NativeText testID="workbench-chat-details-last" preset="body-sm" className="px-5 pt-3 text-center text-muted-foreground">
-        {last || "A group's details: Search, Pin, Scheduled, Hide Alerts, its members and Archive."}
-      </NativeText>
+      <WorkbenchTry last={last} lastTestID="workbench-chat-details-last" align="center" />
     </>
   );
 }
@@ -682,7 +710,7 @@ function ChatDetails() {
 export const messagesChatInbox: WorkbenchScreen = {
   id: "chat-inbox",
   title: "Messages inbox",
-  summary: "genesis-chat's inbox in the Messages look on sample conversations: plain rows with faces, an unread dot, a pinned group's face, a muted row and the conversation with yourself; round swipe actions, the long press's peek over a glass menu, and the glass search field.",
+  summary: "Swipe or long-press a conversation; type in the search field.",
   section: "Messages",
   package: "genesis-chat",
   covers: ["ChatInboxScreen", "ChatInboxRowContent", "ChatPinnedFaces", "ChatSearchField", "ChatConversationMenu", "ChatConversationPreview", "ChatFace", "ChatSymbol", "ChatTap"],
@@ -692,7 +720,7 @@ export const messagesChatInbox: WorkbenchScreen = {
 export const messagesLook: WorkbenchScreen = {
   id: "messages-look",
   title: "Messages look",
-  summary: "Bubbles in the chat roles with tails; a long press lifts a bubble with the tapbacks over it and the glass menu under it; + opens the glass list of round colored icons.",
+  summary: "Long-press a bubble to react or see its menu; tap + for attachments.",
   section: "Messages",
   package: "genesis-chat",
   covers: ["ChatBubbleShape", "ChatBubbleTail", "ChatMessageMenu", "ChatContextOverlay", "ChatGlassMenu", "ChatGlassPanel", "ChatGlassCircle", "ChatGlassList", "ChatPlusList", "ChatAccentIcon"],
@@ -702,7 +730,7 @@ export const messagesLook: WorkbenchScreen = {
 export const messagesChatDetails: WorkbenchScreen = {
   id: "chat-details",
   title: "Conversation details",
-  summary: "A group's details on sample data: the large face and name, round glass Search, Pin and Scheduled, Hide Alerts as a switch, the members with their admins, and Archive in red.",
+  summary: "Pin or unpin the group, flip Hide Alerts, and look through its members.",
   section: "Messages",
   package: "genesis-chat",
   covers: ["ChatDetailsScreen", "ChatDetailsHero", "ChatDetailsActions", "ChatDetailsSettings", "ChatDetailsMembers", "ChatDetailsDanger"],

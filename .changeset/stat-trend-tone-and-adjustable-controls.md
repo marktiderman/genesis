@@ -1,0 +1,13 @@
+---
+"@marktiderman/genesis-core": minor
+"@marktiderman/genesis-ui-native": minor
+"@marktiderman/genesis-ui": patch
+---
+
+A stat's trend is coloured by whether the change is good news, and the phone's sliders and number input work like iOS controls.
+
+- genesis-core: `formatTrend` takes an optional `good: "up" | "down"` and also returns `tone` (`good`, `bad` or `neutral`) and `spoken` ("down 0.8% vs last month, better"). `TrendInput` and `TrendTone` are exported. `text` and `positive` are unchanged.
+- genesis-ui-native: NativeStatCard colours its trend green when good, red when bad and grey when flat (`trend.good: "down"` for churn), says the direction to a screen reader, and groups a number value in the reader's locale ("1,284").
+- genesis-ui-native: NativeSlider and NativeRangeSlider keep a drag that starts on them inside a ScrollView. The slider, and each range thumb, is one adjustable element with a value and increment and decrement actions. Range thumbs have a 44pt touch target. New optional props: `accessibilityLabel`, `formatValue`, and `thumbLabels` on the range.
+- genesis-ui-native: NativeNumberInput keeps its own width (− value +) so it never runs past its row; `stretch` fills the width instead. To a screen reader it is one adjustable element named by the new `accessibilityLabel`, and its buttons are named "Decrease …" and "Increase …" (`labels` overrides them, as on the web).
+- genesis-ui: StatCard colours its trend by whether the change is good news, as NativeStatCard does, and accepts `trend.good`.

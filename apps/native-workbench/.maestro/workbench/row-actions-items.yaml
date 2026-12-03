@@ -19,7 +19,7 @@ tags:
 - takeScreenshot: row-actions-items-menu
 - tapOn: "Hide Alerts"
 - extendedWaitUntil:
-    visible: "Ran alerts"
+    visible: "Last action: Hide Alerts"
     timeout: 5000
 - longPressOn:
     id: "workbench-row-actions-items-peek-row"

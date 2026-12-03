@@ -35,7 +35,7 @@
  * | `haptics` (expo-haptics) | useHaptics, usePressFeedback, NativeComposerBar (send) | no haptics |
  * | `swipeable` (react-native-gesture-handler's `ReanimatedSwipeable`) | NativeSwipeRow, NativeRowActions, InboxPage, NativeResourceView list rows: the swipe to a row's actions | the actions on long press and as accessibility actions |
  * | `router` (expo-router's `useFocusEffect` and `Stack.Screen`) | useHideTabBar, ScreenContainer's `tabBar` and `header`: per-screen tab bar and the native header. Set once, at the root | a screen never hides the tab bar (a development warning says why); `header` does nothing (set `<Stack.Screen options>` yourself) |
- * | `menu` (`MenuView` from `@expo/ui/community/menu`) | NativeRowActions, NativeListItem `actions`, NativeResourceView rows: the long press opens the system context menu (UIContextMenu, with the row lifted as its preview) | NativeContextMenu, a sheet of the actions |
+ * | `menu` (`NativeSystemMenu` from `@marktiderman/genesis-ui-native/menus/expo-ui`, or @expo/ui's `MenuView`) | NativeRowActions, NativeListItem `actions`, NativeResourceView rows: the long press opens the system context menu (UIContextMenu, with the row lifted as its preview) | NativeContextMenu, a sheet of the actions |
  * | `navigation` (React Navigation's theming: from `expo-router` in an Expo Router app, which bundles its own copy; `@react-navigation/native` otherwise) | GenesisNativeApp: headers and tab bars in the brand's light and dark colors | React Navigation's default (light) theme |
  *
  * The props below are written structurally (no import of the optional
@@ -220,12 +220,18 @@ export interface GenesisMenuAction {
   attributes?: { destructive?: boolean; disabled?: boolean };
 }
 
-/** `MenuView` from `@expo/ui/community/menu`: a system menu, opened on long press with `shouldOpenOnLongPress`. */
+/** `NativeSystemMenu` from `@marktiderman/genesis-ui-native/menus/expo-ui` (or `MenuView` from `@expo/ui/community/menu`): a system menu, opened on long press with `shouldOpenOnLongPress`. */
 export type GenesisMenuComponent = ComponentType<{
   title?: string;
   actions: GenesisMenuAction[];
   onPressAction?: (event: { nativeEvent: { event: string } }) => void;
   shouldOpenOnLongPress?: boolean;
+  /**
+   * The corner radius of the row lifted as the menu's preview, as iOS rounds a list cell's preview.
+   * `NativeSystemMenu` (`@marktiderman/genesis-ui-native/menus/expo-ui`) applies it on iOS;
+   * `MenuView` from `@expo/ui/community/menu` has no way to shape the preview and ignores it.
+   */
+  previewCornerRadius?: number;
   style?: unknown;
   testID?: string;
   children?: ReactNode;
@@ -234,7 +240,7 @@ export type GenesisMenuComponent = ComponentType<{
 export interface GenesisModules {
   /** expo-router's `useFocusEffect` and `Stack.Screen`: per-screen tab bar visibility and the native header from ScreenContainer. */
   router?: GenesisRouterModule;
-  /** `MenuView` from `@expo/ui/community/menu`: a row's long press opens the system context menu. Without it, NativeContextMenu's sheet. */
+  /** `NativeSystemMenu` from `@marktiderman/genesis-ui-native/menus/expo-ui` (or @expo/ui's `MenuView`): a row's long press opens the system context menu. Without it, NativeContextMenu's sheet. */
   menu?: GenesisMenuComponent;
   list?: GenesisListComponent;
   image?: GenesisImageComponent;

@@ -66,6 +66,8 @@ export {
   notificationDayBucket,
   groupNotificationsByDay,
   customViewStatus,
+  type TrendInput,
+  type TrendTone,
   type StatusBadgeStatus,
   type StepState,
   type NotificationDayBucket,

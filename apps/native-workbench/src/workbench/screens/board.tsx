@@ -9,9 +9,9 @@ import { useMemo, useState } from "react";
 import { defineResource } from "@marktiderman/genesis-core";
 import { DataProviderRoot, type BaseRecord, type DataProvider } from "@marktiderman/genesis-core/provider";
 import { defineView } from "@marktiderman/genesis-core/resource-view";
-import { NativeText } from "@marktiderman/genesis-ui-native";
 import { NativeResourceView } from "@marktiderman/genesis-ui-native/data";
 import { ScreenContainer } from "@marktiderman/genesis-ui-native/layouts";
+import { WorkbenchTry } from "../try-line";
 import type { WorkbenchScreen } from "../registry";
 
 /** Sixteen stages: more columns than Android's alert held moves for, and more moves than fit the sheet on any phone. */
@@ -78,10 +78,10 @@ function Board() {
         <NativeResourceView
           view={boardView}
           type="board"
+          // The navigation bar names the screen; the view draws no second title.
+          title={false}
           header={
-            <NativeText testID="workbench-board-last" style={{ paddingHorizontal: 20, paddingVertical: 8, opacity: 0.7 }}>
-              {last || "Long press a card to move it; scroll across for every column."}
-            </NativeText>
+            <WorkbenchTry last={last} lastTestID="workbench-board-last" />
           }
           // Cards move (update); nothing is added or removed here.
           can={(action) => action === "update"}
@@ -96,8 +96,7 @@ function Board() {
 export const componentsBoard: WorkbenchScreen = {
   id: "board",
   title: "Board",
-  summary:
-    "A view as a board: sixteen columns scrolled across; long press a card for its fifteen Move to choices in a sheet that scrolls, with Cancel always in reach; a move writes through the provider.",
+  summary: "Long-press a card to move it; scroll sideways for every column.",
   section: "Components",
   package: "genesis-ui-native",
   covers: ["NativeResourceView", "NativeResourceBoard", "NativeContextMenu"],
