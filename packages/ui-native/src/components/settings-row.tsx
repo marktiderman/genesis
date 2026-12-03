@@ -12,7 +12,7 @@
  *
  * @stability Beta
  */
-import { useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { NativeCard } from "./card";
 import { flattenChildren } from "./flatten-children";
@@ -33,15 +33,59 @@ export interface NativeSettingsRowProps {
   descriptionLines?: number | null;
   /** The description can be selected and copied. Default false. */
   selectable?: boolean;
+  /**
+   * What a screen reader reads for the control's value ("10 PM – 7 AM", "Team"). Default the
+   * control's text. It joins the row's name, as the iOS Settings app reads a row's detail.
+   */
+  value?: string;
   disabled?: boolean;
   className?: string;
   testID?: string;
 }
 
-export function NativeSettingsRow({ label, description, children, onPress, showChevron, descriptionLines, selectable, disabled, className, testID = "settings-row" }: NativeSettingsRowProps) {
+/** The words in a control (a value, a badge): its strings and numbers, nested children included. */
+export function textOfNode(node: ReactNode): string {
+  const parts: string[] = [];
+  const walk = (n: ReactNode) => {
+    if (typeof n === "string" || typeof n === "number") parts.push(String(n));
+    else if (Array.isArray(n)) n.forEach(walk);
+    else if (isValidElement<{ children?: ReactNode }>(n)) Children.forEach(n.props.children, walk);
+  };
+  walk(node);
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+/** Whether a control can be pressed or changed (a button, a switch): a row can't swallow it. */
+export function isInteractiveNode(node: ReactNode): boolean {
+  if (Array.isArray(node)) return node.some(isInteractiveNode);
+  if (!isValidElement<Record<string, unknown>>(node)) return false;
+  const p = node.props;
+  if (typeof p["onPress"] === "function" || typeof p["onCheckedChange"] === "function" || typeof p["onValueChange"] === "function" || typeof p["onChange"] === "function") return true;
+  let inner = false;
+  Children.forEach(p["children"] as ReactNode, (c) => {
+    if (!inner && isInteractiveNode(c)) inner = true;
+  });
+  return inner;
+}
+
+/**
+ * How a settings row reads to a screen reader when its control shows a value: the title,
+ * subtitle and value as one name ("Quiet hours, 10 PM – 7 AM"), and, for a row that isn't a
+ * button, whether to make it one element (a read-only "Version 4.2.0").
+ *
+ * @internal Used by NativeSettingsRow and SettingsPage's rows.
+ */
+export function settingsRowSpeech(title: string, subtitle: string | undefined, trailing: ReactNode, value: string | undefined, pressable: boolean): { label: string | undefined; group: boolean } {
+  const spoken = value ?? (isInteractiveNode(trailing) ? "" : textOfNode(trailing));
+  if (!spoken) return { label: undefined, group: false };
+  return { label: [title, subtitle, spoken].filter(Boolean).join(", "), group: !pressable };
+}
+
+export function NativeSettingsRow({ label, description, children, onPress, showChevron, descriptionLines, selectable, value, disabled, className, testID = "settings-row" }: NativeSettingsRowProps) {
   // A row whose control is a NativeSwitch is the switch (one element, as NativeToggleRow).
   const asSwitch = onPress ? null : switchRow(children);
-  return (
+  const speech = asSwitch ? { label: undefined, group: false } : settingsRowSpeech(label, description, children, value, !!onPress);
+  const row = (
     <NativeListItem
       title={label}
       subtitle={description}
@@ -53,9 +97,18 @@ export function NativeSettingsRow({ label, description, children, onPress, showC
       {...(asSwitch ? { accessibilityRole: asSwitch.accessibilityRole, accessibilityState: asSwitch.accessibilityState } : {})}
       showChevron={showChevron}
       disabled={disabled || asSwitch?.disabled}
+      {...(speech.label ? { accessibilityLabel: speech.label } : {})}
       className={cn(disabled && !onPress && "opacity-50", className)}
       testID={testID}
     />
+  );
+  // A read-only row with a value is one element ("Version, 4.2.0"), not a title and a loose text.
+  return speech.group ? (
+    <View accessible accessibilityLabel={speech.label}>
+      {row}
+    </View>
+  ) : (
+    row
   );
 }
 

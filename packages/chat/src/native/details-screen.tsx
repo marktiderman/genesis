@@ -286,16 +286,10 @@ function DetailsRow({ title, subtitle, leading, trailing, onPress, tint, checked
   const c = useChatColors();
   // With `checked` the whole row is the switch to the screen reader (the switch drawn in it is hidden from it).
   const isSwitch = checked !== undefined;
-  return (
-    <ChatTap
-      testID={testID}
-      disabled={!onPress}
-      onPress={onPress}
-      accessibilityRole={isSwitch ? "switch" : onPress ? "button" : undefined}
-      accessibilityState={isSwitch ? { checked } : undefined}
-      accessibilityLabel={[title, subtitle].filter(Boolean).join(", ")}
-      look={(pressed) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: pressed && onPress ? c.roles.pressed : undefined })}
-    >
+  const label = [title, subtitle].filter(Boolean).join(", ");
+  const row = { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 18, paddingVertical: 8 } as const;
+  const content = (
+    <>
       {leading}
       <View style={{ flex: 1 }}>
         <NativeText style={{ fontSize: 17, lineHeight: 22, color: (tint as string | undefined) ?? c.label }}>{title}</NativeText>
@@ -306,6 +300,26 @@ function DetailsRow({ title, subtitle, leading, trailing, onPress, tint, checked
           {trailing}
         </View>
       ) : null}
+    </>
+  );
+  // A row with nothing to do (a member) is plain text to VoiceOver, never a dimmed, disabled button.
+  if (!onPress && !isSwitch) {
+    return (
+      <View testID={testID} accessible accessibilityRole="text" accessibilityLabel={label} style={row}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <ChatTap
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole={isSwitch ? "switch" : "button"}
+      accessibilityState={isSwitch ? { checked } : undefined}
+      accessibilityLabel={label}
+      look={(pressed) => ({ ...row, backgroundColor: pressed && onPress ? c.roles.pressed : undefined })}
+    >
+      {content}
     </ChatTap>
   );
 }

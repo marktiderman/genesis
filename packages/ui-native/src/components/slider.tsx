@@ -56,6 +56,8 @@ const HOLD_GESTURE = {
 // A range thumb: a 44pt transparent touch target (the track's full height) centred on the visible
 // 24pt knob, so the thumb is easy to catch. The knob sits at the value, never left of the track.
 const THUMB_HIT = "absolute top-0 h-11 w-11 items-center justify-center";
+/** The thumb's touch target, in points (THUMB_HIT's size). */
+const THUMB_TARGET = 44;
 const THUMB_KNOB = "h-6 w-6 rounded-full border-2 border-primary bg-background shadow";
 const thumbHitLeft = (x: number) => Math.max(0, x - 12) - 10;
 
@@ -244,22 +246,40 @@ export function NativeRangeSlider({
   const { width, onLayout } = useTrackWidth();
   // The thumbs stay one step apart, both ways: they never stack, so neither is trapped under the other.
   const gap = step > 0 && Number.isFinite(step) ? Math.min(step, max - min) : 0;
-  const lowResponder = useDrag({
-    from: () => value[0],
-    to: (start, delta) => {
-      const next = Math.min(snap(start + delta, step, min, max), value[1] - gap);
+  // Which thumb a drag moves. The thumbs' 44pt targets overlap when they're close, and the one on
+  // top would take every drag there, even one it can't follow (the maximum at the top of the range,
+  // dragged left). So while they overlap, the drag's first move picks the thumb: left moves the
+  // minimum, right the maximum. Apart, the thumb touched moves.
+  const grab = useRef<{ touched: 0 | 1; owner: 0 | 1 | null; start: [number, number]; overlap: boolean }>({ touched: 0, owner: null, start: [0, 0], overlap: false });
+  const thumbsOverlap = () => width > 0 && (Math.abs(value[1] - value[0]) / (max - min)) * width < THUMB_TARGET;
+  const moveThumb = (delta: number) => {
+    const g = grab.current;
+    if (g.owner === null) {
+      if (delta === 0) return;
+      g.owner = g.overlap ? (delta < 0 ? 0 : 1) : g.touched;
+    }
+    if (g.owner === 0) {
+      const next = Math.min(snap(g.start[0] + delta, step, min, max), value[1] - gap);
       if (next !== value[0]) onChange([next, value[1]]);
-    },
+    } else {
+      const next = Math.max(snap(g.start[1] + delta, step, min, max), value[0] + gap);
+      if (next !== value[1]) onChange([value[0], next]);
+    }
+  };
+  const grabThumb = (touched: 0 | 1) => {
+    grab.current = { touched, owner: null, start: [value[0], value[1]], overlap: thumbsOverlap() };
+    return 0;
+  };
+  const lowResponder = useDrag({
+    from: () => grabThumb(0),
+    to: (_start, delta) => moveThumb(delta),
     width,
     span: max - min,
   });
 
   const highResponder = useDrag({
-    from: () => value[1],
-    to: (start, delta) => {
-      const next = Math.max(snap(start + delta, step, min, max), value[0] + gap);
-      if (next !== value[1]) onChange([value[0], next]);
-    },
+    from: () => grabThumb(1),
+    to: (_start, delta) => moveThumb(delta),
     width,
     span: max - min,
   });

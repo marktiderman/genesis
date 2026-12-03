@@ -11,7 +11,9 @@
  */
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useThemeRoles } from "../hooks/use-theme-roles";
 import { cn } from "../utils";
+import { NativeIcon } from "./icon";
 
 export interface NativeCheckboxProps {
   className?: string;
@@ -39,6 +41,7 @@ function NativeCheckbox({
   accessibilityLabel,
   testID,
 }: NativeCheckboxProps) {
+  const roles = useThemeRoles();
   const [uncontrolledChecked, setUncontrolledChecked] =
     useState(defaultChecked);
   const isChecked = controlledChecked ?? uncontrolledChecked;
@@ -60,8 +63,9 @@ function NativeCheckbox({
         label === undefined && className
       )}
     >
+      {/* A checkmark, as iOS and the web draw a checked box (a dot is a radio's). */}
       {isChecked ? (
-        <View className="h-2.5 w-2.5 rounded-sm bg-primary-foreground" />
+        <NativeIcon name="check" size={13} weight="bold" color={roles.onPrimary} testID={testID ? `${testID}-check` : undefined} />
       ) : null}
     </View>
   );

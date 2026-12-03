@@ -45,3 +45,10 @@ describe("checkbox and radio rows", () => {
     expect(screen.getByTestId("r-standard").getAttribute("aria-checked")).toBe("false");
   });
 });
+
+describe("checkbox mark", () => {
+  it("a checked box draws a checkmark, not a dot", () => {
+    render(<NativeCheckbox label="Terms" checked testID="cb" />);
+    expect(screen.getByTestId("cb-check")).toBeTruthy();
+  });
+});

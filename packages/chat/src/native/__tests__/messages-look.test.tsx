@@ -440,6 +440,11 @@ describe("ChatDetailsScreen", () => {
     await waitFor(() => expect(screen.getByText("2 members")).toBeTruthy());
     const rows = screen.getAllByTestId(/^details-member-/).filter((r) => !r.dataset.testid?.endsWith("-face"));
     expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["You", "Sam Lee, Admin"]);
+    // Information, not a control: no disabled ("dimmed") state, and not a button.
+    for (const r of rows) {
+      expect(r.getAttribute("aria-disabled")).toBeNull();
+      expect(r.getAttribute("role")).not.toBe("button");
+    }
     // Your face is no one's initials: the glyph (or your photo).
     expect(screen.getByTestId(`details-member-${ME}-face`).textContent).toBe("");
     expect(screen.getByTestId(`details-member-${SAM}-face`).textContent).toBe("SL");

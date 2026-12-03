@@ -1,4 +1,5 @@
 // @feat:native-layouts
+import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -196,5 +197,52 @@ describe("a settings row with a switch is the switch", () => {
     expect(onChange).toHaveBeenCalledWith(false);
     // A disabled switch's row is a disabled switch.
     expect(screen.getByTestId("plain").getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
+describe("a settings row reads its value", () => {
+  function Value({ children }: { children: React.ReactNode }) {
+    return <span>{children}</span>;
+  }
+  function Btn({ children }: { onPress: () => void; children: React.ReactNode }) {
+    return <span>{children}</span>;
+  }
+
+  it("joins the trailing value to the row's name, and makes a read-only row one element", () => {
+    render(
+      <SettingsPage
+        testID="p"
+        sections={[
+          {
+            id: "s",
+            rows: [
+              { id: "quiet", title: "Quiet hours", trailing: <Value>10 PM – 7 AM</Value>, showChevron: true, onPress: () => {} },
+              { id: "version", title: "Version", trailing: <Value>4.2.0</Value> },
+              { id: "plan", title: "Plan", trailing: <Value>Team</Value>, value: "Team plan", onPress: () => {} },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("p-row-quiet").getAttribute("aria-label")).toBe("Quiet hours, 10 PM – 7 AM");
+    expect(screen.getByTestId("p-row-plan").getAttribute("aria-label")).toBe("Plan, Team plan");
+    const version = screen.getByTestId("p-row-version");
+    expect(version.getAttribute("aria-label")).toBe("Version, 4.2.0");
+    expect(version.parentElement?.getAttribute("aria-label")).toBe("Version, 4.2.0");
+  });
+
+  it("NativeSettingsRow: a value joins the name; a button control is left to be pressed", () => {
+    render(
+      <>
+        <NativeSettingsRow label="Plan" testID="plan">
+          <Value>Team</Value>
+        </NativeSettingsRow>
+        <NativeSettingsRow label="Sign out" testID="out">
+          <Btn onPress={() => {}}>Go</Btn>
+        </NativeSettingsRow>
+      </>,
+    );
+    expect(screen.getByTestId("plan").getAttribute("aria-label")).toBe("Plan, Team");
+    expect(screen.getByTestId("out").getAttribute("aria-label")).toBe("Sign out");
   });
 });

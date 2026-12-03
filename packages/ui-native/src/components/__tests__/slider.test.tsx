@@ -286,3 +286,43 @@ describe("with gesture-handler (GenesisModules.gesture)", () => {
     expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("120");
   });
 });
+
+describe("NativeRangeSlider: overlapping thumbs", () => {
+  function Price({ initial }: { initial: [number, number] }) {
+    const [v, setV] = useState<[number, number]>(initial);
+    return <NativeRangeSlider value={v} onChange={setV} min={0} max={200} step={10} testID="r" />;
+  }
+
+  it("at the top, a left drag that lands on the maximum moves the minimum", () => {
+    const { configs, drag, restore } = captureResponders();
+    render(<Price initial={[190, 200]} />);
+    layout(screen.getByTestId("r"), 300);
+    const [, high] = configs as [Config, Config];
+    drag(high, [-5, -30, -60]);
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("150");
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("200");
+    restore();
+  });
+
+  it("at the bottom, a right drag that lands on the minimum moves the maximum", () => {
+    const { configs, drag, restore } = captureResponders();
+    render(<Price initial={[0, 10]} />);
+    layout(screen.getByTestId("r"), 300);
+    const [low] = configs as [Config, Config];
+    drag(low, [5, 60]);
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("50");
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("0");
+    restore();
+  });
+
+  it("apart, the thumb touched moves, whichever way", () => {
+    const { configs, drag, restore } = captureResponders();
+    render(<Price initial={[40, 160]} />);
+    layout(screen.getByTestId("r"), 300);
+    const [, high] = configs as [Config, Config];
+    drag(high, [-30]);
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("140");
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("40");
+    restore();
+  });
+});

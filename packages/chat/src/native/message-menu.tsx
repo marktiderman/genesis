@@ -148,6 +148,8 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
             // On the original's frame exactly; its tapbacks rise over its corner, and the reaction bar
             // moves up to clear them (aboveGap), as Messages leaves room.
             <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
+              {/* As wide as the bubble, as the thread's bubble view is, so the tapbacks sit where the original's do. */}
+              <View>
               {/* Floating: over the dimmed screen there's no page color to cut the tail's curve from. */}
               <ChatBubbleShape mine={mine} position="single" maxWidth="100%" floating>
                 <NativeText style={{ fontSize: 17, lineHeight: 22, color: mine ? c.roles.onSent : c.roles.onReceived }}>{words || " "}</NativeText>
@@ -163,7 +165,7 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
                     <View
                       key={r.emoji}
                       accessibilityLabel={reactionChipLabel(copy, r)}
-                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minWidth: 30, height: 30, paddingHorizontal: 5, borderRadius: 15, backgroundColor: r.mine ? c.roles.sent : c.roles.received }}
+                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minWidth: 30, height: 30, paddingHorizontal: 5, borderRadius: 15, backgroundColor: r.mine ? c.roles.sent : c.roles.received, borderWidth: 2, borderColor: c.roles.pageSolid }}
                     >
                       <NativeText style={{ fontSize: 15 }}>{r.emoji}</NativeText>
                       {r.count > 1 ? <NativeText style={{ fontSize: 11, fontWeight: "700", marginStart: 2, color: r.mine ? c.roles.onSent : c.roles.onReceived }}>{String(r.count)}</NativeText> : null}
@@ -171,6 +173,7 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
                   ))}
                 </View>
               ) : null}
+              </View>
             </View>
           ) : null
         }

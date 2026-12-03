@@ -26,7 +26,8 @@ function standInUpdates(scenario: Scenario): UpdatesModuleLike {
   const manifest = { id: "workbench-preview", runtimeVersion: "1.0.0" };
   return {
     isEnabled: true,
-    updateId: "workbench-running",
+    // Shaped like a real update id: the screen shows its first 8 characters.
+    updateId: "3f9c2a71-5b0e-4d8a-9e61-0c7b5d2f4a18",
     channel: "production",
     runtimeVersion: "1.0.0",
     isEmbeddedLaunch: false,
@@ -83,10 +84,10 @@ function Preview() {
     <ScreenContainer header={header} scroll testID="workbench-preview-screen">
       <WorkbenchTry />
       <View style={{ flexDirection: "row", gap: 8, padding: 12 }}>
-        <NativeButton testID="workbench-preview-screen-none" variant={scenario === "none" ? "default" : "outline"} onPress={() => restart("none")}>
+        <NativeButton testID="workbench-preview-screen-none" variant={scenario === "none" ? "default" : "outline"} accessibilityState={{ selected: scenario === "none" }} onPress={() => restart("none")}>
           Not published yet
         </NativeButton>
-        <NativeButton testID="workbench-preview-screen-failed" variant={scenario === "failed" ? "default" : "outline"} onPress={() => restart("failed")}>
+        <NativeButton testID="workbench-preview-screen-failed" variant={scenario === "failed" ? "default" : "outline"} accessibilityState={{ selected: scenario === "failed" }} onPress={() => restart("failed")}>
           Crashed before
         </NativeButton>
       </View>
@@ -100,7 +101,7 @@ function Preview() {
 export const previewScreen: WorkbenchScreen = {
   id: "preview-screen",
   title: "Preview link",
-  summary: "Tap Try again to load a preview that wasn't ready; see what a broken one says.",
+  summary: "Tap Open preview, then Try again to load it; Crashed before shows a broken one.",
   section: "Standards",
   package: "genesis-native",
   covers: ["PreviewScreen"],

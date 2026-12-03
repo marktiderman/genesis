@@ -139,13 +139,14 @@ const LINES = [
   { item: "Support (hours)", qty: 3, amount: "$150.00" },
 ];
 
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+/** A label and its value: one element for VoiceOver ("Customer, Acme Ltd"), as a Settings row reads. */
+function DetailRow({ label, value, children, testID }: { label: string; value: string; children?: ReactNode; testID?: string }) {
   return (
-    <View className="flex-row items-center justify-between py-2.5">
+    <View accessible accessibilityLabel={`${label}, ${value}`} testID={testID} className="flex-row items-center justify-between py-2.5">
       <NativeText preset="body-sm" className="text-muted-foreground">
         {label}
       </NativeText>
-      {typeof children === "string" ? <NativeText preset="body-sm">{children}</NativeText> : children}
+      {children ?? <NativeText preset="body-sm">{value}</NativeText>}
     </View>
   );
 }
@@ -160,7 +161,7 @@ function DetailPageScreen() {
       <DetailPage
         breadcrumb="Invoices · Acme Ltd"
         title="Invoice #1042"
-        subtitle="Issued 18 November 2026 · due in 14 days"
+        subtitle={paid ? "Issued 18 November 2026 · paid today" : "Issued 18 November 2026 · due in 14 days"}
         actions={
           <>
             <NativeButton size="sm" disabled={paid} onPress={() => setPaid(true)} testID="workbench-detail-page-mark-paid">
@@ -176,18 +177,20 @@ function DetailPageScreen() {
             <NativeText preset="caption" className="font-semibold uppercase tracking-wider text-muted-foreground">
               Details
             </NativeText>
-            <DetailRow label="Status">{paid ? <NativeStatusBadge status="done">Paid</NativeStatusBadge> : <NativeStatusBadge status="atRisk">Due soon</NativeStatusBadge>}</DetailRow>
+            <DetailRow label="Status" value={paid ? "Paid" : "Due soon"} testID="workbench-detail-page-status">
+              {paid ? <NativeStatusBadge status="done">Paid</NativeStatusBadge> : <NativeStatusBadge status="atRisk">Due soon</NativeStatusBadge>}
+            </DetailRow>
             <NativeSeparator />
-            <DetailRow label="Customer">Acme Ltd</DetailRow>
+            <DetailRow label="Customer" value="Acme Ltd" />
             <NativeSeparator />
-            <DetailRow label="Owner">
+            <DetailRow label="Owner" value="Alan Turing">
               <View className="flex-row items-center gap-2">
                 <NativeUserAvatar name="Alan Turing" size="sm" />
                 <NativeText preset="body-sm">Alan Turing</NativeText>
               </View>
             </DetailRow>
             <NativeSeparator />
-            <DetailRow label="Terms">Net 14</DetailRow>
+            <DetailRow label="Terms" value="Net 14" />
           </View>
         }
         testID="workbench-detail-page-layout"
@@ -198,7 +201,8 @@ function DetailPageScreen() {
           {LINES.map((l, i) => (
             <View key={l.item}>
               {i > 0 ? <NativeSeparator /> : null}
-              <View className="flex-row items-center justify-between py-3">
+              {/* One element per line for VoiceOver: "Mobile prototype, quantity 2, $300.00". */}
+              <View accessible accessibilityLabel={`${l.item}, quantity ${l.qty}, ${l.amount}`} testID={`workbench-detail-page-line-${i}`} className="flex-row items-center justify-between py-3">
                 <View className="flex-1">
                   <NativeText preset="label">{l.item}</NativeText>
                   <NativeText preset="caption" className="text-muted-foreground">Qty {l.qty}</NativeText>
@@ -208,7 +212,7 @@ function DetailPageScreen() {
             </View>
           ))}
           <NativeSeparator />
-          <View className="flex-row items-center justify-between py-3">
+          <View accessible accessibilityLabel="Total, $1,250.00" testID="workbench-detail-page-total" className="flex-row items-center justify-between py-3">
             <NativeText preset="label">Total</NativeText>
             <NativeText preset="h4">$1,250.00</NativeText>
           </View>
