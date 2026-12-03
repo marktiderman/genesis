@@ -260,6 +260,10 @@ export function NativeRangeSlider({
   const { width, onLayout } = useTrackWidth();
   // The thumbs stay one step apart, both ways: they never stack, so neither is trapped under the other.
   const gap = step > 0 && Number.isFinite(step) ? Math.min(step, max - min) : 0;
+  // Each thumb's bound from the other, kept inside the range: thumbs that meet at an end (`[0, 0]`)
+  // would otherwise bound the minimum below `min` (or the maximum above `max`).
+  const lowMax = Math.max(min, value[1] - gap);
+  const highMin = Math.min(max, value[0] + gap);
   // Which thumb a drag moves. The thumbs' 44pt targets overlap when they're close, and the one on
   // top would take every drag there, even one it can't follow (the maximum at the top of the range,
   // dragged left). So while they overlap, the drag's first move picks the thumb: left moves the
@@ -279,10 +283,10 @@ export function NativeRangeSlider({
       } else g.owner = g.touched;
     }
     if (g.owner === 0) {
-      const next = Math.min(snap(g.start[0] + delta, step, min, max), value[1] - gap);
+      const next = Math.min(snap(g.start[0] + delta, step, min, max), lowMax);
       if (next !== value[0]) onChange([next, value[1]]);
     } else {
-      const next = Math.max(snap(g.start[1] + delta, step, min, max), value[0] + gap);
+      const next = Math.max(snap(g.start[1] + delta, step, min, max), highMin);
       if (next !== value[1]) onChange([value[0], next]);
     }
   };
@@ -328,10 +332,10 @@ export function NativeRangeSlider({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={thumbLabel(0)}
-        accessibilityValue={a11yValue(value[0], min, value[1] - gap, formatValue)}
+        accessibilityValue={a11yValue(value[0], min, lowMax, formatValue)}
         accessibilityActions={ADJUST_ACTIONS}
         onAccessibilityAction={(e) => {
-          const next = adjusted(e.nativeEvent.actionName, value[0], step, min, value[1] - gap);
+          const next = adjusted(e.nativeEvent.actionName, value[0], step, min, lowMax);
           if (next !== null) onChange([next, value[1]]);
         }}
         className={THUMB_HIT}
@@ -345,10 +349,10 @@ export function NativeRangeSlider({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={thumbLabel(1)}
-        accessibilityValue={a11yValue(value[1], value[0] + gap, max, formatValue)}
+        accessibilityValue={a11yValue(value[1], highMin, max, formatValue)}
         accessibilityActions={ADJUST_ACTIONS}
         onAccessibilityAction={(e) => {
-          const next = adjusted(e.nativeEvent.actionName, value[1], step, value[0] + gap, max);
+          const next = adjusted(e.nativeEvent.actionName, value[1], step, highMin, max);
           if (next !== null) onChange([value[0], next]);
         }}
         className={THUMB_HIT}

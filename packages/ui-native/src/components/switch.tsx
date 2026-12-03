@@ -43,7 +43,8 @@ export interface NativeSwitchLabelProps {
   label: string | undefined;
   /**
    * The row around the switch is itself the switch for a screen reader (its role, name and state,
-   * as NativeToggleRow): the switch inside is hidden, so VoiceOver stops once per row.
+   * as NativeToggleRow): the switch inside is hidden, so VoiceOver stops once per row. The row must
+   * flip it: an owned switch is only drawn, takes no taps and calls no handler of its own.
    */
   owned?: boolean;
   children: ReactNode;

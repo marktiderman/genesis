@@ -20,7 +20,7 @@ import { applyInboxFilter, ChatInboxScreen, defaultInboxFilters, inboxHeaderItem
 import { ChatMessageMenu, liftedTapbackShift, TAPBACKS } from "../message-menu";
 import { ChatBubbleShape } from "../conversation-preview";
 import { MessageBubble, reactionChipLabel } from "../message-bubble";
-import { chatColors } from "../messages-look";
+import { chatColors, placeContextPreview } from "../messages-look";
 import { chatThreadStackOptions } from "../stack-options";
 import { startsTimeSeparator, timeSeparatorLabel } from "../messages-time";
 import { buildThreadRows } from "../rows";
@@ -494,6 +494,17 @@ describe("ChatDetailsScreen", () => {
     expect(screen.getByTestId(`details-member-${SAM}-face`).textContent).toBe("SL");
   });
 
+  it("lists you in a named group whose only member is you", async () => {
+    const client = fakeClient({
+      inbox: vi.fn(async () => [item({ kind: "group", title: "Notes", otherUserId: null, memberCount: 1 })]),
+      conversation: vi.fn(async () => ({ id: C, kind: "group", title: "Notes", settings: {}, status: "open", archivedAt: null })),
+      members: vi.fn(async () => [{ conversationId: C, userId: ME, role: "owner", lastReadSeq: 0, joinedAt: "2026-10-01T00:00:00Z" }]),
+    });
+    render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} testID="details" />));
+    await waitFor(() => expect(screen.getByTestId(`details-member-${ME}`)).toBeTruthy());
+    expect(screen.getByTestId(`details-member-${ME}`).getAttribute("aria-label")).toBe("You, Admin");
+  });
+
   it("puts each round button's word under it: Search, Pin or Unpin, Scheduled", async () => {
     const client = fakeClient({ inbox: vi.fn(async () => [item({ pinned: true })]) });
     render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} onSearch={vi.fn()} onOpenScheduled={vi.fn()} testID="details" />));
@@ -513,5 +524,26 @@ describe("ChatDetailsScreen", () => {
     await act(async () => fireEvent.click(screen.getByTestId("details-archive")));
     await waitFor(() => expect(client.setMySettings).toHaveBeenCalledWith(C, { archived: true }));
     await waitFor(() => expect(onArchived).toHaveBeenCalled());
+  });
+});
+
+describe("placeContextPreview", () => {
+  // An 800pt screen with no insets: the overlay's top and bottom margins are 8pt.
+  const screenBounds = { top: 8, bottom: 792 };
+
+  it("leaves a preview where it is when the menu fits under it", () => {
+    expect(placeContextPreview({ y: 100, height: 60, aboveSpace: 22, menuHeight: 138, ...screenBounds })).toEqual({ y: 100, height: 60 });
+  });
+
+  it("moves a preview up so the menu fits, and down so what rises above it stays on screen", () => {
+    expect(placeContextPreview({ y: 700, height: 60, aboveSpace: 22, menuHeight: 138, ...screenBounds })).toEqual({ y: 584, height: 60 });
+    expect(placeContextPreview({ y: 10, height: 60, aboveSpace: 22, menuHeight: 138, ...screenBounds })).toEqual({ y: 30, height: 60 });
+  });
+
+  it("cuts a tall preview short, so the risen tapbacks and the menu both stay on screen", () => {
+    const placed = placeContextPreview({ y: 40, height: 636, aboveSpace: 22, menuHeight: 138, ...screenBounds });
+    expect(placed.y - 22).toBeGreaterThanOrEqual(8);
+    expect(placed.y + placed.height + 10 + 138).toBeLessThanOrEqual(792);
+    expect(placed.height).toBe(792 - 8 - 22 - 10 - 138);
   });
 });

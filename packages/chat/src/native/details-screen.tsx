@@ -231,9 +231,9 @@ export function ChatDetailsMembers({ conversation, members, testID }: ChatDetail
   const others = members.filter((m) => m.userId !== userId);
   const mine = members.find((m) => m.userId === userId);
   const people = usePeople([...(mine ? [mine.userId] : []), ...others.map((m) => m.userId)]);
-  if (!conversation?.title || !others.length) return null;
-  // The count under the name includes you, so the list does too.
+  // The count under the name includes you, so the list does too (a named group of only you lists you).
   const shown = [...(mine ? [mine] : []), ...others].slice(0, 50);
+  if (!conversation?.title || !shown.length) return null;
   return (
     <Card>
       {shown.map((m, i) => {

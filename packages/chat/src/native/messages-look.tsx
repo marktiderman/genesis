@@ -409,6 +409,22 @@ export interface ChatContextOverlayProps {
 const GAP = 10;
 
 /**
+ * Where a context menu's preview sits, and how much of it shows: it stays at its place on screen
+ * when it can, moves up so the menu fits under it, then down so what rises above it (the reaction
+ * bar, or the lifted tapbacks' `previewRise`) stays under the top. When the preview, what's above
+ * it and the menu can't all fit, the preview is cut short, so the menu never runs off the bottom.
+ *
+ * @internal Exported for tests.
+ */
+export function placeContextPreview({ y, height, aboveSpace, menuHeight, top, bottom }: { y: number; height: number; aboveSpace: number; menuHeight: number; top: number; bottom: number }): { y: number; height: number } {
+  const shown = Math.max(0, Math.min(height, bottom - top - aboveSpace - GAP - menuHeight));
+  let pY = y;
+  if (pY + shown + GAP + menuHeight > bottom) pY = bottom - menuHeight - GAP - shown;
+  if (pY - aboveSpace < top) pY = top + aboveSpace;
+  return { y: pY, height: shown };
+}
+
+/**
  * The long-press layer: the screen softens, the pressed thing lifts where it was, `above` sits over
  * it and the glass menu opens under it, moving the preview when there isn't room. A choice runs
  * once the layer has closed (iOS presents nothing over a layer that is still going).
@@ -454,9 +470,8 @@ export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeig
   const pW = anchor ? anchor.width + 4 : W - 2 * CHAT_METRICS.margin;
   const pX = anchor ? (align === "trailing" ? anchor.x - 4 : anchor.x) : CHAT_METRICS.margin;
   const aboveSpace = above ? aboveH + aboveGap : previewRise;
-  let pY = anchor ? anchor.y : top + 8;
-  if (pY + pH + GAP + menuH > bottom) pY = bottom - menuH - GAP - pH;
-  if (pY - aboveSpace < top) pY = top + aboveSpace;
+  const { y: pY, height: shownH } = placeContextPreview({ y: anchor ? anchor.y : top + 8, height: pH, aboveSpace, menuHeight: menuH, top, bottom });
+  const clipped = shownH < pH;
   const side: ViewStyle = align === "trailing" ? { right: Math.max(CHAT_METRICS.margin, W - (pX + pW)) } : { left: Math.max(CHAT_METRICS.margin, pX) };
   const pop = { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [m.reduced ? 1 : 0.7, 1] }) }] };
   const lift = { transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, m.reduced ? 1 : 1.02] }) }] };
@@ -471,10 +486,10 @@ export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeig
             {above}
           </Animated.View>
         ) : null}
-        <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: pY, left: pX, width: pW, height: anchor ? undefined : pH }, lift]}>
+        <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: pY, left: pX, width: pW, height: anchor && !clipped ? undefined : shownH, overflow: clipped ? "hidden" : undefined }, lift]}>
           {preview}
         </Animated.View>
-        <Animated.View onLayout={(e) => setMenuH(e.nativeEvent.layout.height)} style={[{ position: "absolute", top: pY + pH + GAP }, side, pop]}>
+        <Animated.View onLayout={(e) => setMenuH(e.nativeEvent.layout.height)} style={[{ position: "absolute", top: pY + shownH + GAP }, side, pop]}>
           <ChatGlassMenu
             testID={`${testID}-menu`}
             items={items.map((i) => ({

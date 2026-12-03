@@ -85,8 +85,10 @@ describe("stat card, status badge, avatar", () => {
         <NativeStatCard label="Total" value={12345.678} testID="total" />
       </>
     );
-    expect(screen.getByText("0.001")).toBeTruthy();
-    expect(screen.getByText("12,345.678")).toBeTruthy();
+    // The reader's locale, as the card formats it: the test holds on any machine's default.
+    const inLocale = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 }).format(n);
+    expect(screen.getByText(inLocale(0.001))).toBeTruthy();
+    expect(screen.getByText(inLocale(12345.678))).toBeTruthy();
   });
 
   it("StatCard speaks its trend in the words it is given", () => {

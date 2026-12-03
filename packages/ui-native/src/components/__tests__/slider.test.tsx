@@ -219,6 +219,18 @@ describe("Slider gestures and VoiceOver", () => {
     expect(onChange).toHaveBeenLastCalledWith([90, 100]);
   });
 
+  it("range: thumbs that meet at an end keep every bound inside the range", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<NativeRangeSlider value={[0, 0]} min={0} max={200} step={10} onChange={onChange} testID="r" />);
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuemax")).toBe("0");
+    expect(() => fireA11y(screen.getByTestId("r-thumb-low"), "decrement")).not.toThrow();
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<NativeRangeSlider value={[200, 200]} min={0} max={200} step={10} onChange={onChange} testID="r" />);
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuemin")).toBe("200");
+    expect(() => fireA11y(screen.getByTestId("r-thumb-high"), "increment")).not.toThrow();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("doesn't step past its ends", () => {
     const onChange = vi.fn();
     render(<NativeSlider value={100} onChange={onChange} testID="s" />);
@@ -382,6 +394,17 @@ describe("NativeRangeSlider: overlapping thumbs", () => {
     drag(high, [0.4, -1, -30, -60]);
     expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("150");
     expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("200");
+    restore();
+  });
+
+  it("met at the bottom, a left drag goes nowhere below the range", () => {
+    const { configs, drag, restore } = captureResponders();
+    render(<Price initial={[0, 0]} />);
+    layout(screen.getByTestId("r"), 300);
+    const [low] = configs as [Config, Config];
+    drag(low, [-5, -30]);
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("0");
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("0");
     restore();
   });
 
