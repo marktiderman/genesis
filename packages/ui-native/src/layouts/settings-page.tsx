@@ -39,7 +39,7 @@ import { renderSlot, type SlotPropsFor, type Slots } from "@marktiderman/genesis
 import { Platform, StyleSheet, View } from "react-native";
 import { useThemeRoles } from "../hooks/use-theme-roles";
 import { NativeListItem } from "../components/list-item";
-import { NativeSwitchLabel } from "../components/switch";
+import { NativeSwitchLabel, switchRow } from "../components/switch";
 import { NativeText } from "../components/text";
 import { NativeButton } from "../components/button";
 import { cn } from "../utils";
@@ -285,6 +285,8 @@ function DefaultRow({ isLast, id: _id, leading, ...row }: SettingsPageSlotMap["r
   // up whatever the NativeWind rem is. A row lays out start to end, so this
   // follows right-to-left layouts too.
   const [leadingWidth, setLeadingWidth] = useState(0);
+  // A row whose control is a switch is the switch (one element, as NativeToggleRow), unless it opens a page.
+  const asSwitch = row.onPress ? null : switchRow(row.trailing);
   return (
     <>
       <NativeListItem
@@ -298,11 +300,13 @@ function DefaultRow({ isLast, id: _id, leading, ...row }: SettingsPageSlotMap["r
             <View onLayout={(event) => setLeadingWidth(event.nativeEvent.layout.width)}>{leading}</View>
           ) : undefined
         }
-        // A switch in the row is named by the row's title ("Email digest, switch, off").
-        trailing={row.trailing ? <NativeSwitchLabel label={row.title}>{row.trailing}</NativeSwitchLabel> : undefined}
+        // A switch in the row is named by the row's title ("Email digest, switch, off"), and hidden
+        // inside a row that is the switch.
+        trailing={row.trailing ? <NativeSwitchLabel label={row.title} owned={!!asSwitch}>{row.trailing}</NativeSwitchLabel> : undefined}
         showChevron={row.showChevron}
-        onPress={row.onPress}
-        disabled={row.disabled}
+        onPress={asSwitch?.onPress ?? row.onPress}
+        {...(asSwitch ? { accessibilityRole: asSwitch.accessibilityRole, accessibilityState: asSwitch.accessibilityState } : {})}
+        disabled={row.disabled || asSwitch?.disabled}
       />
       {isLast ? null : (
         <View

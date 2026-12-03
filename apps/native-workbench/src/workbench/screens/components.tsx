@@ -237,27 +237,15 @@ function Controls() {
       </Section>
 
       <Section title="Checkboxes and radios">
-        <View className="flex-row items-center gap-3">
-          <NativeCheckbox checked={terms} onCheckedChange={setTerms} testID="workbench-controls-checkbox-terms" />
-          <NativeLabel onPress={() => setTerms((t) => !t)}>I agree to the terms</NativeLabel>
-        </View>
-        <View className="flex-row items-center gap-3">
-          <NativeCheckbox checked={updates} onCheckedChange={setUpdates} testID="workbench-controls-checkbox-updates" />
-          <NativeLabel onPress={() => setUpdates((u) => !u)}>Send me product updates</NativeLabel>
-        </View>
-        <NativeRadioGroup value={shipping} onValueChange={setShipping} className="gap-3 pt-2" testID="workbench-controls-radio">
+        <NativeCheckbox label="I agree to the terms" checked={terms} onCheckedChange={setTerms} testID="workbench-controls-checkbox-terms" />
+        <NativeCheckbox label="Send me product updates" checked={updates} onCheckedChange={setUpdates} testID="workbench-controls-checkbox-updates" />
+        <NativeRadioGroup value={shipping} onValueChange={setShipping} className="gap-1 pt-2" testID="workbench-controls-radio">
           {[
             ["standard", "Standard", "3–5 days, free"],
             ["express", "Express", "1–2 days, $9"],
             ["pickup", "Pick up in store", "Ready today"],
           ].map(([value, label, hint]) => (
-            <View key={value} className="flex-row items-center gap-3">
-              <NativeRadioGroupItem value={value!} testID={`workbench-controls-radio-${value}`} />
-              <View>
-                <NativeLabel onPress={() => setShipping(value!)}>{label}</NativeLabel>
-                <NativeText preset="caption" className="text-muted-foreground">{hint}</NativeText>
-              </View>
-            </View>
+            <NativeRadioGroupItem key={value} value={value!} label={label!} description={hint!} testID={`workbench-controls-radio-${value}`} />
           ))}
         </NativeRadioGroup>
       </Section>

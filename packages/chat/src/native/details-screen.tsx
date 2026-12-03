@@ -14,7 +14,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { renderSlot, type SlotPropsFor, type Slots } from "@marktiderman/genesis-core/slots";
-import { NativeSwitch, NativeText, useGenesisModules } from "@marktiderman/genesis-ui-native/components";
+import { NativeSwitch, NativeSwitchLabel, NativeText, useGenesisModules } from "@marktiderman/genesis-ui-native/components";
 import { composeHeaderOptions, useHideTabBar } from "@marktiderman/genesis-ui-native/layouts";
 import type { ChatConversation, ChatInboxItem, ChatMember } from "../core/types";
 import { chatKeys, useChat, useInbox, useInboxActions, usePeople, usePerson } from "../react/index";
@@ -197,7 +197,12 @@ export function ChatDetailsSettings({ item, testID }: ChatDetailsSlotMap["settin
         onPress={() => void act.toggleMuted(item).catch(fail)}
         // The row is the one switch VoiceOver reads ("Hide Alerts, switch, off"): the drawn switch is
         // no element of its own, or Hide Alerts is read twice. Named anyway, for anything that reaches it.
-        trailing={<NativeSwitch checked={item.muted} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityLabel={copy.hideAlerts} onCheckedChange={() => void act.toggleMuted(item).catch(fail)} />}
+        trailing={
+          // The row is the one switch VoiceOver reads; owned hides the inner switch on the native view itself.
+          <NativeSwitchLabel label={copy.hideAlerts} owned>
+            <NativeSwitch checked={item.muted} onCheckedChange={() => void act.toggleMuted(item).catch(fail)} />
+          </NativeSwitchLabel>
+        }
       />
     </Card>
   );

@@ -158,3 +158,43 @@ describe("NativeToggleRow is one switch", () => {
     expect(screen.getByTestId("sw").getAttribute("aria-label")).toBe("Work offline");
   });
 });
+
+describe("a settings row with a switch is the switch", () => {
+  it("SettingsPage: the row is one switch (name, state), flips on a tap, and hides the switch inside", () => {
+    const onChange = vi.fn();
+    render(
+      <SettingsPage
+        testID="p"
+        sections={[{ id: "n", rows: [{ id: "email", title: "Email digest", subtitle: "Mondays", trailing: <NativeSwitch testID="sw" checked={false} onCheckedChange={onChange} /> }] }]}
+      />,
+    );
+    const row = screen.getByTestId("p-row-email");
+    expect(row.getAttribute("role")).toBe("switch");
+    expect(row.getAttribute("aria-label")).toBe("Email digest, Mondays");
+    expect(row.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("sw").getAttribute("aria-hidden")).toBe("true");
+    fireEvent.click(row);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("NativeSettingsRow: the same, and a disabled switch makes a disabled row", () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <NativeSettingsRow label="Hide alerts" testID="row">
+          <NativeSwitch testID="sw" checked onCheckedChange={onChange} />
+        </NativeSettingsRow>
+        <NativeSettingsRow label="Version" testID="plain">
+          <NativeSwitch testID="other" checked disabled />
+        </NativeSettingsRow>
+      </>,
+    );
+    const row = screen.getByTestId("row");
+    expect(row.getAttribute("role")).toBe("switch");
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(row);
+    expect(onChange).toHaveBeenCalledWith(false);
+    // A disabled switch's row is a disabled switch.
+    expect(screen.getByTestId("plain").getAttribute("aria-disabled")).toBe("true");
+  });
+});

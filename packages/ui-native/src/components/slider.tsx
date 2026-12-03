@@ -242,10 +242,12 @@ export function NativeRangeSlider({
 }: NativeRangeSliderProps) {
   const thumbLabel = (i: 0 | 1) => (accessibilityLabel ? `${accessibilityLabel}, ${thumbLabels[i]}` : thumbLabels[i]);
   const { width, onLayout } = useTrackWidth();
+  // The thumbs stay one step apart, both ways: they never stack, so neither is trapped under the other.
+  const gap = step > 0 && Number.isFinite(step) ? Math.min(step, max - min) : 0;
   const lowResponder = useDrag({
     from: () => value[0],
     to: (start, delta) => {
-      const next = Math.min(snap(start + delta, step, min, max), value[1]);
+      const next = Math.min(snap(start + delta, step, min, max), value[1] - gap);
       if (next !== value[0]) onChange([next, value[1]]);
     },
     width,
@@ -255,7 +257,7 @@ export function NativeRangeSlider({
   const highResponder = useDrag({
     from: () => value[1],
     to: (start, delta) => {
-      const next = Math.max(snap(start + delta, step, min, max), value[0]);
+      const next = Math.max(snap(start + delta, step, min, max), value[0] + gap);
       if (next !== value[1]) onChange([value[0], next]);
     },
     width,
@@ -286,10 +288,10 @@ export function NativeRangeSlider({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={thumbLabel(0)}
-        accessibilityValue={a11yValue(value[0], min, value[1], formatValue)}
+        accessibilityValue={a11yValue(value[0], min, value[1] - gap, formatValue)}
         accessibilityActions={ADJUST_ACTIONS}
         onAccessibilityAction={(e) => {
-          const next = adjusted(e.nativeEvent.actionName, value[0], step, min, value[1]);
+          const next = adjusted(e.nativeEvent.actionName, value[0], step, min, value[1] - gap);
           if (next !== null) onChange([next, value[1]]);
         }}
         className={THUMB_HIT}
@@ -303,10 +305,10 @@ export function NativeRangeSlider({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={thumbLabel(1)}
-        accessibilityValue={a11yValue(value[1], value[0], max, formatValue)}
+        accessibilityValue={a11yValue(value[1], value[0] + gap, max, formatValue)}
         accessibilityActions={ADJUST_ACTIONS}
         onAccessibilityAction={(e) => {
-          const next = adjusted(e.nativeEvent.actionName, value[1], step, value[0], max);
+          const next = adjusted(e.nativeEvent.actionName, value[1], step, value[0] + gap, max);
           if (next !== null) onChange([value[0], next]);
         }}
         className={THUMB_HIT}

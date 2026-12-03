@@ -116,9 +116,12 @@ describe("dragging", () => {
     expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("100");
     drag(high, [-20, -50]);
     expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("110");
-    // Past the other thumb: stops at it.
+    // Past the other thumb: stops one step short of it, so they never stack.
     drag(low, [100]);
-    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("110");
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("100");
+    // The maximum stops one step above the minimum the same way.
+    drag(high, [-200]);
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("110");
     restore();
   });
 });
@@ -165,7 +168,7 @@ describe("Slider gestures and VoiceOver", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("range: each thumb is adjustable, named, and stops at the other thumb", () => {
+  it("range: each thumb is adjustable, named, and stops one step from the other thumb", () => {
     const onChange = vi.fn();
     render(<NativeRangeSlider value={[20, 30]} min={0} max={200} step={10} onChange={onChange} accessibilityLabel="Price" testID="r" />);
     const low = screen.getByTestId("r-thumb-low");
@@ -174,8 +177,12 @@ describe("Slider gestures and VoiceOver", () => {
     expect(low.getAttribute("aria-label")).toBe("Price, Minimum");
     expect(high.getAttribute("aria-label")).toBe("Price, Maximum");
     expect(high.getAttribute("aria-valuenow")).toBe("30");
+    // One step apart already: the minimum can't move up onto the maximum, nor the maximum down.
     fireA11y(low, "increment");
-    expect(onChange).toHaveBeenLastCalledWith([30, 30]);
+    fireA11y(high, "decrement");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(low.getAttribute("aria-valuemax")).toBe("20");
+    expect(high.getAttribute("aria-valuemin")).toBe("30");
     fireA11y(high, "increment");
     expect(onChange).toHaveBeenLastCalledWith([20, 40]);
     onChange.mockClear();

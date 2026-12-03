@@ -5,7 +5,7 @@
  * look (the inbox, the bubbles' long press and + list, the details) on genesis-chat's in-memory
  * client, also with no network.
  */
-import { useCallback, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryChatClient, type ChatMessage } from "@marktiderman/genesis-chat";
@@ -676,7 +676,21 @@ function MessagesLookBody() {
   );
 }
 
-function DetailsHeroWithLast({ last, ...props }: ChatDetailsContext & { last: string }) {
+/** The details demo's status, read by its hero slot: the slot stays one component, so its status line keeps its measured height. */
+const DetailsLast = createContext<{ last: string; setLast: (said: string) => void }>({ last: "", setLast: () => {} });
+
+function DetailsHeroWithLast(props: ChatDetailsContext) {
+  const { last, setLast } = useContext(DetailsLast);
+  // Pin and Hide Alerts change the conversation's own row, which the hero reads: report each flip.
+  const pinned = props.item?.pinned;
+  const muted = props.item?.muted;
+  const was = useRef<{ pinned?: boolean; muted?: boolean }>({ pinned, muted });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { pinned, muted };
+    if (before.pinned !== undefined && pinned !== undefined && before.pinned !== pinned) setLast(pinned ? "Pinned" : "Unpinned");
+    if (before.muted !== undefined && muted !== undefined && before.muted !== muted) setLast(muted ? "Hide Alerts on" : "Hide Alerts off");
+  }, [pinned, muted, setLast]);
   return (
     <>
       <ChatDetailsHero {...props} />
@@ -685,24 +699,30 @@ function DetailsHeroWithLast({ last, ...props }: ChatDetailsContext & { last: st
   );
 }
 
+// One slot component for the screen's life: a new one per status remounted it, so the hint's
+// measured height reset to 0 and the status line under it shrank.
+const DETAILS_SLOTS = { hero: DetailsHeroWithLast };
+
 function ChatDetails() {
   const header = useMemo(() => ({ headerTitle: "Conversation details", large: false }), []);
   const [last, setLast] = useState("");
-  const slots = useMemo(() => ({ hero: (props: ChatDetailsContext) => <DetailsHeroWithLast {...props} last={last} /> }), [last]);
+  const status = useMemo(() => ({ last, setLast }), [last]);
   return (
     <ScreenContainer header={header} testID="workbench-chat-details">
-      <SampleChat>
-        <ChatDetailsScreen
-          // The status line goes in the details' own scroll view (under its hero), so it sits below the header.
-          slots={slots}
-          conversationId="c-team"
-          nativeHeader={false}
-          onSearch={() => setLast("Search in conversation")}
-          onOpenScheduled={() => setLast("Scheduled messages")}
-          onArchived={() => setLast("Archived")}
-          testID="workbench-chat-details-screen"
-        />
-      </SampleChat>
+      <DetailsLast.Provider value={status}>
+        <SampleChat>
+          <ChatDetailsScreen
+            // The status line goes in the details' own scroll view (under its hero), so it sits below the header.
+            slots={DETAILS_SLOTS}
+            conversationId="c-team"
+            nativeHeader={false}
+            onSearch={() => setLast("Search in conversation")}
+            onOpenScheduled={() => setLast("Scheduled messages")}
+            onArchived={() => setLast("Archived")}
+            testID="workbench-chat-details-screen"
+          />
+        </SampleChat>
+      </DetailsLast.Provider>
     </ScreenContainer>
   );
 }

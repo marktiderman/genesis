@@ -46,7 +46,7 @@ export interface ChatMessageMenuProps {
 
 /** How far the lifted bubble's tapbacks rise above its corner, as on the bubble in the thread. */
 const LIFTED_TAPBACK_RISE = 22;
-/** The space kept above a lifted bubble with tapbacks: their rise, and a gap under the reaction bar. */
+/** The reaction bar's gap over a lifted bubble with tapbacks: their rise, and a gap under the bar. */
 const LIFTED_TAPBACK_ROOM = LIFTED_TAPBACK_RISE + 8;
 
 export function ChatMessageMenu({ target, context, onClose, onReact, onAction, attachmentKinds, testID = "chat-message-menu" }: ChatMessageMenuProps) {
@@ -136,6 +136,7 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
         previewHeight={target?.rect ? undefined : 80}
         align={mine ? "trailing" : "leading"}
         above={tapbacks}
+        aboveGap={reactions.length ? LIFTED_TAPBACK_ROOM : undefined}
         closeLabel={copy.closeMenu}
         onClosed={() => {
           const run = afterClose.current;
@@ -144,8 +145,9 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
         }}
         preview={
           message ? (
-            // With tapbacks, room above the bubble for them, so they sit clear of the reaction bar over it, as Messages leaves.
-            <View style={{ alignItems: mine ? "flex-end" : "flex-start", paddingTop: reactions.length ? LIFTED_TAPBACK_ROOM : 0 }}>
+            // On the original's frame exactly; its tapbacks rise over its corner, and the reaction bar
+            // moves up to clear them (aboveGap), as Messages leaves room.
+            <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
               {/* Floating: over the dimmed screen there's no page color to cut the tail's curve from. */}
               <ChatBubbleShape mine={mine} position="single" maxWidth="100%" floating>
                 <NativeText style={{ fontSize: 17, lineHeight: 22, color: mine ? c.roles.onSent : c.roles.onReceived }}>{words || " "}</NativeText>
@@ -155,7 +157,7 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
                 <View
                   testID={`${testID}-reactions`}
                   pointerEvents="none"
-                  style={{ position: "absolute", top: LIFTED_TAPBACK_ROOM - LIFTED_TAPBACK_RISE, ...(mine ? { start: -12 } : { end: -12 }), flexDirection: "row", gap: 2 }}
+                  style={{ position: "absolute", top: -LIFTED_TAPBACK_RISE, ...(mine ? { start: -12 } : { end: -12 }), flexDirection: "row", gap: 2 }}
                 >
                   {reactions.map((r) => (
                     <View

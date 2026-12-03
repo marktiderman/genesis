@@ -17,7 +17,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { NativeCard } from "./card";
 import { flattenChildren } from "./flatten-children";
 import { NativeListItem, NativeListItemDivider } from "./list-item";
-import { NativeSwitch, NativeSwitchLabel } from "./switch";
+import { NativeSwitch, NativeSwitchLabel, switchRow } from "./switch";
 import { cn } from "../utils";
 
 export interface NativeSettingsRowProps {
@@ -39,17 +39,20 @@ export interface NativeSettingsRowProps {
 }
 
 export function NativeSettingsRow({ label, description, children, onPress, showChevron, descriptionLines, selectable, disabled, className, testID = "settings-row" }: NativeSettingsRowProps) {
+  // A row whose control is a NativeSwitch is the switch (one element, as NativeToggleRow).
+  const asSwitch = onPress ? null : switchRow(children);
   return (
     <NativeListItem
       title={label}
       subtitle={description}
       {...(descriptionLines !== undefined ? { subtitleLines: descriptionLines } : {})}
       {...(selectable ? { subtitleSelectable: true } : {})}
-      // A NativeSwitch in the row is named by its label.
-      trailing={children ? <NativeSwitchLabel label={label}>{children}</NativeSwitchLabel> : undefined}
-      onPress={onPress}
+      // A NativeSwitch in the row is named by its label, and hidden inside a row that is the switch.
+      trailing={children ? <NativeSwitchLabel label={label} owned={!!asSwitch}>{children}</NativeSwitchLabel> : undefined}
+      onPress={asSwitch?.onPress ?? onPress}
+      {...(asSwitch ? { accessibilityRole: asSwitch.accessibilityRole, accessibilityState: asSwitch.accessibilityState } : {})}
       showChevron={showChevron}
-      disabled={disabled}
+      disabled={disabled || asSwitch?.disabled}
       className={cn(disabled && !onPress && "opacity-50", className)}
       testID={testID}
     />

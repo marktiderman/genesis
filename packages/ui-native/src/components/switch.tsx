@@ -11,7 +11,7 @@
  *
  * @stability Stable
  */
-import { createContext, useContext, type ComponentType, type ReactNode } from "react";
+import { createContext, isValidElement, useContext, type ComponentType, type ReactNode } from "react";
 import { Switch, type SwitchProps, View } from "react-native";
 import { cn } from "../utils";
 
@@ -84,3 +84,30 @@ function NativeSwitch({
 }
 
 export { NativeSwitch };
+
+/**
+ * When a row's trailing control is a NativeSwitch, what makes the row itself the switch, as
+ * NativeToggleRow: a tap on the row flips it, and a screen reader gets one element (role switch,
+ * the row's name, on / off). `null` for any other control.
+ *
+ * @internal Used by SettingsPage's rows and NativeSettingsRow.
+ */
+export function switchRow(trailing: ReactNode): {
+  onPress: () => void;
+  accessibilityRole: "switch";
+  accessibilityState: { checked: boolean; disabled: boolean };
+  disabled: boolean;
+} | null {
+  if (!isValidElement<NativeSwitchProps>(trailing) || trailing.type !== NativeSwitch) return null;
+  const { checked, value, disabled, onCheckedChange, onValueChange } = trailing.props;
+  const on = checked ?? value ?? false;
+  return {
+    onPress: () => {
+      if (disabled) return;
+      (onCheckedChange ?? onValueChange)?.(!on);
+    },
+    accessibilityRole: "switch",
+    accessibilityState: { checked: on, disabled: !!disabled },
+    disabled: !!disabled,
+  };
+}

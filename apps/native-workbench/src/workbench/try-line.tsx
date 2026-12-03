@@ -50,9 +50,12 @@ export function WorkbenchTry({ last, lastTestID, reserve = false, inset = 20, al
   return (
     <View style={{ paddingHorizontal: inset, paddingTop: 12, paddingBottom: 8, gap: 4 }}>
       {inPlace ? (
-        <NativeText testID={lastTestID} preset="body-sm" style={{ color: roles.label, textAlign: align, minHeight: hintHeight }}>
-          {last}
-        </NativeText>
+        // At least the hint's measured height (kept while this stays mounted), so nothing below moves.
+        <View style={{ minHeight: hintHeight }}>
+          <NativeText testID={lastTestID} preset="body-sm" style={{ color: roles.label, textAlign: align }}>
+            {last}
+          </NativeText>
+        </View>
       ) : entry ? (
         <NativeText
           testID={`workbench-${entry.id}-try`}
