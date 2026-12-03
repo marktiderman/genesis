@@ -254,6 +254,8 @@ describe("the lifted bubble", () => {
     expect(box.top).toBeGreaterThanOrEqual(8);
     const inner = [JSON.parse((clip.firstElementChild as HTMLElement).getAttribute("data-style") ?? "[]")].flat();
     expect(inner[0]).toMatchObject({ top: 22 });
+    // Not lifted (scaled about its center), which would push the chips above the clip's top.
+    expect(inner.some((st: { transform?: unknown }) => st && "transform" in st)).toBe(false);
     expect(clip.querySelector("[data-testid='menu-reactions']")).toBeTruthy();
   });
 

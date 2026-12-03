@@ -490,7 +490,8 @@ export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeig
           // Cut short at the bottom only: the box spans the screen's width and starts `previewRise`
           // higher, so the tapbacks that rise over the preview and past its side stay in view.
           <View testID={`${testID}-preview-clip`} pointerEvents="box-none" style={{ position: "absolute", top: pY - previewRise, left: 0, width: W, height: shownH + previewRise, overflow: "hidden" }}>
-            <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: previewRise, left: pX, width: pW }, lift]}>
+            {/* No lift scale here: scaled about its center, the bubble would push its tapbacks past the clip's top. */}
+            <Animated.View pointerEvents="box-none" style={{ position: "absolute", top: previewRise, left: pX, width: pW }}>
               {preview}
             </Animated.View>
           </View>
