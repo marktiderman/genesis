@@ -116,12 +116,33 @@ describe("dragging", () => {
     expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("100");
     drag(high, [-20, -50]);
     expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("110");
-    // Past the other thumb: stops one step short of it, so they never stack.
+    // The thumbs are one step apart now, their 44pt targets overlapping on this 200pt track, so a
+    // rightward drag on the minimum picks the maximum (the thumb that can follow it).
     drag(low, [100]);
     expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("100");
-    // The maximum stops one step above the minimum the same way.
-    drag(high, [-200]);
-    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("110");
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("200");
+    restore();
+  });
+
+  it("range: on a wide track, a thumb dragged past the other stops one step short of it", () => {
+    const { configs, drag, restore } = captureResponders();
+    function Price() {
+      const [v, setV] = useState<[number, number]>([40, 160]);
+      return <NativeRangeSlider value={v} onChange={setV} min={0} max={200} step={10} testID="r" />;
+    }
+    render(<Price />);
+    // 10pt per unit: one 10-unit step is 100pt, so the thumbs' 44pt targets never overlap.
+    layout(screen.getByTestId("r"), 2000);
+    const [low, high] = configs as [Config, Config];
+    drag(low, [1800]);
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("150");
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("160");
+    drag(high, [-1800]);
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("160");
+    drag(low, [-1500]);
+    drag(high, [-1800]);
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("10");
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("0");
     restore();
   });
 });
@@ -147,6 +168,32 @@ describe("Slider gestures and VoiceOver", () => {
     spy.mockRestore();
   });
 
+  it("without the gesture module, claims only a mostly sideways move: a vertical scroll that starts on it stays the page's", () => {
+    const configs: Array<Parameters<typeof PanResponder.create>[0]> = [];
+    const spy = vi.spyOn(PanResponder, "create").mockImplementation((cfg) => {
+      configs.push(cfg);
+      return { panHandlers: {} } as unknown as ReturnType<typeof PanResponder.create>;
+    });
+    render(<NativeSlider value={10} onChange={() => {}} />);
+    render(<NativeRangeSlider value={[10, 20]} onChange={() => {}} />);
+    expect(configs.length).toBeGreaterThanOrEqual(3);
+    const claims = (cfg: (typeof configs)[number], dx: number, dy: number) =>
+      cfg.onMoveShouldSetPanResponder?.({} as never, { dx, dy } as never);
+    for (const cfg of configs) {
+      // A touch down alone is never claimed.
+      expect(cfg.onStartShouldSetPanResponder?.({} as never, {} as never)).toBe(false);
+      // A vertical move (a scroll) is left to the ScrollView.
+      expect(claims(cfg, 2, 30)).toBe(false);
+      expect(claims(cfg, -10, -40)).toBe(false);
+      // A jitter of a point or two isn't a drag yet.
+      expect(claims(cfg, 2, 0)).toBe(false);
+      // A sideways move is the slider's.
+      expect(claims(cfg, 12, 3)).toBe(true);
+      expect(claims(cfg, -12, 3)).toBe(true);
+    }
+    spy.mockRestore();
+  });
+
   it("is one adjustable element, named and valued, that swipe up and down step", () => {
     const onChange = vi.fn();
     render(<NativeSlider value={40} step={5} onChange={onChange} accessibilityLabel="Volume" formatValue={(v) => `${v}%`} testID="s" />);
@@ -159,6 +206,17 @@ describe("Slider gestures and VoiceOver", () => {
     expect(onChange).toHaveBeenLastCalledWith(45);
     fireA11y(root, "decrement");
     expect(onChange).toHaveBeenLastCalledWith(35);
+  });
+
+  it("range: VoiceOver's increase never lowers a thumb that starts past its bound", () => {
+    const onChange = vi.fn();
+    // Thumbs that meet (a value the app may hold): the minimum's bound is one step below the maximum.
+    render(<NativeRangeSlider value={[100, 100]} min={0} max={200} step={10} onChange={onChange} testID="r" />);
+    fireA11y(screen.getByTestId("r-thumb-low"), "increment");
+    fireA11y(screen.getByTestId("r-thumb-high"), "decrement");
+    expect(onChange).not.toHaveBeenCalled();
+    fireA11y(screen.getByTestId("r-thumb-low"), "decrement");
+    expect(onChange).toHaveBeenLastCalledWith([90, 100]);
   });
 
   it("doesn't step past its ends", () => {
@@ -312,6 +370,18 @@ describe("NativeRangeSlider: overlapping thumbs", () => {
     drag(low, [5, 60]);
     expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("50");
     expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("0");
+    restore();
+  });
+
+  it("a tiny first sample the wrong way doesn't lock the drag onto the wrong thumb", () => {
+    const { configs, drag, restore } = captureResponders();
+    render(<Price initial={[190, 200]} />);
+    layout(screen.getByTestId("r"), 300);
+    const [, high] = configs as [Config, Config];
+    // Sub-point noise to the right first (the maximum can't go further), then a real drag left.
+    drag(high, [0.4, -1, -30, -60]);
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("150");
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("200");
     restore();
   });
 

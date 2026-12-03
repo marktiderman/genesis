@@ -8,8 +8,10 @@
  * (`GenesisModules.gesture`): a horizontal drag on the slider is the slider's,
  * so neither a ScrollView nor the navigation stack's full-width swipe back takes
  * it, and a vertical one still scrolls the page, as a UISlider in a scrolling
- * list behaves. Without the module it falls back to a PanResponder that a
- * ScrollView can't take over (the stack's swipe back still can).
+ * list behaves. Without the module it falls back to a PanResponder that claims
+ * a touch only once it moves mostly sideways, so a vertical scroll that starts
+ * on the slider still scrolls the page; once claimed, a ScrollView can't take
+ * the drag over (the stack's swipe back still can).
  * Both honor 44pt thumb hit areas. The slider, and each thumb of the range,
  * is one accessible element with role "adjustable", a value and increment /
  * decrement actions, so VoiceOver's swipe up / down (and TalkBack's volume
@@ -46,7 +48,15 @@ export interface NativeSliderProps extends BaseProps {
 // The grid a thumb snaps to is genesis-core's, as the web's RangeSlider and NumberInput use.
 const snap = snapToStep;
 
-// A drag that started on the slider stays on it: a parent ScrollView asking to take the gesture
+// The PanResponder fallback claims a touch only when it moves mostly sideways, past a few points,
+// as the native pan's activeOffsetX / failOffsetY do: a vertical move is left to the ScrollView.
+const CLAIM_X = 4;
+/** Whether a move (dx, dy points from the touch's start) is the slider's to take. */
+function claimsSliderMove(dx: number, dy: number): boolean {
+  return Math.abs(dx) > CLAIM_X && Math.abs(dx) > Math.abs(dy);
+}
+
+// Once claimed, the drag stays on the slider: a parent ScrollView asking to take the gesture
 // over is refused, and the native scroll is blocked while the thumb moves.
 const HOLD_GESTURE = {
   onPanResponderTerminationRequest: () => false,
@@ -60,6 +70,8 @@ const THUMB_HIT = "absolute top-0 h-11 w-11 items-center justify-center";
 const THUMB_TARGET = 44;
 const THUMB_KNOB = "h-6 w-6 rounded-full border-2 border-primary bg-background shadow";
 const thumbHitLeft = (x: number) => Math.max(0, x - 12) - 10;
+/** How far (points) a drag on overlapping range thumbs goes before its direction picks the thumb. */
+const PICK_DISTANCE = 3;
 
 const ADJUST_ACTIONS = [{ name: "increment" }, { name: "decrement" }];
 
@@ -68,7 +80,9 @@ function adjusted(actionName: string, current: number, step: number, min: number
   const direction = actionName === "increment" ? 1 : actionName === "decrement" ? -1 : 0;
   if (direction === 0) return null;
   const next = snap(current + direction * step, step, min, max);
-  return next === current ? null : next;
+  // Never against the direction asked: a range thumb's bound comes from the other thumb, and a
+  // value already past it would otherwise snap back the wrong way.
+  return next === current || Math.sign(next - current) !== direction ? null : next;
 }
 
 function a11yValue(now: number, min: number, max: number, formatValue?: (value: number) => string) {
@@ -128,8 +142,8 @@ function useDrag(drag: Drag): DragBinding {
   );
   const [responder] = useState(() =>
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_e, g) => claimsSliderMove(g.dx, g.dy),
       ...HOLD_GESTURE,
       onPanResponderGrant: () => begin(),
       onPanResponderMove: (_e, g) => move(g.dx),
@@ -256,7 +270,13 @@ export function NativeRangeSlider({
     const g = grab.current;
     if (g.owner === null) {
       if (delta === 0) return;
-      g.owner = g.overlap ? (delta < 0 ? 0 : 1) : g.touched;
+      if (g.overlap) {
+        // Pick by direction only once the drag has gone a few points, so sub-point noise in the
+        // first sample can't lock the drag onto the wrong thumb.
+        const points = width > 0 && max > min ? (Math.abs(delta) / (max - min)) * width : 0;
+        if (points < PICK_DISTANCE) return;
+        g.owner = delta < 0 ? 0 : 1;
+      } else g.owner = g.touched;
     }
     if (g.owner === 0) {
       const next = Math.min(snap(g.start[0] + delta, step, min, max), value[1] - gap);

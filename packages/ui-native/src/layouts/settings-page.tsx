@@ -62,6 +62,7 @@ export interface SettingsPageRow {
   /**
    * What a screen reader reads for the trailing value ("10 PM – 7 AM", "Team"). Default the
    * trailing slot's text. It joins the row's name, as the iOS Settings app reads a row's detail.
+   * `""` reads none, and keeps the control its own element (for a control whose handlers are inside it).
    */
   value?: string;
   /** When true, renders a chevron at the row end (drill-in affordance). */

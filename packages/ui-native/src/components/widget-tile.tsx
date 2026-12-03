@@ -48,7 +48,16 @@ export function WidgetTile({ variant, label, value, detail, detailClassName, det
         {meta ? asText(meta, "text-xs text-muted-foreground") : null}
       </View>
       {value !== undefined ? asText(value, variant === "headline" ? "text-3xl font-bold text-foreground" : "text-2xl font-bold text-foreground") : null}
-      {detail ? asText(detail, cn("text-xs text-muted-foreground", detailClassName)) : null}
+      {detail ? (
+        // A summary tile isn't one element when it can't be pressed: its detail speaks its own label there.
+        variant === "summary" && !onPress && detailLabel && (typeof detail === "string" || typeof detail === "number") ? (
+          <Text accessibilityLabel={detailLabel} className={cn("text-xs text-muted-foreground", detailClassName)}>
+            {detail}
+          </Text>
+        ) : (
+          asText(detail, cn("text-xs text-muted-foreground", detailClassName))
+        )
+      ) : null}
       {children ? <View className="mt-2">{children}</View> : null}
     </NativeCard>
   );

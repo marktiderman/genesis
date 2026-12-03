@@ -68,6 +68,10 @@ export type InboxPageSlotMap = {
    * `slotProps.row` is laid over these key by key: give `accessibilityActions` and
    * `onAccessibilityAction` together, listing the row's own actions to keep them, and an
    * `onLongPress` of your own replaces the one that opens the menu.
+   *
+   * A row of your own draws its whole cell: grouped on iOS, the page adds no inset (margin,
+   * corners, clipping) around it, as it does around the default row, so keep your own margin and
+   * corners, and clip the swipe to them with a view around it if you want iOS's inset swipe.
    */
   row: InboxItem & {
     testID: string;
@@ -437,7 +441,9 @@ const InboxRow = memo(function InboxRow({
   const cell = wrap(renderSlot(DefaultRow, rowSlot, withActions));
   // Grouped on iOS, the inset cell is around the swipe, not inside it: the row and its buttons
   // are clipped to the card's margins and corners, as iOS draws an inset grouped cell's swipe.
-  if (Platform.OS !== "ios" || merged.variant === "plain") return <>{cell}</>;
+  // A row slot of the app's own draws its whole cell, margin and corners included, as it always
+  // has, so the page adds no inset around it.
+  if (Platform.OS !== "ios" || merged.variant === "plain" || rowSlot) return <>{cell}</>;
   const radius = iosGroupRadius();
   return (
     <View

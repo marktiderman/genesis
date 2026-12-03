@@ -10,6 +10,7 @@ describe("alert and banner dismiss buttons", () => {
         <NativeBanner title="You're offline" onDismiss={onDismiss} testID="b" />
         <NativeInlineAlert description="Saved" onDismiss={onDismiss} testID="a" />
         <NativeInlineAlert title="Heads up" dismissLabel="Hide tip" onDismiss={onDismiss} testID="c" />
+        <NativeInlineAlert title="" description="Saved" onDismiss={onDismiss} testID="d" />
       </>,
     );
     const banner = screen.getByTestId("b-dismiss");
@@ -18,6 +19,8 @@ describe("alert and banner dismiss buttons", () => {
     expect(JSON.parse(banner.getAttribute("data-style") ?? "{}")).toMatchObject({ width: 44, height: 44 });
     expect(screen.getByTestId("a-dismiss").getAttribute("aria-label")).toBe("Dismiss Saved");
     expect(screen.getByTestId("c-dismiss").getAttribute("aria-label")).toBe("Hide tip");
+    // An empty title names nothing: the description does.
+    expect(screen.getByTestId("d-dismiss").getAttribute("aria-label")).toBe("Dismiss Saved");
     fireEvent.click(banner);
     expect(onDismiss).toHaveBeenCalled();
   });

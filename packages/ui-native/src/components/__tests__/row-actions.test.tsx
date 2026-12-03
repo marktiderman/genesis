@@ -634,6 +634,21 @@ describe("row actions (ADR 0028)", () => {
     expect(h.blocks()).toBe(false);
   });
 
+  it("swallows only the press of the touch that closed another row", () => {
+    let t = 0;
+    const g = createSwipePressGuard(() => t);
+    g.touchStart(true);
+    t = 100;
+    // That touch's own press: swallowed.
+    expect(g.blocks()).toBe(true);
+    // A later press with no new touch (a screen reader's activation): runs.
+    expect(g.blocks()).toBe(false);
+    // A touch that closed another row but never pressed (it scrolled): a press long after runs.
+    g.touchStart(true);
+    t += SWIPE_PRESS_HOLD_MS + 2000;
+    expect(g.blocks()).toBe(false);
+  });
+
   it("keeps the actions unseen until a drag starts, so they never show in an inset row's margins", () => {
     const Swipeable = fakeSwipeable(vi.fn(), () => 0);
     render(

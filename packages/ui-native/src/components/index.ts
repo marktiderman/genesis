@@ -322,7 +322,7 @@ export {
 export type { NativeThreadListProps, NativeThreadListHandle, ThreadRowInfo } from "./thread-list";
 export { NativeComposerBar } from "./composer-bar";
 export type { NativeComposerBarProps, ComposerMode, ComposerTone, ComposerSendAction } from "./composer-bar";
-export { NativeSwipeRow } from "./swipe-row";
+export { NativeSwipeRow, closeOpenSwipeRow } from "./swipe-row";
 export type { NativeSwipeRowProps } from "./swipe-row";
 export { NativeRowActions } from "./row-actions";
 export type { NativeRowActionsProps } from "./row-actions";

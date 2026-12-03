@@ -83,7 +83,7 @@ function DismissButton({ onDismiss, label, testID }: { onDismiss: () => void; la
 
 function dismissName(dismissLabel: string | undefined, title: string | undefined, description: string | undefined): string {
   if (dismissLabel) return dismissLabel;
-  const subject = title ?? description;
+  const subject = title || description;
   return subject ? `Dismiss ${subject}` : "Dismiss";
 }
 

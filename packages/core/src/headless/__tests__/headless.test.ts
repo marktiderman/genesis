@@ -315,6 +315,10 @@ describe("display", () => {
     expect(formatTrend({ value: -0.8, label: "vs last month", good: "down" })).toMatchObject({ text: "-0.8% vs last month", tone: "good", spoken: "down 0.8% vs last month, better" });
     expect(formatTrend({ value: 2, label: "vs last month", good: "down" })).toMatchObject({ tone: "bad", spoken: "up 2% vs last month, worse" });
     expect(formatTrend({ value: 0, label: "this week" })).toMatchObject({ tone: "neutral", spoken: "no change this week" });
+    // The spoken words are overridable, for an app in another language.
+    const fr = { up: "en hausse de", down: "en baisse de", noChange: "stable", better: "mieux", worse: "moins bien" };
+    expect(formatTrend({ value: -0.8, label: "sur un mois", good: "down" }, fr).spoken).toBe("en baisse de 0.8% sur un mois, mieux");
+    expect(formatTrend({ value: 0, label: "cette semaine" }, { noChange: "stable" }).spoken).toBe("stable cette semaine");
     expect(STATUS_BADGE_TONES.blocked).toBe("danger");
     expect(statusBadgeLabel("inProgress")).toBe("In progress");
     expect([0, 1, 2].map((i) => stepState(i, 1))).toEqual(["complete", "current", "upcoming"]);

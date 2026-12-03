@@ -10,11 +10,12 @@
  * (`nativeHeader`, default true). Every section is a slot: `hero`, `actions`, `settings`,
  * `members` and `danger`.
  */
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ComponentType, type ReactNode } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { renderSlot, type SlotPropsFor, type Slots } from "@marktiderman/genesis-core/slots";
-import { NativeSwitch, NativeSwitchLabel, NativeText, useGenesisModules } from "@marktiderman/genesis-ui-native/components";
+import { NativeSwitch, NativeText, useGenesisModules } from "@marktiderman/genesis-ui-native/components";
+import * as uiNative from "@marktiderman/genesis-ui-native/components";
 import { composeHeaderOptions, useHideTabBar } from "@marktiderman/genesis-ui-native/layouts";
 import type { ChatConversation, ChatInboxItem, ChatMember } from "../core/types";
 import { chatKeys, useChat, useInbox, useInboxActions, usePeople, usePerson } from "../react/index";
@@ -153,7 +154,7 @@ export function ChatDetailsActions({ item, onSearch, onOpenScheduled, testID }: 
         </Captioned>
       ) : null}
       {onOpenScheduled ? (
-        <Captioned caption={copy.scheduledCaption ?? "Scheduled"} testID={`${testID}-scheduled-caption`}>
+        <Captioned caption={copy.scheduledCaption ?? copy.scheduledMessages} testID={`${testID}-scheduled-caption`}>
           <ChatGlassCircle size={size} testID={`${testID}-scheduled`} label={copy.scheduledMessages} onPress={onOpenScheduled}>
             <ChatSymbol icon="clock" sf="clock" size={19} color={c.label} />
           </ChatGlassCircle>
@@ -182,6 +183,21 @@ function Captioned({ caption, testID, children }: { caption: string; testID: str
   );
 }
 
+// genesis-ui-native's NativeSwitchLabel arrived in a later minor than chat's peer floor. Read through
+// the namespace, so on an older genesis-ui-native it is undefined rather than a broken element, and
+// the switch is hidden from a screen reader by a wrapper instead (the row is still the switch).
+const SwitchLabel = (uiNative as { NativeSwitchLabel?: ComponentType<{ label?: string; owned?: boolean; children?: ReactNode }> }).NativeSwitchLabel;
+
+/** A switch its row owns: hidden from a screen reader, which reads the row as the switch. Internal (not in the package index). */
+export function OwnedSwitch({ label, children }: { label: string; children: ReactNode }) {
+  if (SwitchLabel) return <SwitchLabel label={label} owned>{children}</SwitchLabel>;
+  return (
+    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {children}
+    </View>
+  );
+}
+
 /** Hide Alerts, as a switch. */
 export function ChatDetailsSettings({ item, testID }: ChatDetailsSlotMap["settings"]) {
   const { copy } = useChatNative();
@@ -198,10 +214,9 @@ export function ChatDetailsSettings({ item, testID }: ChatDetailsSlotMap["settin
         // The row is the one switch VoiceOver reads ("Hide Alerts, switch, off"): the drawn switch is
         // no element of its own, or Hide Alerts is read twice. Named anyway, for anything that reaches it.
         trailing={
-          // The row is the one switch VoiceOver reads; owned hides the inner switch on the native view itself.
-          <NativeSwitchLabel label={copy.hideAlerts} owned>
+          <OwnedSwitch label={copy.hideAlerts}>
             <NativeSwitch checked={item.muted} onCheckedChange={() => void act.toggleMuted(item).catch(fail)} />
-          </NativeSwitchLabel>
+          </OwnedSwitch>
         }
       />
     </Card>

@@ -3,7 +3,8 @@
  * `label`, `value`, `color` and `trend`. `onPress` makes the tile a button (the web's `href`).
  * The trend line ("+12% vs last week") is genesis-core's `formatTrend`, as on the web: green when
  * the change is good news, red when it's bad (`trend.good: "down"` for churn, where a fall is good),
- * grey when nothing changed, and read aloud with its direction ("down 0.8% vs last month, better"). A number value is grouped in the reader's locale ("1,284"),
+ * grey when nothing changed, and read aloud with its direction ("down 0.8% vs last month, better";
+ * `trendWords` for another language). A number value is grouped in the reader's locale ("1,284"),
  * genesis-core's `toWidgetText`.
  *
  * StatusBadge — a goal or task status as a tinted badge: the twin of genesis-ui's StatusBadge,
@@ -15,7 +16,7 @@
  * @stability Beta
  */
 import type { ReactNode } from "react";
-import { formatTrend, STATUS_BADGE_TONES, statusBadgeLabel, type StatusBadgeStatus, type TrendInput, type TrendTone } from "@marktiderman/genesis-core/headless";
+import { formatTrend, STATUS_BADGE_TONES, statusBadgeLabel, type StatusBadgeStatus, type TrendInput, type TrendTone, type TrendWords } from "@marktiderman/genesis-core/headless";
 import { initialsOf, toWidgetText } from "@marktiderman/genesis-core/resource-view";
 import { NativeAvatar } from "./avatar";
 import { NativeBadge } from "./badge";
@@ -46,25 +47,37 @@ export interface NativeStatCardProps {
    * `up` (the default) or `down` (churn, open tickets), which sets the colour.
    */
   trend?: TrendInput;
+  /**
+   * The words a screen reader hears the trend in ("down 0.8% vs last month, better"). English by
+   * default; pass your language's (genesis-core's `TrendWords`).
+   */
+  trendWords?: Partial<TrendWords>;
   /** Makes the tile a button (open the list behind the number). */
   onPress?: () => void;
   className?: string;
   testID?: string;
 }
 
+// Text-safe stops: the bare status tokens (text-success, text-destructive) fall under WCAG AA's
+// 4.5:1 as small text, so the trend takes the semantic Tailwind ramp NativeBadge uses, with a
+// dark-mode stop.
 const TREND_TONE: Record<TrendTone, string> = {
-  good: "text-success",
-  bad: "text-destructive",
+  good: "text-emerald-700 dark:text-emerald-300",
+  bad: "text-red-700 dark:text-red-300",
   neutral: "text-muted-foreground",
 };
 
-export function NativeStatCard({ label, value, icon, color = "primary", trend, onPress, className, testID = "native-stat-card" }: NativeStatCardProps) {
-  const t = trend ? formatTrend(trend) : null;
+// A number value grouped in the reader's locale ("1,284"), every fractional digit it was given
+// kept (0.001 stays 0.001, not "0"): genesis-core's widget text, with no rounding.
+const statValueText = (value: number) => toWidgetText(value, (v) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 }).format(v));
+
+export function NativeStatCard({ label, value, icon, color = "primary", trend, trendWords, onPress, className, testID = "native-stat-card" }: NativeStatCardProps) {
+  const t = trend ? formatTrend(trend, trendWords) : null;
   return (
     <WidgetTile
       variant="stat"
       label={label}
-      value={typeof value === "number" ? toWidgetText(value) : value}
+      value={typeof value === "number" ? statValueText(value) : value}
       icon={icon ? <View className={ICON_TONE[color]}>{icon}</View> : undefined}
       detail={t?.text}
       detailLabel={t?.spoken}

@@ -227,7 +227,9 @@ export const TextInput = React.forwardRef<HTMLInputElement, AnyProps>(
       onEndEditing?: () => void;
     };
     // The keyboard and autofill a field asks for, as data attributes a test can read.
-    const { autoComplete, enterKeyHint, onSelectionChange, accessibilityValue, accessibilityState, className, style, caretHidden, selection, ...others } = rest as {
+    const { autoComplete, enterKeyHint, onSelectionChange, accessibilityValue, accessibilityState, accessibilityActions, onAccessibilityAction, className, style, caretHidden, selection, ...others } = rest as {
+      accessibilityActions?: { name: string }[];
+      onAccessibilityAction?: (e: { nativeEvent: { actionName: string } }) => void;
       autoComplete?: string;
       enterKeyHint?: string;
       onSelectionChange?: (e: { nativeEvent: { selection: { start: number; end: number } } }) => void;
@@ -245,7 +247,19 @@ export const TextInput = React.forwardRef<HTMLInputElement, AnyProps>(
     void clearButtonMode;
 
     const Tag = multiline ? "textarea" : "input";
+    // Accessibility actions, as View's: their names as a data attribute, and the custom
+    // `accessibilityaction` DOM event (detail: the action's name) running the handler.
+    const a11yRef = (node: HTMLInputElement | null) => {
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+      if (!node || !onAccessibilityAction) return;
+      const el = node as HTMLInputElement & { __a11y?: (e: Event) => void };
+      if (el.__a11y) el.removeEventListener("accessibilityaction", el.__a11y);
+      el.__a11y = (e: Event) => onAccessibilityAction({ nativeEvent: { actionName: String((e as CustomEvent).detail) } });
+      el.addEventListener("accessibilityaction", el.__a11y);
+    };
     return React.createElement(Tag, {
+      "data-a11y-actions": accessibilityActions?.length ? accessibilityActions.map((a) => a.name).join(",") : undefined,
       type: secureTextEntry ? "password" : "text",
       value,
       defaultValue,
@@ -280,7 +294,7 @@ export const TextInput = React.forwardRef<HTMLInputElement, AnyProps>(
       onFocus,
       // RN ends editing as the field loses focus: onBlur, then onEndEditing.
       onBlur: onBlur || onEndEditing ? () => { onBlur?.(); onEndEditing?.(); } : undefined,
-      ref,
+      ref: onAccessibilityAction ? a11yRef : ref,
     });
   }
 );

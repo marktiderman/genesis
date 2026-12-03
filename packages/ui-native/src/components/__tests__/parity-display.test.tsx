@@ -78,6 +78,22 @@ describe("stat card, status badge, avatar", () => {
     expect(onPress).toHaveBeenCalled();
   });
 
+  it("StatCard keeps a number's fractional digits while grouping it", () => {
+    render(
+      <>
+        <NativeStatCard label="Rate" value={0.001} testID="rate" />
+        <NativeStatCard label="Total" value={12345.678} testID="total" />
+      </>
+    );
+    expect(screen.getByText("0.001")).toBeTruthy();
+    expect(screen.getByText("12,345.678")).toBeTruthy();
+  });
+
+  it("StatCard speaks its trend in the words it is given", () => {
+    render(<NativeStatCard label="Churn" value="2%" trend={{ value: -0.8, label: "sur un mois", good: "down" }} trendWords={{ down: "en baisse de", better: "mieux" }} onPress={() => {}} />);
+    expect(screen.getByRole("button").getAttribute("aria-label")).toBe("Churn, 2%, en baisse de 0.8% sur un mois, mieux");
+  });
+
   it("StatCard colours a trend by whether it's good news, and groups a number value", () => {
     render(
       <>
@@ -88,9 +104,10 @@ describe("stat card, status badge, avatar", () => {
       </>
     );
     expect(screen.getByText("1,284")).toBeTruthy();
-    expect(screen.getByText("+12% vs last month").className).toContain("text-success");
-    expect(screen.getByText("-0.8% vs last month").className).toContain("text-success");
-    expect(screen.getByText("+0.8% vs last month").className).toContain("text-destructive");
+    // The text-safe ramp NativeBadge uses (AA as small text), not the bare status tokens.
+    expect(screen.getByText("+12% vs last month").className).toContain("text-emerald-700");
+    expect(screen.getByText("-0.8% vs last month").className).toContain("text-emerald-700");
+    expect(screen.getByText("+0.8% vs last month").className).toContain("text-red-700");
     expect(screen.getByText("+0% this week").className).toContain("text-muted-foreground");
   });
 

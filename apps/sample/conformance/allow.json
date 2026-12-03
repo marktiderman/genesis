@@ -554,22 +554,6 @@
       "rule": "color-contrast",
       "page": "/dashboard",
       "viewports": [
-        "320",
-        "375",
-        "768",
-        "1024",
-        "1280",
-        "1440",
-        "zoom-200"
-      ],
-      "target": ".text-destructive",
-      "reason": "axe color-contrast: `.text-destructive` is below 4.5:1 on its surface. Design-system token follow-up."
-    },
-    {
-      "check": "axe",
-      "rule": "color-contrast",
-      "page": "/dashboard",
-      "viewports": [
         "768",
         "1024",
         "1280",

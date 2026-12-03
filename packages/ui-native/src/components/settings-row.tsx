@@ -35,7 +35,8 @@ export interface NativeSettingsRowProps {
   selectable?: boolean;
   /**
    * What a screen reader reads for the control's value ("10 PM – 7 AM", "Team"). Default the
-   * control's text. It joins the row's name, as the iOS Settings app reads a row's detail.
+   * control's text. It joins the row's name, as the iOS Settings app reads a row's detail. `""`
+   * reads none, and keeps the control its own element (for a control whose handlers are inside it).
    */
   value?: string;
   disabled?: boolean;
@@ -55,12 +56,19 @@ export function textOfNode(node: ReactNode): string {
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
-/** Whether a control can be pressed or changed (a button, a switch): a row can't swallow it. */
+/** The handlers that make a control interactive (a press of any kind, a change). */
+const INTERACTIVE_PROPS = ["onPress", "onLongPress", "onPressIn", "onPressOut", "onCheckedChange", "onValueChange", "onChange", "onChangeText"] as const;
+
+/**
+ * Whether a control can be pressed or changed (a button, a switch, a link): a row can't swallow
+ * it. A control that keeps its handlers inside (a wrapper with none on its props) isn't seen:
+ * give the row `value=""` to say it has no value to read, and the row is never grouped.
+ */
 export function isInteractiveNode(node: ReactNode): boolean {
   if (Array.isArray(node)) return node.some(isInteractiveNode);
   if (!isValidElement<Record<string, unknown>>(node)) return false;
   const p = node.props;
-  if (typeof p["onPress"] === "function" || typeof p["onCheckedChange"] === "function" || typeof p["onValueChange"] === "function" || typeof p["onChange"] === "function") return true;
+  if (INTERACTIVE_PROPS.some((k) => typeof p[k] === "function") || typeof p["href"] === "string") return true;
   let inner = false;
   Children.forEach(p["children"] as ReactNode, (c) => {
     if (!inner && isInteractiveNode(c)) inner = true;

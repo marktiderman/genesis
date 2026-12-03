@@ -13,7 +13,6 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useThemeRoles } from "../hooks/use-theme-roles";
 import { cn } from "../utils";
-import { NativeIcon } from "./icon";
 
 export interface NativeCheckboxProps {
   className?: string;
@@ -63,9 +62,13 @@ function NativeCheckbox({
         label === undefined && className
       )}
     >
-      {/* A checkmark, as iOS and the web draw a checked box (a dot is a radio's). */}
+      {/* A checkmark, as iOS and the web draw a checked box (a dot is a radio's). Drawn (two
+          strokes of a rotated corner), so it shows with no icon module installed. */}
       {isChecked ? (
-        <NativeIcon name="check" size={13} weight="bold" color={roles.onPrimary} testID={testID ? `${testID}-check` : undefined} />
+        <View
+          testID={testID ? `${testID}-check` : undefined}
+          style={{ width: 5, height: 10, marginTop: -2, borderRightWidth: 2, borderBottomWidth: 2, borderColor: roles.onPrimary, transform: [{ rotate: "45deg" }] }}
+        />
       ) : null}
     </View>
   );

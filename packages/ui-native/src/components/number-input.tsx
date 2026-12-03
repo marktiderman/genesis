@@ -12,15 +12,27 @@
  * It keeps its own width (− value +, about 150pt, like a UIStepper beside
  * its value), so it sits beside a label in a row without pushing past the
  * screen; pass `stretch` to fill the width instead. To a screen reader it is
- * one adjustable element named by `accessibilityLabel` ("Seats"): swipe up
- * or down steps it, as a UIStepper's value does.
+ * three elements, as the web twin is: the "Decrease …" and "Increase …"
+ * buttons and, between them, the field, named by `accessibilityLabel`
+ * ("Seats"), with its value, so a VoiceOver user can type a number as well as
+ * step it. The field also carries increment and decrement actions (TalkBack's
+ * adjust gestures).
  *
  * @stability Beta
  */
-import { useCallback, useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { useCallback, useRef, useState, type ComponentType } from "react";
+import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
 import { canStepNumber, clampNumber, commitNumberDraft, readNumberDraft, stepNumber } from "@marktiderman/genesis-core/headless";
 import { cn } from "../utils";
+
+// React Native's TextInput takes every View accessibility prop; the package's type shim lists fewer.
+const A11yTextInput = TextInput as unknown as ComponentType<
+  TextInputProps & {
+    accessibilityState?: { disabled?: boolean };
+    accessibilityActions?: { name: string }[];
+    onAccessibilityAction?: (e: { nativeEvent: { actionName: string } }) => void;
+  }
+>;
 
 export interface NativeNumberInputProps {
   value: number;
@@ -108,18 +120,10 @@ export function NativeNumberInput({
   const actions = [...(incBlocked ? [] : [{ name: "increment" }]), ...(decBlocked ? [] : [{ name: "decrement" }])];
 
   return (
+    // Not one accessible element: that would hide the field from VoiceOver (on iOS an accessible
+    // view's children aren't reachable), and typing 250 is quicker than 249 steps.
     <View
       testID={testID ?? "native-number-input"}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityValue={{ now: value, min, max, text: value.toFixed(precision) }}
-      accessibilityState={disabled ? { disabled: true } : undefined}
-      accessibilityActions={actions}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === "increment" && !incBlocked) stepBy(1);
-        else if (e.nativeEvent.actionName === "decrement" && !decBlocked) stepBy(-1);
-      }}
       className={cn(
         "flex-row items-stretch overflow-hidden rounded-md border border-input bg-background",
         stretch ? "self-stretch" : "shrink-0 self-start",
@@ -139,12 +143,18 @@ export function NativeNumberInput({
       >
         <Text className="text-xl font-semibold text-foreground">−</Text>
       </Pressable>
-      <TextInput
+      <A11yTextInput
         testID={testID ? `${testID}-field` : "number-input-field"}
         value={draft ?? value.toFixed(precision)}
         editable={!disabled && !readOnlyInput}
         keyboardType="numeric"
         accessibilityLabel={accessibilityLabel ?? "Numeric value"}
+        accessibilityState={disabled ? { disabled: true } : undefined}
+        accessibilityActions={actions}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === "increment" && !incBlocked) stepBy(1);
+          else if (e.nativeEvent.actionName === "decrement" && !decBlocked) stepBy(-1);
+        }}
         onChangeText={(t) => {
           setDraft(t);
           const typed = readNumberDraft(t, { min, max, precision, locale });

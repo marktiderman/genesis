@@ -452,8 +452,23 @@ export const chatNativeCopy: ChatNativeCopy = {
 
 export type ChatNativeCopyOverrides = Partial<ChatNativeCopy>;
 
+// Optional keys whose English default is a variant of another key (a singular, a short caption).
+// When an app overrides the main key but not its variant, the variant falls back to the app's
+// words (the key itself), not the English default beside them.
+const VARIANT_OF = [
+  ["reactionsOne", "reactions"],
+  ["moreReactionsCountOne", "moreReactionsCount"],
+  ["searchCaption", "search"],
+  ["scheduledCaption", "scheduledMessages"],
+] as const satisfies readonly (readonly [keyof ChatNativeCopy, keyof ChatNativeCopy])[];
+
 export function resolveChatCopy(overrides?: ChatNativeCopyOverrides): ChatNativeCopy {
-  return overrides ? { ...chatNativeCopy, ...overrides } : chatNativeCopy;
+  if (!overrides) return chatNativeCopy;
+  const copy: ChatNativeCopy = { ...chatNativeCopy, ...overrides };
+  for (const [variant, main] of VARIANT_OF) {
+    if (overrides[main] !== undefined && overrides[variant] === undefined) delete copy[variant];
+  }
+  return copy;
 }
 
 /**

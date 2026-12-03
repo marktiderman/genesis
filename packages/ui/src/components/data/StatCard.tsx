@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { LinkComponent } from "../../navigation";
-import { formatTrend, type TrendInput, type TrendTone } from "@marktiderman/genesis-core/headless";
+import { formatTrend, type TrendInput, type TrendTone, type TrendWords } from "@marktiderman/genesis-core/headless";
 import { WidgetTile } from "./widget/WidgetTile";
 
 export type StatCardColor = "primary" | "success" | "warning" | "info" | "destructive" | "muted";
@@ -32,13 +32,20 @@ export interface StatCardProps {
    * `up` (the default) or `down` (churn, open tickets): green when good, red when bad.
    */
   trend?: TrendInput;
+  /**
+   * The words a screen reader hears the trend in ("down 0.8% vs last month, better"). English by
+   * default; pass your language's (genesis-core's `TrendWords`).
+   */
+  trendWords?: Partial<TrendWords>;
   className?: string;
 }
 
-// A trend's colour follows whether the change is good news, as NativeStatCard's.
+// A trend's colour follows whether the change is good news, as NativeStatCard's. Text-safe stops:
+// the bare status tokens (text-success, text-destructive) fall under WCAG AA's 4.5:1 as small text,
+// so the trend takes the semantic Tailwind ramp the status badges use, with a dark-mode stop.
 const trendTone: Record<TrendTone, string> = {
-  good: "text-success",
-  bad: "text-destructive",
+  good: "text-emerald-700 dark:text-emerald-300",
+  bad: "text-red-700 dark:text-red-300",
   neutral: "text-muted-foreground",
 };
 
@@ -61,10 +68,12 @@ export function StatCard({
   href,
   linkComponent,
   trend,
+  trendWords,
   className,
 }: StatCardProps) {
-  // The trend line is genesis-core's, as NativeStatCard's.
-  const t = trend ? formatTrend(trend) : null;
+  // The trend line is genesis-core's, as NativeStatCard's. A screen reader hears its spoken words
+  // ("down 0.8% vs last month, better"), so its meaning isn't carried by colour alone.
+  const t = trend ? formatTrend(trend, trendWords) : null;
   return (
     <WidgetTile
       variant="stat"
@@ -75,7 +84,14 @@ export function StatCard({
       href={href}
       {...(linkComponent ? { linkComponent } : {})}
       className={className}
-      detail={t?.text}
+      detail={
+        t ? (
+          <>
+            <span aria-hidden>{t.text}</span>
+            <span className="sr-only">{t.spoken}</span>
+          </>
+        ) : undefined
+      }
       detailClassName={t ? trendTone[t.tone] : undefined}
     />
   );

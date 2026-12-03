@@ -13,11 +13,11 @@ import { GenesisModulesProvider } from "@marktiderman/genesis-ui-native/componen
 import type { ChatClient } from "../../core/client";
 import type { ChatInboxItem, ChatMessage } from "../../core/types";
 import { ChatProvider } from "../../react/index";
-import { chatNativeCopy, countText } from "../copy";
+import { chatNativeCopy, countText, resolveChatCopy } from "../copy";
 import { ChatNativeProvider } from "../context";
 import { ChatDetailsScreen, isSelfMembers } from "../details-screen";
 import { applyInboxFilter, ChatInboxScreen, defaultInboxFilters, inboxHeaderItems, isGroupConversation, isSelfConversation, matchesInboxSearch, pinnedConversations } from "../inbox-screen";
-import { ChatMessageMenu, TAPBACKS } from "../message-menu";
+import { ChatMessageMenu, liftedTapbackShift, TAPBACKS } from "../message-menu";
 import { ChatBubbleShape } from "../conversation-preview";
 import { MessageBubble, reactionChipLabel } from "../message-bubble";
 import { chatColors } from "../messages-look";
@@ -230,6 +230,40 @@ describe("the lifted bubble", () => {
     expect(screen.getByTestId("menu-menu-reply").getAttribute("role")).toBe("button");
   });
 
+  it("shows the bubble's own chips: the first three, then +N, each one element to VoiceOver", () => {
+    const message = msg(1, SAM, new Date().toISOString(), {
+      reactions: ["❤️", "👍", "😂", "🎉", "😮"].map((emoji) => ({ emoji, userId: ME })),
+    });
+    render(
+      <ChatNativeProvider>
+        <ChatMessageMenu
+          target={{ message, rect: null }}
+          context={{ me: ME, role: "member", canPost: true, pinned: false, canPin: true, canCopy: true }}
+          onClose={vi.fn()}
+          onReact={vi.fn()}
+          onAction={vi.fn()}
+          testID="menu"
+        />
+      </ChatNativeProvider>,
+    );
+    const badges = screen.getByTestId("menu-reactions");
+    expect(badges.querySelectorAll("[data-testid^='menu-reaction-']")).toHaveLength(3);
+    const more = screen.getByTestId("menu-reactions-more");
+    expect(more.textContent).toBe("+2");
+    expect(more.getAttribute("aria-label")).toBe(countText(chatNativeCopy.moreReactionsCount, chatNativeCopy.moreReactionsCountOne, 2));
+    expect(screen.getByTestId("menu-reaction-❤️").getAttribute("aria-label")).toBe("❤️, 1 reaction, including you");
+  });
+
+  it("keeps the lifted tapbacks on screen beside a short bubble near either edge", () => {
+    // Yours, a short bubble at the trailing edge of a 390pt screen: the row slides back on screen.
+    expect(liftedTapbackShift({ x: 330, width: 44 }, 130, true, 390)).toBe(390 - 8 - (330 - 12 + 130));
+    // Theirs, a short bubble at the leading edge: the row slides right, clear of the edge.
+    expect(liftedTapbackShift({ x: 16, width: 40 }, 130, false, 390)).toBe(8 - (16 + 40 + 12 - 130));
+    // Room to spare: no shift.
+    expect(liftedTapbackShift({ x: 100, width: 200 }, 80, true, 390)).toBe(0);
+    expect(liftedTapbackShift({ x: 100, width: 200 }, 80, false, 390)).toBe(0);
+  });
+
   it("draws a floating tail with no cut-out piece", () => {
     render(
       <ChatNativeProvider>
@@ -306,6 +340,16 @@ describe("a bubble's tapbacks", () => {
 });
 
 describe("reaction words", () => {
+  it("an app that overrides a plural (or a caption's word) but not its variant gets its own words, not the English default", () => {
+    const copy = resolveChatCopy({ reactions: "{count} Reaktionen", moreReactionsCount: "{count} weitere", search: "Suchen" });
+    expect(countText(copy.reactions, copy.reactionsOne, 1)).toBe("1 Reaktionen");
+    expect(countText(copy.moreReactionsCount, copy.moreReactionsCountOne, 1)).toBe("1 weitere");
+    expect(copy.searchCaption ?? copy.search).toBe("Suchen");
+    // An explicit variant still applies, and untouched keys keep their English variants.
+    expect(resolveChatCopy({ reactions: "{count} Reaktionen", reactionsOne: "1 Reaktion" }).reactionsOne).toBe("1 Reaktion");
+    expect(resolveChatCopy({ reactions: "{count} Reaktionen" }).scheduledCaption).toBe("Scheduled");
+  });
+
   it("are singular for one: 1 reaction, 1 more reaction; and a chip says when one is yours", () => {
     expect(countText(chatNativeCopy.reactions, chatNativeCopy.reactionsOne, 1)).toBe("1 reaction");
     expect(countText(chatNativeCopy.reactions, chatNativeCopy.reactionsOne, 2)).toBe("2 reactions");

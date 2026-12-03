@@ -93,7 +93,7 @@ export interface MessageBubbleProps {
 
 const SWIPE_REPLY = 56;
 /** Tapbacks shown on the corner before "+N" (which shows the rest). */
-const REACTIONS_SHOWN = 3;
+export const REACTIONS_SHOWN = 3;
 /** How far the tapbacks rise above the bubble's top corner: they overlap only its corner, as Messages draws them. */
 const TAPBACK_RISE = 22;
 /** A tapback chip is 30pt high; this slop makes its touch area the 44pt minimum. */

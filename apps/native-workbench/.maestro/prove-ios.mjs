@@ -151,6 +151,18 @@ function buildKey(s) {
     .filter((f) => f && !/^(\.maestro|\.e2e|ios|android|__tests__)\//.test(f) && existsSync(join(app, f)))
     .sort();
   for (const f of files) hash.update(f).update(readFileSync(join(app, f)));
+  // The build stamp (git-ignored, rewritten by `genesis build-stamp` before each proof) is bundled
+  // into the app: its identity is part of the build, so a new commit or branch never reuses an app
+  // stamped with the old one. Not builtAt, which changes every run.
+  const stamp = join(app, "build-metadata.json");
+  if (existsSync(stamp)) {
+    try {
+      const { version, commit, branch, channel } = JSON.parse(readFileSync(stamp, "utf8"));
+      hash.update(JSON.stringify({ version, commit, branch, channel }));
+    } catch {
+      hash.update(readFileSync(stamp));
+    }
+  }
   // In the Genesis monorepo the packages are linked: their sources are part of the build too.
   // A glob pathspec: a plain "packages/*/src" matches no files, and package changes reused a stale build.
   const root = out("git", ["rev-parse", "--show-toplevel"], { cwd: app });

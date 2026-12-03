@@ -226,6 +226,14 @@ describe("InboxPage", () => {
     expect(screen.getByTestId("inbox-row-x-inset").querySelector('[data-testid="inbox-row-x-swipe"]')).toBeTruthy();
   });
 
+  it("on iOS, adds no inset around a row slot of the app's own: that row draws its whole cell, as before", () => {
+    Platform.OS = "ios";
+    const Row = ({ testID, title }: { testID: string; title: string }) => <div data-testid={`${testID}-own`}>{title}</div>;
+    render(<InboxPage testID="inbox" items={items} now={now} slots={{ row: Row as never }} />);
+    expect(screen.getByTestId("inbox-row-a-own")).toBeTruthy();
+    expect(screen.queryByTestId("inbox-row-a-inset")).toBeNull();
+  });
+
   it("shows the unread dot on every unread row, a counted one too (the count stays at the end)", () => {
     render(<InboxPage testID="inbox" items={[{ id: "a", title: "A", unreadCount: 3 }, { id: "b", title: "B", unread: true }, { id: "c", title: "C" }]} now={now} />);
     const dot = (id: string) => styleOf(screen.getByTestId(`inbox-row-${id}-unread`)).backgroundColor;

@@ -59,6 +59,7 @@ export {
 } from "./forms";
 export {
   formatTrend,
+  TREND_WORDS,
   STATUS_BADGE_TONES,
   statusBadgeLabel,
   stepState,
@@ -68,6 +69,7 @@ export {
   customViewStatus,
   type TrendInput,
   type TrendTone,
+  type TrendWords,
   type StatusBadgeStatus,
   type StepState,
   type NotificationDayBucket,

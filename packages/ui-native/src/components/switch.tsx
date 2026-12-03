@@ -70,11 +70,13 @@ function NativeSwitch({
   return (
     <View className={cn(disabled && "opacity-50", className)} {...(hidden ?? {})}>
       <A11ySwitch
-        value={checked}
-        onValueChange={onCheckedChange}
         disabled={disabled}
         accessibilityRole="switch"
         {...props}
+        // After the spread, and the same as switchRow's: `checked` (else `value`) is the state, and
+        // `onCheckedChange` (else `onValueChange`) hears the change, so the drawn switch and its row agree.
+        value={checked ?? props.value}
+        onValueChange={onCheckedChange ?? props.onValueChange}
         accessibilityLabel={accessibilityLabel ?? ariaLabel ?? row.label}
         accessibilityState={{ checked: on, disabled: !!disabled }}
         {...(hidden ?? {})}
@@ -88,7 +90,8 @@ export { NativeSwitch };
 /**
  * When a row's trailing control is a NativeSwitch, what makes the row itself the switch, as
  * NativeToggleRow: a tap on the row flips it, and a screen reader gets one element (role switch,
- * the row's name, on / off). `null` for any other control.
+ * the row's name, on / off). `null` for any other control, and for an uncontrolled switch (no
+ * `checked` or `value`), whose state the row can't know.
  *
  * @internal Used by SettingsPage's rows and NativeSettingsRow.
  */
@@ -100,6 +103,9 @@ export function switchRow(trailing: ReactNode): {
 } | null {
   if (!isValidElement<NativeSwitchProps>(trailing) || trailing.type !== NativeSwitch) return null;
   const { checked, value, disabled, onCheckedChange, onValueChange } = trailing.props;
+  // An uncontrolled switch toggles itself: the row can't know its state, so it stays a row with a
+  // switch in it (named by NativeSwitchLabel), not the switch.
+  if (checked === undefined && value === undefined) return null;
   const on = checked ?? value ?? false;
   return {
     onPress: () => {

@@ -14,7 +14,8 @@
  *   a row that reads `useInSwipePill()` (NativeListItem does) goes clear then, so the pill shows.
  * - **One open row:** as on iOS, opening a row's actions closes the row already open, and so does
  *   touching another swipe row (that touch only closes it); a list closes it as it starts to
- *   scroll (`closeOpenSwipeRow`, which NativeResourceView and InboxPage call).
+ *   scroll (`closeOpenSwipeRow`, exported: NativeResourceView and InboxPage call it, and an app's
+ *   own list calls it from `onScrollBeginDrag`).
  * - **Inset rows:** the swipe's whole surface (the row and its buttons) is the element it's given,
  *   so put an inset group's margin, corner radius and `overflow: "hidden"` on a view around the
  *   NativeSwipeRow, not on the row inside it: the buttons are then clipped to the cell, as iOS does.
@@ -76,6 +77,9 @@ export const SWIPE_PRESS_HOLD_MS = 2000;
  * reported no end. It reads the Swipeable's own callbacks and a touch's start, and never takes the
  * touch, so the swipe always gets its gesture.
  */
+/** How long after its touch started the press of a touch that closed another row is swallowed. */
+const SWALLOW_MS = 1000;
+
 export function createSwipePressGuard(now: () => number = () => Date.now()) {
   let open = false;
   let dragAt: number | null = null;
@@ -103,7 +107,14 @@ export function createSwipePressGuard(now: () => number = () => Date.now()) {
       return !open && dragAt === null;
     },
     blocks() {
-      if (open || swallowed) return true;
+      // The touch that closed another row swallows its own press only: the first press checked
+      // after it, and only while that touch can still be the tap it started (a later press, say
+      // a screen reader's activation with no touch, runs).
+      if (swallowed) {
+        swallowed = false;
+        if (touchAt !== null && now() - touchAt < SWALLOW_MS) return true;
+      }
+      if (open) return true;
       if (dragAt === null) return false;
       // This touch became a drag.
       if (touchAt !== null && dragAt >= touchAt) return true;
@@ -185,9 +196,10 @@ let openRow: { close: () => void } | null = null;
 
 /**
  * Closes the swipe row whose actions are open, if any: a list calls it as it starts to scroll
- * (NativeResourceView and InboxPage do), as iOS closes an open row then.
+ * (NativeResourceView and InboxPage do), as iOS closes an open row then. An app's own list of
+ * NativeSwipeRows (or NativeListItems with `actions`) calls it from its `onScrollBeginDrag`.
  *
- * @internal
+ * @stability Beta
  */
 export function closeOpenSwipeRow(): void {
   const row = openRow;

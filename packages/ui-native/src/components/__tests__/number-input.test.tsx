@@ -161,30 +161,34 @@ describe("NativeNumberInput as a stepper", () => {
     el.dispatchEvent(new CustomEvent("accessibilityaction", { detail: name }));
   }
 
-  it("is one adjustable element named by its label, that swipe up and down step", () => {
+  it("keeps the field reachable to a screen reader, named by its label, beside its named buttons", () => {
     render(<NativeNumberInput testID="qty" value={3} onChange={() => {}} accessibilityLabel="Seats" />);
     const root = screen.getByTestId("qty");
-    expect(root.getAttribute("role")).toBe("adjustable");
-    expect(root.getAttribute("aria-label")).toBe("Seats");
-    expect(root.getAttribute("aria-valuetext")).toBe("3");
+    // The container is not one element: that would hide the field (and its keyboard) from VoiceOver.
+    expect(root.getAttribute("role")).toBeNull();
+    expect(root.getAttribute("aria-label")).toBeNull();
+    const field = screen.getByTestId("qty-field");
+    expect(field.getAttribute("aria-label")).toBe("Seats");
+    expect(field.getAttribute("aria-hidden")).toBeNull();
+    expect((field as HTMLInputElement).value).toBe("3");
     expect(screen.getByTestId("qty-increment").getAttribute("aria-label")).toBe("Increase Seats");
     expect(screen.getByTestId("qty-decrement").getAttribute("aria-label")).toBe("Decrease Seats");
   });
 
-  it("steps on VoiceOver's increment and decrement, and offers only the directions left", () => {
+  it("steps on the field's increment and decrement actions, and offers only the directions left", () => {
     function Seats() {
       const [v, setV] = useState(2);
       return <NativeNumberInput testID="qty" value={v} onChange={setV} min={1} max={3} accessibilityLabel="Seats" />;
     }
     render(<Seats />);
-    const root = screen.getByTestId("qty");
-    act(() => fireA11y(root, "increment"));
-    expect((screen.getByTestId("qty-field") as HTMLInputElement).value).toBe("3");
-    expect(root.getAttribute("data-a11y-actions")).toBe("decrement");
-    act(() => fireA11y(root, "decrement"));
-    act(() => fireA11y(root, "decrement"));
-    expect((screen.getByTestId("qty-field") as HTMLInputElement).value).toBe("1");
-    expect(root.getAttribute("data-a11y-actions")).toBe("increment");
+    const field = () => screen.getByTestId("qty-field") as HTMLInputElement;
+    act(() => fireA11y(field(), "increment"));
+    expect(field().value).toBe("3");
+    expect(field().getAttribute("data-a11y-actions")).toBe("decrement");
+    act(() => fireA11y(field(), "decrement"));
+    act(() => fireA11y(field(), "decrement"));
+    expect(field().value).toBe("1");
+    expect(field().getAttribute("data-a11y-actions")).toBe("increment");
   });
 
   it("keeps its own width beside a label unless asked to stretch", () => {

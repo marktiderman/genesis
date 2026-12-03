@@ -228,7 +228,7 @@ export const layoutsSettingsPage: WorkbenchScreen = {
   summary: "Flip a switch, tap a row to drill in, or try Sign out at the bottom.",
   section: "Layouts",
   package: "genesis-ui-native",
-  covers: ["SettingsPage", "NativeSwitch", "NativeIcon", "NativeBadge", "NativeUserAvatar", "NativeText"],
+  covers: ["SettingsPage", "NativeSwitch", "NativeSwitchLabel", "NativeIcon", "NativeBadge", "NativeUserAvatar", "NativeText"],
   screen: SettingsPageScreen,
 };
 

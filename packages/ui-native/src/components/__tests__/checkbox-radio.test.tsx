@@ -48,7 +48,9 @@ describe("checkbox and radio rows", () => {
 
 describe("checkbox mark", () => {
   it("a checked box draws a checkmark, not a dot", () => {
+    // No GenesisModulesProvider here: the mark needs no icon module.
     render(<NativeCheckbox label="Terms" checked testID="cb" />);
-    expect(screen.getByTestId("cb-check")).toBeTruthy();
+    const mark = JSON.parse(screen.getByTestId("cb-check").getAttribute("data-style") ?? "{}");
+    expect(mark).toMatchObject({ borderRightWidth: 2, borderBottomWidth: 2, transform: [{ rotate: "45deg" }] });
   });
 });

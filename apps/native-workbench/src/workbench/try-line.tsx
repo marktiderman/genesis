@@ -74,7 +74,7 @@ export function WorkbenchTry({ last, lastTestID, reserve = false, inset = 20, al
           numberOfLines={1}
           accessibilityElementsHidden={!last}
           importantForAccessibility={last ? "auto" : "no-hide-descendants"}
-          style={{ color: roles.label, textAlign: align, lineHeight: STATUS_LINE, height: STATUS_LINE }}
+          style={{ color: roles.label, textAlign: align, lineHeight: STATUS_LINE, minHeight: STATUS_LINE }}
         >
           {last ?? ""}
         </NativeText>
