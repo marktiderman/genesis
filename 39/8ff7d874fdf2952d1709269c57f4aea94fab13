@@ -1,0 +1,52 @@
+packages/support/migrations/tests/0035_genesis_support_report_findings.test.sql
+  s_289e490f9ee7a4::t_922ef6541e8bca 10,12-14,25
+  s_289e490f9ee7a4::t_443f9a00ee5af8 122
+  s_289e490f9ee7a4::t_4138f2d5a0604e 164
+  s_289e490f9ee7a4::t_f9e9b377909286 1-9,11,15-24,26-30,36-121,123-163,165-176
+  s_289e490f9ee7a4::t_fd886074cdb29b 31-35
+packages/support/package.json
+  s_289e490f9ee7a4::t_8bf3240fe9741d 293-296
+packages/support/src/record.ts
+  s_289e490f9ee7a4::t_be5c14d35270e6 71-73
+  s_289e490f9ee7a4::t_274df03ab0fb7f 8,74-75,89-90
+packages/support/src/findings.ts
+  s_289e490f9ee7a4::t_a17eff1dab4459 1-133
+scripts/pgtap-local/suites.sh
+  s_289e490f9ee7a4::t_557ab96b72f85c 29
+  s_289e490f9ee7a4::t_b1f059dfa505ad 25
+packages/support/migrations/0035_genesis_support_report_findings.sql
+  s_289e490f9ee7a4::t_dd364fed2f0f47 293
+  s_289e490f9ee7a4::t_a9e44c41cff652 1-254,256-257,262-263,266-292,294-352,358-518
+  s_289e490f9ee7a4::t_80b5ae0f22a2bf 353-357
+  s_289e490f9ee7a4::t_7589dd829e85be 255,258-261,264-265
+.changeset/support-report-findings.md
+  s_289e490f9ee7a4::t_e670eefeae553f 1-5
+features.ts
+  s_289e490f9ee7a4::t_93a9e3c81fb93e 2749-2770
+packages/support/src/__tests__/findings.test.ts
+  s_289e490f9ee7a4::t_b37166f470b88c 1-84
+packages/support/src/client.ts
+  s_289e490f9ee7a4::t_5365e3846bfaaf 14,18,406-425,777-823,826-833,888-903,1163-1202,1296
+packages/support/src/index.ts
+  s_289e490f9ee7a4::t_a920362968011c 17
+packages/support/src/web-boards/findings.ts
+  s_289e490f9ee7a4::t_33ee6367bb6480 1-68
+packages/support/src/web-boards/index.ts
+  s_289e490f9ee7a4::t_c85cc386de5833 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "398ff7d874fdf2952d1709269c57f4aea94fab13",
+  "prompts": {},
+  "sessions": {
+    "s_289e490f9ee7a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "34b5f18f-1ced-4d08-92a6-4111456e9ece",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
