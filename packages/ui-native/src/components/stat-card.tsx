@@ -67,13 +67,17 @@ const TREND_TONE: Record<TrendTone, string> = {
   neutral: "text-muted-foreground",
 };
 
-// A number value grouped in the reader's locale ("1,284"), every fractional digit it was given
-// kept (0.001 stays 0.001, not "0"): genesis-core's widget text, with no rounding. A value too small
-// for 20 decimal places to hold all of it (1e-21) is written in scientific notation instead ("1E-21").
-const statNumber = (v: number) =>
-  v !== 0 && Math.abs(v) < 1e-6
-    ? new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 17 }).format(v)
-    : new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 }).format(v);
+// A number value grouped in the reader's locale ("1,284"), with exactly the digits it was given:
+// JavaScript's shortest exact form (String(v)) says how many decimals that takes, so 0.001 stays
+// 0.001 and 0.0000010000000000000002 keeps its last 2, not rounded. A value that would need more
+// than the 20 decimals a locale formatter allows (1e-21) is written in scientific notation ("1E-21").
+const statNumber = (v: number) => {
+  const [mantissa = "0", exponent = "0"] = String(Math.abs(v)).split("e");
+  const decimals = (mantissa.split(".")[1]?.length ?? 0) - Number(exponent);
+  if (decimals <= 20) return new Intl.NumberFormat(undefined, { maximumFractionDigits: Math.max(0, decimals) }).format(v);
+  const significant = mantissa.replace(".", "").replace(/^0+/, "").length;
+  return new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: Math.min(21, Math.max(1, significant)) }).format(v);
+};
 const statValueText = (value: number) => toWidgetText(value, statNumber);
 
 export function NativeStatCard({ label, value, icon, color = "primary", trend, trendWords, onPress, className, testID = "native-stat-card" }: NativeStatCardProps) {

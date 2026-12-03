@@ -93,9 +93,21 @@ describe("stat card, status badge, avatar", () => {
 
   it("StatCard writes a value too small for 20 decimal places in scientific notation, not 0", () => {
     render(<NativeStatCard label="Drift" value={1e-21} testID="drift" />);
-    const sci = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 17 }).format(1e-21);
+    const sci = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 1 }).format(1e-21);
     expect(sci).not.toMatch(/^0$/);
     expect(screen.getByText(sci)).toBeTruthy();
+  });
+
+  it("StatCard keeps every digit of a small value that 20 decimal places would round", () => {
+    render(
+      <>
+        <NativeStatCard label="Tiny" value={0.0000010000000000000002} testID="tiny" />
+        <NativeStatCard label="Small" value={1e-7} testID="small" />
+      </>
+    );
+    const sig = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 17 }).format(0.0000010000000000000002);
+    expect(screen.getByText(sig)).toBeTruthy();
+    expect(screen.getByText(new Intl.NumberFormat(undefined, { maximumFractionDigits: 7 }).format(1e-7))).toBeTruthy();
   });
 
   it("StatCard speaks its trend in the words it is given", () => {
@@ -112,7 +124,7 @@ describe("stat card, status badge, avatar", () => {
         <NativeStatCard label="Flat" value={5} trend={{ value: 0, label: "this week" }} testID="flat" />
       </>
     );
-    expect(screen.getByText("1,284")).toBeTruthy();
+    expect(screen.getByText(new Intl.NumberFormat().format(1284))).toBeTruthy();
     // The text-safe ramp NativeBadge uses (AA as small text), not the bare status tokens.
     expect(screen.getByText("+12% vs last month").className).toContain("text-emerald-700");
     expect(screen.getByText("-0.8% vs last month").className).toContain("text-emerald-700");
