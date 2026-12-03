@@ -17,7 +17,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { NativeCard } from "./card";
 import { flattenChildren } from "./flatten-children";
 import { NativeListItem, NativeListItemDivider } from "./list-item";
-import { NativeSwitch } from "./switch";
+import { NativeSwitch, NativeSwitchLabel } from "./switch";
 import { cn } from "../utils";
 
 export interface NativeSettingsRowProps {
@@ -45,7 +45,8 @@ export function NativeSettingsRow({ label, description, children, onPress, showC
       subtitle={description}
       {...(descriptionLines !== undefined ? { subtitleLines: descriptionLines } : {})}
       {...(selectable ? { subtitleSelectable: true } : {})}
-      trailing={children}
+      // A NativeSwitch in the row is named by its label.
+      trailing={children ? <NativeSwitchLabel label={label}>{children}</NativeSwitchLabel> : undefined}
       onPress={onPress}
       showChevron={showChevron}
       disabled={disabled}

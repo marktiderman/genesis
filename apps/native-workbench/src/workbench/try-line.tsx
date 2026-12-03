@@ -19,8 +19,11 @@ export function WorkbenchEntryProvider({ entry, children }: { entry: WorkbenchSc
   return <WorkbenchEntry.Provider value={entry}>{children}</WorkbenchEntry.Provider>;
 }
 
+/** The status line's one line of height, in points. */
+const STATUS_LINE = 20;
+
 export interface WorkbenchTryProps {
-  /** What just happened ("Opened Ada Lovelace"); nothing shows under the hint until there is something. */
+  /** What just happened ("Opened Ada Lovelace"). With `lastTestID` its line is kept from the start, empty until then. */
   last?: string;
   /** The status line's testID, which a flow reads (`workbench-<id>-last`). */
   lastTestID?: string;
@@ -32,7 +35,7 @@ export interface WorkbenchTryProps {
 export function WorkbenchTry({ last, lastTestID, inset = 20, align = "left" }: WorkbenchTryProps) {
   const entry = useContext(WorkbenchEntry);
   const roles = useThemeRoles();
-  if (!entry && !last) return null;
+  if (!entry && !lastTestID) return null;
   return (
     <View style={{ paddingHorizontal: inset, paddingTop: 12, paddingBottom: 8, gap: 4 }}>
       {entry ? (
@@ -40,9 +43,18 @@ export function WorkbenchTry({ last, lastTestID, inset = 20, align = "left" }: W
           {entry.summary}
         </NativeText>
       ) : null}
-      {last ? (
-        <NativeText testID={lastTestID} preset="body-sm" style={{ color: roles.label, textAlign: align }}>
-          {last}
+      {lastTestID ? (
+        // Its line is there from the first render, empty until something happens, and holds one
+        // line: text appearing never moves what's below it (or half-collapses a large title).
+        <NativeText
+          testID={lastTestID}
+          preset="body-sm"
+          numberOfLines={1}
+          accessibilityElementsHidden={!last}
+          importantForAccessibility={last ? "auto" : "no-hide-descendants"}
+          style={{ color: roles.label, textAlign: align, lineHeight: STATUS_LINE, height: STATUS_LINE }}
+        >
+          {last ?? ""}
         </NativeText>
       ) : null}
     </View>

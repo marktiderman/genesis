@@ -39,6 +39,7 @@ import { renderSlot, type SlotPropsFor, type Slots } from "@marktiderman/genesis
 import { Platform, StyleSheet, View } from "react-native";
 import { useThemeRoles } from "../hooks/use-theme-roles";
 import { NativeListItem } from "../components/list-item";
+import { NativeSwitchLabel } from "../components/switch";
 import { NativeText } from "../components/text";
 import { NativeButton } from "../components/button";
 import { cn } from "../utils";
@@ -297,7 +298,8 @@ function DefaultRow({ isLast, id: _id, leading, ...row }: SettingsPageSlotMap["r
             <View onLayout={(event) => setLeadingWidth(event.nativeEvent.layout.width)}>{leading}</View>
           ) : undefined
         }
-        trailing={row.trailing}
+        // A switch in the row is named by the row's title ("Email digest, switch, off").
+        trailing={row.trailing ? <NativeSwitchLabel label={row.title}>{row.trailing}</NativeSwitchLabel> : undefined}
         showChevron={row.showChevron}
         onPress={row.onPress}
         disabled={row.disabled}

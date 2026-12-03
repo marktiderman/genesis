@@ -190,7 +190,7 @@ export function ChatDetailsSettings({ item, testID }: ChatDetailsSlotMap["settin
   if (!item) return null;
   return (
     <Card>
-      <DetailsRow title={copy.hideAlerts} testID={`${testID}-mute`} checked={item.muted} onPress={() => void act.toggleMuted(item).catch(fail)} trailing={<NativeSwitch checked={item.muted} onCheckedChange={() => void act.toggleMuted(item).catch(fail)} />} />
+      <DetailsRow title={copy.hideAlerts} testID={`${testID}-mute`} checked={item.muted} onPress={() => void act.toggleMuted(item).catch(fail)} trailing={<NativeSwitch checked={item.muted} accessibilityLabel={copy.hideAlerts} onCheckedChange={() => void act.toggleMuted(item).catch(fail)} />} />
     </Card>
   );
 }
@@ -214,7 +214,14 @@ export function ChatDetailsMembers({ conversation, members, testID }: ChatDetail
         return (
           <View key={m.userId}>
             {i ? <Divider inset={62} /> : null}
-            <DetailsRow testID={`${testID}-member-${m.userId}`} title={name} subtitle={m.role === "owner" || m.role === "admin" ? copy.admin : undefined} leading={<ChatFace name={p?.name ?? name} src={p?.avatarUrl ?? null} size={32} />} />
+            <DetailsRow
+              testID={`${testID}-member-${m.userId}`}
+              title={name}
+              subtitle={m.role === "owner" || m.role === "admin" ? copy.admin : undefined}
+              // You: your photo, else the person glyph (as the conversation with yourself shows you),
+              // never initials beside "You", which read as someone else's.
+              leading={<ChatFace name={me ? null : name} src={p?.avatarUrl ?? null} size={32} testID={`${testID}-member-${m.userId}-face`} />}
+            />
           </View>
         );
       })}

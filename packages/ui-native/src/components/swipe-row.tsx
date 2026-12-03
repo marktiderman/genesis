@@ -562,8 +562,25 @@ export function NativeSwipeRow({
       >
         <View testID={`${testID}-touch`} {...touchStart}>
           {round ? (
-            // Always the same wrapper, so opening never remounts the row; only its style changes.
-            <View testID={`${testID}-pill`} style={open && round ? { marginHorizontal: m.pillInset, borderRadius: m.pillRadius, overflow: "hidden", backgroundColor: Platform.OS === "ios" ? PlatformColor(ROW_PILL.ios) : ROW_PILL.fallback } : undefined}>
+            // Always the same tree, so opening never remounts the row. The pill is a layer behind the
+            // row, inset 6pt; the row keeps its full width and slides, as iOS's does, so opening
+            // never rewraps its text or changes its height (a margin on the row would narrow it).
+            <View testID={`${testID}-pill`}>
+              <View
+                testID={`${testID}-pill-fill`}
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: m.pillInset,
+                  right: m.pillInset,
+                  borderRadius: m.pillRadius,
+                  backgroundColor: open ? (Platform.OS === "ios" ? PlatformColor(ROW_PILL.ios) : ROW_PILL.fallback) : "transparent",
+                }}
+              />
               <SwipePillContext.Provider value={open}>{content}</SwipePillContext.Provider>
             </View>
           ) : (

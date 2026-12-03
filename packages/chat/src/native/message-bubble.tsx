@@ -372,8 +372,9 @@ function MessageBubbleImpl(props: MessageBubbleProps) {
           flexDirection: "row",
           alignItems: "flex-end",
           justifyContent: mine ? "flex-end" : "flex-start",
-          // Room above for the tapbacks, inside the swipe's container (which clips what overflows it).
-          paddingTop: reactions.length ? TAPBACK_RISE : 0,
+          // Room above for the tapbacks and their touch area, inside the swipe's container: it clips
+          // what overflows it, so a tap in the chips' slop above them would otherwise never reach them.
+          paddingTop: reactions.length ? TAPBACK_RISE + TAPBACK_HIT_SLOP : 0,
           // Full width, in what's behind the thread (its backdrop): it covers the swipe's reply arrow
           // until the row is dragged.
           backgroundColor: props.highlighted ? chat.roles.pressed : (props.backdrop ?? chat.roles.pageSolid),
@@ -459,7 +460,8 @@ function MessageBubbleImpl(props: MessageBubbleProps) {
           </Pressable>
           {reactions.length ? (
             // Tapbacks on the bubble's top corner, away from the sender's side, as Messages puts them.
-            <View pointerEvents="box-none" style={{ position: "absolute", top: -TAPBACK_RISE, ...(mine ? { start: -12 } : { end: -12 }), flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
+            // Over the bubble (zIndex), so the chips' slop wins over the bubble's own press.
+            <View pointerEvents="box-none" style={{ position: "absolute", zIndex: 2, top: -TAPBACK_RISE, ...(mine ? { start: -12 } : { end: -12 }), flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
               {(allReactions ? reactions : reactions.slice(0, REACTIONS_SHOWN)).map((r) => (
                 <Pressable
                   key={r.emoji}

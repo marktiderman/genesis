@@ -5,6 +5,8 @@ import {
   SettingsPage,
   getSettingsPageStackOptions,
 } from "../settings-page";
+import { NativeSwitch } from "../../components/switch";
+import { NativeSettingsRow } from "../../components/settings-row";
 
 describe("SettingsPage", () => {
   it("renders sectioned rows", () => {
@@ -104,5 +106,38 @@ describe("getSettingsPageStackOptions", () => {
   it("overrides default title via headerTitle prop", () => {
     const opts = getSettingsPageStackOptions({ headerTitle: "Profile" });
     expect(opts.title).toBe("Profile");
+  });
+});
+
+describe("SettingsPage switches", () => {
+  it("names a switch in a row with the row's title, as a switch with its state", () => {
+    render(
+      <SettingsPage
+        sections={[
+          {
+            id: "n",
+            rows: [
+              { id: "email", title: "Email digest", trailing: <NativeSwitch testID="sw" checked={false} onCheckedChange={() => {}} /> },
+              { id: "own", title: "Push", trailing: <NativeSwitch testID="own" accessibilityLabel="Push alerts" checked onCheckedChange={() => {}} /> },
+            ],
+          },
+        ]}
+      />,
+    );
+    const sw = screen.getByTestId("sw");
+    expect(sw.getAttribute("role")).toBe("switch");
+    expect(sw.getAttribute("aria-label")).toBe("Email digest");
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    // The switch's own name wins over the row's.
+    expect(screen.getByTestId("own").getAttribute("aria-label")).toBe("Push alerts");
+  });
+
+  it("NativeSettingsRow names its switch too", () => {
+    render(
+      <NativeSettingsRow label="Hide alerts">
+        <NativeSwitch testID="sw" checked onCheckedChange={() => {}} />
+      </NativeSettingsRow>,
+    );
+    expect(screen.getByTestId("sw").getAttribute("aria-label")).toBe("Hide alerts");
   });
 });

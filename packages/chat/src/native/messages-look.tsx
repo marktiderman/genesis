@@ -323,7 +323,9 @@ export function ChatGlassMenu({ items, width = CHAT_METRICS.menuWidth, large = f
             <ChatTap
               key={item.id}
               testID={`${testID}-${item.id}`}
-              accessibilityRole="menuitem"
+              // iOS has no menu item trait: "menuitem" reads as a group there, so VoiceOver and
+              // Switch Control skip it. A button is what UIKit's own menu rows are.
+              accessibilityRole={Platform.OS === "ios" ? "button" : "menuitem"}
               accessibilityLabel={item.label}
               accessibilityState={item.checked !== undefined ? { checked: item.checked } : undefined}
               onPress={item.onPress}

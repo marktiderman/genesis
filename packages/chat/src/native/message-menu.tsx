@@ -17,7 +17,7 @@ import { messagePreview } from "./attachment-cards";
 import { fill } from "./copy";
 import { useChatNative } from "./context";
 import { ChatEmojiPickerSheet } from "./emoji-picker";
-import { displayBody } from "./message-bubble";
+import { displayBody, reactionChipLabel } from "./message-bubble";
 import { ChatBubbleShape } from "./conversation-preview";
 import { ChatContextOverlay, ChatGlassPanel, ChatSymbol, ChatTap, useChatColors, useChatFeel, type ChatMenuItem, type ChatRect } from "./messages-look";
 
@@ -44,6 +44,9 @@ export interface ChatMessageMenuProps {
   testID?: string;
 }
 
+/** How far the lifted bubble's tapbacks rise above its corner, as on the bubble in the thread. */
+const LIFTED_TAPBACK_RISE = 22;
+
 export function ChatMessageMenu({ target, context, onClose, onReact, onAction, attachmentKinds, testID = "chat-message-menu" }: ChatMessageMenuProps) {
   const feel = useChatFeel();
   const c = useChatColors();
@@ -53,7 +56,8 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
   const afterClose = useRef<(() => void) | null>(null);
   const message = target?.message ?? null;
   const mine = message?.senderId === context.me;
-  const mineReactions = new Set(message ? summarizeReactions(message, context.me).filter((r) => r.mine).map((r) => r.emoji) : []);
+  const reactions = message ? summarizeReactions(message, context.me) : [];
+  const mineReactions = new Set(reactions.filter((r) => r.mine).map((r) => r.emoji));
   const labels: Record<MessageActionId, string> = { reply: copy.reply, copy: copy.copy, pin: copy.pin, unpin: copy.unpin, delete: copy.delete };
 
   const items: ChatMenuItem[] = message
@@ -139,9 +143,29 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
         preview={
           message ? (
             <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
-              <ChatBubbleShape mine={mine} position="single" maxWidth="100%">
+              {/* Floating: over the dimmed screen there's no page color to cut the tail's curve from. */}
+              <ChatBubbleShape mine={mine} position="single" maxWidth="100%" floating>
                 <NativeText style={{ fontSize: 17, lineHeight: 22, color: mine ? c.roles.onSent : c.roles.onReceived }}>{words || " "}</NativeText>
               </ChatBubbleShape>
+              {reactions.length ? (
+                // The bubble's tapbacks stay on its corner while it's lifted, as on the bubble itself.
+                <View
+                  testID={`${testID}-reactions`}
+                  pointerEvents="none"
+                  style={{ position: "absolute", top: -LIFTED_TAPBACK_RISE, ...(mine ? { start: -12 } : { end: -12 }), flexDirection: "row", gap: 2 }}
+                >
+                  {reactions.map((r) => (
+                    <View
+                      key={r.emoji}
+                      accessibilityLabel={reactionChipLabel(copy, r)}
+                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minWidth: 30, height: 30, paddingHorizontal: 5, borderRadius: 15, backgroundColor: r.mine ? c.roles.sent : c.roles.received }}
+                    >
+                      <NativeText style={{ fontSize: 15 }}>{r.emoji}</NativeText>
+                      {r.count > 1 ? <NativeText style={{ fontSize: 11, fontWeight: "700", marginStart: 2, color: r.mine ? c.roles.onSent : c.roles.onReceived }}>{String(r.count)}</NativeText> : null}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
           ) : null
         }

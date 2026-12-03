@@ -302,6 +302,7 @@ export const Switch = (props: AnyProps & {
     disabled,
     role: "switch",
     "aria-checked": !!value,
+    "aria-label": props.accessibilityLabel as string | undefined,
     "data-testid": testID,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
       onValueChange?.(e.target.checked),

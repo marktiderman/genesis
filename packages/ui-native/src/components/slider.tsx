@@ -14,8 +14,8 @@
  *
  * @stability Beta
  */
-import { useMemo, useRef, useState } from "react";
-import { PanResponder, View } from "react-native";
+import { useRef, useState } from "react";
+import { PanResponder, type PanResponderInstance, View } from "react-native";
 import { snapToStep } from "@marktiderman/genesis-core/headless";
 import { cn } from "../utils";
 
@@ -69,6 +69,43 @@ function a11yValue(now: number, min: number, max: number, formatValue?: (value: 
   return formatValue ? { now, min, max, text: formatValue(now) } : { now, min, max };
 }
 
+interface Drag {
+  /** The value the drag starts from. */
+  from: () => number;
+  /** Move to the start value plus `delta` (in value units). */
+  to: (start: number, delta: number) => void;
+  /** The track's width in points, and the value span it stands for. */
+  width: number;
+  span: number;
+}
+
+/**
+ * One PanResponder for the slider's (or thumb's) whole life. It reads the latest props through a
+ * ref, so a re-render mid-drag (every onChange is one) never swaps the responder and loses the
+ * gesture's start: the thumb follows the finger the whole way.
+ */
+function useDrag(drag: Drag): PanResponderInstance {
+  const latest = useRef(drag);
+  latest.current = drag;
+  const start = useRef(0);
+  const [responder] = useState(() =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      ...HOLD_GESTURE,
+      onPanResponderGrant: () => {
+        start.current = latest.current.from();
+      },
+      onPanResponderMove: (_e, g) => {
+        const { width, span, to } = latest.current;
+        if (width <= 0) return;
+        to(start.current, (g.dx / width) * span);
+      },
+    })
+  );
+  return responder;
+}
+
 function useTrackWidth() {
   const [width, setWidth] = useState(0);
   const onLayout = (e: { nativeEvent?: { layout?: { width?: number } } }) => {
@@ -93,29 +130,15 @@ export function NativeSlider({
   testID,
 }: NativeSliderProps) {
   const { width, onLayout } = useTrackWidth();
-  const startValue = useRef(value);
-
-  // Recreate the PanResponder when any of the derivable inputs change so its
-  // closures never read a stale `value` / `width` / range. PanResponder
-  // returns a fresh object each call but reuses its handler implementation,
-  // so this is cheap.
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        ...HOLD_GESTURE,
-        onPanResponderGrant: () => {
-          startValue.current = value;
-        },
-        onPanResponderMove: (_e, g) => {
-          if (width <= 0) return;
-          const delta = (g.dx / width) * (max - min);
-          onChange(snap(startValue.current + delta, step, min, max));
-        },
-      }),
-    [max, min, onChange, step, value, width]
-  );
+  const responder = useDrag({
+    from: () => value,
+    to: (start, delta) => {
+      const next = snap(start + delta, step, min, max);
+      if (next !== value) onChange(next);
+    },
+    width,
+    span: max - min,
+  });
 
   const ratio = width === 0 ? 0 : (value - min) / (max - min);
   const fillWidth = Math.round(ratio * width);
@@ -185,46 +208,25 @@ export function NativeRangeSlider({
 }: NativeRangeSliderProps) {
   const thumbLabel = (i: 0 | 1) => (accessibilityLabel ? `${accessibilityLabel}, ${thumbLabels[i]}` : thumbLabels[i]);
   const { width, onLayout } = useTrackWidth();
-  const startLow = useRef(value[0]);
-  const startHigh = useRef(value[1]);
+  const lowResponder = useDrag({
+    from: () => value[0],
+    to: (start, delta) => {
+      const next = Math.min(snap(start + delta, step, min, max), value[1]);
+      if (next !== value[0]) onChange([next, value[1]]);
+    },
+    width,
+    span: max - min,
+  });
 
-  const lowResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        ...HOLD_GESTURE,
-        onPanResponderGrant: () => {
-          startLow.current = value[0];
-        },
-        onPanResponderMove: (_e, g) => {
-          if (width <= 0) return;
-          const delta = (g.dx / width) * (max - min);
-          const next = snap(startLow.current + delta, step, min, value[1]);
-          onChange([next, value[1]]);
-        },
-      }),
-    [max, min, onChange, step, value, width]
-  );
-
-  const highResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        ...HOLD_GESTURE,
-        onPanResponderGrant: () => {
-          startHigh.current = value[1];
-        },
-        onPanResponderMove: (_e, g) => {
-          if (width <= 0) return;
-          const delta = (g.dx / width) * (max - min);
-          const next = snap(startHigh.current + delta, step, value[0], max);
-          onChange([value[0], next]);
-        },
-      }),
-    [max, min, onChange, step, value, width]
-  );
+  const highResponder = useDrag({
+    from: () => value[1],
+    to: (start, delta) => {
+      const next = Math.max(snap(start + delta, step, min, max), value[0]);
+      if (next !== value[1]) onChange([value[0], next]);
+    },
+    width,
+    span: max - min,
+  });
 
   const lowRatio = width === 0 ? 0 : (value[0] - min) / (max - min);
   const highRatio = width === 0 ? 0 : (value[1] - min) / (max - min);

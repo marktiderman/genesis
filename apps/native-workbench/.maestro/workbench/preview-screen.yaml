@@ -5,6 +5,13 @@ tags:
   - standards
 ---
 - runFlow: ../subflows/open-workbench.yaml
+# The last Standards rows sit under the tab bar on a short phone: scroll the row to the middle first.
+- scrollUntilVisible:
+    element:
+      id: "workbench-open-preview-screen"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
 - tapOn:
     id: "workbench-open-preview-screen"
 - extendedWaitUntil:

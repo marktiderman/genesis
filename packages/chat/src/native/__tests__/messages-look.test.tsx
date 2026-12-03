@@ -202,10 +202,44 @@ describe("the long press on a bubble", () => {
       </ChatNativeProvider>,
     );
     for (const e of TAPBACKS) expect(screen.getByTestId(`menu-react-${e}`)).toBeTruthy();
-    expect(screen.getAllByRole("menuitem").map((e) => e.getAttribute("data-testid"))).toEqual(["menu-menu-reply", "menu-menu-copy", "menu-menu-pin"]);
+    expect(screen.getAllByRole("button").filter((e) => e.closest("[role='menu']")).map((e) => e.getAttribute("data-testid"))).toEqual(["menu-menu-reply", "menu-menu-copy", "menu-menu-pin"]);
     fireEvent.click(screen.getByTestId("menu-react-❤️"));
     expect(onReact).toHaveBeenCalledWith(message, "❤️", true);
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("the lifted bubble", () => {
+  it("keeps its tapbacks on its corner, and its tail has no page-colored cut over the dimmed screen", () => {
+    const message = msg(1, SAM, new Date().toISOString(), { reactions: [{ emoji: "❤️", userId: ME }] });
+    render(
+      <ChatNativeProvider>
+        <ChatMessageMenu
+          target={{ message, rect: null }}
+          context={{ me: ME, role: "member", canPost: true, pinned: false, canPin: true, canCopy: true }}
+          onClose={vi.fn()}
+          onReact={vi.fn()}
+          onAction={vi.fn()}
+          testID="menu"
+        />
+      </ChatNativeProvider>,
+    );
+    const badges = screen.getByTestId("menu-reactions");
+    expect(badges.querySelector("[aria-label='❤️, 1 reaction, including you']")).toBeTruthy();
+    // Reply, Copy and Pin are buttons to VoiceOver (iOS has no menu item trait).
+    expect(screen.getByTestId("menu-menu-reply").getAttribute("role")).toBe("button");
+  });
+
+  it("draws a floating tail with no cut-out piece", () => {
+    render(
+      <ChatNativeProvider>
+        <ChatBubbleShape mine={false} position="single" floating testID="s">
+          <span>hi</span>
+        </ChatBubbleShape>
+      </ChatNativeProvider>,
+    );
+    expect(screen.getByTestId("s-tail")).toBeTruthy();
+    expect(screen.queryByTestId("s-tail-cut")).toBeNull();
   });
 });
 
@@ -404,8 +438,11 @@ describe("ChatDetailsScreen", () => {
     });
     render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} testID="details" />));
     await waitFor(() => expect(screen.getByText("2 members")).toBeTruthy());
-    const rows = screen.getAllByTestId(/^details-member-/);
+    const rows = screen.getAllByTestId(/^details-member-/).filter((r) => !r.dataset.testid?.endsWith("-face"));
     expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["You", "Sam Lee, Admin"]);
+    // Your face is no one's initials: the glyph (or your photo).
+    expect(screen.getByTestId(`details-member-${ME}-face`).textContent).toBe("");
+    expect(screen.getByTestId(`details-member-${SAM}-face`).textContent).toBe("SL");
   });
 
   it("puts each round button's word under it: Search, Pin or Unpin, Scheduled", async () => {

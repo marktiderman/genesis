@@ -80,9 +80,8 @@ function Board() {
           type="board"
           // The navigation bar names the screen; the view draws no second title.
           title={false}
-          header={
-            <WorkbenchTry last={last} lastTestID="workbench-board-last" />
-          }
+          // The view's header area is already 16pt in, the columns' margin.
+          header={<WorkbenchTry last={last} lastTestID="workbench-board-last" inset={0} />}
           // Cards move (update); nothing is added or removed here.
           can={(action) => action === "update"}
           onRowPress={(row) => setLast(`Opened ${row.title}`)}

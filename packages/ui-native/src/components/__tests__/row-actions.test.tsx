@@ -271,6 +271,29 @@ describe("row actions (ADR 0028)", () => {
     expect(pressB).toHaveBeenCalledTimes(1);
   });
 
+  it("opening a round NativeListItem keeps one row, at its width: the row isn't narrowed or drawn twice", () => {
+    const Swipeable = fakeSwipeable(vi.fn(), () => -10);
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeListItem testID="li" title="Round" subtitle="A subtitle that fits one line" onPress={vi.fn()} actions={make()} actionsAppearance="round" />
+      </GenesisModulesProvider>,
+    );
+    const row = screen.getByTestId("li");
+    const before = row.className;
+    fireEvent.mouseDown(screen.getByTestId("li-actions-swipe"));
+    // One button for the row, the same element, its layout classes unchanged but the background.
+    expect(screen.getAllByTestId("li")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Round/ })).toHaveLength(1);
+    expect(screen.getByTestId("li")).toBe(row);
+    expect(row.className.replace("bg-transparent", "").split(/\s+/).filter(Boolean).sort()).toEqual(before.replace("bg-background", "").split(/\s+/).filter(Boolean).sort());
+    // No ancestor between the swipe and the row takes a margin or a width while it's open.
+    for (let el: HTMLElement | null = row.parentElement; el && el.dataset.testid !== "li-actions-swipe"; el = el.parentElement) {
+      const style = el.dataset.style ? JSON.parse(el.dataset.style) : {};
+      expect(style.marginHorizontal ?? style.marginLeft ?? style.marginRight ?? style.width).toBeUndefined();
+    }
+    fireEvent.mouseUp(screen.getByTestId("li-actions-swipe"));
+  });
+
   it("draws a NativeListItem clear while it's an open round pill, so the pill's color shows", () => {
     const Swipeable = fakeSwipeable(vi.fn(), () => -10);
     render(
@@ -302,15 +325,21 @@ describe("row actions (ADR 0028)", () => {
       </GenesisModulesProvider>,
     );
     const row = screen.getByTestId("row");
-    expect(screen.getByTestId("s-pill").dataset.style).toBeUndefined();
+    const fill = () => JSON.parse(screen.getByTestId("s-pill-fill").dataset.style!);
+    expect(fill().backgroundColor).toBe("transparent");
     fireEvent.click(screen.getByTestId("s"));
-    expect(JSON.parse(screen.getByTestId("s-pill").dataset.style!)).toMatchObject({ borderRadius: 26, marginHorizontal: 6 });
+    // The pill is a layer behind the row, inset 6pt; the row's wrapper keeps no margin, so the row
+    // keeps its width and height (no rewrap) and slides, as iOS's does.
+    expect(fill()).toMatchObject({ position: "absolute", left: 6, right: 6, top: 0, bottom: 0, borderRadius: 26 });
+    expect(fill().backgroundColor).not.toBe("transparent");
+    expect(screen.getByTestId("s-pill").dataset.style).toBeUndefined();
+    expect(screen.getByTestId("s-pill-fill").getAttribute("aria-hidden")).toBe("true");
     expect(screen.getByTestId("row")).toBe(row);
     // Starting back keeps the pill (the row is still sliding home); it goes once the row is home.
     fireEvent.doubleClick(screen.getByTestId("s"));
-    expect(screen.getByTestId("s-pill").dataset.style).toBeDefined();
+    expect(fill().backgroundColor).not.toBe("transparent");
     fireEvent.mouseUp(screen.getByTestId("s"));
-    expect(screen.getByTestId("s-pill").dataset.style).toBeUndefined();
+    expect(fill().backgroundColor).toBe("transparent");
   });
 
   it("a full swipe runs its action once, and the pill from the drag stays until the row is home", () => {
@@ -326,14 +355,14 @@ describe("row actions (ADR 0028)", () => {
     layout(screen.getByTestId("f").parentElement!, 400);
     // A real swipe starts with the drag, then is let go past the full-swipe point, then springs home.
     fireEvent.mouseDown(screen.getByTestId("f"));
-    expect(screen.getByTestId("f-pill").dataset.style).toBeDefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).not.toBe("transparent");
     fireEvent.click(screen.getByTestId("f"));
     expect(onFull).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("f-pill").dataset.style).toBeDefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).not.toBe("transparent");
     fireEvent.doubleClick(screen.getByTestId("f"));
-    expect(screen.getByTestId("f-pill").dataset.style).toBeDefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).not.toBe("transparent");
     fireEvent.mouseUp(screen.getByTestId("f"));
-    expect(screen.getByTestId("f-pill").dataset.style).toBeUndefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).toBe("transparent");
   });
 
   it("with a preview, the long press opens the sheet with the peek on top, even with the system menu", async () => {
