@@ -5,7 +5,9 @@
  * ("Email digest, switch, off"), as a UISwitch in a Settings row is. The name
  * is `accessibilityLabel` (or `aria-label`); a row that holds the switch
  * (SettingsPage's rows, NativeSettingsRow) names it with its title through
- * `NativeSwitchLabel`, so a switch in a row never reads as "1, button".
+ * `NativeSwitchLabel`, so a switch in a row never reads as "1, button". A row
+ * that is itself the switch (NativeToggleRow) passes `owned`: the switch inside
+ * is hidden from a screen reader, so the row is the one element VoiceOver stops on.
  *
  * @stability Stable
  */
@@ -24,13 +26,32 @@ export interface NativeSwitchProps extends SwitchProps {
 }
 
 // React Native's Switch takes every View accessibility prop; the package's type shim lists fewer.
-const A11ySwitch = Switch as ComponentType<SwitchProps & { accessibilityLabel?: string | undefined; accessibilityRole?: string }>;
+const A11ySwitch = Switch as ComponentType<
+  SwitchProps & {
+    accessible?: boolean;
+    accessibilityLabel?: string | undefined;
+    accessibilityRole?: string;
+    accessibilityElementsHidden?: boolean;
+    importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
+  }
+>;
 
-const SwitchLabel = createContext<string | undefined>(undefined);
+const SwitchLabel = createContext<{ label: string | undefined; owned: boolean }>({ label: undefined, owned: false });
 
-/** Names any NativeSwitch inside it (a row's trailing control) with the row's title. */
-export function NativeSwitchLabel({ label, children }: { label: string | undefined; children: ReactNode }) {
-  return <SwitchLabel.Provider value={label}>{children}</SwitchLabel.Provider>;
+export interface NativeSwitchLabelProps {
+  /** The name a NativeSwitch inside takes when it has none of its own: the row's title. */
+  label: string | undefined;
+  /**
+   * The row around the switch is itself the switch for a screen reader (its role, name and state,
+   * as NativeToggleRow): the switch inside is hidden, so VoiceOver stops once per row.
+   */
+  owned?: boolean;
+  children: ReactNode;
+}
+
+/** Names any NativeSwitch inside it (a row's trailing control) with the row's title, or hides it in a row that is the switch. */
+export function NativeSwitchLabel({ label, owned = false, children }: NativeSwitchLabelProps) {
+  return <SwitchLabel.Provider value={{ label, owned }}>{children}</SwitchLabel.Provider>;
 }
 
 function NativeSwitch({
@@ -42,18 +63,21 @@ function NativeSwitch({
   "aria-label": ariaLabel,
   ...props
 }: NativeSwitchProps) {
-  const rowLabel = useContext(SwitchLabel);
+  const row = useContext(SwitchLabel);
   const on = checked ?? props.value ?? false;
+  // Hidden on the native switch itself (not only a wrapper, which the renderer may flatten away).
+  const hidden = row.owned ? ({ accessible: false, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const) : null;
   return (
-    <View className={cn(disabled && "opacity-50", className)}>
+    <View className={cn(disabled && "opacity-50", className)} {...(hidden ?? {})}>
       <A11ySwitch
         value={checked}
         onValueChange={onCheckedChange}
         disabled={disabled}
         accessibilityRole="switch"
         {...props}
-        accessibilityLabel={accessibilityLabel ?? ariaLabel ?? rowLabel}
+        accessibilityLabel={accessibilityLabel ?? ariaLabel ?? row.label}
         accessibilityState={{ checked: on, disabled: !!disabled }}
+        {...(hidden ?? {})}
       />
     </View>
   );

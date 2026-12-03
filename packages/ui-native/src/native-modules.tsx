@@ -34,6 +34,7 @@
  * | `keyboardAvoidingView` (react-native-keyboard-controller's `KeyboardAvoidingView`) | ThreadPage: the composer follows the keyboard frame by frame (`translate-with-padding`) | React Native `KeyboardAvoidingView` |
  * | `haptics` (expo-haptics) | useHaptics, usePressFeedback, NativeComposerBar (send) | no haptics |
  * | `swipeable` (react-native-gesture-handler's `ReanimatedSwipeable`) | NativeSwipeRow, NativeRowActions, InboxPage, NativeResourceView list rows: the swipe to a row's actions | the actions on long press and as accessibility actions |
+ * | `gesture` (react-native-gesture-handler's `Gesture` and `GestureDetector`) | NativeSlider, NativeRangeSlider: the thumb's drag is a native pan, so it wins over a ScrollView and the stack's swipe back | a JS PanResponder (a full-width swipe back can take a rightward drag) |
  * | `router` (expo-router's `useFocusEffect` and `Stack.Screen`) | useHideTabBar, ScreenContainer's `tabBar` and `header`: per-screen tab bar and the native header. Set once, at the root | a screen never hides the tab bar (a development warning says why); `header` does nothing (set `<Stack.Screen options>` yourself) |
  * | `menu` (`NativeSystemMenu` from `@marktiderman/genesis-ui-native/menus/expo-ui`, or @expo/ui's `MenuView`) | NativeRowActions, NativeListItem `actions`, NativeResourceView rows: the long press opens the system context menu (UIContextMenu, with the row lifted as its preview) | NativeContextMenu, a sheet of the actions |
  * | `navigation` (React Navigation's theming: from `expo-router` in an Expo Router app, which bundles its own copy; `@react-navigation/native` otherwise) | GenesisNativeApp: headers and tab bars in the brand's light and dark colors | React Navigation's default (light) theme |
@@ -257,6 +258,12 @@ export interface GenesisModules {
   /** react-native-gesture-handler's `ReanimatedSwipeable`: NativeSwipeRow and InboxPage's rows. Without it, no swipe; the actions stay on long press. */
   swipeable?: GenesisSwipeableComponent;
   /**
+   * react-native-gesture-handler's `Gesture` and `GestureDetector` (`{ Gesture, GestureDetector }`):
+   * a slider's drag is a native pan that the navigation stack's swipe back and a ScrollView don't
+   * take over. Without it, a JS PanResponder.
+   */
+  gesture?: GenesisGestureModule;
+  /**
    * react-native-svg (`import * as Svg from "react-native-svg"`): NativeChartContainer draws line
    * and area charts with it. Without it, bars still draw (they're views) and a line chart shows its
    * points only.
@@ -293,6 +300,25 @@ export interface GenesisSvgModule {
   default?: ComponentType<{ width?: number; height?: number; children?: ReactNode; testID?: string }>;
   Svg?: ComponentType<{ width?: number; height?: number; children?: ReactNode; testID?: string }>;
   Path: ComponentType<{ d: string; stroke?: ColorValue; strokeWidth?: number; fill?: ColorValue; fillOpacity?: number; testID?: string }>;
+}
+
+/** The pan gesture builder calls a slider makes (react-native-gesture-handler's `Gesture.Pan()`). */
+export interface GenesisPanGesture {
+  /** Points of horizontal travel before the pan takes the touch. */
+  activeOffsetX(offset: number | number[]): GenesisPanGesture;
+  /** Points of vertical travel that hand the touch back (to a ScrollView). */
+  failOffsetY(offset: number | number[]): GenesisPanGesture;
+  shouldCancelWhenOutside(value: boolean): GenesisPanGesture;
+  /** Run the callbacks on the JS thread (they call React state setters). */
+  runOnJS(value: boolean): GenesisPanGesture;
+  onStart(callback: (event: { translationX: number }) => void): GenesisPanGesture;
+  onUpdate(callback: (event: { translationX: number }) => void): GenesisPanGesture;
+}
+
+/** react-native-gesture-handler's `Gesture` (its `Pan` builder) and `GestureDetector`. */
+export interface GenesisGestureModule {
+  Gesture: { Pan(): GenesisPanGesture };
+  GestureDetector: ComponentType<{ gesture: GenesisPanGesture; children: ReactNode }>;
 }
 
 /** The props NativeSwipeRow (and chat's swipe to reply) pass; `ReanimatedSwipeable` takes them, and its ref has `close()`. */

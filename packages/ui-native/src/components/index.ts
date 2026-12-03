@@ -221,8 +221,8 @@ export type {
   NativeSelectItemProps,
 } from "./select";
 
-export { NativeSwitch } from "./switch";
-export type { NativeSwitchProps } from "./switch";
+export { NativeSwitch, NativeSwitchLabel } from "./switch";
+export type { NativeSwitchProps, NativeSwitchLabelProps } from "./switch";
 
 export {
   NativeTabs,
@@ -282,6 +282,8 @@ export type {
   GenesisReanimatedModule,
   GenesisLayoutAnimation,
   GenesisSwipeableComponent,
+  GenesisGestureModule,
+  GenesisPanGesture,
   GenesisRouterModule,
   GenesisMenuComponent,
   GenesisMenuAction,

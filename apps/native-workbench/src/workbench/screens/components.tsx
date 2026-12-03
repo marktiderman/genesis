@@ -71,11 +71,16 @@ function Group({ children }: { children: ReactNode }) {
   return <View className="overflow-hidden rounded-xl border border-border bg-card">{children}</View>;
 }
 
-/** A label on the left, its control on the right. */
-function Field({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A label on the left, its control on the right. `named`: the control carries the label as its own
+ * accessible name, so the label text is hidden from VoiceOver and the row is one stop.
+ */
+function Field({ label, named, children }: { label: string; named?: boolean; children: ReactNode }) {
   return (
     <View className="flex-row items-center justify-between gap-3">
-      <NativeLabel className="min-w-0 shrink">{label}</NativeLabel>
+      <NativeLabel className="min-w-0 shrink" {...(named ? { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const } : {})}>
+        {label}
+      </NativeLabel>
       {children}
     </View>
   );
@@ -130,7 +135,7 @@ function Controls() {
 
   return (
     <ScreenContainer header={header} scroll testID="workbench-controls">
-      <WorkbenchTry last={last} lastTestID="workbench-controls-last" />
+      <WorkbenchTry last={last} lastTestID="workbench-controls-last" reserve />
 
       <Section title="Buttons">
         <View className="flex-row flex-wrap gap-2">
@@ -167,8 +172,8 @@ function Controls() {
           <NativeSeparator />
           <NativeToggleRow label="Sync over cellular" description="Needs a Pro plan" disabled testID="workbench-controls-toggle-cellular" rowTestID="workbench-controls-toggle-cellular-row" />
         </Group>
-        <Field label="Work offline">
-          <NativeSwitch checked={offline} onCheckedChange={setOffline} testID="workbench-controls-switch-offline" />
+        <Field label="Work offline" named>
+          <NativeSwitch accessibilityLabel="Work offline" checked={offline} onCheckedChange={setOffline} testID="workbench-controls-switch-offline" />
         </Field>
       </Section>
 
@@ -214,7 +219,7 @@ function Controls() {
       </Section>
 
       <Section title="Number input">
-        <Field label="Seats">
+        <Field label="Seats" named>
           <NativeNumberInput value={seats} onChange={setSeats} min={1} max={50} accessibilityLabel="Seats" testID="workbench-controls-seats" />
         </Field>
       </Section>
@@ -404,7 +409,7 @@ function Cards() {
 
   return (
     <ScreenContainer header={header} scroll testID="workbench-cards">
-      <WorkbenchTry last={last} lastTestID="workbench-cards-last" />
+      <WorkbenchTry last={last} lastTestID="workbench-cards-last" reserve />
 
       <Section title="Stat cards">
         <View className="flex-row flex-wrap gap-3">

@@ -90,7 +90,9 @@ export function NativeToggleRow({ label, description, checked: checkedProp, defa
       trailing={
         // The row is the switch for a screen reader; the control itself is hidden from it.
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <NativeSwitch testID={testID} checked={checked} onCheckedChange={set} disabled={disabled} />
+          <NativeSwitchLabel label={label} owned>
+            <NativeSwitch testID={testID} checked={checked} onCheckedChange={set} disabled={disabled} />
+          </NativeSwitchLabel>
         </View>
       }
     />

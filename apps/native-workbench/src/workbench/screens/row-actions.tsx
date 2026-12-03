@@ -45,7 +45,7 @@ function RowActionsList() {
         <NativeResourceView
           view={messagesView}
           // What to try and what ran, lined up with the rows' text: the list's rows sit in a card 16pt in, and their text 16pt more.
-          header={<WorkbenchTry last={last} lastTestID="workbench-row-actions-list-last" inset={16} />}
+          header={<WorkbenchTry last={last} lastTestID="workbench-row-actions-list-last" reserve inset={16} />}
           can={() => false}
           title={false}
           searchable={false}
@@ -90,7 +90,7 @@ function RowActionsItems() {
   const roles = useThemeRoles();
   return (
     <ScreenContainer header={header} scroll testID="workbench-row-actions-items" style={{ backgroundColor: roles.groupedBackground }}>
-      <WorkbenchTry last={last} lastTestID="workbench-row-actions-items-last" inset={32} />
+      <WorkbenchTry last={last} lastTestID="workbench-row-actions-items-last" reserve inset={32} />
       <GroupCard>
         <NativeListItem title="Fill (default)" subtitle="Swipe either way; long-press for the menu" actions={actions} onPress={() => setLast("Opened fill")} className="bg-transparent" testID="workbench-row-actions-items-fill" />
         <NativeListItem title="Round" subtitle="Round buttons; the row becomes a pill while open" actions={actions} actionsAppearance="round" onPress={() => setLast("Opened round")} className="bg-transparent" testID="workbench-row-actions-items-round" />

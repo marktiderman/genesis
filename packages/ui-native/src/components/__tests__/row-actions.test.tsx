@@ -7,7 +7,7 @@ import { Pressable } from "react-native";
 import { GenesisModulesProvider, type GenesisModules } from "../../native-modules";
 import { NativeListItem } from "../list-item";
 import { NativeRowActions, toMenuAction } from "../row-actions";
-import { NativeSwipeRow, SWIPE_METRICS, SWIPE_PRESS_HOLD_MS, closeOpenSwipeRow, createSwipePressGuard, fullSwipeSide, openWidth, roundCircleSize, splitSwipeActions } from "../swipe-row";
+import { NativeSwipeRow, SWIPE_METRICS, SWIPE_PRESS_HOLD_MS, closeOpenSwipeRow, createSwipePressGuard, swipeSideShown, fullSwipeSide, openWidth, roundCircleSize, splitSwipeActions } from "../swipe-row";
 import { ROW_ACTION_SYSTEM_COLORS, onRowActionColor, useRowActionColors } from "../../tokens/row-action-tones";
 
 afterEach(() => {
@@ -292,6 +292,54 @@ describe("row actions (ADR 0028)", () => {
       expect(style.marginHorizontal ?? style.marginLeft ?? style.marginRight ?? style.width).toBeUndefined();
     }
     fireEvent.mouseUp(screen.getByTestId("li-actions-swipe"));
+  });
+
+  it("shows only the side the row uncovers, and a fill row drawn clear is opaque while it slides", () => {
+    // gesture-handler names the way the row moves: "left" uncovers the right-hand (trailing) actions.
+    const Swipeable = forwardRef<unknown, Record<string, any>>(function Swipeable(props, ref) {
+      useImperativeHandle(ref, () => ({ close: vi.fn() }));
+      return (
+        <div data-testid={props.testID} onMouseDown={() => props.onSwipeableOpenStartDrag?.("left")} onMouseUp={() => props.onSwipeableClose?.()}>
+          <div data-testid="left">{props.renderLeftActions?.()}</div>
+          <div data-testid="right">{props.renderRightActions?.()}</div>
+          {props.children as ReactNode}
+        </div>
+      );
+    });
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeListItem testID="fill" title="Fill" subtitle="Swipe either way" onPress={vi.fn()} actions={make()} className="bg-transparent" />
+      </GenesisModulesProvider>,
+    );
+    const opacity = (side: string) => JSON.parse((screen.getByTestId(side).firstElementChild as HTMLElement).dataset.style!).opacity;
+    const touch = () => screen.getByTestId("fill-actions-swipe-touch").dataset.style;
+    expect([opacity("left"), opacity("right")]).toEqual([0, 0]);
+    expect(touch()).toBeUndefined();
+    fireEvent.mouseDown(screen.getByTestId("fill-actions-swipe"));
+    // Read and Pin (leading, the left) stay hidden under the row; Delete (trailing) shows.
+    expect([opacity("left"), opacity("right")]).toEqual([0, 1]);
+    // The clear row slides on the cell's surface, so nothing behind it shows through.
+    expect(JSON.parse(touch()!).backgroundColor).toBeDefined();
+    fireEvent.mouseUp(screen.getByTestId("fill-actions-swipe"));
+    expect([opacity("left"), opacity("right")]).toEqual([0, 0]);
+    expect(touch()).toBeUndefined();
+  });
+
+  it("with Reanimated, a side's buttons show only while the row is moved toward the other side", () => {
+    expect([swipeSideShown("left", 30), swipeSideShown("right", 30)]).toEqual([true, false]);
+    expect([swipeSideShown("left", -30), swipeSideShown("right", -30)]).toEqual([false, true]);
+    expect([swipeSideShown("left", 0), swipeSideShown("right", 0)]).toEqual([false, false]);
+    const R = { useAnimatedStyle: (fn: () => object) => fn(), default: { View: ({ style, children, ...rest }: any) => <div data-style={JSON.stringify(Object.assign({}, ...[style].flat()))} {...rest}>{children}</div> } };
+    const Swipeable = fakeSwipeable(vi.fn(), () => -40);
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never, reanimated: R as never }}>
+        <NativeSwipeRow actions={make()} testID="s">
+          <i />
+        </NativeSwipeRow>
+      </GenesisModulesProvider>,
+    );
+    const opacity = (side: string) => JSON.parse((screen.getByTestId(side).firstElementChild as HTMLElement).dataset.style!).opacity;
+    expect([opacity("left"), opacity("right")]).toEqual([0, 1]);
   });
 
   it("draws a NativeListItem clear while it's an open round pill, so the pill's color shows", () => {

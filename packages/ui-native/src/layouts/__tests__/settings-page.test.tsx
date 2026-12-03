@@ -6,7 +6,7 @@ import {
   getSettingsPageStackOptions,
 } from "../settings-page";
 import { NativeSwitch } from "../../components/switch";
-import { NativeSettingsRow } from "../../components/settings-row";
+import { NativeSettingsRow, NativeToggleRow } from "../../components/settings-row";
 
 describe("SettingsPage", () => {
   it("renders sectioned rows", () => {
@@ -139,5 +139,22 @@ describe("SettingsPage switches", () => {
       </NativeSettingsRow>,
     );
     expect(screen.getByTestId("sw").getAttribute("aria-label")).toBe("Hide alerts");
+  });
+});
+
+describe("NativeToggleRow is one switch", () => {
+  it("names the row and hides the switch inside it, so VoiceOver stops once", () => {
+    render(<NativeToggleRow label="Weekly digest" description="Mondays" checked={false} onCheckedChange={() => {}} />);
+    const row = screen.getByTestId("toggle-row");
+    expect(row.getAttribute("role")).toBe("switch");
+    expect(row.getAttribute("aria-label")).toBe("Weekly digest, Mondays");
+    expect(row.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("toggle-row-switch").getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("a switch outside a row that owns it stays visible to VoiceOver", () => {
+    render(<NativeSwitch testID="sw" accessibilityLabel="Work offline" checked={false} onCheckedChange={() => {}} />);
+    expect(screen.getByTestId("sw").getAttribute("aria-hidden")).toBeNull();
+    expect(screen.getByTestId("sw").getAttribute("aria-label")).toBe("Work offline");
   });
 });

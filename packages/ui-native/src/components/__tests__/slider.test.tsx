@@ -13,11 +13,13 @@
  *      assert the visible thumb position + accessibilityValue.now reflect
  *      a correctly snapped grid.
  */
+import * as React from "react";
 import { useState } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PanResponder } from "react-native";
 import { NativeRangeSlider, NativeSlider } from "../slider";
+import { GenesisModulesProvider } from "../../native-modules";
 
 describe("NativeSlider", () => {
   it("renders the current value via accessibilityValue", () => {
@@ -190,5 +192,90 @@ describe("NativeRangeSlider thumbs", () => {
     const knob = low.firstElementChild as HTMLElement;
     expect(knob.className).toContain("h-6 w-6");
     expect(knob.className).toContain("border-info");
+  });
+});
+
+describe("with gesture-handler (GenesisModules.gesture)", () => {
+  /** A stand-in for gesture-handler: records each Pan's settings and callbacks, and drives a drag. */
+  function fakeGesture() {
+    type Pan = {
+      settings: Record<string, unknown>;
+      onStart?: (e: { translationX: number }) => void;
+      onUpdate?: (e: { translationX: number }) => void;
+    };
+    const pans: Pan[] = [];
+    const Gesture = {
+      Pan() {
+        const pan: Pan = { settings: {} };
+        pans.push(pan);
+        const builder: Record<string, (v: unknown) => unknown> = {};
+        for (const key of ["activeOffsetX", "failOffsetY", "shouldCancelWhenOutside", "runOnJS"]) {
+          builder[key] = (v) => {
+            pan.settings[key] = v;
+            return builder;
+          };
+        }
+        builder["onStart"] = (cb) => {
+          pan.onStart = cb as Pan["onStart"];
+          return builder;
+        };
+        builder["onUpdate"] = (cb) => {
+          pan.onUpdate = cb as Pan["onUpdate"];
+          return builder;
+        };
+        return builder;
+      },
+    };
+    const GestureDetector = ({ children }: { children: React.ReactNode }) => <div data-testid="gesture-detector">{children}</div>;
+    const drag = (pan: Pan, moves: number[]) => {
+      act(() => pan.onStart?.({ translationX: 0 }));
+      for (const translationX of moves) act(() => pan.onUpdate?.({ translationX }));
+    };
+    return { modules: { gesture: { Gesture, GestureDetector } as never }, pans, drag };
+  }
+
+  it("drags through a native pan that takes a sideways touch early and leaves a vertical one to the page", () => {
+    const { modules, pans, drag } = fakeGesture();
+    const spy = vi.spyOn(PanResponder, "create");
+    function Volume() {
+      const [v, setV] = useState(60);
+      return <NativeSlider value={v} onChange={setV} step={5} testID="s" />;
+    }
+    render(
+      <GenesisModulesProvider modules={modules}>
+        <Volume />
+      </GenesisModulesProvider>
+    );
+    layout(screen.getByTestId("s"), 200);
+    expect(screen.getAllByTestId("gesture-detector")).toHaveLength(1);
+    expect(pans).toHaveLength(1);
+    expect(pans[0]!.settings).toMatchObject({ activeOffsetX: [-4, 4], failOffsetY: [-12, 12], runOnJS: true });
+    // Rightward, the way the stack's swipe back used to take: to the end.
+    drag(pans[0]!, [20, 60, 100]);
+    expect(screen.getByTestId("s").getAttribute("aria-valuenow")).toBe("100");
+    drag(pans[0]!, [-40, -120]);
+    expect(screen.getByTestId("s").getAttribute("aria-valuenow")).toBe("40");
+    // One pan for its life: no new one per change.
+    expect(pans).toHaveLength(1);
+    spy.mockRestore();
+  });
+
+  it("range: each thumb is its own pan, dragged rightward the whole way", () => {
+    const { modules, pans, drag } = fakeGesture();
+    function Price() {
+      const [v, setV] = useState<[number, number]>([40, 160]);
+      return <NativeRangeSlider value={v} onChange={setV} min={0} max={200} step={10} testID="r" />;
+    }
+    render(
+      <GenesisModulesProvider modules={modules}>
+        <Price />
+      </GenesisModulesProvider>
+    );
+    layout(screen.getByTestId("r"), 200);
+    expect(pans).toHaveLength(2);
+    drag(pans[1]!, [10, 40]);
+    expect(screen.getByTestId("r-thumb-high").getAttribute("aria-valuenow")).toBe("200");
+    drag(pans[0]!, [30, 80]);
+    expect(screen.getByTestId("r-thumb-low").getAttribute("aria-valuenow")).toBe("120");
   });
 });

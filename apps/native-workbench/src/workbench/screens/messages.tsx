@@ -208,7 +208,7 @@ function Inbox() {
         items={items}
         refreshing={refreshing}
         onRefresh={refresh}
-        header={<WorkbenchTry last={last} lastTestID="workbench-inbox-last" />}
+        header={<WorkbenchTry last={last} lastTestID="workbench-inbox-last" reserve />}
         emptyTitle="Inbox zero"
         emptyBody="Everything's archived. Pull to bring the samples back."
         emptyActionLabel="Restore samples"
@@ -395,7 +395,7 @@ function Bubbles() {
     >
       <View style={{ flexGrow: 1, backgroundColor: backdrop }}>
         <ChatNativeProvider getPerson={getPerson}>
-          <WorkbenchTry last={last} lastTestID="workbench-bubbles-last" />
+          <WorkbenchTry last={last} lastTestID="workbench-bubbles-last" reserve />
           <View style={{ paddingHorizontal: 8, paddingBottom: 24 }}>
             {rows.map((row) => {
               if (row.type === "day") {
@@ -535,7 +535,7 @@ function ChatInbox() {
   const pageProps = useMemo(
     () => ({
       header: (
-        <WorkbenchTry last={last} lastTestID="workbench-chat-inbox-last" />
+        <WorkbenchTry last={last} lastTestID="workbench-chat-inbox-last" reserve />
       ),
     }),
     [last],
@@ -646,7 +646,7 @@ function MessagesLookBody() {
   );
   return (
     <View style={{ flexGrow: 1, backgroundColor: c.roles.pageSolid }}>
-      <WorkbenchTry last={last} lastTestID="workbench-messages-look-last" />
+      <WorkbenchTry last={last} lastTestID="workbench-messages-look-last" reserve />
       <View style={{ paddingTop: 8, paddingBottom: 24 }}>
         {LOOK_LINES.map((line) => (
           <LookBubble key={line.id} line={line} reactions={reactions[line.id] ?? NO_REACTIONS} onLongPress={(message, rect) => setTarget({ message, rect })} />

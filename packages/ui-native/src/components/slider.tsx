@@ -4,9 +4,12 @@
  * NativeSlider: pick one value within [min, max].
  * NativeRangeSlider: pick a [low, high] range.
  *
- * Built on PanResponder + measured layout — no native module dependency.
- * A drag that starts on the slider keeps it: inside a ScrollView the page
- * doesn't take the gesture over, as a UISlider in a scrolling list behaves.
+ * The drag is a native pan when the app hands Genesis react-native-gesture-handler
+ * (`GenesisModules.gesture`): a horizontal drag on the slider is the slider's,
+ * so neither a ScrollView nor the navigation stack's full-width swipe back takes
+ * it, and a vertical one still scrolls the page, as a UISlider in a scrolling
+ * list behaves. Without the module it falls back to a PanResponder that a
+ * ScrollView can't take over (the stack's swipe back still can).
  * Both honor 44pt thumb hit areas. The slider, and each thumb of the range,
  * is one accessible element with role "adjustable", a value and increment /
  * decrement actions, so VoiceOver's swipe up / down (and TalkBack's volume
@@ -14,8 +17,9 @@
  *
  * @stability Beta
  */
-import { useRef, useState } from "react";
-import { PanResponder, type PanResponderInstance, View } from "react-native";
+import { useRef, useState, type ReactElement } from "react";
+import { PanResponder, View } from "react-native";
+import { useGenesisModules, type GenesisPanGesture } from "../native-modules";
 import { snapToStep } from "@marktiderman/genesis-core/headless";
 import { cn } from "../utils";
 
@@ -79,31 +83,61 @@ interface Drag {
   span: number;
 }
 
+// The native pan: it takes the touch after a few points sideways (before the stack's swipe back
+// does) and hands a mostly vertical one back to the ScrollView.
+const PAN_ACTIVE_X = [-4, 4];
+const PAN_FAIL_Y = [-12, 12];
+
+/** What a slider (or a range thumb) spreads on its view, and wraps the view in. */
+interface DragBinding {
+  panHandlers: object;
+  wrap: (view: ReactElement) => ReactElement;
+}
+
 /**
- * One PanResponder for the slider's (or thumb's) whole life. It reads the latest props through a
- * ref, so a re-render mid-drag (every onChange is one) never swaps the responder and loses the
- * gesture's start: the thumb follows the finger the whole way.
+ * The slider's (or thumb's) drag, made once for its whole life: a gesture-handler pan when the app
+ * gives Genesis the module, a PanResponder otherwise. Both read the latest props through a ref, so
+ * a re-render mid-drag (every onChange is one) never swaps the handler and loses the gesture's
+ * start: the thumb follows the finger the whole way.
  */
-function useDrag(drag: Drag): PanResponderInstance {
+function useDrag(drag: Drag): DragBinding {
+  const { gesture } = useGenesisModules();
   const latest = useRef(drag);
   latest.current = drag;
   const start = useRef(0);
+  const begin = () => {
+    start.current = latest.current.from();
+  };
+  const move = (dx: number) => {
+    const { width, span, to } = latest.current;
+    if (width <= 0) return;
+    to(start.current, (dx / width) * span);
+  };
+  const [pan] = useState<GenesisPanGesture | null>(() =>
+    gesture
+      ? gesture.Gesture.Pan()
+          .activeOffsetX(PAN_ACTIVE_X)
+          .failOffsetY(PAN_FAIL_Y)
+          .shouldCancelWhenOutside(false)
+          .runOnJS(true)
+          .onStart(() => begin())
+          .onUpdate((e) => move(e.translationX))
+      : null
+  );
   const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       ...HOLD_GESTURE,
-      onPanResponderGrant: () => {
-        start.current = latest.current.from();
-      },
-      onPanResponderMove: (_e, g) => {
-        const { width, span, to } = latest.current;
-        if (width <= 0) return;
-        to(start.current, (g.dx / width) * span);
-      },
+      onPanResponderGrant: () => begin(),
+      onPanResponderMove: (_e, g) => move(g.dx),
     })
   );
-  return responder;
+  if (gesture && pan) {
+    const { GestureDetector } = gesture;
+    return { panHandlers: {}, wrap: (view) => <GestureDetector gesture={pan}>{view}</GestureDetector> };
+  }
+  return { panHandlers: responder.panHandlers, wrap: (view) => view };
 }
 
 function useTrackWidth() {
@@ -143,7 +177,7 @@ export function NativeSlider({
   const ratio = width === 0 ? 0 : (value - min) / (max - min);
   const fillWidth = Math.round(ratio * width);
 
-  return (
+  return responder.wrap(
     <View
       testID={testID ?? "native-slider"}
       accessible
@@ -247,7 +281,7 @@ export function NativeRangeSlider({
         )}
         style={{ left: lowX, width: highX - lowX }}
       />
-      <View
+      {lowResponder.wrap(<View
         testID={testID ? `${testID}-thumb-low` : undefined}
         accessible
         accessibilityRole="adjustable"
@@ -263,8 +297,8 @@ export function NativeRangeSlider({
         {...lowResponder.panHandlers}
       >
         <View className={cn(THUMB_KNOB, thumbClassName)} />
-      </View>
-      <View
+      </View>)}
+      {highResponder.wrap(<View
         testID={testID ? `${testID}-thumb-high` : undefined}
         accessible
         accessibilityRole="adjustable"
@@ -280,7 +314,7 @@ export function NativeRangeSlider({
         {...highResponder.panHandlers}
       >
         <View className={cn(THUMB_KNOB, thumbClassName)} />
-      </View>
+      </View>)}
     </View>
   );
 }

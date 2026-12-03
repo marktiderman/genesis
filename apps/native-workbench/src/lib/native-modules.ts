@@ -6,7 +6,7 @@
  * @expo/ui (SwiftUI / Jetpack Compose) date picker, and React Navigation's
  * theming (GenesisNativeApp themes headers and tab bars in the brand's light
  * and dark colors), and keyboard-controller's KeyboardAvoidingView for
- * ThreadPage's composer, gesture-handler's ReanimatedSwipeable for every row's swipe actions,
+ * ThreadPage's composer, gesture-handler's ReanimatedSwipeable for every row's swipe actions and its pan for sliders,
  * Genesis's NativeSystemMenu (on @expo/ui) for the system long-press menu, and expo-router's focus, path and
  * Stack.Screen for each screen's native header and tab bar (docs/FRAMEWORK.md, "Native screens
  * follow iOS"). To fall back to plain
@@ -18,6 +18,7 @@ import * as GlassEffect from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useFocusEffect, usePathname } from "expo-router";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { SymbolView } from "expo-symbols";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -42,6 +43,8 @@ export const nativeModules: GenesisModules = {
   haptics: Haptics as unknown as GenesisModules["haptics"],
   // A row's actions behind a swipe (NativeSwipeRow, InboxPage, NativeResourceView, NativeListItem).
   swipeable: ReanimatedSwipeable as unknown as GenesisModules["swipeable"],
+  // A slider's drag is a native pan, so the stack's full-width swipe back doesn't take it.
+  gesture: { Gesture, GestureDetector } as unknown as GenesisModules["gesture"],
   // The long press opens the system context menu with a row's actions, the row lifted as a rounded preview (@expo/ui).
   menu: NativeSystemMenu,
   // Per-screen tab bar (useHideTabBar) and native header (ScreenContainer `header`) follow the router.

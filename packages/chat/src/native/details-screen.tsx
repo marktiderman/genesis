@@ -190,7 +190,15 @@ export function ChatDetailsSettings({ item, testID }: ChatDetailsSlotMap["settin
   if (!item) return null;
   return (
     <Card>
-      <DetailsRow title={copy.hideAlerts} testID={`${testID}-mute`} checked={item.muted} onPress={() => void act.toggleMuted(item).catch(fail)} trailing={<NativeSwitch checked={item.muted} accessibilityLabel={copy.hideAlerts} onCheckedChange={() => void act.toggleMuted(item).catch(fail)} />} />
+      <DetailsRow
+        title={copy.hideAlerts}
+        testID={`${testID}-mute`}
+        checked={item.muted}
+        onPress={() => void act.toggleMuted(item).catch(fail)}
+        // The row is the one switch VoiceOver reads ("Hide Alerts, switch, off"): the drawn switch is
+        // no element of its own, or Hide Alerts is read twice. Named anyway, for anything that reaches it.
+        trailing={<NativeSwitch checked={item.muted} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityLabel={copy.hideAlerts} onCheckedChange={() => void act.toggleMuted(item).catch(fail)} />}
+      />
     </Card>
   );
 }

@@ -388,23 +388,31 @@ function warnUnconfirmedFull(actions: readonly RowSwipeAction[]) {
 type GroupStyle = Record<string, unknown>;
 
 /**
- * The buttons behind one side, seen only while the row is off its resting place, so they never show
- * in an inset row's margins at rest. With Reanimated the row's own translation drives it on the UI
- * thread (a drag, a ref's `openLeft()`, a spring back); without it, the row's one `open` state does.
+ * The buttons behind one side, seen only while the row is off its resting place toward that side, so
+ * only the side being revealed shows (never the other side's, under the row) and neither shows in an
+ * inset row's margins at rest. With Reanimated the row's own translation drives it on the UI thread
+ * (a drag, a ref's `openLeft()`, a spring back): the left side while it's moved right, the right
+ * side while it's moved left. Without it, the row's `open` state and the side it opened to do.
  */
-function ActionGroup({ R, translation, open, style, children }: { R?: GenesisReanimatedModule; translation?: { value: number }; open: boolean; style: GroupStyle; children: ReactNode }) {
-  if (R && translation) return <AnimatedActionGroup R={R} translation={translation} style={style}>{children}</AnimatedActionGroup>;
+function ActionGroup({ R, translation, side, shown, style, children }: { R?: GenesisReanimatedModule; translation?: { value: number }; side: "left" | "right"; shown: boolean; style: GroupStyle; children: ReactNode }) {
+  if (R && translation) return <AnimatedActionGroup R={R} translation={translation} side={side} style={style}>{children}</AnimatedActionGroup>;
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ ...style, opacity: open ? 1 : 0 }}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ ...style, opacity: shown ? 1 : 0 }}>
       {children}
     </View>
   );
 }
 
-function AnimatedActionGroup({ R, translation, style, children }: { R: GenesisReanimatedModule; translation: { value: number }; style: GroupStyle; children: ReactNode }) {
+/** Whether a side's buttons show with the row moved `dx` (right is positive): only the side it uncovers. */
+export function swipeSideShown(side: "left" | "right", dx: number): boolean {
+  "worklet";
+  return side === "left" ? dx > 0 : dx < 0;
+}
+
+function AnimatedActionGroup({ R, translation, side, style, children }: { R: GenesisReanimatedModule; translation: { value: number }; side: "left" | "right"; style: GroupStyle; children: ReactNode }) {
   const shown = R.useAnimatedStyle(() => {
     "worklet";
-    return { opacity: translation.value === 0 ? 0 : 1 };
+    return { opacity: swipeSideShown(side, translation.value) ? 1 : 0 };
   });
   const AnimatedView = R.default.View;
   return (
@@ -440,6 +448,12 @@ export function NativeSwipeRow({
   // It makes the open row a pill (round) and, without Reanimated, shows the buttons, which stay
   // mounted (the swipe measures them) but unseen at rest, so they never show in an inset row's margins.
   const [open, setOpen] = useState(false);
+  // The side the row uncovered, from gesture-handler's direction (the way the row moves); null when
+  // it didn't say. Only the side shown without Reanimated (with it, the translation decides).
+  const [openSide, setOpenSide] = useState<"left" | "right" | null>(null);
+  const uncovered = (direction?: "left" | "right") => {
+    if (direction) setOpenSide(direction === "right" ? "left" : "right");
+  };
   // A touch's start, without taking it (no responder): the guard tells a press that became a drag.
   // A touch on this row while another is open closes that one, and does nothing else.
   const touchStart = {
@@ -465,7 +479,7 @@ export function NativeSwipeRow({
   };
   const round = appearance === "round";
   const m = SWIPE_METRICS;
-  const group = (list: readonly RowSwipeAction[]) => (_progress?: unknown, translation?: { value: number }) => {
+  const group = (list: readonly RowSwipeAction[], side: "left" | "right") => (_progress?: unknown, translation?: { value: number }) => {
     if (translation) offset.current = translation;
     // The circle fits the row (with a label under it when one is drawn on this side).
     const circle = roundCircleSize(size.height, list.some((a) => roundLabels || !(a.icon && isNativeIconName(a.icon))));
@@ -473,7 +487,8 @@ export function NativeSwipeRow({
       <ActionGroup
         {...(reanimated ? { R: reanimated } : {})}
         {...(translation ? { translation } : {})}
-        open={open}
+        side={side}
+        shown={open && (openSide === null || openSide === side)}
         style={{ flexDirection: "row", alignItems: round ? "center" : "stretch", gap: round ? m.roundGap : 0, paddingHorizontal: round ? m.roundGap : 0 }}
       >
         {list.map((action) => {
@@ -536,18 +551,21 @@ export function NativeSwipeRow({
           } else {
             play("medium");
             claimOpen(me);
+            uncovered(direction);
             // A row opening onto its buttons (a drag already set this; a ref's openLeft() didn't).
             setOpen(true);
           }
         }}
-        onSwipeableOpenStartDrag={() => {
+        onSwipeableOpenStartDrag={(direction?: "left" | "right") => {
           guard.dragStart();
+          uncovered(direction);
           // The row already open closes as this one starts to open.
           claimOpen(me);
           setOpen(true);
         }}
-        onSwipeableOpen={() => {
+        onSwipeableOpen={(direction?: "left" | "right") => {
           guard.opened();
+          uncovered(direction);
           claimOpen(me);
           setOpen(true);
         }}
@@ -556,11 +574,14 @@ export function NativeSwipeRow({
           guard.closed();
           releaseOpen(me);
           setOpen(false);
+          setOpenSide(null);
         }}
-        renderLeftActions={left.length ? group(left) : undefined}
-        renderRightActions={right.length ? group(right) : undefined}
+        renderLeftActions={left.length ? group(left, "left") : undefined}
+        renderRightActions={right.length ? group(right, "right") : undefined}
       >
-        <View testID={`${testID}-touch`} {...touchStart}>
+        {/* A fill row is opaque while it's off its place (the cell's surface behind a row drawn
+            clear), so it slides over the buttons, as iOS's cells do: only what it uncovers shows. */}
+        <View testID={`${testID}-touch`} {...touchStart} style={!round && open ? { backgroundColor: colors.surface } : undefined}>
           {round ? (
             // Always the same tree, so opening never remounts the row. The pill is a layer behind the
             // row, inset 6pt; the row keeps its full width and slides, as iOS's does, so opening
