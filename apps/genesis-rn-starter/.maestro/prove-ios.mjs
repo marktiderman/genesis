@@ -152,10 +152,11 @@ function buildKey(s) {
     .sort();
   for (const f of files) hash.update(f).update(readFileSync(join(app, f)));
   // In the Genesis monorepo the packages are linked: their sources are part of the build too.
+  // A glob pathspec: a plain "packages/*/src" matches no files, and package changes reused a stale build.
   const root = out("git", ["rev-parse", "--show-toplevel"], { cwd: app });
   for (const lock of ["pnpm-lock.yaml", "bun.lock", "package-lock.json"].map((l) => join(root, l))) if (existsSync(lock)) hash.update(readFileSync(lock));
   if (existsSync(join(root, "packages"))) {
-    const sources = out("git", ["ls-files", "-co", "--exclude-standard", "--", "packages/*/src"], { cwd: root }).split("\n").filter(Boolean).sort();
+    const sources = out("git", ["ls-files", "-co", "--exclude-standard", "--", ":(glob)packages/*/src/**"], { cwd: root }).split("\n").filter(Boolean).sort();
     for (const f of sources) if (existsSync(join(root, f))) hash.update(f).update(readFileSync(join(root, f)));
   }
   return hash.digest("hex").slice(0, 16);
