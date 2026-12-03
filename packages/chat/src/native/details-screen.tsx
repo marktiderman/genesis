@@ -192,7 +192,8 @@ const SwitchLabel = (uiNative as { NativeSwitchLabel?: ComponentType<{ label?: s
 export function OwnedSwitch({ label, children }: { label: string; children: ReactNode }) {
   if (SwitchLabel) return <SwitchLabel label={label} owned>{children}</SwitchLabel>;
   return (
-    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    // pointerEvents: the row takes the tap and flips it, so a tap on the switch never flips it twice.
+    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
       {children}
     </View>
   );

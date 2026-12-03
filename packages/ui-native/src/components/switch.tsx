@@ -68,7 +68,9 @@ function NativeSwitch({
   // Hidden on the native switch itself (not only a wrapper, which the renderer may flatten away).
   const hidden = row.owned ? ({ accessible: false, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const) : null;
   return (
-    <View className={cn(disabled && "opacity-50", className)} {...(hidden ?? {})}>
+    // A switch its row owns is only drawn: the row takes every tap (pointerEvents) and flips it, so
+    // a tap on the switch never flips it twice (once on the switch, once on the row).
+    <View className={cn(disabled && "opacity-50", className)} pointerEvents={row.owned ? "none" : undefined} {...(hidden ?? {})}>
       <A11ySwitch
         disabled={disabled}
         accessibilityRole="switch"
@@ -76,7 +78,7 @@ function NativeSwitch({
         // After the spread, and the same as switchRow's: `checked` (else `value`) is the state, and
         // `onCheckedChange` (else `onValueChange`) hears the change, so the drawn switch and its row agree.
         value={checked ?? props.value}
-        onValueChange={onCheckedChange ?? props.onValueChange}
+        onValueChange={row.owned ? undefined : onCheckedChange ?? props.onValueChange}
         accessibilityLabel={accessibilityLabel ?? ariaLabel ?? row.label}
         accessibilityState={{ checked: on, disabled: !!disabled }}
         {...(hidden ?? {})}
