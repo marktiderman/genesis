@@ -14,7 +14,8 @@ describe("alert and banner dismiss buttons", () => {
     );
     const banner = screen.getByTestId("b-dismiss");
     expect(banner.getAttribute("aria-label")).toBe("Dismiss You're offline");
-    expect(banner.className).toContain("h-11 w-11");
+    // 44pt in points: Tailwind's h-11 scales with the rem and came out 38pt on the phone.
+    expect(JSON.parse(banner.getAttribute("data-style") ?? "{}")).toMatchObject({ width: 44, height: 44 });
     expect(screen.getByTestId("a-dismiss").getAttribute("aria-label")).toBe("Dismiss Saved");
     expect(screen.getByTestId("c-dismiss").getAttribute("aria-label")).toBe("Hide tip");
     fireEvent.click(banner);

@@ -148,8 +148,8 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
             // On the original's frame exactly; its tapbacks rise over its corner, and the reaction bar
             // moves up to clear them (aboveGap), as Messages leaves room.
             <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
-              {/* As wide as the bubble, as the thread's bubble view is, so the tapbacks sit where the original's do. */}
-              <View>
+              {/* Exactly the original's width (its measured frame), so the tapbacks land on the original's at either edge. */}
+              <View style={target?.rect ? { width: target.rect.width } : undefined}>
               {/* Floating: over the dimmed screen there's no page color to cut the tail's curve from. */}
               <ChatBubbleShape mine={mine} position="single" maxWidth="100%" floating>
                 <NativeText style={{ fontSize: 17, lineHeight: 22, color: mine ? c.roles.onSent : c.roles.onReceived }}>{words || " "}</NativeText>

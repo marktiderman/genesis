@@ -62,7 +62,10 @@ const titleClasses: Record<NativeInlineAlertVariant, string> = {
   destructive: "text-destructive",
 };
 
-/** The ✕: its glyph keeps its size, its touch target and frame are 44pt (negative margins keep the layout). */
+/**
+ * The ✕: its glyph keeps its size, its touch target and frame are 44pt (negative margins keep the
+ * layout). The size is in points, not Tailwind's h-11, which scales with the rem (38pt at 14).
+ */
 function DismissButton({ onDismiss, label, testID }: { onDismiss: () => void; label: string; testID?: string | undefined }) {
   return (
     <Pressable
@@ -70,7 +73,8 @@ function DismissButton({ onDismiss, label, testID }: { onDismiss: () => void; la
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onDismiss}
-      className="-my-2.5 -mr-2.5 h-11 w-11 items-center justify-center"
+      style={{ width: 44, height: 44, marginVertical: -10, marginEnd: -10 }}
+      className="items-center justify-center"
     >
       <Text className="text-base text-muted-foreground">✕</Text>
     </Pressable>
