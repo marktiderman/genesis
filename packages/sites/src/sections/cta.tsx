@@ -86,10 +86,10 @@ export const ctaSection = defineSection({
     const inverted = onAccent(props.surface);
     if (variant === "sticky") {
       // Wider screens see a split band in the page; on phones the same block is a bar fixed to the
-      // bottom of the screen, and the band keeps a little room so the page's end isn't hidden under it.
+      // bottom of the screen. The stylesheet (sites.css) keeps room for it at the end of the page, so
+      // the footer is never hidden under it, and fixes only a page's first one.
       return (
         <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface} className="max-md:py-0!">
-          <div aria-hidden="true" className="h-20 md:hidden" />
           <div
             data-gs-part="sticky-bar"
             className={cn(

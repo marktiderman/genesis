@@ -12,10 +12,12 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../sections/index";
-import { getSection, migrateNode, type AnySectionDefinition, type SectionNode } from "../index";
+import { createMemorySiteStore, getSection, landingPage, migrateNode, type AnySectionDefinition, type SectionNode } from "../index";
+import { ASSETS } from "../web/assets.generated";
+import { handleSiteRequest } from "../web/index";
 import { answerToRichText } from "../sections/faq";
 import { withAccent } from "../sections/shared";
-import { sectionProps, testCtx } from "./fixtures";
+import { brand, sectionProps, testCtx } from "./fixtures";
 
 function render(type: string, variant: string, props: Record<string, unknown> = sectionProps[type]!, ctx = {}) {
   const def = getSection(type) as AnySectionDefinition;
@@ -109,8 +111,35 @@ describe("the call to action", () => {
     // The heading stays the band's name; the second button and the copy wait for wider screens.
     expect(bar.querySelector("h2")?.id).toBe(body.querySelector("section")!.getAttribute("aria-labelledby"));
     expect([...bar.querySelectorAll("a")].map((a) => a.className.includes("hidden md:inline-flex"))).toEqual([false, true]);
-    // Room at the end of the page, so the bar never covers the last thing on it.
-    expect(body.querySelector('section > div > [aria-hidden="true"].md\\:hidden')).not.toBeNull();
+    // No room kept in place: the stylesheet keeps it at the page's end, below the footer.
+    expect(body.querySelector('[aria-hidden="true"].md\\:hidden')).toBeNull();
+  });
+
+  it("never hides the footer: the page keeps the bar's room below it, and only the first bar is fixed", async () => {
+    const store = createMemorySiteStore();
+    const landing = landingPage({ brand, message: { headline: "Hello", subhead: "Hi.", benefits: [] }, contact: { email: "hi@example.test" } });
+    const page = landing.pages[0]!;
+    const def = getSection("cta") as AnySectionDefinition;
+    const sticky = (id: string): SectionNode => ({ id, type: "cta", v: def.version, variant: "sticky", props: def.schema.parse(sectionProps.cta) as Record<string, unknown> });
+    page.doc.content = [...page.doc.content.map((n) => ({ ...n, placeholder: false })), sticky("barone"), sticky("bartwo")];
+    await store.createSite({ id: "s", site: landing.site, pages: landing.pages });
+    await store.publish("s", { brand });
+    const res = (await handleSiteRequest(new Request("https://x.example/"), { store, brand: { getBrand: () => brand }, siteId: "s", origin: "https://x.example" }))!;
+    // Without its stylesheet link, which the test DOM would try to fetch.
+    const html = (await res.text()).replace(/<link rel="stylesheet"[^>]*>/g, "");
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const main = doc.getElementById("main")!;
+    const footer = doc.querySelector("footer")!;
+    const bars = [...doc.querySelectorAll('[data-gs-part="sticky-bar"]')];
+    expect(bars).toHaveLength(2);
+    // The footer is outside the page's main, so the room the body keeps at its end is below it.
+    expect(main.contains(footer)).toBe(false);
+    expect(doc.body.querySelector('[aria-hidden="true"].md\\:hidden')).toBeNull();
+    // Each bar is inside a band that is a child of main, which the stylesheet's rules rely on.
+    for (const bar of bars) expect([...main.children].some((band) => band.contains(bar))).toBe(true);
+    const css = ASSETS.css.body.replace(/[\s"]/g, "");
+    expect(css).toContain("body:has(#main[data-gs-part=sticky-bar]){padding-bottom:calc(5rem+env(safe-area-inset-bottom))}");
+    expect(css).toMatch(/#main>:has\(\[data-gs-part=sticky-bar\]\)~\*\[data-gs-part=sticky-bar\]\{[^}]*position:static/);
   });
 });
 
