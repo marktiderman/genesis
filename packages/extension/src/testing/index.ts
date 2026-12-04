@@ -5,14 +5,16 @@ import type {
   Port,
   StorageArea,
   StorageChange,
+  Tab,
 } from "../chrome";
 
 /**
  * A working fake of the extension APIs this package uses, for unit tests in
  * Node (vitest, happy-dom): storage that fires onChanged, messaging between
  * listeners with a sender you choose, scripting that runs the injected
- * function in the current document, the side panel, permissions, commands,
- * and native hosts you script.
+ * function in the current document, the side panel (and its per-tab
+ * options), tabs you open, navigate and switch between, permissions,
+ * commands, `chrome.identity`'s web auth flow, and native hosts you script.
  *
  *   const fake = installChromeFake();
  *   fake.nativeHost("com.acme.helper", (message, reply) => reply({ type: "done" }));
@@ -41,9 +43,32 @@ export interface ChromeFake extends ChromeLike {
   sidePanelCalls: {
     open: unknown[];
     behavior: { openPanelOnActionClick?: boolean };
+    /** Every `setOptions` call, in order. */
+    options: SidePanelOptions[];
   };
+  /** The side panel's options as Chrome would apply them to `tabId`: its own over the global ones. */
+  sidePanelFor(tabId: number): { enabled: boolean; path?: string };
+  /** Open a tab (active in its window unless `active: false`); fires onUpdated and, if active, onActivated. */
+  openTab(tab: { url: string; windowId?: number; active?: boolean }): Tab;
+  /** Navigate a tab, as a page load or a single-page app's pushState would: fires onUpdated with the url. */
+  navigate(tabId: number, url: string): void;
+  /** Switch to a tab: fires onActivated. */
+  activate(tabId: number): void;
+  /** Script `chrome.identity.launchWebAuthFlow`: answer with the address the flow comes back to (or undefined: cancelled). */
+  webAuthFlow(
+    script: (details: {
+      url: string;
+      interactive?: boolean;
+    }) => string | undefined | Promise<string | undefined>,
+  ): void;
   granted: Set<string>;
   uninstall(): void;
+}
+
+export interface SidePanelOptions {
+  path?: string;
+  enabled?: boolean;
+  tabId?: number;
 }
 
 function storageArea(
@@ -108,6 +133,30 @@ export function installChromeFake({
   const sidePanelCalls: ChromeFake["sidePanelCalls"] = {
     open: [],
     behavior: {},
+    options: [],
+  };
+  type TabUpdated = (
+    tabId: number,
+    changeInfo: { url?: string; status?: string },
+    tab: Tab,
+  ) => void;
+  const onUpdated = listeners<TabUpdated>();
+  const onActivated =
+    listeners<(info: { tabId: number; windowId: number }) => void>();
+  const tabs = new Map<number, Tab>();
+  let nextTab = 1;
+  let webAuthFlow:
+    | ((details: {
+        url: string;
+        interactive?: boolean;
+      }) => string | undefined | Promise<string | undefined>)
+    | null = null;
+  const activate = (tabId: number) => {
+    const tab = tabs.get(tabId);
+    if (!tab) throw new Error(`no tab ${tabId}`);
+    for (const other of tabs.values())
+      if (other.windowId === tab.windowId) other.active = other.id === tabId;
+    for (const l of onActivated.set) l({ tabId, windowId: tab.windowId! });
   };
 
   const deliver = (message: unknown, sender: MessageSender) =>
@@ -201,6 +250,36 @@ export function installChromeFake({
       async getPanelBehavior() {
         return { ...sidePanelCalls.behavior };
       },
+      async setOptions(options) {
+        sidePanelCalls.options.push({ ...options });
+      },
+    },
+    tabs: {
+      async get(tabId) {
+        const tab = tabs.get(tabId);
+        if (!tab) throw new Error(`No tab with id: ${tabId}.`);
+        return { ...tab };
+      },
+      async query({ active, windowId, currentWindow }) {
+        return [...tabs.values()]
+          .filter(
+            (t) =>
+              (active === undefined || t.active === active) &&
+              (windowId === undefined || t.windowId === windowId) &&
+              (!currentWindow || t.windowId === 1),
+          )
+          .map((t) => ({ ...t }));
+      },
+      onUpdated: onUpdated.event,
+      onActivated: onActivated.event,
+    },
+    identity: {
+      getRedirectURL: (path = "") =>
+        `https://${id}.chromiumapp.org/${path.replace(/^\//, "")}`,
+      async launchWebAuthFlow(details) {
+        if (!webAuthFlow) throw new Error("The user did not approve access.");
+        return webAuthFlow(structuredClone(details));
+      },
     },
     windows: {
       async getCurrent() {
@@ -237,6 +316,36 @@ export function installChromeFake({
     }),
     nativeHost: (name, script) => void hosts.set(name, script),
     sidePanelCalls,
+    sidePanelFor(tabId) {
+      let enabled = true;
+      let path: string | undefined;
+      // A tab's own options win over the global ones, whatever the order.
+      const calls = sidePanelCalls.options;
+      for (const o of [
+        ...calls.filter((c) => c.tabId === undefined),
+        ...calls.filter((c) => c.tabId === tabId),
+      ]) {
+        if (o.enabled !== undefined) enabled = o.enabled;
+        if (o.path !== undefined) path = o.path;
+      }
+      return path === undefined ? { enabled } : { enabled, path };
+    },
+    openTab({ url, windowId = 1, active = true }) {
+      const tab: Tab = { id: nextTab++, url, windowId, active: false };
+      tabs.set(tab.id!, tab);
+      for (const l of onUpdated.set)
+        l(tab.id!, { url, status: "loading" }, { ...tab });
+      if (active) activate(tab.id!);
+      return { ...tab };
+    },
+    navigate(tabId, url) {
+      const tab = tabs.get(tabId);
+      if (!tab) throw new Error(`no tab ${tabId}`);
+      tab.url = url;
+      for (const l of onUpdated.set) l(tabId, { url }, { ...tab });
+    },
+    activate,
+    webAuthFlow: (script) => void (webAuthFlow = script),
     granted,
     uninstall() {
       delete (globalThis as { chrome?: unknown }).chrome;

@@ -114,6 +114,31 @@ export interface ChromeLike {
       { name?: string; shortcut?: string; description?: string }[]
     >;
   };
+  tabs?: {
+    get(tabId: number): Promise<Tab>;
+    query(query: {
+      active?: boolean;
+      windowId?: number;
+      currentWindow?: boolean;
+    }): Promise<Tab[]>;
+    onUpdated: Event<
+      (
+        tabId: number,
+        changeInfo: { url?: string; status?: string },
+        tab: Tab,
+      ) => void
+    >;
+    onActivated: Event<
+      (activeInfo: { tabId: number; windowId: number }) => void
+    >;
+  };
+  identity?: {
+    getRedirectURL(path?: string): string;
+    launchWebAuthFlow(details: {
+      url: string;
+      interactive?: boolean;
+    }): Promise<string | undefined>;
+  };
 }
 
 /** The extension APIs (`globalThis.chrome`); throws outside an extension. */
