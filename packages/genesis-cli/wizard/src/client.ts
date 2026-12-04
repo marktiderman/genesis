@@ -171,6 +171,33 @@ export function wizardSettingsClient(approvals: Approvals): SettingsClient {
       if (layer !== "file") throw new SettingsProtocolError("unsupported", "The wizard writes genesis.config.json; the database layer is the app's own Settings screen.");
       await changeSetting(key, { clear: true }, approvals);
     },
+    // The Doctor and Config views: each write is a plan the screen shows before `apply`.
+    async planException(params) {
+      const { plan } = await call<{ plan: SettingsPlan }>("exception.plan", params);
+      plans.set(plan.hash, plan);
+      return plan;
+    },
+    async planRemoveException(params) {
+      const { plan } = await call<{ plan: SettingsPlan }>("exception.remove.plan", params);
+      plans.set(plan.hash, plan);
+      return plan;
+    },
+    async planConfig(params) {
+      const { plan } = await call<{ plan: SettingsPlan }>("config.plan", params);
+      plans.set(plan.hash, plan);
+      return plan;
+    },
+    async dismiss(params) {
+      await call("dismiss", params);
+    },
+    async openFile(params) {
+      await call("file.open", params);
+    },
+    watch(onChange) {
+      return subscribe((event) => {
+        if (event === "doctor.changed") onChange();
+      });
+    },
   };
 }
 
