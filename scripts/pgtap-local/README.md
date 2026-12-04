@@ -11,7 +11,9 @@ scripts/pgtap-local/docker.sh helpdesk chat    # some of them
 ```
 
 `suites.sh` lists the suites: each one's migrations, in the order an app applies them, and its
-tests. **A new migration or test goes in it**: one in no suite fails the job. `helpdesk-upgrade` applies
+tests. Test files are found by glob: one no suite lists runs in an automatic suite over its own
+package's migrations, in file-name order. List it in a suite when it needs another package's
+migrations or a particular order. `helpdesk-upgrade` applies
 the released support migrations, seeds rows (`upgrade-seed.sql`), upgrades them and checks what moved
 (`upgrade-check.test.sql`).
 

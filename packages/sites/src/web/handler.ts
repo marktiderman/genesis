@@ -28,8 +28,9 @@ import { isPageShown, nextPageBoundary } from "../core/schedule";
 import { matchPrefixRedirect, matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
 import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
-import { brandDisplayName, siteTheme, type BrandSource, type SiteTheme } from "../core/theme";
-import { DEFAULT_RESERVED_PATHS, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
+import { brandDisplayName, siteTheme, type BrandInput, type BrandSource, type SiteTheme } from "../core/theme";
+import { DEFAULT_RESERVED_PATHS, isLocalDevUrl, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
+import { BEACON_PATH, readBeacon, type SiteBeacon } from "../analytics/index";
 import { ASSETS, FONT_FILES } from "./assets.generated";
 import { SiteRenderer, collectFormSlugs, pageStyleText } from "./document";
 
@@ -54,10 +55,13 @@ export interface SiteRequestOptions {
    */
   mode?: "live" | "preview";
   /**
-   * Preview only: the signed-in viewer's user id, as the host's session
-   * resolved it. Drafts are never read for an anonymous request (anon has no
-   * grant on them), so a preview without a viewer is null: the host decides
-   * what to show (its sign-in page, say). Live ignores it.
+   * Preview only: who is viewing, as the host vouches for it: the signed-in
+   * user's id from its session, or any non-empty label (the editor's preview
+   * passes "editor", its store being the signed-in one). Only its presence is
+   * checked; the store's sign-in decides which drafts are read. Drafts are
+   * never read for an anonymous request (anon has no grant on them), so a
+   * preview without a viewer is null: the host decides what to show (its
+   * sign-in page, say). Live ignores it.
    */
   viewer?: string | null;
   /**
@@ -101,8 +105,29 @@ export interface SiteRequestOptions {
    * the URLs it builds must be on an asset origin, or the policy blocks them.
    */
   imageUrl?: ImageUrlBuilder;
+  /**
+   * First-party analytics: live pages send a small beacon (a page view, a
+   * click on a link with `data-gs-event`, an outbound link, a download) to
+   * `/_gs/e` on the site's own address, and `collect` gets each one with the
+   * request (for the visitor's IP address, browser and Global Privacy Control
+   * header). The host forwards it with `forwardEvent` from
+   * `@marktiderman/genesis-sites/analytics`. Without it, pages send nothing.
+   */
+  analytics?: SiteAnalytics;
   /** The clock for pages' show dates (`showFrom`, `showUntil`); tests set it. Default: now. */
   now?: () => Date;
+}
+
+/** Where a site's beacons go (`SiteRequestOptions.analytics`). */
+export interface SiteAnalytics {
+  /**
+   * Takes one beacon from one of the site's own pages (a beacon whose `Origin`
+   * or `Sec-Fetch-Site` says another site sent it never arrives here). The
+   * request waits for it, so forward the event after the response: hand the
+   * work to the platform's `waitUntil`, or a queue, and return. `basePath` is
+   * already at the start of the beacon's path.
+   */
+  collect(beacon: SiteBeacon, info: { request: Request; siteId: string; origin: string; basePath: string }): void | Promise<void>;
 }
 
 const LIVE_CACHE = "public, max-age=0, s-maxage=31536000, stale-while-revalidate=86400";
@@ -116,13 +141,19 @@ function nextBoundary(pages: readonly { doc: PageDoc }[], now: Date): number | n
   return next.length ? Math.min(...next) : null;
 }
 
-/** A shared cache that lasts no longer than `boundary` (a page's show date), and isn't served stale past it. */
+/**
+ * A shared cache that lasts no longer than `boundary` (a page's show date), and isn't served stale past it.
+ * `now` is read when the response goes out, so the time spent rendering doesn't stretch it past the boundary.
+ */
 function cacheUntil(cache: string, boundary: number | null, now: Date): string {
   if (boundary === null) return cache;
-  const seconds = Math.max(1, Math.ceil((boundary - now.getTime()) / 1000));
-  if (seconds >= ONE_YEAR) return cache;
-  const current = Number(/s-maxage=(\d+)/.exec(cache)?.[1] ?? ONE_YEAR);
-  return `public, max-age=0, s-maxage=${Math.min(current, seconds)}`;
+  // Whole seconds, never past the boundary: 0 when it's under a second away.
+  const seconds = Math.max(0, Math.floor((boundary - now.getTime()) / 1000));
+  const fresh = Number(/s-maxage=(\d+)/.exec(cache)?.[1] ?? ONE_YEAR);
+  const stale = Number(/stale-while-revalidate=(\d+)/.exec(cache)?.[1] ?? 0);
+  // The header stands only when its freshness and its stale allowance both end before the boundary.
+  if (fresh + stale <= seconds) return cache;
+  return `public, max-age=0, s-maxage=${Math.min(fresh, seconds)}`;
 }
 const ASSET_CACHE = "public, max-age=31536000, immutable";
 
@@ -184,7 +215,7 @@ async function contentSecurityPolicy(styleText: string, forms: ReadonlyMap<strin
         formTargets.add(o);
       }
     } else if (form?.kind === "embed") {
-      const o = originOf(form.url);
+      const o = isLocalDevUrl(form.url) ? new URL(form.url).origin : originOf(form.url);
       if (o) frames.add(o);
     }
   }
@@ -338,6 +369,34 @@ function redirectLocation(to: string, basePath: string): string {
   }
 }
 
+/** Whether a beacon came from one of the site's own pages: same origin by the browser's say. */
+function fromOwnPage(request: Request, url: URL, origin: string | undefined): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return false;
+  const from = request.headers.get("origin");
+  if (!from) return site === "same-origin";
+  return from === url.origin || (origin !== undefined && from === origin.replace(/\/+$/, ""));
+}
+
+/**
+ * A page's beacon: handed to the host's `collect` when it came from one of the
+ * site's own pages, and answered 204 whatever happens (a beacon never shows an
+ * error).
+ */
+async function collectBeacon(request: Request, options: SiteRequestOptions, url: URL, basePath: string): Promise<Response | null> {
+  const analytics = options.analytics;
+  if (!analytics || (options.mode ?? "live") !== "live") return null;
+  const beacon = fromOwnPage(request, url, options.origin) ? await readBeacon(request) : null;
+  if (beacon) {
+    try {
+      await analytics.collect(beacon, { request, siteId: options.siteId, origin: (options.origin ?? url.origin).replace(/\/+$/, ""), basePath });
+    } catch (err) {
+      console.error(`[genesis-sites] analytics for site ${options.siteId}: the host's collect failed.`, err);
+    }
+  }
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+}
+
 /**
  * Serve a site request, or return null when the request isn't the site's.
  *
@@ -345,10 +404,11 @@ function redirectLocation(to: string, basePath: string): string {
  */
 export async function handleSiteRequest(request: Request, options: SiteRequestOptions): Promise<Response | null> {
   const method = request.method.toUpperCase();
-  if (method !== "GET" && method !== "HEAD") return null;
-  const head = method === "HEAD";
   const url = new URL(request.url);
   const basePath = (options.basePath ?? "").replace(/\/+$/, "");
+  if (method === "POST" && url.pathname === `${basePath}${BEACON_PATH}`) return collectBeacon(request, options, url, basePath);
+  if (method !== "GET" && method !== "HEAD") return null;
+  const head = method === "HEAD";
   const reserved = options.reserved ?? DEFAULT_RESERVED_PATHS;
   const mode = options.mode ?? "live";
   const preview = mode === "preview";
@@ -390,7 +450,8 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
 
   const origin = (options.origin ?? url.origin).replace(/\/+$/, "");
   const tags = [siteCacheTag(options.siteId)];
-  const now = options.now?.() ?? new Date();
+  const clock = () => options.now?.() ?? new Date();
+  const now = clock();
   const cacheHeaders = (status: number, cache = LIVE_CACHE): Record<string, string> => {
     if (preview) return { "cache-control": PREVIEW_CACHE, "x-robots-tag": "noindex, nofollow" };
     options.onPublishedTags?.(tags, { siteId: options.siteId, releaseId: release?.id ?? null, path, status });
@@ -414,7 +475,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
       sitemapXml({ site: snapshot.site, pages: snapshot.pages.filter((p) => isPageShown(p.doc, now)), origin, basePath, lastModified: release?.publishedAt ?? null, ...(postTemplate ? { posts: { path: postTemplate.path, items } } : {}) }),
       200,
       "application/xml; charset=utf-8",
-      cacheHeaders(200, cacheUntil(LIVE_CACHE, nextBoundary(snapshot.pages, now), now)),
+      cacheHeaders(200, cacheUntil(LIVE_CACHE, nextBoundary(snapshot.pages, now), clock())),
       head,
     );
   }
@@ -451,7 +512,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     if (prefix) {
       const location = redirectLocation(prefix.to, basePath) + (prefix.to.startsWith("/") && !prefix.to.includes("?") ? url.search : "");
       // A dated page here, outside its window, comes back at its start: the redirect is cached only until then.
-      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status, cacheUntil(LIVE_CACHE, boundary, now)) } });
+      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status, cacheUntil(LIVE_CACHE, boundary, clock())) } });
     }
   }
   // One address per page: lowercase, no trailing slash, and the home page under a base path
@@ -469,7 +530,9 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
   const notFound = !page || isNotFoundPage(page);
 
   // Everything the page needs before it renders: the brand and its forms.
-  const brand = await options.brand.getBrand(options.siteId);
+  // A release renders with the brand it was published with; the preview (drafts), and a release
+  // from before releases kept their brand, with the host's current one.
+  const brand = (!preview && snapshot.brand ? (snapshot.brand as unknown as BrandInput) : null) ?? (await options.brand.getBrand(options.siteId));
   if (!brand) {
     console.error(`[genesis-sites] the BrandSource has no brand for site ${options.siteId}; rendering with Genesis's default theme.`);
   }
@@ -540,6 +603,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     assets: { css: assetUrl(ASSETS.css.name), formsCss: assetUrl(ASSETS.formsCss.name), islands: assetUrl(ASSETS.islands.name), ...(fontUrl ? { font: fontUrl } : {}) },
     ...(posts ? { posts } : {}),
     ...(options.imageUrl ? { imageUrl: options.imageUrl } : {}),
+    ...(options.analytics && !preview ? { beacon: `${basePath}${BEACON_PATH}` } : {}),
   });
   let failed: unknown = null;
   const stream = await renderToReadableStream(element, {
@@ -556,7 +620,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     "content-type": "text/html; charset=utf-8",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    ...cacheHeaders(status, cacheUntil(!notFound && !brandChanged ? LIVE_CACHE : MISS_CACHE, boundary, now)),
+    ...cacheHeaders(status, cacheUntil(!notFound && !brandChanged ? LIVE_CACHE : MISS_CACHE, boundary, clock())),
   };
   if (options.csp !== false) headers["content-security-policy"] = await contentSecurityPolicy(pageStyleText(theme, fontUrl), forms, imageSources(snapshot, [options.store.assetOrigin, ...(options.assetOrigins ?? [])]), sectionFrames);
   return new Response(head ? null : stream, { status, headers });

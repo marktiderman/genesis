@@ -3,7 +3,7 @@
  * store shares, cache invalidation, and an in-memory store for tests, demos
  * and previews. `@marktiderman/genesis-sites/supabase` has the Postgres one.
  */
-import { checkPost, checkRelease, isPublishable, type SiteIssue } from "./a11y";
+import { checkPost, checkRelease, isPublishable, type SiteCheckLevels, type SiteIssue } from "./a11y";
 import {
   MAX_IMPORT_POSTS,
   MAX_LIVE_POSTS,
@@ -87,6 +87,8 @@ export interface PublishOptions {
    * where images load from. A store adds its own `assetOrigin`.
    */
   assetOrigins?: readonly string[];
+  /** The sample-pictures check the app chooses: blocks, warns (the default) or is off. Missing forms are `checkSite`'s. */
+  checks?: Pick<SiteCheckLevels, "sampleImages">;
 }
 
 export interface NewPage {
@@ -221,12 +223,15 @@ export function prepareRelease(
     pages: releasePages.map((p) => ({ ...p, doc: { ...p.doc, content: visible(p.doc.content) } })),
   });
   const theme = options.brand ? siteTheme(options.brand, snapshot.site.theme) : undefined;
+  // The release keeps its brand: the live look changes when you publish, and a rollback restores it.
+  if (options.brand) snapshot.brand = JSON.parse(JSON.stringify(options.brand)) as Record<string, unknown>;
   const logo = options.brand && "logo" in options.brand ? options.brand.logo?.src : undefined;
   const issues = checkRelease(snapshot, {
     ...(theme ? { theme } : {}),
     reserved: options.reserved ?? DEFAULT_RESERVED_PATHS,
     ...(options.assetOrigins ? { assetOrigins: options.assetOrigins } : {}),
     ...(logo ? { logo } : {}),
+    ...(options.checks ? { checks: options.checks } : {}),
   });
   // The contrast check needs the brand: without it a publish can't show its colours are readable.
   if (!theme) issues.push({ severity: "error", code: "brand-missing", message: "Publish with the site's brand (`brand`), so its colours can be checked for contrast." });

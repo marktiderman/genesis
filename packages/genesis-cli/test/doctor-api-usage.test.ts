@@ -150,29 +150,9 @@ describe("removed-scope-name", () => {
   });
 });
 
-describe("scope-practice-id", () => {
-  const reads = 'import { useViewerScope } from "@marktiderman/genesis-core";\nexport const id = () => useViewerScope().scope.practiceId;\n';
-  it("notes an untyped scope.practiceId read, as info that never fails strict", async () => {
-    const result = await run({ "src/id.ts": reads }, true);
-    const found = result.findings.filter((f) => f.rule === "scope-practice-id");
-    expect(found.map((f) => [f.line, f.level])).toEqual([[2, "info"]]);
-    expect(found[0]?.message).toContain("interface ResourceScope { practiceId?: string }");
-    expect(result.ok).toBe(true);
-  });
-
-  it("is quiet once the app augments ResourceScope, in a declaration file too", async () => {
-    expect(
-      await only("scope-practice-id", {
-        "src/id.ts": reads,
-        "src/genesis.d.ts": 'declare module "@marktiderman/genesis-core" { interface ResourceScope { practiceId?: string } }',
-      }),
-    ).toEqual([]);
-  });
-});
-
 describe("rule ids", () => {
   it("are reserved: an app pattern can't take one", async () => {
-    for (const id of ["resource-view-tree", "studio-server-auth-import", "removed-scope-name", "scope-practice-id"]) {
+    for (const id of ["resource-view-tree", "studio-server-auth-import", "removed-scope-name"]) {
       const config = JSON.stringify({ doctor: { patterns: [{ id, files: ["src/**"], forbid: "x" }] } });
       await expect(run({ "genesis.config.json": config })).rejects.toThrow(`"${id}" is a built-in rule id`);
     }
@@ -183,7 +163,7 @@ describe("doctor --strict on an app using them correctly", () => {
   it("passes", async () => {
     const migrated = FORMS_VIEW.replaceAll('"practice"', '"scope"');
     const result = await run({ "src/views.tsx": TREE_OK, "src/auth.ts": AUTH_OK, "src/shared/views/forms.view.ts": migrated }, true);
-    const ours = result.findings.filter((f) => ["resource-view-tree", "studio-server-auth-import", "removed-scope-name", "scope-practice-id"].includes(f.rule));
+    const ours = result.findings.filter((f) => ["resource-view-tree", "studio-server-auth-import", "removed-scope-name"].includes(f.rule));
     expect(ours).toEqual([]);
     expect(result.ok).toBe(true);
   });

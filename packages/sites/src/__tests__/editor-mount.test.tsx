@@ -466,3 +466,59 @@ function findLabelFor(el: HTMLElement, text: string): string {
   if (!l?.htmlFor) throw new Error(`No label ${text}.`);
   return l.htmlFor;
 }
+
+describe("SiteEditor undo across pages", () => {
+  it("keeps a page's undo history when you open another page and come back", async () => {
+    const { store, siteId } = await publishableSite();
+    await store.createPage(siteId, { path: "/about", doc: { schemaVersion: 1, root: { props: { title: "About" } }, content: [] } });
+    const el = await mount({ siteId, store, autosaveDelay: 0 });
+    const undo = () => el.querySelector('[aria-label="Undo"]') as HTMLButtonElement;
+    await type(field(el, "Page title"), "Home, edited");
+    await waitFor(() => !undo().disabled, "an edit to undo");
+    await waitFor(() => el.querySelector('header [role="status"]')?.textContent === "All changes saved", "the save");
+
+    const open = async (path: string) => {
+      await openTab(el, "Pages");
+      const button = [...el.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(path) && !b.getAttribute("aria-label"))!;
+      await act(async () => button.click());
+      await waitFor(() => el.textContent?.includes(`(${path})`), `the page at ${path}`);
+      await settle();
+    };
+    await open("/about");
+    expect(undo().disabled).toBe(true);
+    await open("/");
+    await waitFor(() => !undo().disabled, "the home page's history back");
+    await act(async () => undo().click());
+    await settle();
+    await openTab(el, "Edit");
+    expect(field(el, "Page title").value).toBe("Home");
+  });
+});
+
+describe("SiteEditor's Pages tab", () => {
+  it("names the menu's add buttons by what they do, and links the brand's look when the host gives a page", async () => {
+    const { store, siteId } = await publishableSite();
+    await store.createPage(siteId, { path: "/about", doc: { schemaVersion: 1, root: { props: { title: "About" } }, content: [] } });
+    const el = await mount({ siteId, store, brandSettingsHref: "/settings/brand" });
+    await openTab(el, "Pages");
+    await waitFor(() => el.querySelector('button[aria-label="Add About to the menu"]'), "the About menu button");
+    expect(el.querySelector('button[aria-label="Add a link to the menu"]')).not.toBeNull();
+    const look = el.querySelector<HTMLAnchorElement>('section[aria-labelledby="gs-look-heading"] a');
+    expect(look?.getAttribute("href")).toBe("/settings/brand");
+    expect(look?.textContent).toBe("Change the brand's look");
+  });
+});
+
+describe("SiteEditor's Outline", () => {
+  it("names the page's areas in words, in the order the page shows them", async () => {
+    const { store, siteId } = await publishableSite();
+    const el = await mount({ siteId, store });
+    await openTab(el, "Outline");
+    const titles = await waitFor(() => {
+      const t = [...el.querySelectorAll<HTMLElement>("[data-gs-area]")];
+      return t.length === 3 ? t : null;
+    }, "the Outline's areas");
+    const byOrder = [...titles].sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((t) => t.textContent?.trim());
+    expect(byOrder).toEqual(["Header", "Page", "Footer"]);
+  });
+});

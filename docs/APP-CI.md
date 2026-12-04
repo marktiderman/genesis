@@ -307,7 +307,7 @@ after Migrate finishes, check it serves the schema before relying on it.
 `[api] schemas` (or `exposedSchemas`) that only a migration creates, or that none does. Once
 automatic branching is off, record that in `genesis.config.json`:
 `"doctor": { "supabase": { "automaticBranching": false } }` (not an `allow` entry, which a doctor
-run with `--base` fails as `allow-grew`). The rule is a warning, so an app that runs the doctor with
+run with `--base` fails as `allow-grew` when the app turned the `process` pack on). The rule is a warning, so an app that runs the doctor with
 `doctor-strict: true` fails until it does.
 
 ### Native: EAS
@@ -325,8 +325,7 @@ one `preview` label serves both; name it in `pull_request_labeled.labels` as Git
 The checks above only gate a merge when a ruleset requires them. Every Genesis app's repository
 carries the same rulesets and merge settings, made by the CLI, never by hand:
 `genesis repo protect --dry-run` shows the diff, `genesis repo protect` makes it (as the
-repository's admin), the doctor's `repo-protection` rule reports drift, and the setup wizard offers
-it as the `github.branch-protection` step. The genesis-cli README ("genesis repo") has the flags.
+repository's admin), and the setup wizard offers it as the `github.branch-protection` step. The genesis-cli README ("genesis repo") has the flags.
 
 | Ruleset | On | Rules | Why |
 |---|---|---|---|

@@ -47,12 +47,15 @@ export interface PublishPanelProps {
   blockedReason: string | null;
   releases: readonly ReleaseMeta[];
   liveReleaseId: string | null;
+  /** The look the canvas shows now (`siteTheme(brand, site.theme).brandHash`): differing from the live release's, it needs a publish. */
+  brandHash?: string | undefined;
   previewUrl?: ((path: string) => string) | undefined;
   onCheck(): void;
   onPublish(note: string): Promise<boolean>;
   onRollback(releaseId: string): Promise<void>;
   onPreview(mode: "preview" | "live"): void;
-  onOpenPage(pageId: string): void;
+  /** Open a page; `sectionId`: a check's "Show" also selects this section once the page is open. */
+  onOpenPage(pageId: string, sectionId?: string): void;
   /** A check's "Show" selected this section: open its fields and scroll to it. */
   onShowSection(sectionId: string): void;
   currentPageId: string | null;
@@ -176,11 +179,11 @@ function ShowDates({ pagePath, readOnly }: { pagePath: string; readOnly: boolean
   );
 }
 
-function IssueList({ issues, currentPageId, onOpenPage, onShown }: { issues: SiteIssue[]; currentPageId: string | null; onOpenPage(id: string): void; onShown(sectionId: string): void }) {
+function IssueList({ issues, currentPageId, onOpenPage, onShown }: { issues: SiteIssue[]; currentPageId: string | null; onOpenPage(id: string, sectionId?: string): void; onShown(sectionId: string): void }) {
   const getSelectorForId = usePuck((s) => s.getSelectorForId);
   const dispatch = usePuck((s) => s.dispatch);
   const show = (issue: SiteIssue) => {
-    if (issue.pageId && issue.pageId !== currentPageId) return onOpenPage(issue.pageId);
+    if (issue.pageId && issue.pageId !== currentPageId) return onOpenPage(issue.pageId, issue.sectionId);
     if (!issue.sectionId) return;
     const selector = getSelectorForId(issue.sectionId);
     if (!selector) return;
@@ -211,6 +214,8 @@ export function PublishPanel(props: PublishPanelProps) {
   const errors = props.issues?.filter((i) => i.severity === "error") ?? [];
   const warnings = props.issues?.filter((i) => i.severity === "warning") ?? [];
   const live = props.releases.find((r) => r.id === props.liveReleaseId);
+  // The live site keeps the look it was published with: a brand or theme edit waits for a publish.
+  const lookChanged = Boolean(live?.brandHash && props.brandHash && live.brandHash !== props.brandHash);
   const canPublish = props.issues !== null && errors.length === 0 && !props.blockedReason && !props.checking;
   return (
     <div className="flex flex-col gap-4 p-3">
@@ -218,6 +223,11 @@ export function PublishPanel(props: PublishPanelProps) {
         <h2 className="text-sm font-semibold">Publish</h2>
         {live ? <Badge variant="success">Live: release {live.number}</Badge> : <Badge variant="muted">Not published</Badge>}
       </div>
+      {lookChanged ? (
+        <p className="text-xs text-muted-foreground" data-gs-look-changed="">
+          The brand or the site&apos;s look changed since release {live!.number}. Publish to put the new look live.
+        </p>
+      ) : null}
 
       <section aria-labelledby={`${id}-checks`} aria-busy={props.checking} className="flex flex-col gap-2">
         <div className="flex items-center justify-between">

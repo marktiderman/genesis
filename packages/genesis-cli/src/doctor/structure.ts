@@ -152,38 +152,6 @@ export function checkLocalGenesisCopies(ctx: DoctorContext): void {
 }
 
 /**
- * `resource-workspace`: in a folder where one detail page puts its header in
- * AppShellPageHeader, the other detail pages that don't.
- */
-export function checkRecordViews(ctx: DoctorContext): void {
-  if (isNative(ctx) || !ctx.genesis.values.has("AppShellPageHeader")) return;
-  const header = /<AppShellPageHeader(?=[\s>/])/;
-  const byFolder = new Map<string, RouteFile[]>();
-  for (const r of webRoutes(ctx)) {
-    if (!r.detail || r.redirectOnly) continue;
-    const dir = r.file.path.slice(0, r.file.path.lastIndexOf("/"));
-    byFolder.set(dir, [...(byFolder.get(dir) ?? []), r]);
-  }
-  for (const [dir, routes] of byFolder) {
-    const reach = new Map(routes.map((r) => [r, routeReach(ctx, r, (code) => header.test(code))]));
-    const has = routes.filter((r) => reach.get(r) === "yes");
-    if (has.length === 0) continue;
-    const ref = has.map((r) => r.file.path.slice(dir.length + 1)).join(", ");
-    for (const r of routes) {
-      if (reach.get(r) !== "no") continue;
-      ctx.report({
-        rule: "resource-workspace",
-        level: "info",
-        file: r.file.path,
-        message:
-          `is a detail page without AppShellPageHeader, unlike ${ref} beside it; put its header in AppShellPageHeader and its sections in ` +
-          `useAppShellSubNav so every workspace in ${dir} has the same header, tabs and phone bar`,
-      });
-    }
-  }
-}
-
-/**
  * `page-layout`: a web route inside the AppShell that renders no Genesis page
  * layout, directly, through one local import, or from a layout route around it.
  *
@@ -193,7 +161,7 @@ export function checkRecordViews(ctx: DoctorContext): void {
  * name those two in the message for routes outside the shell.
  *
  * A page whose header the shell draws counts too: its header in
- * `AppShellPageHeader` (what `resource-workspace` and BuilderLayout ask of a
+ * `AppShellPageHeader` (what BuilderLayout asks of a
  * detail page or a builder) and its body in `Container` or `BuilderLayout`, on
  * the page or a layout route around it. Every page layout draws its own title,
  * so asking such a page for one would draw the header twice. A header in the

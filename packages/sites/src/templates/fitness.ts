@@ -28,6 +28,7 @@ const message: TemplateMessage = {
 const team: SectionPreset[] = [
   {
     name: "Coach cards",
+    sample: true,
     variant: "cards",
     props: {
       heading: "Meet the coaches",
@@ -42,6 +43,7 @@ const team: SectionPreset[] = [
 const schedule: SectionPreset[] = [
   {
     name: "Class timetable",
+    sample: true,
     variant: "grid",
     props: {
       heading: "Class times",
@@ -64,6 +66,7 @@ const schedule: SectionPreset[] = [
 const features: SectionPreset[] = [
   {
     name: "First visit steps",
+    sample: true,
     variant: "steps",
     props: {
       heading: "How to start",
@@ -77,16 +80,17 @@ const features: SectionPreset[] = [
 ];
 
 const stats: SectionPreset[] = [
-  { name: "Gym in numbers", variant: "row", props: { items: [{ value: "12", label: "years open" }, { value: "40+", label: "classes a week" }, { value: "6", label: "coaches" }] } },
+  { name: "Gym in numbers", sample: true, variant: "row", props: { items: [{ value: "12", label: "years open" }, { value: "40+", label: "classes a week" }, { value: "6", label: "coaches" }] } },
 ];
 
 const logos: SectionPreset[] = [
-  { name: "Gym trust bar", variant: "trust-bar", props: { claim: "Why people train here", items: [{ name: "Small classes" }, { name: "Friendly coaches" }, { name: "Free first visit" }], surface: "inverse" } },
+  { name: "Gym trust bar", sample: true, variant: "trust-bar", props: { claim: "Why people train here", items: [{ name: "Small classes" }, { name: "Friendly coaches" }, { name: "Free first visit" }], surface: "inverse" } },
 ];
 
 const pricing: SectionPreset[] = [
   {
     name: "Memberships",
+    sample: true,
     variant: "cards",
     props: {
       heading: "Memberships",
@@ -99,7 +103,7 @@ const pricing: SectionPreset[] = [
 ];
 
 const file: SectionPreset[] = [
-  { name: "Forms to bring", variant: "cards", props: { heading: "Forms to bring", files: [{ label: "Waiver", description: "Sign it before your first class.", file: { src: "/files/waiver.pdf", mime: "application/pdf" } }] } },
+  { name: "Forms to bring", sample: true, variant: "cards", props: { heading: "Forms to bring", files: [{ label: "Waiver", description: "Sign it before your first class.", file: { src: "/files/waiver.pdf", mime: "application/pdf" } }] } },
 ];
 
 /** A functional fitness gym's presets and sample data. */

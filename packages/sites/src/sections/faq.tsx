@@ -77,6 +77,7 @@ export const faqSection = defineSection({
   presets: [
     {
       name: "FAQ",
+      sample: true,
       variant: "accordion",
       props: { heading: "Questions", items: [{ question: "A question people ask?", answer: answerToRichText("A short, direct answer.") }, { question: "Another question?", answer: answerToRichText("Another answer.") }] },
     },

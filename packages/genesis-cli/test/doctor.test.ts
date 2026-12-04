@@ -172,13 +172,9 @@ describe("built-in rules", () => {
     expect(brief(r.findings)).toEqual(["shadowed-export src/button.tsx:1 Button", "shadowed-export src/button.tsx:4 Card"]);
   });
 
-  it("local-primitives and starter-leftover", async () => {
+  it("local-primitives", async () => {
     const r = await run("local-primitives");
-    expect(brief(r.findings)).toEqual([
-      "starter-leftover components.json:0 components.json",
-      "local-primitives src/components/ui:0 src/components/ui",
-    ]);
-    expect(r.findings.find((f) => f.rule === "starter-leftover")?.level).toBe("warn");
+    expect(brief(r.findings)).toEqual(["local-primitives src/components/ui:0 src/components/ui"]);
     expect(r.ok).toBe(false);
   });
 });
@@ -322,7 +318,10 @@ describe("CLI", () => {
     const clean = spawnSync(process.execPath, [cli, "doctor", "--dir", makeApp("clean")], { encoding: "utf8" });
     expect(clean.status).toBe(0);
     expect(clean.stdout).toContain("PASS");
-    const bad = spawnSync(process.execPath, [cli, "doctor", "--json", "--dir", makeApp("raw-tag")], { encoding: "utf8" });
+    // The CLI runs as an app does: the design pack is off until the app lists it.
+    const optedOut = spawnSync(process.execPath, [cli, "doctor", "--dir", makeApp("raw-tag")], { encoding: "utf8" });
+    expect(optedOut.status).toBe(0);
+    const bad = spawnSync(process.execPath, [cli, "doctor", "--json", "--dir", makeApp("raw-tag", { "genesis.config.json": JSON.stringify({ doctor: { packs: ["design"] } }) })], { encoding: "utf8" });
     expect(bad.status).toBe(1);
     const json = JSON.parse(bad.stdout);
     expect(json.ok).toBe(false);

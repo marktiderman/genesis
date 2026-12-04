@@ -1,7 +1,6 @@
 /**
- * color-literals.mjs — the raw-color lexer shared by scripts/check-token-usage.mjs
- * and `genesis doctor` (packages/genesis-cli, which bundles this file at build
- * time). One implementation, so a bypass fixed here is fixed in both gates.
+ * color-literals.mjs — the raw-color lexer `genesis doctor` uses
+ * (packages/genesis-cli bundles this file at build time).
  *
  * Pure functions only: no filesystem, no process state.
  */

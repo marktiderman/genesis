@@ -40,11 +40,13 @@ export const heroSection = defineSection({
   presets: [
     {
       name: "Centred hero",
+      sample: true,
       variant: "centered",
       props: { heading: "Say what you do, for whom", body: "One or two sentences on why it matters.", primaryCta: { label: "Get started", href: "#contact" } },
     },
     {
       name: "Hero with image",
+      sample: true,
       variant: "split",
       props: { heading: "Say what you do, for whom", body: "One or two sentences on why it matters.", primaryCta: { label: "Get started", href: "#contact" } },
     },

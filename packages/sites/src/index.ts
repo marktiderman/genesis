@@ -134,7 +134,7 @@ export {
   type RssInput,
   type SitemapInput,
 } from "./core/seo";
-export { checkAssetHosts, checkBlog, checkContrast, checkHtmlOutline, checkPage, checkPost, checkRelease, checkSiteDoc, isOwnUrl, isPublishable, type AssetHostOptions, type CheckReleaseOptions, type SiteIssue } from "./core/a11y";
+export { applyCheckLevels, checkAssetHosts, checkBlog, checkContrast, checkHtmlOutline, checkPage, checkPost, checkRelease, checkSiteDoc, isOwnUrl, isPublishable, type AssetHostOptions, type CheckLevel, type CheckReleaseOptions, type SiteCheckLevels, type SiteIssue } from "./core/a11y";
 export {
   MAX_IMPORT_POSTS,
   MAX_LIVE_POSTS,

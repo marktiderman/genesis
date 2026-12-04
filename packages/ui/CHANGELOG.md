@@ -1,5 +1,36 @@
 # @marktiderman/genesis-ui
 
+## 3.5.0
+
+### Minor Changes
+
+- ce112e7: A stat's trend is coloured by whether the change is good news, and the phone's sliders and number input work like iOS controls.
+
+  - genesis-core: `formatTrend` takes an optional `good: "up" | "down"` and also returns `tone` (`good`, `bad` or `neutral`) and `spoken` ("down 0.8% vs last month, better"). Its spoken words are English by default and overridable: a second argument takes `Partial<TrendWords>` (`up`, `down`, `noChange`, `better`, `worse`; the defaults are `TREND_WORDS`). `TrendInput`, `TrendTone`, `TrendWords` and `TREND_WORDS` are exported. `text` and `positive` are unchanged.
+  - genesis-ui-native: NativeStatCard colours its trend green when good, red when bad and grey when flat (`trend.good: "down"` for churn), in the text-safe stops the status badges use (`text-emerald-700` / `text-red-700`, with dark-mode stops; the bare status tokens fail WCAG AA as small text), says the direction to a screen reader (`trendWords` for another language), and groups a number value in the reader's locale ("1,284"), keeping every fractional digit it was given (0.001 stays 0.001, and no digit is rounded away; a value that needs more than 20 decimals is written in scientific notation, so 1e-21 is not "0").
+  - genesis-ui-native: NativeSlider and NativeRangeSlider keep a sideways drag that starts on them inside a ScrollView, and leave a vertical one to the page: without `GenesisModules.gesture` the PanResponder claims a touch only once it moves mostly sideways, then holds it. The slider, and each range thumb, is one adjustable element with a value and increment and decrement actions. Range thumbs have a 44pt touch target. New optional props: `accessibilityLabel`, `formatValue`, and `thumbLabels` on the range.
+  - genesis-ui-native: NativeNumberInput keeps its own width (− value +) so it never runs past its row; `stretch` fills the width instead. To a screen reader, as the web twin, its field is reachable and named by the new `accessibilityLabel` (so a number can be typed, not only stepped), with increment and decrement actions, and its buttons are named "Decrease …" and "Increase …" (`labels` overrides them, as on the web).
+  - genesis-ui: StatCard colours its trend by whether the change is good news, as NativeStatCard does, and accepts `trend.good`. Every positive trend's colour changes: it was the primary text colour, and is now the text-safe green when good (red when `good: "down"`). A screen reader hears the trend's meaning in words ("up 12% vs last month, better", an sr-only span, `trendWords` for another language), not by colour alone.
+  - genesis-ui-native: a slider (and each range thumb) keeps one drag handler for its life, so a drag follows the finger the whole way instead of moving one step.
+  - genesis-ui-native: NativeSwitch is a `switch` to a screen reader with its on / off state, named by `accessibilityLabel` (or `aria-label`). In a SettingsPage row or a NativeSettingsRow it takes the row's title as its name, so it reads "Email digest, switch, off", not "1, button".
+  - genesis-ui-native: a new optional module, `GenesisModules.gesture` (react-native-gesture-handler's `{ Gesture, GestureDetector }`), makes a slider's drag a native pan. It takes a sideways drag before the stack's full-width swipe back can, and leaves a vertical one to the page. Without it, the PanResponder as before.
+  - genesis-ui-native: NativeToggleRow is one element to VoiceOver: the switch inside it is hidden. `NativeSwitchLabel` is exported, so an app's own row can name its switch, or own it (`owned`) when the row is the switch. The row must then flip it: an owned switch is only drawn, takes no taps and calls no handler of its own.
+  - genesis-ui-native: NativeCheckbox and NativeRadioGroupItem take an optional `label` and `description`: the box (or dot) and its words are then one 44pt row and one element to a screen reader, a checkbox or radio named by the label, with its state. A bare box takes `accessibilityLabel`.
+  - genesis-ui-native: NativeRangeSlider's thumbs stay one step apart both ways, so they never stack and neither gets trapped under the other.
+  - genesis-ui-native: a SettingsPage row or NativeSettingsRow whose control is a controlled NativeSwitch (`checked` or `value`) is itself the switch, as NativeToggleRow is: a tap on the row flips it, and a screen reader gets one element with the row's name and on / off. An uncontrolled switch keeps its row as it was. NativeSwitch draws `checked` (else `value`) and calls `onCheckedChange` (else `onValueChange`), as the row does.
+  - genesis-ui-native: when NativeRangeSlider's thumbs are close enough that their touch targets overlap, a drag's direction picks the thumb (left the minimum, right the maximum), once the drag has gone a few points, so the one underneath is never out of reach and sub-point noise can't pick the wrong one.
+  - genesis-ui-native: a SettingsPage row and NativeSettingsRow read their trailing value with their name ("Quiet hours, 10 PM – 7 AM"), and a read-only row with a value is one element. A new optional `value` sets the words (`""` reads none, for a control whose handlers are inside it). A control with any press handler (`onPress`, `onLongPress`, `onPressIn`, `onPressOut`), a change handler or an `href` is never swallowed into the row.
+  - genesis-ui-native: a checked NativeCheckbox draws a checkmark, drawn with views, so it shows with no icon module installed.
+  - genesis-ui-native: NativeInlineAlert's and NativeBanner's dismiss buttons are named by what they dismiss ("Dismiss You're offline", the title, else the description; `dismissLabel` overrides it) and are 44pt targets.
+  - genesis-ui-native: a summary tile (NativeSummaryCard's WidgetTile) that can't be pressed reads its detail by `detailLabel` too.
+  - genesis-ui-native: VoiceOver's increase or decrease on a range thumb never moves it the other way (a thumb already past its bound, the other thumb, stays put).
+  - genesis-ui-native: NativeRangeSlider's thumbs that meet at an end of the range (`[0, 0]`) keep every bound inside the range, so a step or drag can't go past `min` or `max`.
+
+### Patch Changes
+
+- Updated dependencies [ce112e7]
+  - @marktiderman/genesis-core@2.25.0
+
 ## 3.4.0
 
 ### Minor Changes

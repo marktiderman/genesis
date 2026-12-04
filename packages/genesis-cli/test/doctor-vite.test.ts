@@ -11,13 +11,13 @@ vi.mock("../src/doctor/contracts.js", async (original) => ({ ...(await original<
 
 afterAll(cleanupApps);
 
-async function viteBuild(root: string) {
+async function viteBuild(root: string, options: { strict?: boolean } = {}) {
   writeFileSync(path.join(root, "entry.js"), "export const x = 1;\n");
   return build({
     root,
     configFile: false,
     logLevel: "silent",
-    plugins: [genesisDoctor()],
+    plugins: [genesisDoctor(options)],
     build: { write: false, lib: { entry: path.join(root, "entry.js"), formats: ["es"], fileName: "out" } },
   });
 }
@@ -39,8 +39,14 @@ describe("genesisDoctor() for Vite", () => {
     expect(checkContracts).toHaveBeenCalledTimes(1);
   });
 
-  it("fails a production build that breaks a rule, naming the file and rule", async () => {
-    await expect(viteBuild(makeApp("raw-tag"))).rejects.toThrow(/src\/form\.tsx:6 {2}\[raw-tag\] renders a raw <button>/);
+  it("fails a production build on a required guard, naming the file and rule", async () => {
+    // A migrations folder makes the database guards required; the fixture leaves a table open.
+    await expect(viteBuild(makeApp("supabase"))).rejects.toThrow(/\[migration-rls\]/);
+  });
+
+  it("builds past an opted-in rule's error, as a warning; strict: true fails on it", async () => {
+    await expect(viteBuild(makeApp("raw-tag"))).resolves.toBeDefined();
+    await expect(viteBuild(makeApp("raw-tag"), { strict: true })).rejects.toThrow(/src\/form\.tsx:6 {2}\[raw-tag\] renders a raw <button>/);
   });
 
   it("shows the dev overlay, re-sends it to late browsers, and clears it once fixed", async () => {

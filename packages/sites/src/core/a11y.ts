@@ -24,14 +24,16 @@
  * or the store's asset origin is a warning, or an error on a site that
  * serves only its own (`images: "own"`).
  */
+import { isLandingPage } from "./landing";
 import { pageWindowProblems } from "./schedule";
 import { migrateNode } from "./migrate";
+import { isSampleImage } from "./sample-images";
 import { getSection, type AnySectionDefinition } from "./registry";
 import { PostDoc, PostSlug } from "./posts";
 import type { PageKind, ReleasePage, ReleaseSnapshot, SectionNode, SiteDoc } from "./schemas";
 import { contrastRatio, type SiteTheme } from "./theme";
 import { redirectLoops } from "./seo";
-import { isReservedPath, pagePathProblems, type ReservedPaths } from "./urls";
+import { isReservedPath, normalizeRequestPath, pagePathProblems, type ReservedPaths } from "./urls";
 
 export interface SiteIssue {
   severity: "error" | "warning";
@@ -44,7 +46,57 @@ export interface SiteIssue {
 
 export const isPublishable = (issues: readonly SiteIssue[]) => !issues.some((i) => i.severity === "error");
 
+/** What a check the app chooses does: stop the publish, list a warning, or nothing. */
+export type CheckLevel = "block" | "warn" | "off";
+
+/**
+ * The publish checks an app chooses for itself. Each one blocks, warns or is
+ * off; left out, it warns.
+ *
+ * @stability Beta
+ */
+export interface SiteCheckLevels {
+  /** A section still showing one of the starter sample pictures (`sample-image`). */
+  sampleImages?: CheckLevel;
+  /** A form section naming a form the host doesn't have, or none (`form-missing`). */
+  missingForms?: CheckLevel;
+}
+
+const CHOSEN_CHECKS: Readonly<Record<string, keyof SiteCheckLevels>> = { "sample-image": "sampleImages", "form-missing": "missingForms" };
+
+/**
+ * The issues as the app's check levels have them: a chosen check's issue is an
+ * error when it blocks, a warning when it warns (the default), and dropped
+ * when it's off. Every other issue is left as it is.
+ *
+ * @stability Beta
+ */
+export function applyCheckLevels(issues: readonly SiteIssue[], levels: SiteCheckLevels = {}): SiteIssue[] {
+  const out: SiteIssue[] = [];
+  for (const issue of issues) {
+    const key = Object.hasOwn(CHOSEN_CHECKS, issue.code) ? CHOSEN_CHECKS[issue.code] : undefined;
+    if (!key) {
+      out.push(issue);
+      continue;
+    }
+    const level = levels[key] ?? "warn";
+    if (level === "off") continue;
+    out.push({ ...issue, severity: level === "block" ? "error" : "warning" });
+  }
+  return out;
+}
+
 type Lookup = (type: string) => AnySectionDefinition | undefined;
+
+/** "images.0.src" → "images › 1": where a problem is, in words, counting from 1. */
+export function placeName(path: string): string {
+  if (!path) return "its image";
+  return path
+    .split(".")
+    .filter((p) => p !== "src" && p !== "image")
+    .map((p) => (/^\d+$/.test(p) ? String(Number(p) + 1) : p.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()))
+    .join(" › ") || "its image";
+}
 
 /** Every object in a props tree that looks like an image (`{ src, alt?, decorative? }`), with its path. */
 function images(value: unknown, path: string[] = []): { path: string; image: { src: unknown; alt?: unknown; decorative?: unknown } }[] {
@@ -116,7 +168,7 @@ function hostIssues(value: unknown, at: string, where: string, options: AssetHos
       ...base,
       severity: options.images === "own" ? "error" : "warning",
       code: "asset-host",
-      message: `${at}: ${what} ${where}(${path || "image"}) loads from ${hostOf(src)}, not from the site. Upload it to the site again, or copy the old site's files over with importAssets.`,
+      message: `${at}: ${what} ${where}(${placeName(path)}) loads from ${hostOf(src)}, not from the site. Upload it to the site again so the site keeps its own copy.`,
     });
   }
   return issues;
@@ -147,7 +199,9 @@ function nodeIssues(node: SectionNode, ctx: NodeContext, lookup: Lookup): SiteIs
   const def = lookup(node.type);
   if (!def || !migrated.node) return issues;
   if (node.placeholder) {
-    issues.push({ ...base, severity: "error", code: "placeholder", message: `${at}: the ${def.label} section still has the template's sample content. Replace it, or hide the section.` });
+    // Every page goes out in each release: a landing page still being drafted holds the whole site back, so say how to let the rest go.
+    const unready = ctx.page && isLandingPage(ctx.page) ? " If this landing page isn't ready, delete it under Landing pages to publish the rest of the site." : "";
+    issues.push({ ...base, severity: "error", code: "placeholder", message: `${at}: the ${def.label} section still has the template's sample content. Replace it, or hide the section.${unready}` });
   }
   const placement = def.placement ?? "body";
   if (placement !== ctx.where) {
@@ -157,9 +211,13 @@ function nodeIssues(node: SectionNode, ctx: NodeContext, lookup: Lookup): SiteIs
     issues.push({ ...base, severity: "error", code: "enabled-on", message: `${at}: a ${def.label} section can't go on a ${ctx.kind} page.` });
   }
   for (const { path, image } of images(migrated.node.props)) {
+    if (isSampleImage(image.src)) {
+      issues.push({ ...base, severity: "error", code: "sample-image", message: `${at}: the ${def.label} section still shows a sample picture (${placeName(path)}). Pick a photo, or remove it.` });
+      continue;
+    }
     const alt = typeof image.alt === "string" ? image.alt.trim() : "";
     if (!alt && image.decorative !== true) {
-      issues.push({ ...base, severity: "error", code: "image-alt", message: `${at}: an image in the ${def.label} section (${path || "image"}) needs alt text, or to be marked decorative.` });
+      issues.push({ ...base, severity: "error", code: "image-alt", message: `${at}: an image in the ${def.label} section (${placeName(path)}) needs alt text, or to be marked decorative.` });
     }
   }
   const levels = richTextHeadings(migrated.node.props);
@@ -245,6 +303,8 @@ export interface CheckReleaseOptions {
   logo?: string;
   lookup?: Lookup;
   reserved?: ReservedPaths;
+  /** The sample-pictures check the app chooses: blocks, warns (the default) or is off. Missing forms are `checkSite`'s. */
+  checks?: Pick<SiteCheckLevels, "sampleImages">;
 }
 
 /**
@@ -266,7 +326,8 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
   // A menu item on a page with show dates is a dead link on every other page while it's hidden.
   const dated = new Set(snapshot.pages.filter((p) => p.doc.root.props.showFrom || p.doc.root.props.showUntil).map((p) => p.path));
   for (const item of snapshot.site.nav) {
-    const target = item.href.startsWith("/") ? item.href.split(/[?#]/)[0]! : null;
+    // As a request resolves it: `/SALE/` is the page at `/sale`.
+    const target = item.href.startsWith("/") ? normalizeRequestPath(item.href.split(/[?#]/)[0]!) : null;
     if (target && dated.has(target)) {
       issues.push({ severity: "warning", code: "menu-dated-page", path: target, message: `The menu's "${item.label}" goes to ${target}, which has show dates: outside them it's a broken link. Take it out of the menu, or link it from the page's content instead.` });
     }
@@ -294,7 +355,7 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
   }
   if (options.theme) issues.push(...checkContrast(options.theme));
   issues.push(...checkAssetHosts(snapshot, { ...options, lookup }));
-  return issues;
+  return applyCheckLevels(issues, options.checks);
 }
 
 /**
@@ -324,7 +385,7 @@ export function checkAssetHosts(snapshot: ReleaseSnapshot, options: Pick<CheckRe
     issues.push({
       severity: hosts.images === "own" ? "error" : "warning",
       code: "asset-host",
-      message: `The brand's logo loads from ${hostOf(options.logo)}, not from the site. Upload it to the site again, or copy it over with importAssets.`,
+      message: `The brand's logo loads from ${hostOf(options.logo)}, not from the site. Upload it again so the site keeps its own copy.`,
     });
   }
   return issues;

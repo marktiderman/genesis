@@ -51,6 +51,9 @@ export async function renderPreview(input: PreviewInput): Promise<PreviewResult>
     brand: { getBrand: () => input.brand },
     siteId: input.siteId,
     mode: input.mode,
+    // The editor is the viewer: its store is the one it edits with, signed in as it, so the
+    // database still decides which drafts come back. (The handler's own rule is for anonymous requests.)
+    viewer: "editor",
     unknownPath: "not-found",
     csp: false,
     ...(input.forms ? { forms: input.forms } : {}),

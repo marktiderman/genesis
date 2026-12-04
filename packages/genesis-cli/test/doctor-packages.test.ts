@@ -41,7 +41,7 @@ describe("packages pack", () => {
     expect(brief(result.findings)).toEqual([]);
   });
 
-  it("finds app imports, undeclared dependencies, missing tests, duplicate numbers and unregistered packages", async () => {
+  it("finds app imports, undeclared dependencies, missing tests and duplicate numbers", async () => {
     const pkg = { ...PKG, genesis: { blocks: { "team-stats": { migrations: [{ file: "migrations/0001_acme_stats.sql" }] } } } };
     const result = await runDoctor({
       root: makeApp(null, {
@@ -62,13 +62,11 @@ describe("packages pack", () => {
         "package-migration-test packages/os/package.json migrations/0001_acme_stats.sql",
         "package-migration-test packages/os/migrations/0001_acme_other.sql 0001_acme_other.sql",
         "package-migration-number packages/os/migrations/0001_acme_stats.sql 0001",
-        "package-unregistered packages/os",
       ].sort(),
     );
-    expect(result.findings.find((f) => f.rule === "package-unregistered")?.level).toBe("warn");
   });
 
-  it("fails a change that bumps neither the version nor a changeset, and an edited migration", async () => {
+  it("fails an edited migration", async () => {
     const root = makeApp(null, CLEAN);
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
     git("init", "-q", "-b", "main");
@@ -78,25 +76,8 @@ describe("packages pack", () => {
     writeFileSync(path.join(root, "packages/os/src/read.ts"), "export const read = () => 2;\n");
     writeFileSync(path.join(root, "packages/os/migrations/0001_acme_stats.sql"), "create table x (id int, y int);\n");
     const config: DoctorConfig = { packs: ["packages"] };
-    let result = await runDoctor({ root, config, base: "main" });
-    expect(brief(result.findings)).toEqual([
-      "package-migration-edited packages/os/migrations/0001_acme_stats.sql",
-      "package-unversioned-change packages/os/package.json",
-    ]);
-    // A changeset naming the package satisfies the gate.
-    execFileSync("mkdir", ["-p", path.join(root, ".changeset")]);
-    writeFileSync(path.join(root, ".changeset/stats.md"), '---\n"@acme/os": patch\n---\n\nStats reads twice as fast.\n\nFeatures: team-stats\n');
-    clearLocalPackagesCache();
-    result = await runDoctor({ root, config, base: "main" });
+    const result = await runDoctor({ root, config, base: "main" });
     expect(brief(result.findings)).toEqual(["package-migration-edited packages/os/migrations/0001_acme_stats.sql"]);
-    // So does a version bump.
-    writeFileSync(path.join(root, ".changeset/stats.md"), "");
-    writeFileSync(path.join(root, "packages/os/package.json"), JSON.stringify({ ...PKG, version: "0.1.1" }));
-    result = await runDoctor({ root, config, base: "main" });
-    // A bump passes the gate, but asks for a changeset to record the features.
-    expect(result.findings.filter((f) => f.rule === "package-unversioned-change").map((f) => f.message)).toEqual([
-      expect.stringMatching(/version went up without a changeset/),
-    ]);
   });
 });
 
@@ -111,10 +92,10 @@ describe("app rules on local packages", () => {
 });
 
 describe("packages pack invariants", () => {
-  it("without a base ref the change gate reports one info finding, which never fails, even strict", async () => {
+  it("without a base ref the edited-migration check reports one info finding, which never fails, even strict", async () => {
     const result = await runDoctor({ root: makeApp(null, CLEAN), config: PACKAGES, strict: true });
-    const gate = result.findings.filter((f) => f.rule === "package-unversioned-change");
-    expect(gate.map((f) => [f.level, f.message])).toEqual([["info", expect.stringMatching(/^change gate skipped: no base ref/)]]);
+    const gate = result.findings.filter((f) => f.rule === "package-migration-edited");
+    expect(gate.map((f) => [f.level, f.message])).toEqual([["info", expect.stringMatching(/^edited-migration check skipped: no base ref/)]]);
     expect(result.ok).toBe(true);
   });
 
@@ -168,46 +149,6 @@ describe("what counts as declared", () => {
   });
 });
 
-describe("change gate edge cases", () => {
-  const commit = (root: string, ...args: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: root, stdio: "pipe" });
-
-  it("works for an app in a subfolder of its repository, with changesets at the repository root", async () => {
-    const repo = makeApp(null, {});
-    const app = path.join(repo, "apps/web");
-    for (const [rel, text] of Object.entries(CLEAN)) {
-      execFileSync("mkdir", ["-p", path.dirname(path.join(app, rel))]);
-      writeFileSync(path.join(app, rel), text);
-    }
-    commit(repo, "init", "-q", "-b", "main");
-    commit(repo, "add", "-A");
-    commit(repo, "commit", "-qm", "base");
-    commit(repo, "checkout", "-qb", "work");
-    writeFileSync(path.join(app, "packages/os/src/read.ts"), "export const read = () => 3;\n");
-    clearLocalPackagesCache();
-    let result = await runDoctor({ root: app, config: PACKAGES, base: "main" });
-    expect(brief(result.findings)).toEqual(["package-unversioned-change packages/os/package.json"]);
-    execFileSync("mkdir", ["-p", path.join(repo, ".changeset")]);
-    writeFileSync(path.join(repo, ".changeset/os.md"), "---\n'@acme/os': patch\n---\n\nFaster reads.\n\nFeatures: team-stats\n");
-    result = await runDoctor({ root: app, config: PACKAGES, base: "main" });
-    expect(brief(result.findings)).toEqual([]);
-  });
-
-  it("counts only a version that goes up, and only names in the front matter", async () => {
-    const root = makeApp(null, CLEAN);
-    commit(root, "init", "-q", "-b", "main");
-    commit(root, "add", "-A");
-    commit(root, "commit", "-qm", "base");
-    commit(root, "checkout", "-qb", "work");
-    writeFileSync(path.join(root, "packages/os/src/read.ts"), "export const read = () => 4;\n");
-    writeFileSync(path.join(root, "packages/os/package.json"), JSON.stringify({ ...PKG, version: "0.0.9" }));
-    execFileSync("mkdir", ["-p", path.join(root, ".changeset")]);
-    writeFileSync(path.join(root, ".changeset/other.md"), '---\n"@acme/other": patch\n---\n\nAlso touches "@acme/os".\n');
-    clearLocalPackagesCache();
-    const result = await runDoctor({ root, config: PACKAGES, base: "main" });
-    expect(brief(result.findings)).toEqual(["package-unversioned-change packages/os/package.json"]);
-  });
-});
-
 describe("Flare's review: false positives and spec", () => {
   const run = (extra: Record<string, string>, config: DoctorConfig = PACKAGES) => runDoctor({ root: makeApp(null, { ...CLEAN, ...extra }), config });
 
@@ -239,7 +180,7 @@ describe("Flare's review: false positives and spec", () => {
     expect(result.findings.filter((f) => f.rule === "plugin-error")).toEqual([]);
   });
 
-  it("flags a missing export, an invalid block, untagged tests and an untested migration outside a block", async () => {
+  it("flags a missing export, an invalid block and an untested migration outside a block", async () => {
     const pkg = { ...PKG, exports: { ".": "./src/index.ts", "./gone": "./src/gone.ts", "./built": "./dist/x.js" }, genesis: { blocks: { BadId: {} } } };
     const result = await run({
       "packages/os/package.json": JSON.stringify(pkg),
@@ -251,29 +192,8 @@ describe("Flare's review: false positives and spec", () => {
         "package-block-invalid packages/os/package.json BadId",
         "package-export-missing packages/os/package.json ./src/gone.ts",
         "package-migration-test packages/os/migrations/0002_acme_extra.sql 0002_acme_extra.sql",
-        "package-untagged-tests packages/os",
       ].sort(),
     );
-  });
-
-  it("the gate warns (fails only --strict), and wants a Features: line in the changeset", async () => {
-    const root = makeApp(null, CLEAN);
-    const g = (...args: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: root, stdio: "pipe" });
-    g("init", "-q", "-b", "main");
-    g("add", "-A");
-    g("commit", "-qm", "base");
-    g("checkout", "-qb", "work");
-    writeFileSync(path.join(root, "packages/os/src/read.ts"), "export const read = () => 5;\n");
-    let result = await runDoctor({ root, config: PACKAGES, base: "main" });
-    expect([result.ok, result.findings.find((f) => f.rule === "package-unversioned-change")?.level]).toEqual([true, "warn"]);
-    expect((await runDoctor({ root, config: PACKAGES, base: "main", strict: true })).ok).toBe(false);
-    mkdirSync(path.join(root, ".changeset"));
-    writeFileSync(path.join(root, ".changeset/os.md"), '---\n"@acme/os": patch\n---\n\nFaster.\n');
-    result = await runDoctor({ root, config: PACKAGES, base: "main" });
-    expect(result.findings.filter((f) => f.rule === "package-unversioned-change").map((f) => f.message)).toEqual([expect.stringMatching(/no "Features:" line/)]);
-    writeFileSync(path.join(root, ".changeset/os.md"), '---\n"@acme/os": patch\n---\n\nFaster.\n\nFeatures: team-stats\n');
-    result = await runDoctor({ root, config: PACKAGES, base: "main" });
-    expect(brief(result.findings)).toEqual([]);
   });
 });
 
@@ -291,10 +211,10 @@ describe("Flare's second follow-ups", () => {
     commit(repo, "add", "-A");
     commit(repo, "commit", "-qm", "base");
     commit(repo, "checkout", "-qb", "work");
-    writeFileSync(path.join(repo, "packages/os/src/read.ts"), "export const read = () => 9;\n");
+    writeFileSync(path.join(repo, "packages/os/migrations/0001_acme_stats.sql"), "create table x (id int, z int);\n");
     clearLocalPackagesCache();
     const result = await runDoctor({ root: path.join(repo, "apps/mobile"), config: PACKAGES, base: "main" });
-    expect(brief(result.findings)).toEqual(["package-unversioned-change ../../packages/os/package.json"]);
+    expect(brief(result.findings)).toEqual(["package-migration-edited ../../packages/os/migrations/0001_acme_stats.sql"]);
   });
 
   it("an export type without a semicolon doesn't hide the import after it", async () => {

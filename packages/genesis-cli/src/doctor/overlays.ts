@@ -14,9 +14,6 @@
  * - overlay-unmarked (error): a local package named like a Genesis package with no marker.
  * - overlay-invalid (error): a marker that doesn't validate, a `since` later than tomorrow, an
  *   overlay that isn't `private: true`, or an overlay folder that holds the app's own source.
- * - overlay-age: a marker older than 14 days is info (seen, never failing); older than 30 days it
- *   warns, which fails --strict. An overlay never blocks a release for its first month.
- * - overlay-version (warn): the version isn't the upstream version, `<upstream>+local.N` or `<upstream>-local.N`.
  * - overlay-behind (warn, failing --strict): the marker's `upstream` is older than the version the
  *   app now pins: the installed release's (the umbrella's versions.json), else the app's own
  *   dependency on the package. `genesis upgrade` rebases the overlay and clears it.
@@ -40,9 +37,6 @@ import type { DoctorConfig, DoctorContext, SourceFile } from "./types.js";
 export type { OverlayMarker } from "@marktiderman/genesis-config";
 
 export const GENESIS_PACKAGE_NAME = /^@marktiderman\/genesis(?:-[a-z0-9-]+)?$/;
-/** Days after which an overlay is reported (info), and after which it warns (failing --strict). */
-export const OVERLAY_NOTICE_DAYS = 14;
-export const OVERLAY_WARN_DAYS = 30;
 
 /** What a package.json says about being an overlay. */
 export type OverlayState = { kind: "none" } | { kind: "marked"; marker: OverlayMarker } | { kind: "invalid"; problems: string[] };
@@ -100,11 +94,6 @@ export function overlayAgeDays(since: string, now: Date = new Date()): number {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   return Math.floor((today - Date.UTC(y, m - 1, d)) / 86_400_000);
 }
-
-// The upstream version itself, `<upstream>+local.N` (build metadata: still satisfies the peer ranges of
-// the package's own family, so it's the recommended form) or `<upstream>-local.N` (a prerelease, which
-// `^x.y.z` peer ranges exclude).
-const LOCAL_VERSION = /^(\d+\.\d+\.\d+(?:-(?!local\.)[0-9A-Za-z.-]+?)?)(?:[+-]local\.(?:0|[1-9]\d*))?$/;
 
 /**
  * The version the app now pins for a package its overlay shadows: the installed release's, else the
@@ -173,29 +162,11 @@ export function checkOverlays(ctx: DoctorContext, now: Date = new Date()): void 
     const { marker } = state;
     for (const problem of overlaySetupProblems(ctx.root, ctx.config, pkg.dir, pkg.name, json)) ctx.report({ rule: "overlay-invalid", file, subject: pkg.name, message: problem });
     const age = overlayAgeDays(marker.since, now);
-    // A day of slack for time zones; a later `since` would keep overlay-age quiet for good.
+    // A day of slack for time zones.
     if (age < -1) {
       ctx.report({ rule: "overlay-invalid", file, subject: pkg.name, message: `${pkg.name} genesis.overlay.since: ${marker.since} is in the future; use the day the overlay was made` });
-    } else if (age > OVERLAY_NOTICE_DAYS) {
-      ctx.report({
-        rule: "overlay-age",
-        level: age > OVERLAY_WARN_DAYS ? "warn" : "info",
-        file,
-        subject: pkg.name,
-        message: `the overlay of ${marker.upstream} is ${age} days old (since ${marker.since}, owner ${marker.owner}); promote its change to Genesis and adopt the release, or drop it (an overlay is reported after ${OVERLAY_NOTICE_DAYS} days, and after ${OVERLAY_WARN_DAYS} it warns, which fails --strict)`,
-      });
     }
     const upstream = overlayUpstream(marker).version;
-    const version = typeof json.version === "string" ? json.version : "";
-    if (LOCAL_VERSION.exec(version)?.[1] !== upstream) {
-      ctx.report({
-        rule: "overlay-version",
-        level: "warn",
-        file,
-        subject: version || "(none)",
-        message: `the overlay of ${marker.upstream} is version ${version || "(none)"}; use ${upstream}+local.N (or ${upstream} itself) so it reads as a local build of ${upstream} and still satisfies peer ranges`,
-      });
-    }
     const pinned = pinnedVersion(ctx.root, pkg.name);
     const from = parseVersion(upstream);
     const to = pinned ? parseVersion(pinned) : null;

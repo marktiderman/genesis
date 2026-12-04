@@ -179,11 +179,18 @@ const editorStore = withCacheInvalidation(store, (tags, { action }) =>
 );
 ```
 
-Archiving a site, or editing its brand, doesn't go through the store: purge
-the tag there too (the database sends a `genesis_sites` notification on every
-publish, rollback and archive, for a listener). A page rendered with a brand
-that changed since the release was checked is served with a 5-minute cache
-and a warning until you publish again. A failed purge is logged and rethrown.
+Archiving a site doesn't go through the store: purge the tag there too (the
+database sends a `genesis_sites` notification on every publish, rollback and
+archive, for a listener). A failed purge is logged and rethrown.
+
+A release keeps the brand it was published with (`snapshot.brand`), and the
+live site renders with it: editing the brand changes the editor and the
+preview at once, and the live site with the next publish, so a brand edit
+needs no purge, and a rollback brings back the look the site had. The
+Publish panel says when the look changed since the live release. The brand
+is public, like the page it styles. A release from before releases kept
+their brand renders with the host's current brand, cached for 5 minutes
+with a warning when that brand changed since it was checked.
 
 A hidden section stays in the draft and is left out of the release, so it is
 never public. A stored page that no longer parses is left out of the site
@@ -331,6 +338,12 @@ props; `migrateNode` runs the steps on read and a publish writes the result
 into the release. `sectionJsonSchema(type)` gives the props' JSON Schema (for
 editor fields and AI output) and `sectionManifests()` the editor's catalog.
 
+Mark a preset `sample: true` when its props are made-up content its owner must
+replace (names, prices, times, quotes, an address, or copy that says what to
+write). A section added from it, in the editor or with `nodeFromPreset`, is a
+placeholder: the publish check holds it until it is edited or hidden, and the
+editor shows its text as hints, so typing replaces the sample.
+
 ## Design systems
 
 A brand is identity (name, colours, fonts, logo). A **design system** is the
@@ -411,9 +424,7 @@ for (const template of Object.values(industryTemplates)) {
 }
 ```
 
-CI (`scripts/check-industry-words.mjs`, word list in
-`scripts/industry-words.mjs`) fails on industry words anywhere in this
-package but `src/templates/`.
+Keep industry words out of this package but `src/templates/`.
 
 ## Publish checks
 
@@ -430,7 +441,9 @@ to publish (`PublishBlockedError`, with `issues`) when:
   pairs, which are solved to pass);
 - an image has no alt text and isn't marked decorative;
 - a section is unknown, has invalid props or was saved by newer code;
-- a template placeholder is still visible;
+- a template placeholder, or a section added from a `sample` preset, is still
+  visible and unedited (on a landing page, the message says it can be deleted
+  to publish the rest of the site);
 - a page path is malformed or reserved, or the site has no home page;
 - on a site with `images: "own"`, an image, a file or the brand's logo loads
   from a host other than the site and the store's asset origin.
@@ -452,9 +465,13 @@ root props (ISO times with an offset), set in the editor's Publish tab under
 the published page is as if it weren't there: an unknown path (its 404 page
 with `unknownPath: "not-found"`), and out of the sitemap. The editor's preview
 always shows it. A sale's landing page that ends at midnight needs no publish
-and no purge job: the page, its 404 answer and the sitemap are cached no longer
-than the next boundary (`s-maxage` up to it, and no `stale-while-revalidate`),
-so the CDN asks again then. `handleSiteRequest`'s `now` sets the clock for
+and no purge job: the page, its 404 answer, a prefix redirect over it and the
+sitemap are cached no longer than the next boundary (`s-maxage` up to it, and
+no `stale-while-revalidate`), so the CDN asks again then. That holds for what
+the package answers: with the default `unknownPath: "fall-through"` a hidden
+page returns `null`, and the host serves its own 404 and owns its cache, so
+keep that 404 out of the shared cache (or use `"not-found"`) for the page to
+appear on time. `handleSiteRequest`'s `now` sets the clock for
 tests. A publish refuses an end before its start, and dates on the home page,
 the 404 page or the blog's post page. `isPageShown`, `nextPageBoundary`,
 `pageWindow` and `pageWindowProblems` are exported.
@@ -498,6 +515,51 @@ visitor's query string. `matchPrefixRedirect` and `isUnderPrefix` are exported;
 a release refuses a prefix redirect from `/`, one into its own prefix (it would
 redirect again), and `keepRest` on an exact one.
 
+## Analytics
+
+First-party and server-side: no third-party script on the page, nothing
+stored on the visitor's device, and the Content-Security-Policy is unchanged.
+Pass `analytics` to `handleSiteRequest` and every live page loads the islands
+loader, which sends a small beacon to the site's own `/_gs/e`: a page view,
+and clicks on links with `data-gs-event`, links off the site, and downloads.
+`collect` gets each beacon with the request, but only from the site's own pages
+(a beacon whose `Origin` or `Sec-Fetch-Site` names another site, or that has
+neither, is answered 204 and dropped). A beacon's page address keeps only its
+campaign tags (`utm_*`, `gclid`, `gbraid`, `wbraid`) from the query, in the page
+and again in `beaconEvent`, so a prefilled email or a token never reaches a
+provider. The request waits for `collect`: forward after the response, with
+`waitUntil` or a queue, using `@marktiderman/genesis-sites/analytics`:
+
+```ts
+import { beaconEvent, forwardEvent, sendsGpc, visitorId } from "@marktiderman/genesis-sites/analytics";
+
+handleSiteRequest(request, {
+  ...options,
+  analytics: {
+    async collect(beacon, { request, siteId, origin }) {
+      const destinations = await destinationsFor(siteId); // { ga4?: { measurementId, apiSecret }, meta?: { pixelId, accessToken } }
+      if (!destinations) return;
+      const visitor = await visitorId({ salt: env.ANALYTICS_SALT, siteId, ip: clientIp(request), userAgent: request.headers.get("user-agent") ?? "" });
+      waitUntil(forwardEvent(beaconEvent(beacon, { origin, visitor, id: crypto.randomUUID(), gpc: sendsGpc(request) }), destinations));
+    },
+  },
+});
+```
+
+Your server records the conversions where they happen (`lead`, `sign_up`,
+`submit_form`, `schedule`, `start_trial`, `purchase`) as a `SiteEvent` and
+forwards them the same way. GA4 gets them through the Measurement Protocol,
+Meta through the Conversions API (`ga4Request` and `metaRequest` build the
+requests, for a queue of your own).
+
+Personal data: a visitor is a daily hash of a secret salt, the site, the day,
+the IP address and the browser, so a day's visits count once and nothing
+identifies the visitor. An event carries an email or phone (hashed), the IP
+address or the browser only with `consent.personalData`, which your server
+sets when the person agreed (a form's or an offer's consent tick); a beacon
+never has it. Meta gets only events with consent, and nothing from a browser
+that sends Global Privacy Control.
+
 ## Forms
 
 A `form-embed` section names a form by slug. Your `forms` resolver says what
@@ -529,10 +591,41 @@ forms: (slug) =>
   same fields as an ordinary form.
 - A definition that needs the engine renders with forms-web's `<Form>`, and
   the form bundle loads on that page only.
-- `embed` shows an https URL in a sandboxed iframe.
+- `embed` shows an https URL in a sandboxed iframe. An http URL on this
+  computer (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) is framed too,
+  so a local stack's forms show while you build.
 
 Either way, your endpoint checks the answers again (`validateSubmission` from
 genesis-forms). An unknown slug renders nothing and logs.
+
+In the editor, give `<SiteEditor>` a `listForms` service
+(`() => Promise<{ slug, title }[]>`) and the form section's field becomes a
+picker of your forms. Pass `listForms` (and `forms`) to `checkSite` and
+`publishSite` too: a form section whose slug isn't on that list is flagged
+(`form-missing`), so the check agrees with the picker. Without
+`listForms`, the check asks the `forms` resolver, which must then return null
+for a slug you don't have (a resolver that embeds any slug passes them all).
+
+The Photo grid and Logo row start with sample pictures (`/_gs/sample/…`),
+drawn inline in the editor and the preview. The check (`sample-image`) names
+the section and the picture to replace.
+
+### Checks the app chooses
+
+Those two checks are yours to set, on `<SiteEditor checks>`, `checkSite` and
+`publishSite`. Each one blocks the publish, warns in the Publish panel, or is
+off; left out, it warns. A store's `publish` and `checkRelease` take
+`sampleImages` only: the forms check needs your forms, so it runs in
+`checkSite`.
+
+```tsx
+<SiteEditor checks={{ sampleImages: "block", missingForms: "warn" }} … />
+```
+
+| Key | Issue | Flags |
+| --- | --- | --- |
+| `sampleImages` | `sample-image` | a section still showing a starter sample picture |
+| `missingForms` | `form-missing` | a form section naming no form you have (off: the host isn't asked) |
 
 ## The blog
 
@@ -676,7 +769,16 @@ import { SiteEditor } from "@marktiderman/genesis-sites/editor";
 </div>;
 ```
 
-`SiteEditor` fills its parent, so give the parent a height. Props:
+`SiteEditor` fills its parent, so give the parent a height. On Vite, an app
+that leaves genesis-sites out of `optimizeDeps` (to keep its generated assets
+out of the pre-bundle) must pre-bundle its CommonJS dependencies itself, or
+the editor's preview fails in dev ("no export named renderToReadableStream"):
+
+```ts
+optimizeDeps: { exclude: ["@marktiderman/genesis-sites"], include: ["@puckeditor/core", "react-dom/server"] },
+```
+
+Props:
 
 | Prop | |
 |---|---|

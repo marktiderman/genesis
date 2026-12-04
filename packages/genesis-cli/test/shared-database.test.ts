@@ -121,7 +121,8 @@ describe("genesis init --template native --beside <web-app>", () => {
     expect(upgrade.refreshed.map((r) => r.path)).not.toContain("supabase/functions/genesis-push-send/index.ts");
     expect(existsSync(path.join(mobile, "supabase"))).toBe(false);
     expect(upgrade.summary).toContain("still lists 1 file under supabase/");
-    const doctor = await runDoctor({ root: mobile, contracts: false });
+    // lock-files is in the process pack; the native starter lists only its surface pack.
+    const doctor = await runDoctor({ root: mobile, contracts: false, config: { packs: ["native", "process"] } });
     const lockFindings = doctor.findings.filter((f) => f.rule === "lock-files");
     expect(lockFindings.map((f) => `${f.level} ${f.subject}`)).toEqual(["info supabase/"]);
   });
@@ -142,7 +143,7 @@ describe("genesis init --template native --beside <web-app>", () => {
     const root = tempDir("genesis-two-apps-");
     writeTree(root, {
       "mobile/package.json": "{}\n",
-      "mobile/genesis.config.json": JSON.stringify({ doctor: { packs: ["native", "supabase"] }, supabase: { app: "../web" } }),
+      "mobile/genesis.config.json": JSON.stringify({ doctor: { packs: ["native", "supabase", "recommended"] }, supabase: { app: "../web" } }),
       "mobile/supabase/migrations/20260101000000_x.sql": "create table public.x (id int);\n",
       "web/package.json": "{}\n",
     });

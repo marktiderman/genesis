@@ -1,6 +1,6 @@
 {
   "name": "@marktiderman/genesis-sites",
-  "version": "0.7.6",
+  "version": "0.8.0",
   "private": false,
   "type": "module",
   "sideEffects": [
@@ -56,6 +56,10 @@
     "./web": {
       "types": "./dist/web.d.ts",
       "import": "./dist/web.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "import": "./dist/analytics.js"
     },
     "./supabase": {
       "types": "./dist/supabase.d.ts",

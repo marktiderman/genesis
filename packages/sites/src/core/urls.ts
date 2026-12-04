@@ -35,11 +35,28 @@ export function isSafeHref(value: unknown): value is string {
   return true;
 }
 
-/** Is this a URL an image may load from: a site path or an `https:` URL? */
+/** Is this a URL an image may load from: a site path, an `https:` URL, or http on this computer (`isLocalDevUrl`)? */
 export function isSafeImageSrc(value: unknown): value is string {
   if (!isSafeHref(value)) return false;
   if (value.startsWith("/")) return true;
-  return value.startsWith("https://");
+  // A local stack's storage serves uploads over http on this computer: allowed, as for forms.
+  return value.startsWith("https://") || isLocalDevUrl(value);
+}
+
+/**
+ * An http address on this computer (localhost, 127.0.0.1, [::1] or a `.localhost` name): what a
+ * local stack serves its forms from. Only a page on the same computer can reach it, so it is
+ * allowed beside https where a site frames a form.
+ */
+export function isLocalDevUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !isSafeHref(value)) return false;
+  try {
+    const u = new URL(value);
+    const host = u.hostname;
+    return u.protocol === "http:" && (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost"));
+  } catch {
+    return false;
+  }
 }
 
 /** Is this an external (absolute) link, opened with `rel="noopener noreferrer"`? */

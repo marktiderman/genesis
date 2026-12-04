@@ -135,10 +135,17 @@ npx @marktiderman/genesis-cli doctor            # in CI: exit 1 on errors
 ```
 
 ```ts
-// vite.config.ts: fail production builds, show the overlay in dev
+// vite.config.ts: fail production builds on a required guard, show the overlay in dev
 import { genesisDoctor } from "@marktiderman/genesis-cli/vite";
 export default defineConfig({ plugins: [genesisDoctor()] });
 ```
+
+An install is a recipe. Genesis requires a short list of guards of every app, each against a
+concrete harm (an open table, a server module in the browser bundle, a duplicate Genesis copy);
+everything else, the design and process rules included, is off until the app lists its pack
+(`recommended`, `design`, `process`, `security`, `supabase`, `native`, `packages`).
+`genesis guards` lists every guard in the app and its repository, where each is set and how to
+change it.
 
 Details, config and the plugin API: [`packages/genesis-cli`](./packages/genesis-cli#genesis-doctor).
 
