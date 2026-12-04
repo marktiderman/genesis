@@ -924,7 +924,11 @@ export function validateConfig(raw: unknown, source = "config"): DoctorConfig {
     const block = c[pack];
     if (block === undefined) continue;
     if (!isObject(block)) fail(`"${pack}" must be an object`);
-    if (!((c.packs as string[] | undefined) ?? []).includes(pack)) fail(`"${pack}" settings are set but the ${pack} pack is not in "packs"`);
+    // The security pack reads the supabase pack's settings, so either pack allows them.
+    const owners = pack === "supabase" ? ["supabase", "security"] : [pack];
+    if (!owners.some((p) => ((c.packs as string[] | undefined) ?? []).includes(p))) {
+      fail(pack === "supabase" ? `"supabase" settings are set but neither the supabase nor the security pack is in "packs"` : `"${pack}" settings are set but the ${pack} pack is not in "packs"`);
+    }
     for (const [k, v] of Object.entries(block as object)) {
       const want = keys[k];
       if (!want) fail(`${pack}: unknown setting "${k}"`);

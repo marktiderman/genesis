@@ -69,6 +69,7 @@ export const BUILTIN_RULES = [
   "exposed-schema-created-later",
   // security pack (supabase.ts)
   "data-api-schemas",
+  "security-skipped",
   // packages pack
   "package-app-import",
   "package-undeclared-dependency",

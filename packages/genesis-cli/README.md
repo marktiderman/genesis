@@ -1286,7 +1286,7 @@ migrations never fail a build. In CI, check out with full history and fetch the 
 **`security`**, opt-in security rules an app chooses to enforce. Each one is set with
 `rules.<rule>` (`error`, `warn`, `info` or `off`) and silenced per finding with `allow`, like any
 other rule. It reads the supabase pack's settings (`migrations`, `base`, `since`,
-`exposedSchemas`), which need that pack listed; on its own it uses their defaults.
+`exposedSchemas`); listing either pack allows the `supabase` block.
 
 ```json
 {
@@ -1299,7 +1299,8 @@ other rule. It reads the supabase pack's settings (`migrations`, `base`, `since`
 
 | Rule | Level | What it flags |
 | --- | --- | --- |
-| `data-api-schemas` | error | When `supabase.exposedSchemas` isn't set: the schemas `supabase/config.toml` `[api] schemas` serves (beside the migrations folder, when the Data API is on and lists any) get the supabase pack's row level security and view checks (`migration-rls`, `migration-view-rls`), reported under this id. With the supabase pack on, that's the served schemas it doesn't already check (anything but `public`); without it, every served schema, and the grant check (`migration-grants`) against the served list too. Only new or changed migrations are reported, told apart as the supabase pack does (`base`, `since`); a finding counts where it points, so a table created in an applied migration and only moved into a served schema later isn't reported until `allMigrations` is on. `"security": { "allMigrations": true }` reports every migration. Without git or the base ref, and with no `since`, it's skipped with one warning. Quiet when `exposedSchemas` is set (the app's word on what is served), when the Data API is off, and when there's no config.toml or migrations folder. |
+| `data-api-schemas` | error | When `supabase.exposedSchemas` isn't set: the schemas `supabase/config.toml` `[api] schemas` serves (beside the migrations folder, when the Data API is on and lists any) get the supabase pack's row level security and view checks (`migration-rls`, `migration-view-rls`), reported under this id. With the supabase pack on, that's the served schemas it doesn't already check (anything but `public`); without it, every served schema, and the grant check (`migration-grants`) against the served list too. With both packs on, `migration-grants` still reads only `exposedSchemas` (default `public`), so it flags a function in a served schema granted to `anon`; list the schemas in `exposedSchemas` to fix that (which also quiets this rule, since the supabase pack then checks them). Reported by default: a table or view that a new or changed migration created, moved, renamed, disabled RLS on or set `security_invoker` on, and everything in a schema the branch's config.toml starts serving (against the merge base with `base`); `since` also counts, as for the supabase pack. Each finding is placed where the object was created, so `allow` entries keep matching. `"security": { "allMigrations": true }` reports every migration. Quiet when `exposedSchemas` is set (the app's word on what is served), when the Data API is off, and when there's no config.toml or migrations folder. |
+| `security-skipped` | warn | `data-api-schemas` couldn't tell new migrations from applied ones (no git, or the base ref isn't fetched) and no `since` is set, so it didn't run. Its own id, so pinning `data-api-schemas` at `error` doesn't fail a shallow build (a Vercel build, the Vite plugin). Fetch the base, or set `supabase.base`, `supabase.since` or `security.allMigrations`. |
 
 **`packages`**, for the app's [local packages](#local-packages). Each one is held to a
 Genesis package's standard. The change rules compare against a base ref, given as
