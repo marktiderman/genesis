@@ -1,0 +1,65 @@
+packages/ui/src/components/data/__tests__/declared-actions.test.tsx
+  s_03fa1c1b4604fc::t_e732aabfa3886d 1-289
+packages/ui/src/components/data/action-surface.tsx
+  s_03fa1c1b4604fc::t_0ac0834a046135 1-279
+  s_03fa1c1b4604fc::t_3dc48b3f6d1d1f 280-299
+packages/ui/src/components/ui/action-commands.tsx
+  s_03fa1c1b4604fc::t_ea346f61d3ea25 1-160
+  s_03fa1c1b4604fc::t_01aabe34417765 161
+.changeset/actions-of-view-run.md
+  s_03fa1c1b4604fc::t_1566420a46d3eb 1-5
+.changeset/declared-actions-web.md
+  s_03fa1c1b4604fc::t_c141dddacd0824 1-5
+docs/FRAMEWORK.md
+  s_03fa1c1b4604fc::t_87ea9766e447dc 359-362
+docs/RESOURCE-VIEW.md
+  s_03fa1c1b4604fc::t_da93c5c44ae528 1140-1193
+docs/adr/0030-actions.md
+  s_03fa1c1b4604fc::t_e9f2e43cfc7ab8 122-125,131,184-188
+packages/core/src/actions/__tests__/actions.test.ts
+  s_03fa1c1b4604fc::t_25cfa80b0ccaf3 17,170-190
+packages/core/src/actions/index.ts
+  s_03fa1c1b4604fc::t_5ed11f529119c5 412-433,446,478
+packages/ui/SKILL.md
+  s_03fa1c1b4604fc::t_684fab291ff61d 172-173
+packages/ui/figma/code-connect.json
+  s_03fa1c1b4604fc::t_a9162b7d0cb7a8 126
+packages/ui/package.json
+  s_03fa1c1b4604fc::t_a5a916d76181c3 133-136
+packages/ui/src/components/data/__tests__/record-view.test.tsx
+  s_03fa1c1b4604fc::t_be73e0144e2190 313-314,351
+packages/ui/src/components/data/index.ts
+  s_03fa1c1b4604fc::t_16e1f4796d170d 61-69
+packages/ui/src/components/data/resource-view/RecordView.tsx
+  s_03fa1c1b4604fc::t_daa60f3ae9616d 10,13-16,104-113,133,176-202,204-217,220-227,229,231-257,262-264,275,283-286,345,347,390
+packages/ui/src/components/data/resource-view/ResourceInbox.tsx
+  s_03fa1c1b4604fc::t_aef12bf3cba49a 461
+packages/ui/src/components/data/resource-view/ResourceView.tsx
+  s_03fa1c1b4604fc::t_ecaf7f967467cc 6,9,11-13,143-153,305,420-422,622-628,659-661,672,677-796
+packages/ui/src/components/data/resource-view/list-controls.tsx
+  s_03fa1c1b4604fc::t_3000a4260b88ed 8-9,37-38,350-355,360-366,375-376,394-402,404,406-434,436,440-450,454-457,459,462-475,481,501,507,527-531,541-545,547-560,565,571,574,577-578
+packages/ui/src/components/patterns/confirm-dialog.tsx
+  s_03fa1c1b4604fc::t_db94923c270a3f 171,184,231
+packages/ui/src/components/ui/command-palette.tsx
+  s_03fa1c1b4604fc::t_837aa1083a53e7 14,21-24,35-40,45-46,55,57-62,65,72,85,87,92-99
+packages/ui/src/index.ts
+  s_03fa1c1b4604fc::t_16d7dd28cb1334 35-36
+packages/ui/src/messages-en.ts
+  s_03fa1c1b4604fc::t_7bd96d796b060a 164-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c30c7d6cc591bc301b32cd8284d22b6b7ac6d109",
+  "prompts": {},
+  "sessions": {
+    "s_03fa1c1b4604fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c119ea65-7778-454f-b346-6e23b9a4db9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
