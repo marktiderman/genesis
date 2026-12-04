@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Finding } from "../src/doctor/types.js";
 import { buildConfigDocs, cleanDoc, defaultOf } from "../src/wizard/config-docs.js";
 import { configView, problemPath } from "../src/wizard/config-view.js";
-import { openInEditor, readDismissed, watchApp } from "../src/wizard/doctor-view.js";
+import { exceptionsOf, openInEditor, readDismissed, watchApp } from "../src/wizard/doctor-view.js";
 import { createWizardHost } from "../src/wizard/host.js";
 import { cleanupApps, makeApp } from "./doctor-helpers.js";
 
@@ -28,11 +28,25 @@ afterAll(() => {
 
 const finding = (f: Partial<Finding> & Pick<Finding, "rule">): Finding => ({ level: "error", file: "src/a.tsx", line: 3, message: `${f.rule} here`, ...f });
 
-function host(root: string, findings: Finding[], extra: Parameters<typeof createWizardHost>[0]["deps"] = {}) {
+function host(root: string, findings: Finding[], extra: Parameters<typeof createWizardHost>[0]["deps"] = {}, watched = false) {
   let runs = 0;
-  const h = createWizardHost({ mode: "setup", root, deps: { doctor: async () => (runs++, { findings }), ...extra } });
+  const watcher = { changed: (_files: string[]) => {}, fail: (_why: string) => {} };
+  const h = createWizardHost({
+    mode: "setup",
+    root,
+    deps: { doctor: async () => (runs++, { findings }), ...extra },
+    ...(watched
+      ? {
+          watch: (_root: string, onChange: (files: string[]) => void, o: { onUnavailable: (why: string) => void }) => {
+            watcher.changed = onChange;
+            watcher.fail = o.onUnavailable;
+            return () => {};
+          },
+        }
+      : {}),
+  });
   const call = async (op: string, body: Record<string, unknown> = {}) => h.handle({ v: 1, op, ...body }) as Promise<{ status: number; body: any }>;
-  return { h, call, runs: () => runs };
+  return { h, call, runs: () => runs, watcher };
 }
 
 const CONFIG = (doctor: unknown, more: Record<string, unknown> = {}) => `${JSON.stringify({ doctor, ...more }, null, 2)}\n`;
@@ -149,13 +163,13 @@ describe("the Doctor view", () => {
     const info = finding({ rule: "actions/combine", level: "info", subject: "Archive" });
     const { call } = host(root, [info, finding({ rule: "raw-tag" })]);
     expect((await call("dismiss", { rule: "raw-tag", file: "src/a.tsx" })).status).toBe(400);
-    expect((await call("dismiss", { rule: "actions/combine", file: "src/a.tsx", subject: "Archive", reason: "they differ on purpose" })).status).toBe(200);
+    expect((await call("dismiss", { rule: "actions/combine", file: "src/a.tsx", subject: "Archive", message: "actions/combine here", reason: "they differ on purpose" })).status).toBe(200);
     expect(readDismissed(root)).toMatchObject([{ rule: "actions/combine", subject: "Archive", reason: "they differ on purpose" }]);
     const state = (await call("state")).body;
     expect(state.findings.find((f: { rule: string }) => f.rule === "actions/combine").dismissed).toBe(true);
     // The repository is untouched.
     expect(readFileSync(path.join(root, "genesis.config.json"), "utf8")).toBe(CONFIG({}));
-    await call("dismiss", { rule: "actions/combine", file: "src/a.tsx", subject: "Archive", undo: true });
+    await call("dismiss", { rule: "actions/combine", file: "src/a.tsx", subject: "Archive", message: "actions/combine here", undo: true });
     expect(readDismissed(root)).toEqual([]);
   });
 
@@ -183,15 +197,66 @@ describe("the Doctor view", () => {
     }
   });
 
-  it("reuses the doctor's result until a file changes", async () => {
+  it("reuses the doctor's result while a watcher runs, until a file changes", async () => {
     const root = makeApp(null, { "genesis.config.json": CONFIG({}) });
-    const { h, call, runs } = host(root, [finding({ rule: "actions/combine", level: "info" })]);
-    await call("state");
-    await call("dismiss", { rule: "actions/combine", file: "src/a.tsx" });
+    const { call, runs, watcher } = host(root, [finding({ rule: "actions/combine", level: "info" })], {}, true);
+    expect((await call("state")).body.doctor.watching).toBe(true);
+    await call("dismiss", { rule: "actions/combine", file: "src/a.tsx", message: "actions/combine here" });
     expect(runs()).toBe(1);
-    h.invalidate();
+    watcher.changed(["src/a.tsx"]);
     await call("state");
     expect(runs()).toBe(2);
+    // The watcher died: nothing reuses a result it can't vouch for any more.
+    watcher.fail("ENOSPC");
+    const state = (await call("state")).body;
+    await call("state");
+    expect(runs()).toBe(4);
+    expect(state.doctor.watching).toBeUndefined();
+  });
+
+  it("runs the doctor afresh on every request without a watcher", async () => {
+    const root = makeApp(null, { "genesis.config.json": CONFIG({}) });
+    const { call, runs } = host(root, []);
+    await call("state");
+    await call("state");
+    expect(runs()).toBe(2);
+  });
+
+  it("refuses the config paths that skip their own checks", async () => {
+    const root = makeApp(null, { "genesis.config.json": CONFIG({}) });
+    const { call } = host(root, []);
+    for (const p of ["settings", "doctor", "doctor.allow"]) expect((await call("config.plan", { path: p, value: {} })).status).toBe(400);
+    expect((await call("config.plan", { path: "doctor.network", value: true })).status).toBe(200);
+  });
+
+  it("refuses an exception to a rule about the config itself", async () => {
+    const root = makeApp(null, { "genesis.config.json": CONFIG({}) });
+    const { call } = host(root, []);
+    expect((await call("exception.plan", { rule: "extension-invalid", file: "src/a.tsx", reason: "a perfectly good reason" })).status).toBe(400);
+  });
+
+  it("tells two recommendations of a rule in one file apart", async () => {
+    const root = makeApp(null, { "genesis.config.json": CONFIG({}) });
+    const a = finding({ rule: "actions/combine", level: "info", message: "Archive and Close do the same" });
+    const b = finding({ rule: "actions/combine", level: "info", message: "Save and Submit do the same" });
+    const { call } = host(root, [a, b]);
+    await call("dismiss", { rule: "actions/combine", file: "src/a.tsx", message: a.message });
+    const state = (await call("state")).body;
+    expect(state.findings.map((f: { dismissed?: boolean }) => f.dismissed === true)).toEqual([true, false]);
+  });
+
+  it("marks only the exception whose own stale finding the doctor reported", () => {
+    const allow = [
+      { rule: "raw-tag", file: "src/a.tsx", reason: "r" },
+      { rule: "raw-tag", file: "src/a.tsx", match: "div", reason: "r" },
+      { rule: "acme/thing", reason: "r" },
+    ];
+    const findings = [
+      finding({ rule: "stale-exception", level: "warn", file: "src/a.tsx", subject: "raw-tag", message: "the allow entry for raw-tag (div) no longer matches anything; remove it" }),
+      // An unknown packageRules id: a stale-exception finding about something else.
+      finding({ rule: "stale-exception", level: "warn", file: "genesis config", subject: "acme/thing", message: "packageRules names acme/thing, which no installed package declares" }),
+    ];
+    expect(exceptionsOf(allow, findings).map((x) => x.stale)).toEqual([false, true, false]);
   });
 
   it("tells a watcher when a file the doctor reads changes, not node_modules", async () => {

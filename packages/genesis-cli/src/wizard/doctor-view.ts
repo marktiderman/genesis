@@ -12,6 +12,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { META_RULES } from "../doctor/config.js";
 import { isFullyRequired, RULE_PACKS } from "../doctor/guards.js";
 import type { AllowEntry, Finding } from "../doctor/types.js";
 import type { DeclaringPackage } from "../doctor/package-rules.js";
@@ -25,6 +26,8 @@ export interface RuleInfo {
   pack?: string;
   /** A required guard: no exception, no lower level. */
   required?: boolean;
+  /** The rule takes no exception at all (a required guard, or a rule about the config itself). */
+  noException?: boolean;
   why?: string;
   use?: string;
   docs?: string;
@@ -36,7 +39,12 @@ export async function rulesInfo(rules: Iterable<string>, ctx: { root: string; co
   const { explainRule } = await import("../mcp/doctor.js");
   const out: Record<string, RuleInfo> = {};
   for (const rule of new Set(rules)) {
-    const info: RuleInfo = { rule, ...(RULE_PACKS[rule] ? { pack: RULE_PACKS[rule] } : {}), ...(isFullyRequired(rule) ? { required: true } : {}) };
+    const info: RuleInfo = {
+      rule,
+      ...(RULE_PACKS[rule] ? { pack: RULE_PACKS[rule] } : {}),
+      ...(isFullyRequired(rule) ? { required: true } : {}),
+      ...(isFullyRequired(rule) || META_RULES.has(rule) ? { noException: true } : {}),
+    };
     try {
       const e = explainRule(rule, ctx) as { source?: RuleInfo["source"]; why?: string; description?: string; use?: string; docs?: string };
       if (e.source) info.source = e.source;
@@ -54,12 +62,15 @@ export async function rulesInfo(rules: Iterable<string>, ctx: { root: string; co
 
 /** The app's exceptions, as written, each with whether it still matches a finding the doctor would report. */
 export function exceptionsOf(allow: readonly AllowEntry[] | undefined, findings: readonly Finding[]): Array<AllowEntry & { index: number; stale: boolean }> {
-  // stale-exception's finding: subject = the entry's rule, file = its file (or "genesis config"), the match in the message.
+  // stale-exception's finding for an allow entry (src/doctor/index.ts): subject = the entry's rule,
+  // file = its file (or "genesis config"), and this exact message. Other stale-exception findings
+  // (an unknown packageRules id) are about something else.
   const stale = findings.filter((f) => f.rule === "stale-exception");
+  const message = (a: AllowEntry) => `the allow entry for ${a.rule}${a.match ? ` (${a.match})` : ""} no longer matches anything; remove it`;
   return (allow ?? []).map((a, index) => ({
     ...a,
     index,
-    stale: stale.some((f) => f.subject === a.rule && f.file === (a.file ?? "genesis config") && (!a.match || f.message.includes(`(${a.match})`))),
+    stale: stale.some((f) => f.subject === a.rule && f.file === (a.file ?? "genesis config") && f.message === message(a)),
   }));
 }
 
@@ -70,6 +81,8 @@ export interface Dismissal {
   all?: true;
   file?: string;
   subject?: string;
+  /** The finding's message: two findings of a rule in one file differ by it. */
+  message?: string;
   reason?: string;
   at: string;
 }
@@ -89,17 +102,20 @@ export function readDismissed(root: string): Dismissal[] {
   }
 }
 
-export const sameDismissal = (a: Pick<Dismissal, "rule" | "file" | "subject">, b: Pick<Dismissal, "rule" | "file" | "subject">) => a.rule === b.rule && (a.file ?? "") === (b.file ?? "") && (a.subject ?? "") === (b.subject ?? "");
+type DismissalKey = Pick<Dismissal, "rule" | "file" | "subject" | "message">;
+export const sameDismissal = (a: DismissalKey, b: DismissalKey) =>
+  a.rule === b.rule && (a.file ?? "") === (b.file ?? "") && (a.subject ?? "") === (b.subject ?? "") && (a.message ?? "") === (b.message ?? "");
+const keyOf = (f: Pick<Finding, "rule" | "file" | "subject" | "message">): DismissalKey => ({ rule: f.rule, file: f.file, ...(f.subject ? { subject: f.subject } : {}), message: f.message });
 
 /** Whether a finding is dismissed: on its own, or with every finding of its rule. */
-export const isDismissed = (list: readonly Dismissal[], f: Pick<Finding, "rule" | "file" | "subject">) =>
-  list.some((d) => d.rule === f.rule && (d.all === true || (!d.all && sameDismissal(d, { rule: f.rule, file: f.file, ...(f.subject ? { subject: f.subject } : {}) }))));
+export const isDismissed = (list: readonly Dismissal[], f: Pick<Finding, "rule" | "file" | "subject" | "message">) =>
+  list.some((d) => d.rule === f.rule && (d.all === true || sameDismissal(d, keyOf(f))));
 
 /**
  * Dismiss a recommendation, or (`undo`) bring it back. Only an `info` finding can be dismissed;
  * with `all`, every finding of the rule, and only when every one of them is a recommendation.
  */
-export function setDismissed(root: string, target: Pick<Dismissal, "rule" | "file" | "subject" | "reason" | "all">, findings: readonly Finding[], undo = false): Dismissal[] {
+export function setDismissed(root: string, target: Pick<Dismissal, "rule" | "file" | "subject" | "message" | "reason" | "all">, findings: readonly Finding[], undo = false): Dismissal[] {
   const list = readDismissed(root).filter((d) => (target.all ? !(d.all && d.rule === target.rule) : d.all === true || !sameDismissal(d, target)));
   if (!undo && target.all) {
     const ofRule = findings.filter((f) => f.rule === target.rule);
@@ -107,10 +123,10 @@ export function setDismissed(root: string, target: Pick<Dismissal, "rule" | "fil
     if (ofRule.some((f) => f.level !== "info")) throw new DoctorViewError("Only a rule whose findings are all recommendations (info) can be dismissed whole.");
     list.push({ rule: target.rule, all: true, ...(target.reason ? { reason: target.reason.slice(0, 300) } : {}), at: new Date().toISOString() });
   } else if (!undo) {
-    const finding = findings.find((f) => sameDismissal({ rule: f.rule, file: f.file, ...(f.subject ? { subject: f.subject } : {}) }, target));
+    const finding = findings.find((f) => sameDismissal(keyOf(f), target));
     if (!finding) throw new DoctorViewError("That finding isn't in the doctor's result any more: reload.");
     if (finding.level !== "info") throw new DoctorViewError("Only a recommendation (info) can be dismissed: an error or warning is fixed, or accepted as an exception with a reason.");
-    list.push({ rule: target.rule, ...(target.file ? { file: target.file } : {}), ...(target.subject ? { subject: target.subject } : {}), ...(target.reason ? { reason: target.reason.slice(0, 300) } : {}), at: new Date().toISOString() });
+    list.push({ rule: target.rule, ...(target.file ? { file: target.file } : {}), ...(target.subject ? { subject: target.subject } : {}), ...(target.message ? { message: target.message } : {}), ...(target.reason ? { reason: target.reason.slice(0, 300) } : {}), at: new Date().toISOString() });
   }
   const file = dismissedFile(root);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -150,15 +166,25 @@ export function openInEditor(root: string, file: unknown, line: unknown, deps: {
   if (chosen && /^[A-Za-z0-9._-]+$/.test(chosen)) cmd = ["code", "cursor", "codium", "windsurf"].includes(chosen) ? goto(chosen) : chosen === "zed" ? [chosen, [n ? `${abs}:${n}` : abs]] : [chosen, [abs]];
   else if (has("code")) cmd = goto("code");
   else if (has("cursor")) cmd = goto("cursor");
-  else cmd = process.platform === "darwin" ? ["open", [abs]] : process.platform === "win32" ? ["explorer", [abs]] : ["xdg-open", [abs]];
+  // `open -t`: the text editor, never the file's default app (a .command file would run).
+  else cmd = process.platform === "darwin" ? ["open", ["-t", abs]] : process.platform === "win32" ? ["explorer", [abs]] : ["xdg-open", [abs]];
   const child = run(cmd[0], [...cmd[1]], { detached: true, stdio: "ignore" });
   child.on?.("error", () => {});
   child.unref?.();
   return { editor: cmd[0] };
 }
 
+/** The files git doesn't ignore (generated output, caches): a change in an ignored one never re-runs the doctor. Outside a repository, all of them. */
+function notIgnored(root: string, files: string[]): string[] {
+  const res = spawnSync("git", ["-C", root, "check-ignore", "--stdin"], { input: files.join("\n"), encoding: "utf8", timeout: 5000 });
+  // 0: some are ignored; 1: none are; anything else (no git, not a repository): keep them all.
+  if (res.status !== 0) return files;
+  const ignored = new Set(res.stdout.split("\n").filter(Boolean));
+  return files.filter((f) => !ignored.has(f));
+}
+
 /** Folders a change in never re-runs the doctor. */
-const IGNORED = /(^|[/\\])(node_modules|\.git|dist|build|\.turbo|\.next|\.expo|\.vercel|\.cache|coverage|ios|android)([/\\]|$)/;
+const IGNORED = /(^|[/\\])(node_modules|\.git|\.claude|dist|build|out|tmp|\.turbo|\.next|\.expo|\.vercel|\.output|\.vinxi|\.tanstack|\.cache|coverage|ios|android)([/\\]|$)/;
 
 /**
  * Call `onChange` (debounced) when a file the doctor reads changes. Returns a stop function. Where
@@ -175,13 +201,17 @@ export function watchApp(root: string, onChange: (files: string[]) => void, opti
       pending.add(rel.split(path.sep).join("/"));
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        const files = [...pending];
+        const files = notIgnored(root, [...pending]);
         pending.clear();
-        onChange(files);
+        if (files.length) onChange(files);
       }, options.debounceMs ?? 600);
       timer.unref();
     });
-    watcher.on("error", () => watcher?.close());
+    // A watcher that dies (out of watches, the folder gone) says so: the host then stops reusing results.
+    watcher.on("error", (err) => {
+      watcher?.close();
+      options.onUnavailable?.((err as Error).message);
+    });
   } catch (err) {
     options.onUnavailable?.((err as Error).message);
   }

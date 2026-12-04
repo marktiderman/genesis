@@ -279,6 +279,8 @@ export interface GenesisSettingsCopy {
   configListHint: string;
   configJsonHint: string;
   configOther: string;
+  configProblemBadge: string;
+  configEditInFile: string;
   configOtherDescription: string;
   configPlanTitle: (path: string) => string;
   configRemovePlanTitle: (path: string) => string;
@@ -453,6 +455,8 @@ export const GENESIS_SETTINGS_COPY: GenesisSettingsCopy = {
   configListHint: "One per line.",
   configJsonHint: "JSON.",
   configOther: "Other keys",
+  configProblemBadge: "Problem",
+  configEditInFile: "Edit this one in the file: its name isn't a plain key.",
   configOtherDescription: "Keys Genesis doesn't describe: the app's own, or a typo.",
   configPlanTitle: (path) => `Change ${path}`,
   configRemovePlanTitle: (path) => `Remove ${path}`,
@@ -1356,7 +1360,7 @@ function HealthTab({
     ...(client.dismiss
       ? {
           onDismiss: (f: SettingsFinding) =>
-            void run(`dismiss:${f.id}`, () => client.dismiss!({ rule: f.rule, ...(f.file ? { file: f.file } : {}), ...(f.subject ? { subject: f.subject } : {}), ...(f.dismissed ? { undo: true } : {}) }), true),
+            void run(`dismiss:${f.id}`, () => client.dismiss!({ rule: f.rule, ...(f.file ? { file: f.file } : {}), ...(f.subject ? { subject: f.subject } : {}), message: f.message, ...(f.dismissed ? { undo: true } : {}) }), true),
         }
       : {}),
   };
@@ -1391,7 +1395,7 @@ function HealthTab({
           testID={testID}
           actions={rowActions}
           busy={busy !== null && busy.endsWith(`:${f.id}`)}
-          required={g.required}
+          noException={g.info?.noException === true}
           ruleDismissed={g.info?.dismissed === true}
           onOpenStep={onOpenStep}
         />
@@ -1580,7 +1584,7 @@ function FindingRow({
   testID,
   actions,
   busy,
-  required,
+  noException,
   ruleDismissed,
   onOpenStep,
 }: {
@@ -1591,8 +1595,8 @@ function FindingRow({
   testID: string;
   actions: FindingActions;
   busy: boolean;
-  /** The rule is a required check: no exception. */
-  required: boolean;
+  /** The rule takes no exception at all. */
+  noException: boolean;
   onOpenStep: ((step: string) => void) | undefined;
 }) {
   const fix = finding.fix;
@@ -1637,7 +1641,7 @@ function FindingRow({
             {copy.openFile}
           </Button>
         ) : null}
-        {actions.onException && !info && !required && !finding.required ? (
+        {actions.onException && !info && !noException && !finding.required ? (
           <Button size="sm" variant="outline" onClick={(e) => actions.onException!(finding, e.currentTarget)} testID={tid(rowId, "exception")} aria-label={copy.acceptExceptionLabel(finding.rule)}>
             {copy.acceptException}
           </Button>
@@ -2023,6 +2027,9 @@ function PlanSheet({ target, caps, client, copy, testID, onClose, onChanged, ret
 // Config (genesis.config.json)
 // ---------------------------------------------------------------------------
 
+/** A path the host can write (its parseConfigPath): a key elsewhere is edited in the file. */
+const PLAIN_PATH = /^[A-Za-z$][A-Za-z0-9_$-]*(\.[A-Za-z0-9_$/-]+){0,4}$/;
+
 /** A config value as its editor holds it. */
 function configDraft(entry: SettingsConfigEntry): string {
   const v = entry.value;
@@ -2101,6 +2108,8 @@ function ConfigTab({ view, caps, client, copy, testID, onChanged }: TabProps & {
   };
 
   const problemPath = view.problem?.path;
+  const needle = filter.trim().toLowerCase();
+  const other = needle ? view.other.filter((o) => o.path.toLowerCase().includes(needle)) : view.other;
   return (
     <div className="flex flex-col gap-6" data-testid={tid(testID, "config")}>
       <p className="text-sm text-muted-foreground">{copy.configDescription(view.file)}</p>
@@ -2117,7 +2126,7 @@ function ConfigTab({ view, caps, client, copy, testID, onChanged }: TabProps & {
                 variant="outline"
                 onClick={() => {
                   setFilter(problemPath);
-                  setEditing(problemPath);
+                  if (view.entries.some((e) => e.path === problemPath)) setEditing(problemPath);
                 }}
                 testID={tid(testID, "config-problem-go")}
               >
@@ -2132,7 +2141,7 @@ function ConfigTab({ view, caps, client, copy, testID, onChanged }: TabProps & {
         <Label htmlFor={filterId}>{copy.configFilterLabel}</Label>
         <Input id={filterId} value={filter} placeholder={copy.configFilterPlaceholder} onChange={(e) => setFilter(e.target.value)} data-testid={tid(testID, "config-filter")} />
       </div>
-      {groups.length ? null : <p className="text-sm text-muted-foreground">{copy.noMatches}</p>}
+      {groups.length || other.length ? null : <p className="text-sm text-muted-foreground">{copy.noMatches}</p>}
       {groups.map(([name, g]) => (
         <Section key={name || "general"} title={name ? <Code>{name}</Code> : copy.configGeneral} description={g.head?.description} testID={tid(testID, "config-block", name || "general")}>
           <div className="divide-y rounded-lg border px-4">
@@ -2155,17 +2164,31 @@ function ConfigTab({ view, caps, client, copy, testID, onChanged }: TabProps & {
           </div>
         </Section>
       ))}
-      {view.other.length ? (
+      {other.length ? (
         <Section title={copy.configOther} description={copy.configOtherDescription} testID={tid(testID, "config-other")}>
           <div className="divide-y rounded-lg border px-4">
-            {view.other.map((o) => (
+            {other.map((o) => (
               <SettingsRow
                 key={o.path}
                 testID={tid(testID, "config-other", o.path)}
-                label={<Code>{o.path}</Code>}
-                description={<span className="break-all font-mono text-xs">{JSON.stringify(o.value)}</span>}
+                label={
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <Code>{o.path}</Code>
+                    {problemPath !== undefined && (problemPath === o.path || problemPath.startsWith(`${o.path}.`)) ? (
+                      <Badge variant="destructive" data-testid={tid(testID, "config-other", o.path, "problem")}>
+                        {copy.configProblemBadge}
+                      </Badge>
+                    ) : null}
+                  </span>
+                }
+                description={
+                  <span className="flex flex-col gap-1">
+                    <span className="break-all font-mono text-xs">{JSON.stringify(o.value)}</span>
+                    {canEdit && !PLAIN_PATH.test(o.path) ? <span className="text-xs">{copy.configEditInFile}</span> : null}
+                  </span>
+                }
               >
-                {canEdit ? (
+                {canEdit && PLAIN_PATH.test(o.path) ? (
                   <Button size="sm" variant="ghost" onClick={(ev) => plan(o, { remove: true }, ev.currentTarget)} testID={tid(testID, "config-other", o.path, "remove")} aria-label={copy.configRemoveLabel(o.path)}>
                     {copy.configRemove}
                   </Button>
@@ -2203,9 +2226,13 @@ function ConfigRow({
   const rowId = tid(testID, "config-row", entry.path);
   const inputId = useId();
   const [draft, setDraft] = useState(() => configDraft(entry));
+  const editButton = useRef<HTMLButtonElement | null>(null);
+  const wasEditing = useRef(editing);
   useEffect(() => {
+    // Reset the draft each time the editor opens, from the value as it is now; focus goes back to Edit when it closes.
     if (editing) setDraft(configDraft(entry));
-    // Reset the draft each time the editor opens, from the value as it is now.
+    else if (wasEditing.current && !document.querySelector("[role=dialog]")) editButton.current?.focus();
+    wasEditing.current = editing;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
   const parsed = configValue(entry, draft, copy);
@@ -2213,7 +2240,16 @@ function ConfigRow({
   return (
     <div data-testid={rowId} data-set={entry.set ? "true" : "false"} className={problem ? "-mx-4 border-l-4 border-l-destructive px-3" : undefined}>
       <SettingsRow
-        label={<Code>{entry.path}</Code>}
+        label={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Code>{entry.path}</Code>
+            {problem ? (
+              <Badge variant="destructive" data-testid={tid(rowId, "problem-badge")}>
+                {copy.configProblemBadge}
+              </Badge>
+            ) : null}
+          </span>
+        }
         description={
           <span className="flex flex-col gap-1">
             {entry.description ? <span className="whitespace-normal">{entry.description}</span> : null}
@@ -2225,8 +2261,16 @@ function ConfigRow({
           <span className={`max-w-[16rem] truncate text-sm ${entry.set ? "text-foreground" : "text-muted-foreground"}`} title={shown} data-testid={tid(rowId, "value")}>
             {shown}
           </span>
-          {canEdit && !editing ? (
-            <Button size="sm" variant="outline" onClick={() => onEdit(true)} testID={tid(rowId, "edit")} aria-label={copy.configEditLabel(entry.path)}>
+          {canEdit ? (
+            <Button
+              ref={editButton}
+              size="sm"
+              variant="outline"
+              aria-expanded={editing}
+              onClick={() => onEdit(!editing)}
+              testID={tid(rowId, "edit")}
+              aria-label={copy.configEditLabel(entry.path)}
+            >
               {copy.edit}
             </Button>
           ) : null}
@@ -2241,11 +2285,11 @@ function ConfigRow({
             </span>
           ) : null}
           <span className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={"problem" in parsed} onClick={(e) => "value" in parsed && onPlan({ value: parsed.value }, e.currentTarget)} testID={tid(rowId, "review")}>
+            <Button size="sm" disabled={"problem" in parsed} onClick={() => "value" in parsed && onPlan({ value: parsed.value }, editButton.current)} testID={tid(rowId, "review")}>
               {copy.reviewChange}
             </Button>
             {entry.set ? (
-              <Button size="sm" variant="ghost" onClick={(e) => onPlan({ remove: true }, e.currentTarget)} testID={tid(rowId, "remove")} aria-label={copy.configRemoveLabel(entry.path)}>
+              <Button size="sm" variant="ghost" onClick={() => onPlan({ remove: true }, editButton.current)} testID={tid(rowId, "remove")} aria-label={copy.configRemoveLabel(entry.path)}>
                 {copy.configRemove}
               </Button>
             ) : null}
@@ -2265,7 +2309,7 @@ function ConfigInput({ entry, draft, onDraft, id, copy, testID, problem }: { ent
   if (entry.editor === "boolean") {
     return (
       <div className="flex items-center gap-3">
-        <Switch id={id} checked={draft === "true"} onCheckedChange={(on) => onDraft(on ? "true" : "false")} data-testid={tid(testID, "input")} aria-label={entry.path} />
+        <Switch id={id} autoFocus checked={draft === "true"} onCheckedChange={(on) => onDraft(on ? "true" : "false")} data-testid={tid(testID, "input")} aria-label={entry.path} />
         <span className="text-sm">{draft === "true" ? copy.on : copy.off}</span>
       </div>
     );
@@ -2275,7 +2319,7 @@ function ConfigInput({ entry, draft, onDraft, id, copy, testID, problem }: { ent
       <>
         {label}
         <Select value={draft} onValueChange={onDraft}>
-          <SelectTrigger id={id} className="max-w-xs" data-testid={tid(testID, "input")} {...a11y}>
+          <SelectTrigger id={id} autoFocus className="max-w-xs" data-testid={tid(testID, "input")} {...a11y}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -2293,7 +2337,7 @@ function ConfigInput({ entry, draft, onDraft, id, copy, testID, problem }: { ent
     return (
       <>
         {label}
-        <Textarea id={id} value={draft} onChange={(e) => onDraft(e.target.value)} rows={entry.editor === "json" ? 6 : 4} className="font-mono text-sm" data-testid={tid(testID, "input")} {...a11y} />
+        <Textarea id={id} autoFocus value={draft} onChange={(e) => onDraft(e.target.value)} rows={entry.editor === "json" ? 6 : 4} className="font-mono text-sm" data-testid={tid(testID, "input")} {...a11y} />
         <span className="text-xs text-muted-foreground">{entry.editor === "list" ? copy.configListHint : copy.configJsonHint}</span>
       </>
     );
@@ -2301,7 +2345,7 @@ function ConfigInput({ entry, draft, onDraft, id, copy, testID, problem }: { ent
   return (
     <>
       {label}
-      <Input id={id} value={draft} onChange={(e) => onDraft(e.target.value)} className="max-w-md font-mono text-sm" data-testid={tid(testID, "input")} {...a11y} />
+      <Input id={id} autoFocus value={draft} onChange={(e) => onDraft(e.target.value)} className="max-w-md font-mono text-sm" data-testid={tid(testID, "input")} {...a11y} />
     </>
   );
 }

@@ -68,8 +68,11 @@ export interface WizardHostOptions {
   initial?: { preset?: string; without?: string[] };
   /** A fix's output as it runs, redacted (the server sends it on `/events`). */
   publish?: (event: string, data: unknown) => void;
-  /** The command re-runs the doctor when files change (the state says so). */
-  watching?: boolean;
+  /**
+   * Watch the app's files (`watchApp`): the doctor's result is kept between requests only while a
+   * watcher runs, and a change sends `doctor.changed`. Without one, every request runs the doctor.
+   */
+  watch?: (root: string, onChange: (files: string[]) => void, options: { onUnavailable: (why: string) => void }) => () => void;
   /** Test seams. */
   deps?: {
     doctor?: (options: { root: string; configPath?: string; network: boolean }) => Promise<Pick<DoctorResult, "findings">>;
@@ -320,6 +323,8 @@ export interface WizardHost {
   mode(): WizardMode;
   /** A file changed: the next request runs the doctor again. */
   invalidate(): void;
+  /** Stop watching the app's files. */
+  close(): void;
 }
 
 export function createWizardHost(options: WizardHostOptions): WizardHost {
@@ -348,7 +353,32 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     generation++;
     cached = null;
   };
+  // Kept only while a watcher can say a file changed: otherwise a cached result could go stale unseen.
+  let watching = false;
+  let unwatch: () => void = () => {};
+  const startWatching = () => {
+    unwatch();
+    unwatch = () => {};
+    watching = false;
+    invalidate();
+    if (!options.watch || mode !== "setup") return;
+    watching = true;
+    unwatch = options.watch(
+      root,
+      (files) => {
+        invalidate();
+        publish("doctor.changed", { files: files.slice(0, 20), count: files.length });
+      },
+      {
+        onUnavailable: () => {
+          watching = false;
+          invalidate();
+        },
+      },
+    );
+  };
   const doctor = async (): Promise<Finding[]> => {
+    if (!watching) return freshDoctor();
     if (cached && cached.generation === generation) return cached.findings;
     const entry = { findings: freshDoctor(), generation };
     cached = entry;
@@ -477,9 +507,12 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
       const result = await applyPlan(fix, fresh, { ...ctx, secrets: vault }, { expect, keepSecrets: true, ...(deps.run ? { run: deps.run } : {}) });
       recipes.delete(expect);
       plans.delete(expect);
+      // A result read while the fix wrote files is from before it: drop it.
+      invalidate();
       if (fix.id === INIT_FIX_ID && result.verify.ok && recipe.kind === "init") {
         root = path.join(initRoot, recipe.choices.folder ?? recipe.choices.slug);
         mode = "setup";
+        startWatching();
       }
       const pr = result.notes.map((n) => /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(n)?.[0]).find(Boolean);
       const message = [result.written.length ? `Wrote ${result.written.length <= 5 ? result.written.join(", ") : `${result.written.length} files`}` : "", result.ran.length ? `Ran ${result.ran.join("; ")}` : "", ...result.notes, result.verify.message ?? ""].filter(Boolean).join(". ");
@@ -603,7 +636,7 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
         ).map(([rule, info]) => [rule, dismissed.some((d) => d.all && d.rule === rule) ? { ...info, dismissed: true } : info]),
       ),
       exceptions: exceptionsOf(allow, findings),
-      doctor: { at: new Date().toISOString(), source: "live", ...(ran.error ? { error: ran.error } : {}), ...(options.watching ? { watching: true } : {}) },
+      doctor: { at: new Date().toISOString(), source: "live", ...(ran.error ? { error: ran.error } : {}), ...(watching ? { watching: true } : {}) },
       config: await configView(root),
     };
   };
@@ -694,11 +727,12 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
         const opt = (k: string, max: number) => (body[k] === undefined ? undefined : str(body, k, max));
         const file = opt("file", 1000);
         const subject = opt("subject", 500);
+        const message = opt("message", 2000);
         const reason = opt("reason", 300);
         const findings = body.undo === true ? [] : await doctor();
         const all = body.all === true;
-        if (all && (file || subject)) throw new HostError("bad_request", "all dismisses every finding of the rule: send no file or subject with it", 400);
-        wrap(() => setDismissed(root, { rule, ...(all ? { all: true as const } : {}), ...(file ? { file } : {}), ...(subject ? { subject } : {}), ...(reason ? { reason } : {}) }, findings, body.undo === true));
+        if (all && (file || subject || message)) throw new HostError("bad_request", "all dismisses every finding of the rule: send no file, subject or message with it", 400);
+        wrap(() => setDismissed(root, { rule, ...(all ? { all: true as const } : {}), ...(file ? { file } : {}), ...(subject ? { subject } : {}), ...(message ? { message } : {}), ...(reason ? { reason } : {}) }, findings, body.undo === true));
         return { ok: true };
       }
       case "file.open": {
@@ -781,10 +815,16 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     }
   }
 
+  startWatching();
+
   return {
     root: () => root,
     mode: () => mode,
     invalidate,
+    close: () => {
+      unwatch();
+      watching = false;
+    },
     async handle(request) {
       if (!request || typeof request !== "object" || Array.isArray(request)) return { status: 400, body: { error: { code: "bad_request", message: "The body must be an object." } } };
       const body = request as Record<string, unknown>;

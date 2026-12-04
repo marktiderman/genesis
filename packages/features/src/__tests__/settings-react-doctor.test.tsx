@@ -115,6 +115,18 @@ describe("GenesisSettings: Doctor", () => {
     expect(client.apply).toHaveBeenCalledWith("doctor.allow-add", "h-doctor.allow-add");
   });
 
+  it("offers no exception for a rule that takes none, only for its own findings", async () => {
+    const state = doctorState();
+    state.rules = { ...state.rules, "agents-guide": { rule: "agents-guide", noException: true } };
+    state.findings = [...state.findings, { id: "q2", rule: "migration-rls", level: "warn", message: "A warning of a required rule." }];
+    const { client } = wizardClient(state);
+    await renderDoctor(client);
+    expect(screen.queryByTestId("genesis-settings-finding-f1-exception")).toBeNull();
+    // The required error takes none; the same rule's warning still can.
+    expect(screen.queryByTestId("genesis-settings-finding-q1-exception")).toBeNull();
+    expect(screen.getByTestId("genesis-settings-finding-q2-exception")).toBeTruthy();
+  });
+
   it("offers no exception for a required check or a recommendation", async () => {
     const { client } = wizardClient(doctorState());
     await renderDoctor(client);
@@ -129,7 +141,7 @@ describe("GenesisSettings: Doctor", () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId("genesis-settings-finding-f3-dismiss"));
     });
-    expect(client.dismiss).toHaveBeenCalledWith({ rule: "raw-tag", file: "src/a.tsx" });
+    expect(client.dismiss).toHaveBeenCalledWith({ rule: "raw-tag", file: "src/a.tsx", message: "A raw <button>." });
     await waitFor(() => expect(client.state).toHaveBeenCalledTimes(2));
   });
 
@@ -143,7 +155,7 @@ describe("GenesisSettings: Doctor", () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId("genesis-settings-finding-f3-restore"));
     });
-    expect(client.dismiss).toHaveBeenCalledWith({ rule: "raw-tag", file: "src/a.tsx", undo: true });
+    expect(client.dismiss).toHaveBeenCalledWith({ rule: "raw-tag", file: "src/a.tsx", message: "A raw <button>.", undo: true });
   });
 
   it("opens a finding's file at its line, only where the host can", async () => {
@@ -234,6 +246,29 @@ describe("GenesisSettings: Config", () => {
 
     fireEvent.click(screen.getByTestId("genesis-settings-config-other-client.views-remove"));
     await waitFor(() => expect(client.planConfig).toHaveBeenCalledWith({ path: "client.views", remove: true }));
+  });
+
+  it("marks the problem setting in words, and points at an unknown key it names", async () => {
+    const state = doctorState();
+    state.config = { ...state.config!, other: [...state.config!.other, { path: "odd key", value: 1 }], problem: { message: "client.views isn't a setting", path: "client.views" } };
+    const { client } = wizardClient(state);
+    await renderDoctor(client, "config");
+    fireEvent.click(screen.getByTestId("genesis-settings-config-problem-go"));
+    expect(screen.getByTestId("genesis-settings-config-other-client.views-problem").textContent).toBe("Problem");
+    expect(screen.queryByTestId("genesis-settings-config-row-doctor.packs")).toBeNull();
+    fireEvent.change(screen.getByTestId("genesis-settings-config-filter"), { target: { value: "" } });
+    // A key the host can't address is edited in the file.
+    expect(screen.queryByTestId("genesis-settings-config-other-odd-key-remove")).toBeNull();
+  });
+
+  it("moves focus into the editor and back to Edit", async () => {
+    const { client } = wizardClient(doctorState());
+    await renderDoctor(client, "config");
+    const edit = screen.getByTestId("genesis-settings-config-row-name-edit");
+    fireEvent.click(edit);
+    expect(document.activeElement).toBe(screen.getByTestId("genesis-settings-config-row-name-input"));
+    fireEvent.click(screen.getByTestId("genesis-settings-config-row-name-cancel"));
+    expect(document.activeElement).toBe(edit);
   });
 
   it("filters by key or description", async () => {

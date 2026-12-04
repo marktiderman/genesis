@@ -60,7 +60,8 @@ export async function runWizard(options: WizardCommandOptions): Promise<number> 
     network: options.network ?? false,
     ...(options.initial ? { initial: options.initial } : {}),
     publish: (event, data) => server?.publish(event, data),
-    watching: options.mode === "setup",
+    // The Doctor view re-runs when a file changes: the page hears "doctor.changed" and reads the state again.
+    watch: watchApp,
   });
   const dir = wizardDir();
   server = await startWizardServer({ api: host, ...(dir ? { staticDir: dir } : {}), ...(options.port ? { port: options.port } : {}), ...(options.step ? { step: options.step } : {}), log: () => {} });
@@ -70,16 +71,11 @@ export async function runWizard(options: WizardCommandOptions): Promise<number> 
   options.out(`  Open: ${server.launchUrl()}`);
   options.out("  (a one-time link: it stops working once opened. Ctrl-C stops the wizard; it also stops after 30 minutes idle.)");
   if (options.open !== false) openBrowser(server.url);
-  // The Doctor view re-runs when a file changes: the page hears "doctor.changed" and reads the state again.
-  const unwatch = options.mode === "setup" ? watchApp(host.root(), (files) => {
-        host.invalidate();
-        server?.publish("doctor.changed", { files: files.slice(0, 20), count: files.length });
-      }) : () => {};
   const stop = () => void server!.close();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const why = await server.closed;
-  unwatch();
+  host.close();
   process.off("SIGINT", stop);
   process.off("SIGTERM", stop);
   options.out(why === "idle" ? "The wizard stopped after 30 minutes idle." : "The wizard stopped.");

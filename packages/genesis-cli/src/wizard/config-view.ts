@@ -11,7 +11,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GenesisConfigError, parseGenesisConfig, validateConfig } from "../doctor/config.js";
+import { GenesisConfigError, META_RULES, parseGenesisConfig, validateConfig } from "../doctor/config.js";
 import { isFullyRequired } from "../doctor/guards.js";
 import { validateFigmaConfig } from "../figma/routes.js";
 import { validateLocalPackages } from "../blocks/local.js";
@@ -229,7 +229,9 @@ export function configSetFix(keys: readonly string[], change: { value: unknown }
     rules: [],
     title: "remove" in change ? `remove ${dotted} from ${CONFIG_FILE}` : `set ${dotted} in ${CONFIG_FILE}`,
     plan(ctx): FixPlanDraft {
-      if (keys[0] === "settings" && keys.length > 1) throw new ProposalError(`${dotted} is a package setting: change it in Values (it is checked against the package's own declaration)`);
+      if (keys[0] === "settings") throw new ProposalError(`${dotted} holds package settings: change them in Values (each is checked against its package's declaration, and its lock is kept)`);
+      // The exceptions have their own checks (a reason, a glob inside the app, no required guard): Doctor's Accept exception.
+      if (keys[0] === "doctor" && (keys.length === 1 || keys[1] === "allow")) throw new ProposalError(`${dotted}: exceptions are added and removed from the Doctor view, where each is checked; change doctor's other settings one at a time`);
       const { json, text } = readRaw(ctx.root);
       const current = at(json, keys);
       if ("remove" in change && !current.found) return { summary: `${dotted} isn't in ${CONFIG_FILE}` };
@@ -263,6 +265,7 @@ export function checkAllowEntry(raw: unknown): AllowEntry {
   const match = str("match", 200, true);
   if (file && (file.startsWith("/") || file.split("/").includes(".."))) throw new ProposalError("file must be a glob inside the app");
   if (isFullyRequired(rule)) throw new ProposalError(`${rule} is a required guard: it takes no exception. Fix the finding instead`);
+  if (META_RULES.has(rule)) throw new ProposalError(`${rule} checks the config itself: it takes no exception. Fix the finding instead`);
   return { rule, ...(file ? { file } : {}), ...(match ? { match } : {}), reason };
 }
 
