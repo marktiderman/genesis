@@ -30,6 +30,7 @@ import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
 import { brandDisplayName, siteTheme, type BrandInput, type BrandSource, type SiteTheme } from "../core/theme";
 import { DEFAULT_RESERVED_PATHS, isLocalDevUrl, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
+import { BEACON_PATH, readBeacon, type SiteBeacon } from "../analytics/index";
 import { ASSETS, FONT_FILES } from "./assets.generated";
 import { SiteRenderer, collectFormSlugs, pageStyleText } from "./document";
 
@@ -104,8 +105,29 @@ export interface SiteRequestOptions {
    * the URLs it builds must be on an asset origin, or the policy blocks them.
    */
   imageUrl?: ImageUrlBuilder;
+  /**
+   * First-party analytics: live pages send a small beacon (a page view, a
+   * click on a link with `data-gs-event`, an outbound link, a download) to
+   * `/_gs/e` on the site's own address, and `collect` gets each one with the
+   * request (for the visitor's IP address, browser and Global Privacy Control
+   * header). The host forwards it with `forwardEvent` from
+   * `@marktiderman/genesis-sites/analytics`. Without it, pages send nothing.
+   */
+  analytics?: SiteAnalytics;
   /** The clock for pages' show dates (`showFrom`, `showUntil`); tests set it. Default: now. */
   now?: () => Date;
+}
+
+/** Where a site's beacons go (`SiteRequestOptions.analytics`). */
+export interface SiteAnalytics {
+  /**
+   * Takes one beacon from one of the site's own pages (a beacon whose `Origin`
+   * or `Sec-Fetch-Site` says another site sent it never arrives here). The
+   * request waits for it, so forward the event after the response: hand the
+   * work to the platform's `waitUntil`, or a queue, and return. `basePath` is
+   * already at the start of the beacon's path.
+   */
+  collect(beacon: SiteBeacon, info: { request: Request; siteId: string; origin: string; basePath: string }): void | Promise<void>;
 }
 
 const LIVE_CACHE = "public, max-age=0, s-maxage=31536000, stale-while-revalidate=86400";
@@ -341,6 +363,34 @@ function redirectLocation(to: string, basePath: string): string {
   }
 }
 
+/** Whether a beacon came from one of the site's own pages: same origin by the browser's say. */
+function fromOwnPage(request: Request, url: URL, origin: string | undefined): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return false;
+  const from = request.headers.get("origin");
+  if (!from) return site === "same-origin";
+  return from === url.origin || (origin !== undefined && from === origin.replace(/\/+$/, ""));
+}
+
+/**
+ * A page's beacon: handed to the host's `collect` when it came from one of the
+ * site's own pages, and answered 204 whatever happens (a beacon never shows an
+ * error).
+ */
+async function collectBeacon(request: Request, options: SiteRequestOptions, url: URL, basePath: string): Promise<Response | null> {
+  const analytics = options.analytics;
+  if (!analytics || (options.mode ?? "live") !== "live") return null;
+  const beacon = fromOwnPage(request, url, options.origin) ? await readBeacon(request) : null;
+  if (beacon) {
+    try {
+      await analytics.collect(beacon, { request, siteId: options.siteId, origin: (options.origin ?? url.origin).replace(/\/+$/, ""), basePath });
+    } catch (err) {
+      console.error(`[genesis-sites] analytics for site ${options.siteId}: the host's collect failed.`, err);
+    }
+  }
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+}
+
 /**
  * Serve a site request, or return null when the request isn't the site's.
  *
@@ -348,10 +398,11 @@ function redirectLocation(to: string, basePath: string): string {
  */
 export async function handleSiteRequest(request: Request, options: SiteRequestOptions): Promise<Response | null> {
   const method = request.method.toUpperCase();
-  if (method !== "GET" && method !== "HEAD") return null;
-  const head = method === "HEAD";
   const url = new URL(request.url);
   const basePath = (options.basePath ?? "").replace(/\/+$/, "");
+  if (method === "POST" && url.pathname === `${basePath}${BEACON_PATH}`) return collectBeacon(request, options, url, basePath);
+  if (method !== "GET" && method !== "HEAD") return null;
+  const head = method === "HEAD";
   const reserved = options.reserved ?? DEFAULT_RESERVED_PATHS;
   const mode = options.mode ?? "live";
   const preview = mode === "preview";
@@ -545,6 +596,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     assets: { css: assetUrl(ASSETS.css.name), formsCss: assetUrl(ASSETS.formsCss.name), islands: assetUrl(ASSETS.islands.name), ...(fontUrl ? { font: fontUrl } : {}) },
     ...(posts ? { posts } : {}),
     ...(options.imageUrl ? { imageUrl: options.imageUrl } : {}),
+    ...(options.analytics && !preview ? { beacon: `${basePath}${BEACON_PATH}` } : {}),
   });
   let failed: unknown = null;
   const stream = await renderToReadableStream(element, {
