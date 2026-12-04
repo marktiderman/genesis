@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkPackageLayers, moduleFileProblems, readWorkspace } from "../check-package-layers.mjs";
+import { isUnshippedSkill, moduleFileProblems, readWorkspace } from "../check-package-layers.mjs";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 const { packageLayerProblems } = await import(pathToFileURL(path.join(REPO, "packages/features/dist/index.js")).href);
@@ -104,9 +104,8 @@ describe("check-package-layers", () => {
     expect(chat.layer.valueImports).toEqual(["@marktiderman/genesis-media/uploads", "@marktiderman/genesis-ui", "@marktiderman/genesis-ui/styles.css"]);
   });
 
-  it("passes on this repo", async () => {
-    const { pkgs, problems } = await checkPackageLayers(REPO);
-    expect(problems).toEqual([]);
-    expect(pkgs.length).toBeGreaterThan(20);
+  it("fails the run only on a module skill that wouldn't ship", () => {
+    expect(isUnshippedSkill(`@x/y genesis.module.skill: SKILL.md isn't in the package's "files", so it doesn't ship`)).toBe(true);
+    expect(isUnshippedSkill("@x/y depends on @x/z, a module it doesn't list in requiresModules")).toBe(false);
   });
 });

@@ -22,7 +22,7 @@ import {
 export const brand = exampleBrands.riverside;
 
 /** The schedule section's key for a host from before version 2, still read from stored documents. */
-export const LEGACY_HOST = "coach"; // industry-words: allow (a stored key the tests keep reading)
+export const LEGACY_HOST = "coach"; // a stored key the tests keep reading
 
 const img = (name: string, alt = `Photo of ${name}`) => ({ src: `/images/${name}.jpg`, alt, width: 1200, height: 900 });
 

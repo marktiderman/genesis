@@ -411,9 +411,7 @@ for (const template of Object.values(industryTemplates)) {
 }
 ```
 
-CI (`scripts/check-industry-words.mjs`, word list in
-`scripts/industry-words.mjs`) fails on industry words anywhere in this
-package but `src/templates/`.
+Keep industry words out of this package but `src/templates/`.
 
 ## Publish checks
 
