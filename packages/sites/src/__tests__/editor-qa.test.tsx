@@ -1,14 +1,14 @@
 /**
  * @feat:sites-editor
  * What a walk through the editor found, pinned: sample pictures that draw
- * (and don't publish), a list item still being filled in, checks in plain
+ * (and are flagged, as the app chooses), a list item still being filled in, checks in plain
  * words, a form that must exist, the blog page, and forms framed from a
  * local stack.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import "../sections/index";
-import { SiteDoc, createMemorySiteStore, getSection, landingPage, sectionJsonSchema, type FormsResolver } from "../index";
+import { PublishBlockedError, SiteDoc, createMemorySiteStore, getSection, landingPage, sectionJsonSchema, type FormsResolver } from "../index";
 import { friendlyIssue, withoutUnfinishedItems } from "../editor/config";
 import { sectionFields } from "../editor/fields";
 import { checkSite, pageTemplates } from "../editor/site-actions";
@@ -53,6 +53,17 @@ describe("sample pictures", () => {
     expect(issues[0]!.message).toContain("Gallery");
     expect(issues[0]!.message).toContain("images › 2");
     expect(issues[0]!.message).not.toMatch(/images\.\d/);
+  });
+
+  it("publish from a store unless the app makes the check block", async () => {
+    const store = createMemorySiteStore();
+    const t = landingPage({ brand, message: { headline: "Hello" } });
+    const gallery = { id: "g", type: "gallery", v: 1, variant: "grid", props: { heading: "Inside", images: [{ src: samplePath("photo"), alt: "Describe the photo" }] } };
+    const pages = t.pages.map((p) => ({ ...p, doc: { ...p.doc, content: [...p.doc.content.filter((n) => !n.placeholder), gallery] } }));
+    const { siteId } = await store.createSite({ site: t.site, pages });
+    await expect(store.publish(siteId, { brand, checks: { sampleImages: "block" } })).rejects.toBeInstanceOf(PublishBlockedError);
+    await expect(store.publish(siteId, { brand })).resolves.toMatchObject({ number: 1 });
+    await expect(store.publish(siteId, { brand, checks: { sampleImages: "off" } })).resolves.toMatchObject({ number: 2 });
   });
 });
 
@@ -136,7 +147,7 @@ describe("a form section", () => {
 
     const store = createMemorySiteStore();
     const t = landingPage({ brand, message: { headline: "Hello" }, form: { slug: "class" } });
-    // Without the template's sample sections, which wouldn't publish.
+    // Without the template's placeholder sections, which block a publish.
     const pages = t.pages.map((p) => ({ ...p, doc: { ...p.doc, content: p.doc.content.filter((n) => !n.placeholder) } }));
     const { siteId } = await store.createSite({ site: t.site, pages });
     await store.publish(siteId, { brand });

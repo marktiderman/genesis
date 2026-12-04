@@ -236,7 +236,7 @@ export function SiteImage({ image, className, sizes, large, eager, ctx }: SiteIm
   }
   const sample = sampleImage(image.src);
   if (sample) {
-    // A preset's sample, drawn inline until the owner picks a picture (the checks won't publish it).
+    // A preset's sample, drawn inline until the owner picks a picture (the `sample-image` check flags it).
     return <img src={sample.src} alt={image.decorative ? "" : image.alt} width={sample.width} height={sample.height} className={className} data-gs-sample-image="" />;
   }
   const at = (src: string) => (src.startsWith("/") ? ctx.href(src) : src);

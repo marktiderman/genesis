@@ -2,7 +2,8 @@
  * Sample images for section presets (a photo grid, a logo row), drawn inline
  * so a new section shows a picture, never a broken image, before its owner
  * uploads their own. A sample lives at a reserved site path; the renderer
- * swaps in the inline SVG, and the checks refuse to publish one.
+ * swaps in the inline SVG, and the `sample-image` check flags one (blocking,
+ * warning or off, as the app chooses).
  */
 
 /** Where samples live: no upload is ever stored here. */
