@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-01
-- Features: `view-actions`, `row-actions`, `command-registry`, `audit-log`
+- Features: `view-actions`, `cli-inventory`, `row-actions`, `command-registry`, `audit-log`
 - Related: ADR 0009 (one resource contract), ADR 0010 (product events), ADR 0013 (the customization
   layer), ADR 0017 (lists: bulk actions), ADR 0020 (the app client layer), ADR 0021 (view types and
   record pages), ADR 0028 (row actions), docs/PACKAGE-STRATEGY.md (M1, M3), docs/FRAMEWORK.md (G1–G6)
@@ -166,7 +166,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    `"update"`, which is what the row underwent, so an `invalidates(event)` written against it keeps
    working; `onWrite` and `invalidates` can now tell which action committed.
 
-7. **`genesis inventory`** (`view-actions`, stage e), the app's own map, generated from code with no
+7. **`genesis inventory`** (`cli-inventory`, stage e), the app's own map, generated from code with no
    registry file: resources (a migration's table, a contract, a view, a provider resource) → their
    views → actions (`defineAction`, `resourceActions` defaults, a view's named actions, with their
    executor and the database functions they reach) → the events they emit, and the places app code
@@ -179,7 +179,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    page, and `genesis client init` writing `actions.ts` (the derived defaults, overrides as
    comments) beside `view.ts`.
 
-8. **Doctor recommendations, shipped at `info`** (`view-actions`, with the doctor), read from the
+8. **Doctor recommendations, shipped at `info`** (`cli-inventory`, with the doctor), read from the
    inventory's scan. Always on and always `info`: they never fail a run, `--strict` included, and
    `doctor.rules` can switch one off but can't raise it. Not guards: they block nothing.
    - `actions/decouple`: a screen writes a table or calls `.rpc(fn)` itself; declare an action.
