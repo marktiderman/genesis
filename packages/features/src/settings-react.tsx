@@ -1424,7 +1424,8 @@ function HealthTab({
         />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={copy.tabs.health}>
+        {/* One row that scrolls sideways on a narrow screen (wrapped rows sat too close for the chips' 44px hit areas), padded on touch so the scroller doesn't clip them. */}
+        <div className="flex min-w-0 max-w-full gap-1.5 overflow-x-auto py-1 pointer-coarse:py-3 [&>*]:shrink-0" data-scroll-frame role="group" aria-label={copy.tabs.health}>
           {filters.map((f) => (
             <Chip key={f.id} tone={f.tone} selected={filter === f.id} onSelectedChange={() => setFilter(f.id)} testID={tid(testID, "filter", f.id)}>
               {f.label} {f.n}
