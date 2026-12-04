@@ -105,6 +105,32 @@ describe("chromeSessionStorage", () => {
     expect(level()).toBe("TRUSTED_CONTEXTS");
   });
 
+  it("refuses to read or write the session where it can't close the area, and tries again", async () => {
+    const local = fake.storage.local as unknown as {
+      setAccessLevel?: (o: unknown) => Promise<void>;
+    };
+    const real = local.setAccessLevel!;
+    local.setAccessLevel = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("not allowed"));
+    const store = chromeSessionStorage();
+    await expect(store.setItem("k", "v")).rejects.toThrow("not allowed");
+    expect(await fake.storage.local.get("k")).toEqual({});
+    local.setAccessLevel = real;
+    await store.setItem("k", "v");
+    expect(await store.getItem("k")).toBe("v");
+    delete local.setAccessLevel;
+    await expect(chromeSessionStorage().getItem("k")).rejects.toThrow(
+      /trustedOnly: false/,
+    );
+    expect(
+      await chromeSessionStorage({ trustedOnly: false }).getItem("k"),
+    ).toBe("v");
+    expect(
+      await chromeSessionStorage({ area: "session" }).getItem("k"),
+    ).toBeNull();
+  });
+
   it("gives createClient PKCE options that never read the page's address", () => {
     expect(extensionAuthOptions()).toMatchObject({
       storageKey: DEFAULT_SESSION_KEY,

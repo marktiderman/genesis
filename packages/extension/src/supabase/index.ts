@@ -47,7 +47,8 @@ export interface SessionStorageOptions {
    * Keep content scripts out of the area the session is in (default true):
    * before its first read or write, the area's access level is set to
    * `TRUSTED_CONTEXTS`, so only the extension's own pages and its service
-   * worker can read the refresh token. Content scripts run in pages a site
+   * worker can read the refresh token. If that can't be done, reads and
+   * writes fail rather than use an area content scripts can read. Content scripts run in pages a site
    * controls, and `chrome.storage.local` is open to them by default. This
    * covers the whole area: a content script of yours that reads other keys
    * in `local` loses them too (send it what it needs by message instead), or
@@ -63,14 +64,24 @@ export function chromeSessionStorage({
   trustedOnly = true,
 }: SessionStorageOptions = {}): SessionStorage {
   let closed: Promise<void> | undefined;
-  // Called only from a page or the service worker (supabase-js runs there),
-  // which are allowed to set it; a refusal leaves the area as it was.
+  // `session` is closed to content scripts already. For `local`, the session
+  // is never read or written until the area is closed: if Chrome can't close
+  // it (no setAccessLevel, or a refusal), every call fails, and tries again
+  // next time, rather than keep the token where content scripts can read it.
   const open = async () => {
     const store = area(name);
-    if (trustedOnly && store.setAccessLevel)
-      await (closed ??= store
-        .setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })
-        .catch(() => undefined));
+    if (!trustedOnly || name === "session") return store;
+    if (!store.setAccessLevel)
+      throw new Error(
+        "genesis-extension: chrome.storage.local can't be closed to content scripts here (Chrome 102+); pass trustedOnly: false to keep the session there anyway.",
+      );
+    closed ??= store
+      .setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })
+      .catch((error: unknown) => {
+        closed = undefined;
+        throw error;
+      });
+    await closed;
     return store;
   };
   return {

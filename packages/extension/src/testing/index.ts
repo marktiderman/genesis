@@ -302,7 +302,16 @@ export function installChromeFake({
         if (!tab) throw new Error(`No tab with id: ${tabId}.`);
         return seen(tab);
       },
-      async query({ active, windowId, currentWindow, url }) {
+      async query({ active, windowId, currentWindow, url: patterns }) {
+        // As Chrome: every pattern must be valid; an empty list filters nothing.
+        const list = patterns === undefined ? [] : [patterns].flat();
+        for (const p of list)
+          if (
+            p !== "<all_urls>" &&
+            !/^(\*|[a-z][a-z0-9+.-]*):\/\/[^/]*\/.*$/i.test(p)
+          )
+            throw new Error(`Invalid url pattern '${p}'`);
+        const url = list.length ? list : undefined;
         return [...tabs.values()].map(seen).filter(
           (t) =>
             (active === undefined || t.active === active) &&

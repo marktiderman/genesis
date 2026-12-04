@@ -158,6 +158,11 @@ describe("with host access only (no tabs permission)", () => {
       url: [ITEMS, "*://elsewhere.test/*"],
     });
     expect(found.map((t) => t.id)).toEqual([a.id]);
+    // An empty list filters nothing; a bad pattern is refused, as in Chrome.
+    expect(await fake.tabs!.query({ url: [] })).toHaveLength(3);
+    await expect(fake.tabs!.query({ url: "bad" })).rejects.toThrow(
+      /Invalid url pattern/,
+    );
   });
 
   it("onActiveTabUrl reports such a tab with url null, never the previous address", async () => {
