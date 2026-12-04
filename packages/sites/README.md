@@ -462,14 +462,29 @@ genesis-forms). An unknown slug renders nothing and logs.
 In the editor, give `<SiteEditor>` a `listForms` service
 (`() => Promise<{ slug, title }[]>`) and the form section's field becomes a
 picker of your forms. Pass `listForms` (and `forms`) to `checkSite` and
-`publishSite` too: a form section whose slug isn't on that list is an error
-that blocks publishing, so the check agrees with the picker. Without
+`publishSite` too: a form section whose slug isn't on that list is flagged
+(`form-missing`), so the check agrees with the picker. Without
 `listForms`, the check asks the `forms` resolver, which must then return null
 for a slug you don't have (a resolver that embeds any slug passes them all).
 
 The Photo grid and Logo row start with sample pictures (`/_gs/sample/…`),
-drawn inline in the editor and the preview. They don't publish: the check
-names the section and the picture to replace.
+drawn inline in the editor and the preview. The check (`sample-image`) names
+the section and the picture to replace.
+
+### Checks the app chooses
+
+Those two checks are yours to set, on `<SiteEditor checks>`, `checkSite`,
+`publishSite`, a store's `publish` and `checkRelease`. Each one blocks the
+publish, warns in the Publish panel, or is off; left out, it warns.
+
+```tsx
+<SiteEditor checks={{ sampleImages: "block", missingForms: "warn" }} … />
+```
+
+| Key | Issue | Flags |
+| --- | --- | --- |
+| `sampleImages` | `sample-image` | a section still showing a starter sample picture |
+| `missingForms` | `form-missing` | a form section naming no form you have (off: the host isn't asked) |
 
 ## The blog
 

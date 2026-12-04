@@ -4,7 +4,7 @@
  * the page templates. No React, so each is tested against the memory store.
  */
 import { PublishBlockedError, SiteConflictError, isConflict, prepareRelease, type PublishOptions, type SiteStore } from "../core/store";
-import type { SiteIssue } from "../core/a11y";
+import { applyCheckLevels, type SiteCheckLevels, type SiteIssue } from "../core/a11y";
 import type { FormsResolver } from "../core/forms";
 import type { FormOption } from "./services";
 import type { SectionNode } from "../core/schemas";
@@ -41,6 +41,8 @@ export type SiteFormsOptions = {
    * any well-formed slug, and the list is what the editor offers, so the check agrees with it.
    */
   listForms?: () => Promise<readonly FormOption[]>;
+  /** The checks the app chooses (sample pictures, missing forms): each blocks, warns (the default) or is off. */
+  checks?: SiteCheckLevels;
 };
 
 export async function checkSite(store: SiteStore, siteId: string, options: Pick<PublishOptions, "brand" | "reserved"> & SiteFormsOptions = {}): Promise<SiteCheck> {
@@ -59,6 +61,7 @@ export async function checkSite(store: SiteStore, siteId: string, options: Pick<
       reserved: options.reserved ?? DEFAULT_RESERVED_PATHS,
       ...(options.brand ? { brand: options.brand } : {}),
       ...(store.assetOrigin ? { assetOrigins: [store.assetOrigin] } : {}),
+      ...(options.checks ? { checks: options.checks } : {}),
     }).issues;
   } catch (err) {
     if (!(err instanceof PublishBlockedError)) {
@@ -66,7 +69,9 @@ export async function checkSite(store: SiteStore, siteId: string, options: Pick<
       issues = [{ severity: "error", code: "invalid-draft", message: `The drafts can't be checked: ${(err as Error).message}` }];
     } else issues = err.issues;
   }
-  if (options.forms || options.listForms) issues = [...issues, ...(await formIssues(options, siteId, draft.site, pages))];
+  if ((options.forms || options.listForms) && options.checks?.missingForms !== "off") {
+    issues = [...issues, ...applyCheckLevels(await formIssues(options, siteId, draft.site, pages), options.checks)];
+  }
   const sorted = [...issues].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "error" ? -1 : 1));
   return { issues: sorted, publishable: !sorted.some((i) => i.severity === "error") };
 }
@@ -112,7 +117,12 @@ export async function publishSite(store: SiteStore, siteId: string, options: { b
   const check = await checkSite(store, siteId, options);
   if (!check.publishable) return { blocked: check.issues };
   try {
-    const release = await store.publish(siteId, { brand: options.brand, ...(options.note?.trim() ? { note: options.note.trim() } : {}), ...(options.reserved ? { reserved: options.reserved } : {}) });
+    const release = await store.publish(siteId, {
+      brand: options.brand,
+      ...(options.note?.trim() ? { note: options.note.trim() } : {}),
+      ...(options.reserved ? { reserved: options.reserved } : {}),
+      ...(options.checks ? { checks: options.checks } : {}),
+    });
     return { release };
   } catch (err) {
     if (err instanceof PublishBlockedError) return { blocked: err.issues };

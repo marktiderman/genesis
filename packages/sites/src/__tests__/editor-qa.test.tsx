@@ -38,13 +38,17 @@ describe("sample pictures", () => {
     for (const src of ["/photo-4.jpg", "/_gs/sample/other.svg", "https://cdn.example/photo-1.jpg", "/sites/x/photo-1.jpg"]) expect(sampleImage(src)).toBeNull();
   });
 
-  it("don't publish: the check names the section and which picture, counting from 1", () => {
+  it("are flagged, naming the section and which picture, counting from 1; the app chooses block, warn or off", () => {
     const t = landingPage({ brand, message: { headline: "Hello" } });
     const page = t.pages[0]!;
     const gallery = { id: "g", type: "gallery", v: 1, variant: "grid", props: { heading: "Inside", images: [{ src: "/sites/s/real.jpg", alt: "The room" }, { src: samplePath("photo"), alt: "Describe the photo" }] } };
-    const issues = checkRelease({ site: SiteDoc.parse(t.site), pages: [{ id: "p", path: "/", kind: "page", doc: { ...page.doc, content: [gallery] } }] } as never).filter((i) => i.code === "sample-image");
+    const snapshot = { site: SiteDoc.parse(t.site), pages: [{ id: "p", path: "/", kind: "page", doc: { ...page.doc, content: [gallery] } }] } as never;
+    const issues = checkRelease(snapshot).filter((i) => i.code === "sample-image");
     expect(issues).toHaveLength(1);
-    expect(issues[0]!.severity).toBe("error");
+    // Left to the default, a warning: the site still publishes.
+    expect(issues[0]!.severity).toBe("warning");
+    expect(checkRelease(snapshot, { checks: { sampleImages: "block" } }).find((i) => i.code === "sample-image")?.severity).toBe("error");
+    expect(checkRelease(snapshot, { checks: { sampleImages: "off" } }).some((i) => i.code === "sample-image")).toBe(false);
     expect(issues[0]!.message).toContain("Gallery");
     expect(issues[0]!.message).toContain("images › 2");
     expect(issues[0]!.message).not.toMatch(/images\.\d/);
@@ -86,15 +90,22 @@ describe("a form section", () => {
     expect(fields.form).toMatchObject({ type: "custom" });
   });
 
-  it("can't publish naming a form the host doesn't have", async () => {
+  it("is flagged naming a form the host doesn't have; the app chooses block, warn or off", async () => {
     const store = createMemorySiteStore();
     const t = landingPage({ brand, message: { headline: "Hello" }, form: { slug: "contact" } });
     const { siteId } = await store.createSite({ site: t.site, pages: t.pages });
     const none: FormsResolver = () => null;
     const missing = (await checkSite(store, siteId, { brand, forms: none })).issues.filter((i) => i.code === "form-missing");
     expect(missing).toHaveLength(1);
-    expect(missing[0]).toMatchObject({ severity: "error", path: "/" });
+    expect(missing[0]).toMatchObject({ severity: "warning", path: "/" });
     expect(missing[0]!.message).toContain("“contact”");
+    const blocked = await checkSite(store, siteId, { brand, forms: none, checks: { missingForms: "block" } });
+    expect(blocked.issues.find((i) => i.code === "form-missing")?.severity).toBe("error");
+    expect(blocked.publishable).toBe(false);
+    let asked = false;
+    const off = await checkSite(store, siteId, { brand, forms: () => ((asked = true), null), checks: { missingForms: "off" } });
+    expect(off.issues.some((i) => i.code === "form-missing")).toBe(false);
+    expect(asked).toBe(false);
     const known: FormsResolver = (slug) => (slug === "contact" ? { kind: "mailto", email: "hello@example.com" } : null);
     expect((await checkSite(store, siteId, { brand, forms: known })).issues.some((i) => i.code === "form-missing")).toBe(false);
     // Without a resolver there's nothing to ask, and nothing is claimed.

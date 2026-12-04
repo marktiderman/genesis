@@ -64,9 +64,20 @@ export function pageTitle(site: SiteDoc, doc: PageDoc, _path: string): string {
   const template = site.seo.titleTemplate;
   if (!template || !template.includes("%s")) return title;
   // A page titled with the site's own name (often the home page) gets it once, not "Name · Name".
-  const rest = template.replace("%s", "").replace(/^[\s·|•—–:-]+|[\s·|•—–:-]+$/g, "");
+  const rest = trimSeparators(template.replace("%s", ""));
   if (rest && rest.toLowerCase() === title.trim().toLowerCase()) return title;
   return template.replace("%s", title);
+}
+
+const SEPARATOR = /[\s·|•—–:-]/;
+
+/** Trims spaces and title separators from both ends, in one pass (no backtracking regex). */
+function trimSeparators(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && SEPARATOR.test(text[start]!)) start++;
+  while (end > start && SEPARATOR.test(text[end - 1]!)) end--;
+  return text.slice(start, end);
 }
 
 /** Every meta value a page prints in its `<head>`. */

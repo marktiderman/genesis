@@ -43,6 +43,46 @@ export interface SiteIssue {
 
 export const isPublishable = (issues: readonly SiteIssue[]) => !issues.some((i) => i.severity === "error");
 
+/** What a check the app chooses does: stop the publish, list a warning, or nothing. */
+export type CheckLevel = "block" | "warn" | "off";
+
+/**
+ * The publish checks an app chooses for itself. Each one blocks, warns or is
+ * off; left out, it warns.
+ *
+ * @stability Beta
+ */
+export interface SiteCheckLevels {
+  /** A section still showing one of the starter sample pictures (`sample-image`). */
+  sampleImages?: CheckLevel;
+  /** A form section naming a form the host doesn't have, or none (`form-missing`). */
+  missingForms?: CheckLevel;
+}
+
+const CHOSEN_CHECKS: Readonly<Record<string, keyof SiteCheckLevels>> = { "sample-image": "sampleImages", "form-missing": "missingForms" };
+
+/**
+ * The issues as the app's check levels have them: a chosen check's issue is an
+ * error when it blocks, a warning when it warns (the default), and dropped
+ * when it's off. Every other issue is left as it is.
+ *
+ * @stability Beta
+ */
+export function applyCheckLevels(issues: readonly SiteIssue[], levels: SiteCheckLevels = {}): SiteIssue[] {
+  const out: SiteIssue[] = [];
+  for (const issue of issues) {
+    const key = Object.hasOwn(CHOSEN_CHECKS, issue.code) ? CHOSEN_CHECKS[issue.code] : undefined;
+    if (!key) {
+      out.push(issue);
+      continue;
+    }
+    const level = levels[key] ?? "warn";
+    if (level === "off") continue;
+    out.push({ ...issue, severity: level === "block" ? "error" : "warning" });
+  }
+  return out;
+}
+
 type Lookup = (type: string) => AnySectionDefinition | undefined;
 
 /** "images.0.src" → "images › 1": where a problem is, in words, counting from 1. */
@@ -250,6 +290,8 @@ export interface CheckReleaseOptions {
   logo?: string;
   lookup?: Lookup;
   reserved?: ReservedPaths;
+  /** The checks the app chooses (sample pictures): each blocks, warns (the default) or is off. */
+  checks?: SiteCheckLevels;
 }
 
 /**
@@ -282,7 +324,7 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
   }
   if (options.theme) issues.push(...checkContrast(options.theme));
   issues.push(...checkAssetHosts(snapshot, { ...options, lookup }));
-  return issues;
+  return applyCheckLevels(issues, options.checks);
 }
 
 /**

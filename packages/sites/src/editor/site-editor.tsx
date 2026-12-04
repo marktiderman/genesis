@@ -33,7 +33,7 @@ import { genesisBrand } from "@marktiderman/genesis-design-system";
 import type { FormsResolver, ResolvedForm } from "../core/forms";
 import { migratePage, migrateSite } from "../core/migrate";
 import { PageDoc, SiteDoc, type MenuItem, type PageKind, type PageMeta, type Release, type ReleaseMeta } from "../core/schemas";
-import type { SiteIssue } from "../core/a11y";
+import type { SiteCheckLevels, SiteIssue } from "../core/a11y";
 import { brandDisplayName, siteTheme, stableHash, themeCss, type BrandInput } from "../core/theme";
 import type { ReservedPaths } from "../core/urls";
 import { AssetPicker } from "./asset-picker";
@@ -68,6 +68,12 @@ export interface SiteEditorProps {
   forms?: FormsResolver;
   /** The forms a form section can show, for its picker; without it, the form's slug is typed in. */
   listForms?: () => Promise<readonly FormOption[]>;
+  /**
+   * The publish checks the app chooses: sample pictures left in a section
+   * (`sampleImages`) and form sections naming no form the host has
+   * (`missingForms`). Each blocks, warns or is off; left out, it warns.
+   */
+  checks?: SiteCheckLevels;
   /** The asset library and upload, beside the store's `putAsset`. */
   assets?: EditorAssets;
   /** After each publish. */
@@ -380,7 +386,7 @@ function PagesTab(props: Omit<React.ComponentProps<typeof PagesPanel>, "onEditFo
  *
  * @stability Beta
  */
-export function SiteEditor({ siteId, store, brand, forms, listForms, assets, onPublish, reserved, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
+export function SiteEditor({ siteId, store, brand, forms, listForms, checks, assets, onPublish, reserved, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [site, setSite] = React.useState<SiteDoc | null>(null);
   const [pages, setPages] = React.useState<PageMeta[]>([]);
@@ -677,14 +683,14 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, assets, onP
     if (!(await flushAll())) return;
     setChecking(true);
     try {
-      const result = await checkSite(store, siteId, { brand, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}) });
+      const result = await checkSite(store, siteId, { brand, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}), ...(checks ? { checks } : {}) });
       setIssues(result.issues);
     } catch (err) {
       setIssues([{ severity: "error", code: "check-failed", message: `The checks couldn't run: ${(err as Error).message}` }]);
     } finally {
       setChecking(false);
     }
-  }, [flushAll, store, siteId, brand, reserved, forms]);
+  }, [flushAll, store, siteId, brand, reserved, forms, listForms, checks]);
 
   // Re-check a moment after the drafts settle, while the Publish tab is open.
   const settled = worst(siteState, pageState) === "saved" && !invalid;
@@ -859,7 +865,7 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, assets, onP
       for (const s of savers) s?.pause();
       held = true;
       published = await publishedDrafts();
-      const result = await publishSite(store, siteId, { brand, note, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}) });
+      const result = await publishSite(store, siteId, { brand, note, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}), ...(checks ? { checks } : {}) });
       if ("blocked" in result) {
         setIssues(result.blocked);
         setNotice({ tone: "error", text: "Not published: fix the problems the checks list." });

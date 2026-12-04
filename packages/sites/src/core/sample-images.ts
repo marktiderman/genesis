@@ -23,7 +23,7 @@ const SAMPLES: Readonly<Record<string, { src: string; width: number; height: num
   // A grey frame with a sun and hills: a photo goes here.
   photo: {
     src: svg(
-      `<rect width="800" height="800" fill="#e5e7eb"/><circle cx="560" cy="270" r="70" fill="#cbd5e1"/><path d="M0 620 L250 360 L430 540 L560 420 L800 640 L800 800 L0 800 Z" fill="#cbd5e1"/>`,
+      `<rect width="800" height="800" fill="gainsboro"/><circle cx="560" cy="270" r="70" fill="silver"/><path d="M0 620 L250 360 L430 540 L560 420 L800 640 L800 800 L0 800 Z" fill="silver"/>`,
       800,
       800,
     ),
@@ -32,7 +32,7 @@ const SAMPLES: Readonly<Record<string, { src: string; width: number; height: num
   },
   // A rounded grey mark: a logo goes here.
   logo: {
-    src: svg(`<rect x="4" y="4" width="232" height="72" rx="14" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="10 8"/><text x="120" y="50" font-family="system-ui, sans-serif" font-size="24" fill="#64748b" text-anchor="middle">Logo</text>`, 240, 80),
+    src: svg(`<rect x="4" y="4" width="232" height="72" rx="14" fill="none" stroke="darkgray" stroke-width="4" stroke-dasharray="10 8"/><text x="120" y="50" font-family="system-ui, sans-serif" font-size="24" fill="gray" text-anchor="middle">Logo</text>`, 240, 80),
     width: 240,
     height: 80,
   },
