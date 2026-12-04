@@ -198,7 +198,7 @@ describe("publish checks", () => {
     snap.pages[0]!.doc.content = [{ id: "g", type: "gallery", v: 1, props: { images: [{ src: "/a.jpg", alt: "" }, { src: "/b.jpg", alt: "", decorative: true }] } }];
     const issues = checkRelease(snap).filter((i) => i.code === "image-alt");
     expect(issues).toHaveLength(1);
-    expect(issues[0]!.message).toContain("images.0");
+    expect(issues[0]!.message).toContain("images › 1");
   });
 
   it("refuses skipped heading levels and an h1 in rich text", () => {

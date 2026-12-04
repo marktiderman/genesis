@@ -143,7 +143,7 @@ describe("images from elsewhere", () => {
     expect(host).toHaveLength(1);
     expect(host[0]).toMatchObject({ severity: "warning", sectionId: "pics", path: "/" });
     expect(host[0]!.message).toContain("old-site.example");
-    expect(host[0]!.message).toContain("importAssets");
+    expect(host[0]!.message).toContain("Upload it to the site again");
     expect(isPublishable(issues)).toBe(true);
     const csp = (await handleSiteRequest(get("/"), options))!.headers.get("content-security-policy")!;
     expect(csp).toContain("img-src 'self' https: data:;");

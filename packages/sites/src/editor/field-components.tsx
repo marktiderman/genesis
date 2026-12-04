@@ -6,13 +6,16 @@
 import * as React from "react";
 import type { CustomField } from "@puckeditor/core";
 import { Button } from "@marktiderman/genesis-ui/button";
+import { Input } from "@marktiderman/genesis-ui/input";
 import { Label } from "@marktiderman/genesis-ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@marktiderman/genesis-ui/select";
 import { Switch } from "@marktiderman/genesis-ui/switch";
 import { Textarea } from "@marktiderman/genesis-ui/textarea";
 import { RichTextEditor } from "@marktiderman/genesis-ui/rich-text-editor";
 import type { RichTextDoc } from "@marktiderman/genesis-ui/rich-text";
 import { isSafeImageSrc } from "../core/urls";
-import { useEditorServices, type PickedImage } from "./services";
+import { sampleImage } from "../core/sample-images";
+import { useEditorServices, type FormOption, type PickedImage } from "./services";
 
 interface FieldRenderProps<V> {
   field: CustomField<V>;
@@ -34,6 +37,8 @@ interface ImageValue {
 
 function Thumb({ src, alt }: { src?: string | undefined; alt: string }) {
   if (!src) return <div className="flex h-24 w-full items-center justify-center rounded-md border border-dashed border-border text-sm text-muted-foreground">No image</div>;
+  const sample = sampleImage(src);
+  if (sample) return <img src={sample.src} alt={alt} className="h-24 w-full rounded-md border border-border object-cover" />;
   if (!isSafeImageSrc(src)) return <div className="rounded-md border border-destructive p-2 text-sm text-destructive">This address can't be used for an image: use a site path or an https link.</div>;
   return <img src={src} alt={alt} className="h-24 w-full rounded-md border border-border object-cover" />;
 }
@@ -166,6 +171,69 @@ export function UnsupportedField({ field }: FieldRenderProps<unknown>) {
     <div className="flex flex-col gap-1">
       <span className="text-sm font-medium">{field.label}</span>
       <p className="text-sm text-muted-foreground">This can't be edited here yet; it's kept as it is.</p>
+    </div>
+  );
+}
+
+/**
+ * The form a form section shows: a pick from the host's forms (`listForms`), or the slug typed in
+ * when the host lists none. A slug no listed form has says so, rather than publishing nothing.
+ */
+export function FormField({ field, id, value, onChange, readOnly }: FieldRenderProps<string | undefined>) {
+  const services = useEditorServices();
+  const [list, setList] = React.useState<readonly FormOption[] | null>(null);
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => {
+    if (!services.listForms) return;
+    let live = true;
+    services
+      .listForms()
+      .then((forms) => live && setList(forms))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [services]);
+  const label = (
+    <Label htmlFor={id} id={`${id}-label`}>
+      {field.label}
+    </Label>
+  );
+  if (!services.listForms || failed) {
+    return (
+      <div className="flex flex-col gap-2">
+        {label}
+        <Input id={id} value={value ?? ""} placeholder="contact" readOnly={readOnly} onChange={(e) => onChange(e.currentTarget.value.trim().toLowerCase())} />
+        <p className="text-xs text-muted-foreground">{failed ? "Your forms couldn't load: type the form's short name." : "The form's short name, as your forms list shows it."}</p>
+      </div>
+    );
+  }
+  if (!list) return <div className="flex flex-col gap-2">{label}<p className="text-sm text-muted-foreground">Loading your forms…</p></div>;
+  const known = !value || list.some((f) => f.slug === value);
+  return (
+    <div className="flex flex-col gap-2">
+      {label}
+      {list.length ? (
+        <Select value={known ? (value ?? "") : ""} onValueChange={(v) => onChange(v)} disabled={readOnly}>
+          <SelectTrigger id={id} aria-labelledby={`${id}-label`}>
+            <SelectValue placeholder="Choose a form" />
+          </SelectTrigger>
+          <SelectContent>
+            {list.map((f) => (
+              <SelectItem key={f.slug} value={f.slug}>
+                {f.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <p className="text-sm text-muted-foreground">You have no forms yet. Make one, then choose it here.</p>
+      )}
+      {known ? null : (
+        <p role="alert" className="text-xs text-destructive">
+          There's no form “{value}”. Choose one of yours.
+        </p>
+      )}
     </div>
   );
 }

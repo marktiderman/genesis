@@ -57,7 +57,9 @@ export interface PagesPanelProps {
 
 function AddPageDialog({ open, onOpenChange, pages, reserved, onCreate }: { open: boolean; onOpenChange(open: boolean): void; pages: readonly PageMeta[]; reserved?: ReservedPaths | undefined; onCreate(r: NewPageRequest): Promise<void> }) {
   // Landing pages are made under Landing pages (in the landing directory, out of the menu), not here.
-  const templates = React.useMemo(() => pageTemplates().filter((t) => t.kind !== "landing"), []);
+  // A site has one post page: the Blog template goes once it exists.
+  const hasBlog = pages.some((p) => p.kind === "post");
+  const templates = React.useMemo(() => pageTemplates().filter((t) => t.kind !== "landing" && !(t.kind === "post" && hasBlog)), [hasBlog]);
   const [title, setTitle] = React.useState("");
   const [path, setPath] = React.useState("");
   const [pathEdited, setPathEdited] = React.useState(false);

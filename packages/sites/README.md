@@ -452,10 +452,22 @@ forms: (slug) =>
   same fields as an ordinary form.
 - A definition that needs the engine renders with forms-web's `<Form>`, and
   the form bundle loads on that page only.
-- `embed` shows an https URL in a sandboxed iframe.
+- `embed` shows an https URL in a sandboxed iframe. An http URL on this
+  computer (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) is framed too,
+  so a local stack's forms show while you build.
 
 Either way, your endpoint checks the answers again (`validateSubmission` from
 genesis-forms). An unknown slug renders nothing and logs.
+
+In the editor, give `<SiteEditor>` a `listForms` service
+(`() => Promise<{ slug, title }[]>`) and the form section's field becomes a
+picker of your forms. Pass the same `forms` resolver to `checkSite` and
+`publishSite`: a form section naming a slug the resolver doesn't know is an
+error that blocks publishing, so a page never ships with an empty form.
+
+The Photo grid and Logo row start with sample pictures (`/_gs/sample/…`),
+drawn inline in the editor and the preview. They don't publish: the check
+names the section and the picture to replace.
 
 ## The blog
 

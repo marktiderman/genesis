@@ -5,6 +5,8 @@
  */
 import { PublishBlockedError, SiteConflictError, isConflict, prepareRelease, type PublishOptions, type SiteStore } from "../core/store";
 import type { SiteIssue } from "../core/a11y";
+import type { FormsResolver } from "../core/forms";
+import type { SectionNode } from "../core/schemas";
 import type { PageDoc, PageKind, PageMeta, Release } from "../core/schemas";
 import { exampleBrands } from "../core/examples";
 import { landingDirectory, landingDirectoryProblems, landingMoves, landingPath, landingSlugProblems } from "../core/landing";
@@ -30,7 +32,7 @@ export interface SiteCheck {
  *
  * @stability Beta
  */
-export async function checkSite(store: SiteStore, siteId: string, options: Pick<PublishOptions, "brand" | "reserved"> = {}): Promise<SiteCheck> {
+export async function checkSite(store: SiteStore, siteId: string, options: Pick<PublishOptions, "brand" | "reserved"> & { forms?: FormsResolver } = {}): Promise<SiteCheck> {
   const draft = await store.getDraft(siteId);
   if (!draft) return { publishable: false, issues: [{ severity: "error", code: "no-site", message: `There's no site ${siteId}, or you can't edit it.` }] };
   const metas = await store.listPages(siteId);
@@ -53,12 +55,40 @@ export async function checkSite(store: SiteStore, siteId: string, options: Pick<
       issues = [{ severity: "error", code: "invalid-draft", message: `The drafts can't be checked: ${(err as Error).message}` }];
     } else issues = err.issues;
   }
+  if (options.forms) issues = [...issues, ...(await formIssues(options.forms, siteId, draft.site, pages))];
   const sorted = [...issues].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "error" ? -1 : 1));
   return { issues: sorted, publishable: !sorted.some((i) => i.severity === "error") };
 }
 
+/** Form sections naming a form the host doesn't have: they'd publish as nothing (or as the host's "no such form"). */
+async function formIssues(forms: FormsResolver, siteId: string, site: { header: SectionNode[]; footer: SectionNode[] }, pages: { id: string; path: string; doc: PageDoc }[]): Promise<SiteIssue[]> {
+  const found: { node: SectionNode; at: string; page?: { id: string; path: string } }[] = [];
+  const collect = (nodes: readonly SectionNode[], at: string, page?: { id: string; path: string }) => {
+    for (const node of nodes) if (!node.hidden && node.type === "form-embed") found.push({ node, at, ...(page ? { page } : {}) });
+  };
+  collect(site.header, "the site header");
+  collect(site.footer, "the site footer");
+  for (const p of pages) collect(p.doc.content, p.path, p);
+  const results = await Promise.all(
+    found.map(async ({ node, at, page }) => {
+      const slug = typeof node.props.form === "string" ? node.props.form : "";
+      const resolved = slug ? await Promise.resolve(forms(slug, { siteId, pagePath: page?.path ?? "/", mode: "live" })).catch(() => null) : null;
+      if (resolved) return null;
+      const issue: SiteIssue = {
+        severity: "error",
+        code: "form-missing",
+        sectionId: node.id,
+        ...(page ? { pageId: page.id, path: page.path } : {}),
+        message: slug ? `${at}: the form section shows “${slug}”, and there's no form by that name. Pick one of your forms in it.` : `${at}: the form section has no form. Pick one of your forms in it.`,
+      };
+      return issue;
+    }),
+  );
+  return results.filter((i): i is SiteIssue => i !== null);
+}
+
 /** Publish after checking: a site with errors is refused before the store is asked. */
-export async function publishSite(store: SiteStore, siteId: string, options: { brand: BrandInput; note?: string; reserved?: ReservedPaths }): Promise<{ release: Release } | { blocked: SiteIssue[] }> {
+export async function publishSite(store: SiteStore, siteId: string, options: { brand: BrandInput; note?: string; reserved?: ReservedPaths; forms?: FormsResolver }): Promise<{ release: Release } | { blocked: SiteIssue[] }> {
   const check = await checkSite(store, siteId, options);
   if (!check.publishable) return { blocked: check.issues };
   try {
@@ -118,8 +148,8 @@ const blank = (title: string): PageDoc => ({ schemaVersion: 1, root: { props: { 
 
 /**
  * The templates the Add page dialog offers: a blank page, the one-click
- * landing page from the brand, and each page of the starter site (about,
- * contact) after its home page.
+ * landing page from the brand, the blog (the post page), and each page of
+ * the starter site (about, contact) after its home page.
  *
  * @stability Beta
  */
@@ -137,6 +167,20 @@ export function pageTemplates(): PageTemplate[] {
       },
     },
   ];
+  templates.push({
+    id: "blog",
+    label: "Blog",
+    description: "The page your posts live on: their list here, and each post at its own address below it. A site has one.",
+    kind: "post",
+    doc: ({ title }) => ({
+      schemaVersion: 1,
+      root: { props: { title } },
+      content: [
+        { id: "post", type: "post-body", v: 1, variant: "article", props: {} },
+        { id: "posts", type: "blog-list", v: 1, variant: "grid", props: { heading: "Latest posts", perPage: 9 } },
+      ],
+    }),
+  });
   const starter = starterSite({ brand: exampleBrands.riverside, message: { headline: "Your headline" } });
   for (const page of starter.pages.slice(1)) {
     const name = page.doc.root.props.title;

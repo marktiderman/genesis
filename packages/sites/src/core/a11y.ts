@@ -25,6 +25,7 @@
  * serves only its own (`images: "own"`).
  */
 import { migrateNode } from "./migrate";
+import { isSampleImage } from "./sample-images";
 import { getSection, type AnySectionDefinition } from "./registry";
 import { PostDoc, PostSlug } from "./posts";
 import type { PageKind, ReleasePage, ReleaseSnapshot, SectionNode, SiteDoc } from "./schemas";
@@ -43,6 +44,16 @@ export interface SiteIssue {
 export const isPublishable = (issues: readonly SiteIssue[]) => !issues.some((i) => i.severity === "error");
 
 type Lookup = (type: string) => AnySectionDefinition | undefined;
+
+/** "images.0.src" → "images › 1": where a problem is, in words, counting from 1. */
+export function placeName(path: string): string {
+  if (!path) return "its image";
+  return path
+    .split(".")
+    .filter((p) => p !== "src" && p !== "image")
+    .map((p) => (/^\d+$/.test(p) ? String(Number(p) + 1) : p.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()))
+    .join(" › ") || "its image";
+}
 
 /** Every object in a props tree that looks like an image (`{ src, alt?, decorative? }`), with its path. */
 function images(value: unknown, path: string[] = []): { path: string; image: { src: unknown; alt?: unknown; decorative?: unknown } }[] {
@@ -114,7 +125,7 @@ function hostIssues(value: unknown, at: string, where: string, options: AssetHos
       ...base,
       severity: options.images === "own" ? "error" : "warning",
       code: "asset-host",
-      message: `${at}: ${what} ${where}(${path || "image"}) loads from ${hostOf(src)}, not from the site. Upload it to the site again, or copy the old site's files over with importAssets.`,
+      message: `${at}: ${what} ${where}(${placeName(path)}) loads from ${hostOf(src)}, not from the site. Upload it to the site again so the site keeps its own copy.`,
     });
   }
   return issues;
@@ -155,9 +166,13 @@ function nodeIssues(node: SectionNode, ctx: NodeContext, lookup: Lookup): SiteIs
     issues.push({ ...base, severity: "error", code: "enabled-on", message: `${at}: a ${def.label} section can't go on a ${ctx.kind} page.` });
   }
   for (const { path, image } of images(migrated.node.props)) {
+    if (isSampleImage(image.src)) {
+      issues.push({ ...base, severity: "error", code: "sample-image", message: `${at}: the ${def.label} section still shows a sample picture (${placeName(path)}). Pick a photo, or remove it.` });
+      continue;
+    }
     const alt = typeof image.alt === "string" ? image.alt.trim() : "";
     if (!alt && image.decorative !== true) {
-      issues.push({ ...base, severity: "error", code: "image-alt", message: `${at}: an image in the ${def.label} section (${path || "image"}) needs alt text, or to be marked decorative.` });
+      issues.push({ ...base, severity: "error", code: "image-alt", message: `${at}: an image in the ${def.label} section (${placeName(path)}) needs alt text, or to be marked decorative.` });
     }
   }
   const levels = richTextHeadings(migrated.node.props);
@@ -297,7 +312,7 @@ export function checkAssetHosts(snapshot: ReleaseSnapshot, options: Pick<CheckRe
     issues.push({
       severity: hosts.images === "own" ? "error" : "warning",
       code: "asset-host",
-      message: `The brand's logo loads from ${hostOf(options.logo)}, not from the site. Upload it to the site again, or copy it over with importAssets.`,
+      message: `The brand's logo loads from ${hostOf(options.logo)}, not from the site. Upload it again so the site keeps its own copy.`,
     });
   }
   return issues;
