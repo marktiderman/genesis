@@ -120,6 +120,8 @@ export interface ChromeLike {
       active?: boolean;
       windowId?: number;
       currentWindow?: boolean;
+      /** Match patterns: only tabs whose address the extension can read and that match. */
+      url?: string | string[];
     }): Promise<Tab[]>;
     onUpdated: Event<
       (

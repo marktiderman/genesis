@@ -150,6 +150,16 @@ describe("with host access only (no tabs permission)", () => {
     fake.closeTab(other.id!);
   });
 
+  it("tabs.query({ url }) finds only readable, matching tabs", async () => {
+    const a = fake.openTab({ url: "https://example.com/acme/items/1" });
+    fake.openTab({ url: "https://example.com/acme" });
+    fake.openTab({ url: "https://elsewhere.test/acme/items/2" });
+    const found = await fake.tabs!.query({
+      url: [ITEMS, "*://elsewhere.test/*"],
+    });
+    expect(found.map((t) => t.id)).toEqual([a.id]);
+  });
+
   it("onActiveTabUrl reports such a tab with url null, never the previous address", async () => {
     const a = fake.openTab({ url: "https://example.com/a" });
     const seen: (string | null)[] = [];
