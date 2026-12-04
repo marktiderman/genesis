@@ -1731,7 +1731,7 @@ export const features = defineFeatures({
   },
   "chrome-extensions": {
     name: "Chrome extension kit",
-    summary: "Build Manifest V3 extensions on Genesis: checked messaging, settings storage, panels, an options page and a chrome.* fake for tests.",
+    summary: "Build Manifest V3 extensions on Genesis: checked messaging, settings storage, panels, a side panel on chosen sites that follows the active tab's address, an options page, a Supabase session, and a chrome.* fake for tests.",
     tagline: "Chrome extensions with the same components and tests as your app.",
     category: "Tooling",
     status: "live",
@@ -1741,7 +1741,12 @@ export const features = defineFeatures({
     apps: ["extension"],
     audience: ["developer"],
     visibility: "public",
-    acceptance: ["A message to the background worker is checked against its schema on both ends."],
+    acceptance: [
+      "A message to the background worker is checked against its schema on both ends.",
+      "The side panel is on only for tabs whose address matches, and follows each tab as it navigates and as tabs are switched.",
+      "The side panel follows the active tab's address, single-page navigation included, without reading the page.",
+      "A Supabase sign-in through Chrome's own window (PKCE) is kept in chrome.storage and followed by every page and the service worker.",
+    ],
     reviewedAt,
     links: { code: ["packages/extension"] },
   },

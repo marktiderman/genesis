@@ -131,6 +131,8 @@ export interface ChromeLike {
     onActivated: Event<
       (activeInfo: { tabId: number; windowId: number }) => void
     >;
+    onCreated?: Event<(tab: Tab) => void>;
+    onRemoved?: Event<(tabId: number) => void>;
   };
   identity?: {
     getRedirectURL(path?: string): string;

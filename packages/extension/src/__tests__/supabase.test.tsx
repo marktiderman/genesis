@@ -1,80 +1,85 @@
 // @feat:chrome-extensions
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { installChromeFake, type ChromeFake } from "../testing";
 import {
   chromeSessionStorage,
   DEFAULT_SESSION_KEY,
   extensionAuthOptions,
-  keepSessionSaved,
+  onExtensionSession,
   signInWithWebAuthFlow,
-  type AuthClient,
 } from "../supabase";
 import { useExtensionSession } from "../supabase/react";
 
+// The real supabase-js, on the Chrome fake: each client stands for one
+// context of the extension (the service worker, the side panel). Nothing
+// links them but chrome.storage, as in Chrome (a service worker has no
+// BroadcastChannel to the pages in supabase-js: it isn't a browser window).
 let fake: ChromeFake;
+let broadcast: unknown;
+const clients: SupabaseClient[] = [];
 beforeEach(() => {
   fake = installChromeFake();
+  broadcast = (globalThis as { BroadcastChannel?: unknown }).BroadcastChannel;
+  delete (globalThis as { BroadcastChannel?: unknown }).BroadcastChannel;
 });
-afterEach(() => fake.uninstall());
+afterEach(() => {
+  for (const c of clients.splice(0)) c.auth.stopAutoRefresh();
+  (globalThis as { BroadcastChannel?: unknown }).BroadcastChannel = broadcast;
+  fake.uninstall();
+  vi.restoreAllMocks();
+});
 
-const settle = () => new Promise((r) => setTimeout(r, 0));
-const session = (n: number) =>
-  ({
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+};
+const URL_ = "https://project.supabase.test";
+
+function sessionJson(n: number) {
+  return {
     access_token: `a${n}`,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
     refresh_token: `r${n}`,
-    user: { id: "u" },
-  }) as unknown as Session;
-
-/** Just enough of supabase-js's auth for these tests. */
-function fakeClient(initial: Session | null = null) {
-  let current = initial;
-  const listeners = new Set<(e: AuthChangeEvent, s: Session | null) => void>();
-  const emit = (event: AuthChangeEvent, s: Session | null) => {
-    current = s;
-    for (const l of listeners) l(event, s);
+    user: {
+      id: "u1",
+      aud: "authenticated",
+      app_metadata: {},
+      user_metadata: {},
+      created_at: "2026-01-01T00:00:00Z",
+    },
   };
-  const auth = {
-    getSession: vi.fn(async () => ({
-      data: { session: current },
-      error: null,
-    })),
-    onAuthStateChange: vi.fn(
-      (l: (e: AuthChangeEvent, s: Session | null) => void) => {
-        listeners.add(l);
-        return {
-          data: { subscription: { unsubscribe: () => listeners.delete(l) } },
-        };
-      },
-    ),
-    signInWithOAuth: vi.fn(
-      async ({ options }: { options: { redirectTo: string } }) => ({
-        data: {
-          url: `https://auth.example.com/authorize?redirect_to=${encodeURIComponent(options.redirectTo)}`,
-        },
-        error: null,
-      }),
-    ),
-    exchangeCodeForSession: vi.fn(async (code: string) => {
-      const s = session(code === "c1" ? 1 : 0);
-      emit("SIGNED_IN", s);
-      return { data: { session: s, user: s.user }, error: null };
-    }),
-    setSession: vi.fn(
-      async (t: { access_token: string; refresh_token: string }) => {
-        const s = { ...session(0), ...t } as Session;
-        emit("SIGNED_IN", s);
-        return { data: { session: s, user: s.user }, error: null };
-      },
-    ),
-    signOut: vi.fn(async () => {
-      emit("SIGNED_OUT", null);
-      return { error: null };
-    }),
-  };
-  return { client: { auth } as unknown as AuthClient, auth, emit };
 }
+
+/** The Supabase Auth server, as far as these tests need it. */
+const server = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+  const url = String(input);
+  if (url.includes("/auth/v1/token?grant_type=pkce"))
+    return new Response(JSON.stringify(sessionJson(1)), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  return new Response("{}", { status: 404 });
+});
+
+function client(): SupabaseClient {
+  const c = createClient(URL_, "anon-key", {
+    auth: { ...extensionAuthOptions(), autoRefreshToken: false },
+    global: { fetch: server as unknown as typeof fetch },
+  });
+  clients.push(c);
+  return c;
+}
+
+/** Another context saving the session, as its supabase-js does on sign-in or refresh. */
+const saveElsewhere = (n: number | null) =>
+  n === null
+    ? fake.storage.local.remove(DEFAULT_SESSION_KEY)
+    : fake.storage.local.set({
+        [DEFAULT_SESSION_KEY]: JSON.stringify(sessionJson(n)),
+      });
 
 describe("chromeSessionStorage", () => {
   it("keeps supabase-js's strings in chrome.storage.local, or .session", async () => {
@@ -91,8 +96,7 @@ describe("chromeSessionStorage", () => {
   });
 
   it("gives createClient PKCE options that never read the page's address", () => {
-    const options = extensionAuthOptions();
-    expect(options).toMatchObject({
+    expect(extensionAuthOptions()).toMatchObject({
       storageKey: DEFAULT_SESSION_KEY,
       flowType: "pkce",
       persistSession: true,
@@ -103,124 +107,166 @@ describe("chromeSessionStorage", () => {
 });
 
 describe("signInWithWebAuthFlow", () => {
-  it("opens the provider through Supabase and turns the code into a session", async () => {
-    const { client, auth } = fakeClient();
+  it("opens the provider through Supabase (PKCE) and turns the code into a saved session", async () => {
+    const supabase = client();
     const opened: string[] = [];
     fake.webAuthFlow(({ url, interactive }) => {
       opened.push(url);
       expect(interactive).toBe(true);
       return "https://testextensionid.chromiumapp.org/?code=c1";
     });
-    const s = await signInWithWebAuthFlow(client, {
+    const session = await signInWithWebAuthFlow(supabase, {
       provider: "github",
       scopes: "repo",
     });
-    expect(s.refresh_token).toBe("r1");
-    expect(auth.signInWithOAuth).toHaveBeenCalledWith({
-      provider: "github",
-      options: expect.objectContaining({
-        redirectTo: "https://testextensionid.chromiumapp.org/",
-        skipBrowserRedirect: true,
-        scopes: "repo",
-      }),
-    });
-    expect(opened[0]).toContain(
-      encodeURIComponent("https://testextensionid.chromiumapp.org/"),
+    expect(session.refresh_token).toBe("r1");
+    const opened0 = new URL(opened[0]!);
+    expect(opened0.pathname).toBe("/auth/v1/authorize");
+    expect(opened0.searchParams.get("provider")).toBe("github");
+    expect(opened0.searchParams.get("redirect_to")).toBe(
+      "https://testextensionid.chromiumapp.org/",
     );
-    expect(auth.exchangeCodeForSession).toHaveBeenCalledWith("c1");
+    expect(opened0.searchParams.get("code_challenge")).toBeTruthy();
+    const exchange = server.mock.calls.find(([u]) =>
+      String(u).includes("grant_type=pkce"),
+    );
+    expect(JSON.parse(String(exchange![1]!.body))).toMatchObject({
+      auth_code: "c1",
+    });
+    const saved = (await fake.storage.local.get(DEFAULT_SESSION_KEY))[
+      DEFAULT_SESSION_KEY
+    ];
+    expect(JSON.parse(String(saved)).refresh_token).toBe("r1");
   });
 
-  it("takes an authorizeUrl (or a function of the redirect) and an implicit flow's tokens", async () => {
-    const { client, auth } = fakeClient();
+  it("refuses tokens in the fragment unless asked, and takes them when asked", async () => {
+    const supabase = client();
+    const setSession = vi
+      .spyOn(supabase.auth, "setSession")
+      .mockResolvedValue({
+        data: { session: sessionJson(9), user: sessionJson(9).user },
+        error: null,
+      } as never);
+    fake.webAuthFlow(
+      () =>
+        "https://testextensionid.chromiumapp.org/#access_token=a9&refresh_token=r9",
+    );
+    await expect(
+      signInWithWebAuthFlow(supabase, { provider: "github" }),
+    ).rejects.toThrow(/instead of a code/);
+    await expect(
+      signInWithWebAuthFlow(supabase, {
+        authorizeUrl: "https://auth.example.com/",
+      }),
+    ).rejects.toThrow(/instead of a code/);
+    expect(setSession).not.toHaveBeenCalled();
     fake.webAuthFlow(({ url }) => {
       expect(url).toBe(
         "https://auth.example.com/?to=https://testextensionid.chromiumapp.org/",
       );
       return "https://testextensionid.chromiumapp.org/#access_token=a9&refresh_token=r9";
     });
-    const s = await signInWithWebAuthFlow(client, {
+    const s = await signInWithWebAuthFlow(supabase, {
       authorizeUrl: (to) => `https://auth.example.com/?to=${to}`,
+      allowImplicitTokens: true,
     });
     expect(s.refresh_token).toBe("r9");
-    expect(auth.setSession).toHaveBeenCalledWith({
+    expect(setSession).toHaveBeenCalledWith({
       access_token: "a9",
       refresh_token: "r9",
     });
   });
 
   it("throws when cancelled, refused or sent somewhere else", async () => {
-    const { client } = fakeClient();
+    const supabase = client();
+    const go = () =>
+      signInWithWebAuthFlow(supabase, { authorizeUrl: "https://a.test/" });
     fake.webAuthFlow(() => undefined);
-    await expect(
-      signInWithWebAuthFlow(client, { authorizeUrl: "https://a.test/" }),
-    ).rejects.toThrow(/cancelled/);
+    await expect(go()).rejects.toThrow(/cancelled/);
     fake.webAuthFlow(
       () =>
         "https://testextensionid.chromiumapp.org/?error=access_denied&error_description=Nope",
     );
-    await expect(
-      signInWithWebAuthFlow(client, { authorizeUrl: "https://a.test/" }),
-    ).rejects.toThrow("Nope");
+    await expect(go()).rejects.toThrow("Nope");
     fake.webAuthFlow(() => "https://evil.test/?code=c1");
-    await expect(
-      signInWithWebAuthFlow(client, { authorizeUrl: "https://a.test/" }),
-    ).rejects.toThrow(/somewhere else/);
+    await expect(go()).rejects.toThrow(/somewhere else/);
+    fake.webAuthFlow(
+      () => "https://testextensionid.chromiumapp.org.evil.test/?code=c1",
+    );
+    await expect(go()).rejects.toThrow(/somewhere else/);
     fake.webAuthFlow(() => "https://testextensionid.chromiumapp.org/");
-    await expect(
-      signInWithWebAuthFlow(client, { authorizeUrl: "https://a.test/" }),
-    ).rejects.toThrow(/no code/);
+    await expect(go()).rejects.toThrow(/no code/);
   });
 });
 
-describe("keepSessionSaved", () => {
-  it("saves the session again on refresh, removes it on sign-out, and stops", async () => {
-    const { client, emit } = fakeClient();
-    const stop = keepSessionSaved(client);
-    const read = async () =>
-      (await fake.storage.local.get(DEFAULT_SESSION_KEY))[DEFAULT_SESSION_KEY];
-    emit("TOKEN_REFRESHED", session(2));
+describe("onExtensionSession", () => {
+  it("follows a sign-in, a refresh and a sign-out made in another context", async () => {
+    const worker = client();
+    const panel = client();
+    const seen: (string | null)[] = [];
+    const stop = onExtensionSession(panel, (s) =>
+      seen.push(s?.refresh_token ?? null),
+    );
     await settle();
-    expect(JSON.parse(String(await read())).refresh_token).toBe("r2");
-    emit("SIGNED_OUT", null);
+    expect(seen).toEqual([null]);
+
+    // The worker signs in (the real client: code exchange, saved through chrome.storage).
+    fake.webAuthFlow(() => "https://testextensionid.chromiumapp.org/?code=c1");
+    await signInWithWebAuthFlow(worker, { provider: "github" });
     await settle();
-    expect(await read()).toBeUndefined();
+    expect(seen).toEqual([null, "r1"]);
+
+    // The worker's client refreshes and saves; then signs out.
+    await saveElsewhere(2);
+    await settle();
+    await worker.auth.signOut({ scope: "local" });
+    await settle();
+    expect(seen).toEqual([null, "r1", "r2", null]);
+    expect((await panel.auth.getSession()).data.session).toBeNull();
+
     stop();
-    emit("TOKEN_REFRESHED", session(3));
+    await saveElsewhere(3);
     await settle();
-    expect(await read()).toBeUndefined();
+    expect(seen).toHaveLength(4);
   });
 
-  it("takes a session another context saved, and not its own", async () => {
-    const worker = fakeClient(session(1));
-    const page = fakeClient(session(1));
-    keepSessionSaved(worker.client);
-    keepSessionSaved(page.client);
-    // The worker refreshes: the page takes the new refresh token.
-    worker.emit("TOKEN_REFRESHED", session(2));
+  it("never writes a session back, so a spent refresh token can't overwrite a newer one", async () => {
+    const panel = client();
     await settle();
+    const seen: (string | null)[] = [];
+    onExtensionSession(panel, (s) => seen.push(s?.refresh_token ?? null));
+    const set = vi.spyOn(fake.storage.local, "set");
+    // Two refreshes elsewhere land before the panel's first read finishes.
+    await saveElsewhere(2);
+    await saveElsewhere(3);
     await settle();
-    expect(page.auth.setSession).toHaveBeenCalledWith({
-      access_token: "a2",
-      refresh_token: "r2",
-    });
-    expect(worker.auth.setSession).not.toHaveBeenCalled();
-    // The page signs out: so does the worker.
-    page.emit("SIGNED_OUT", null);
-    await settle();
-    expect(worker.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(seen.at(-1)).toBe("r3");
+    expect(set).toHaveBeenCalledTimes(2); // only the other context's two saves
+    const saved = (await fake.storage.local.get(DEFAULT_SESSION_KEY))[
+      DEFAULT_SESSION_KEY
+    ];
+    expect(JSON.parse(String(saved)).refresh_token).toBe("r3");
   });
 });
 
 describe("useExtensionSession", () => {
-  it("reads the saved session, then follows sign-in and sign-out", async () => {
-    const { client, emit } = fakeClient(session(1));
+  it("reads the saved session, then follows another context signing out", async () => {
+    await saveElsewhere(1);
+    const panel = client();
     function Page() {
-      const { session: s, ready } = useExtensionSession(client);
-      return <p>{!ready ? "loading" : s ? s.refresh_token : "signed out"}</p>;
+      const { session, ready } = useExtensionSession(panel);
+      return (
+        <p>
+          {!ready ? "loading" : session ? session.refresh_token : "signed out"}
+        </p>
+      );
     }
     render(<Page />);
     expect(await screen.findByText("r1")).toBeTruthy();
-    act(() => emit("SIGNED_OUT", null));
+    await act(async () => {
+      await saveElsewhere(null);
+      await settle();
+    });
     expect(screen.getByText("signed out")).toBeTruthy();
   });
 });

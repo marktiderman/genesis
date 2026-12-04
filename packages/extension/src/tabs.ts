@@ -3,13 +3,17 @@ import { getChrome, type Tab } from "./chrome";
 /**
  * Tabs and their addresses, for the service worker and the side panel. Only
  * a tab's URL is read, never its page: Chrome gives it with the `tabs`
- * permission, or with host access to the sites the patterns name.
+ * permission, or with host access to the sites the patterns name. With host
+ * access only, a tab on any other site has no address here: it counts as
+ * not matching, and as an active tab whose address is `null`.
  */
 
 /**
  * Which addresses count: a Chrome match pattern
- * (`https://example.com/*`, `*://*.example.com/items/*`, `<all_urls>`) or a
- * RegExp tested against the whole URL.
+ * (`https://example.com/*`, `*://*.example.com/items/*`, `<all_urls>`;
+ * scheme and host in any case) or a RegExp. A RegExp matches anywhere in the
+ * URL, as `RegExp.test` does: anchor it (`/^https:\/\/example\.com\//`) so
+ * an address that only mentions the site elsewhere doesn't count.
  */
 export type UrlPattern = string | RegExp;
 
@@ -42,12 +46,15 @@ function matchPattern(pattern: string, url: string): boolean {
     return ["http", "https", "ws", "wss", "ftp", "file"].includes(scheme);
   const found = /^(\*|[a-z][a-z0-9+.-]*):\/\/([^/]*)(\/.*)$/i.exec(pattern);
   if (!found) return false;
-  const [, wantScheme, wantHost, wantPath] = found as unknown as [
+  const [, scheme0, host0, wantPath] = found as unknown as [
     string,
     string,
     string,
     string,
   ];
+  // Schemes and hosts aren't case-sensitive (URL has lowercased the address's).
+  const wantScheme = scheme0.toLowerCase();
+  const wantHost = host0.toLowerCase();
   if (
     wantScheme === "*"
       ? !["http", "https"].includes(scheme)
@@ -110,9 +117,11 @@ export function sidePanelOn(
   // What each tab was last set to: a tab is only touched when that changes,
   // so a path openSurface set for it (its params) is kept.
   const shown = new Map<number, boolean>();
+  // A tab whose address Chrome doesn't give (a site outside host access)
+  // doesn't match: a tab that leaves for one loses its side panel.
   const apply = (tabId: number | undefined, url: string | undefined) => {
-    if (tabId === undefined || !url) return;
-    const enabled = matchesUrl(url, patterns);
+    if (tabId === undefined) return;
+    const enabled = !!url && matchesUrl(url, patterns);
     if (shown.get(tabId) === enabled) return;
     shown.set(tabId, enabled);
     setOptions(
@@ -121,8 +130,9 @@ export function sidePanelOn(
         : { tabId, enabled },
     ).catch(noop);
   };
-  const onUpdated = (tabId: number, changeInfo: { url?: string }) =>
-    apply(tabId, changeInfo.url);
+  const onUpdated = (tabId: number, changeInfo: { url?: string }, tab?: Tab) =>
+    apply(tabId, changeInfo.url ?? tab?.url);
+  const onRemoved = (tabId: number) => void shown.delete(tabId);
   const onActivated = ({ tabId }: { tabId: number }) =>
     void tabs
       .get(tabId)
@@ -130,6 +140,7 @@ export function sidePanelOn(
       .catch(noop);
   tabs.onUpdated.addListener(onUpdated);
   tabs.onActivated.addListener(onActivated);
+  tabs.onRemoved?.addListener(onRemoved);
   tabs
     .query({})
     .then((all) => all.forEach((tab) => apply(tab.id, tab.url)))
@@ -137,6 +148,7 @@ export function sidePanelOn(
   return () => {
     tabs.onUpdated.removeListener(onUpdated);
     tabs.onActivated.removeListener(onActivated);
+    tabs.onRemoved?.removeListener(onRemoved);
   };
 }
 
@@ -144,7 +156,8 @@ export function sidePanelOn(
 export interface ActiveTab {
   tabId: number;
   windowId: number;
-  url: string;
+  /** `null` when Chrome doesn't give this tab's address (a site outside host access). */
+  url: string | null;
 }
 
 /**
@@ -154,7 +167,9 @@ export interface ActiveTab {
  * (which belongs to one window: by default the window this page is in), and
  * the service worker with a `windowId`. Reads only the address. Needs the
  * `tabs` permission, or host access to the sites whose addresses it should
- * see. Returns a function that stops listening.
+ * see; the active tab on any other site is reported with `url: null`, so a
+ * page never acts on the previous tab's address. Returns a function that
+ * stops listening.
  *
  * The floating panel and top bar have `surface.onPageChanged` instead.
  */
@@ -169,16 +184,17 @@ export function onActiveTabUrl(
   let win: number | undefined = windowId;
   let last = "";
   const emit = (tab: Tab) => {
-    if (stopped || tab.id === undefined || !tab.url) return;
+    if (stopped || tab.id === undefined) return;
+    const url = tab.url || null;
     if (win !== undefined && tab.windowId !== undefined && tab.windowId !== win)
       return;
-    const key = `${tab.id} ${tab.url}`;
+    const key = `${tab.id} ${url}`;
     if (key === last) return;
     last = key;
     listener({
       tabId: tab.id,
       windowId: tab.windowId ?? win ?? -1,
-      url: tab.url,
+      url,
     });
   };
   const ready = (
@@ -198,8 +214,9 @@ export function onActiveTabUrl(
     .then(([tab]) => tab && emit(tab))
     .catch(noop);
   const onUpdated = (tabId: number, changeInfo: { url?: string }, tab: Tab) => {
-    if (!changeInfo.url || !tab?.active) return;
-    const url = changeInfo.url;
+    if (!tab?.active) return;
+    // Without the address (a site outside host access) it's reported as null.
+    const url = changeInfo.url ?? tab.url;
     void ready.then(() => emit({ ...tab, id: tabId, url }));
   };
   const onActivated = (info: { tabId: number; windowId: number }) =>

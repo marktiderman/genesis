@@ -1,22 +1,17 @@
-import type {
-  AuthChangeEvent,
-  Provider,
-  Session,
-  SupabaseClient,
-} from "@supabase/supabase-js";
+import type { Provider, Session, SupabaseClient } from "@supabase/supabase-js";
 import { getChrome, type StorageChange } from "../chrome";
 
 /**
  * @marktiderman/genesis-extension/supabase: a Supabase session in a Chrome
  * extension. It's kept in `chrome.storage` (an extension has no shared
  * `localStorage`: the service worker has none at all), signed in with
- * `chrome.identity.launchWebAuthFlow` (PKCE), and followed across the
- * service worker and every page. `@supabase/supabase-js` is a peer
- * dependency; React's `useExtensionSession` is in `./supabase/react`.
+ * `chrome.identity.launchWebAuthFlow` (PKCE), and followed in every page and
+ * the service worker. `@supabase/supabase-js` is a peer dependency; React's
+ * `useExtensionSession` is in `./supabase/react`.
  *
  *   const supabase = createClient(url, key, { auth: extensionAuthOptions() });
- *   keepSessionSaved(supabase);
  *   await signInWithWebAuthFlow(supabase, { provider: "github" });
+ *   onExtensionSession(supabase, (session) => render(session));
  */
 
 /** Anything with Supabase's `auth`: a `SupabaseClient` of any schema. */
@@ -74,6 +69,9 @@ export interface ExtensionAuthOptions {
  * The `auth` options for `createClient` in an extension: the session in
  * `chrome.storage`, the PKCE flow, refreshed automatically, and never read
  * from the page's address (an extension page's address isn't a callback).
+ * supabase-js saves the session through this storage on every sign-in and
+ * token refresh, and reads it from there each time, so every context with a
+ * client on the same key uses the newest refresh token.
  */
 export function extensionAuthOptions({
   storageKey = DEFAULT_SESSION_KEY,
@@ -102,20 +100,33 @@ export type WebAuthFlowOptions = {
   | {
       /**
        * The address to open, or a function from the redirect address
-       * (`chrome.identity.getRedirectURL()`) to it. For PKCE, make it with
-       * the same client (`signInWithOAuth` with `skipBrowserRedirect`), so
-       * the client keeps the code verifier.
+       * (`chrome.identity.getRedirectURL()`) to it. Make it with the same
+       * client (`signInWithOAuth` with `skipBrowserRedirect` and the PKCE
+       * flow), so the client keeps the code verifier that binds the code it
+       * comes back with to this sign-in.
        */
       authorizeUrl: string | ((redirectTo: string) => string | Promise<string>);
+      /**
+       * Also take tokens in the fragment (`#access_token=…`, an implicit
+       * flow). Off by default: nothing binds such tokens to this sign-in, so
+       * anything that can land the flow on that address could sign the user
+       * in to another account. Turn it on only for a provider that has no
+       * PKCE, and only if that's acceptable.
+       */
+      allowImplicitTokens?: boolean;
     }
 );
 
 /**
  * Sign in with `chrome.identity.launchWebAuthFlow`: open the provider's
  * sign-in in Chrome's own window, take the address it comes back to, and
- * turn its code into a session (or keep its tokens, for an implicit flow).
- * Resolves with the session; throws when the user cancels or the provider
- * refuses.
+ * turn its code into a session. Resolves with the session; throws when the
+ * user cancels or the provider refuses.
+ *
+ * Call it from the side panel, the options page or the service worker (a
+ * page can ask the worker with a message), never from the toolbar popup:
+ * Chrome's sign-in window takes the focus, which closes the popup and ends
+ * its script before the code comes back.
  *
  * Needs the `identity` permission, and the redirect address
  * (`https://<extension-id>.chromiumapp.org/`) in the Supabase project's
@@ -173,6 +184,10 @@ export async function signInWithWebAuthFlow(
   const access_token = hash.get("access_token");
   const refresh_token = hash.get("refresh_token");
   if (access_token && refresh_token) {
+    if (!("authorizeUrl" in options) || !options.allowImplicitTokens)
+      throw new Error(
+        "genesis-extension: sign-in returned tokens instead of a code (use the PKCE flow, or allowImplicitTokens).",
+      );
     const { data, error } = await client.auth.setSession({
       access_token,
       refresh_token,
@@ -184,91 +199,77 @@ export async function signInWithWebAuthFlow(
   throw new Error("genesis-extension: sign-in returned no code.");
 }
 
-/** The events after which the session is saved again. */
-const SAVED_ON: AuthChangeEvent[] = [
-  "SIGNED_IN",
-  "TOKEN_REFRESHED",
-  "USER_UPDATED",
-];
-
 /**
- * Keep the session saved and shared: save it again after every sign-in,
- * token refresh and user update (awaited, so it's on disk before a service
- * worker goes idle), remove it on sign-out, and take a session another
- * context saved (the service worker refreshed it, a page signed in or out).
- * Each context then uses the newest refresh token, never one another
- * context has already spent. Use the same `storageKey` and `area` as the
- * client's `extensionAuthOptions`. Returns a function that stops.
+ * Call `listener` with the session now, and again whenever it changes: here
+ * (sign-in, token refresh, sign-out) or in another context of the extension
+ * (the service worker refreshed it, the options page signed in or out),
+ * which supabase-js doesn't report to this client by itself. On a change
+ * in storage it reads the session again with `getSession()`, which reads
+ * the newest saved one; it never writes a session back, so no context can
+ * put a refresh token another has already spent over a newer one. Use the
+ * same `storageKey` and
+ * `area` as the client's `extensionAuthOptions`. Returns a function that
+ * stops.
  */
-export function keepSessionSaved(
+export function onExtensionSession(
   client: AuthClient,
+  listener: (session: Session | null) => void,
   {
     storageKey = DEFAULT_SESSION_KEY,
     area: name = "local",
   }: ExtensionAuthOptions = {},
 ): () => void {
-  const storage = chromeSessionStorage({ area: name });
-  let current: string | undefined;
-  const { data } = client.auth.onAuthStateChange((event, session) => {
-    if (SAVED_ON.includes(event) && session) {
-      current = session.refresh_token;
-      // Not awaited inside the callback: supabase-js runs it under its own lock.
-      void storage
-        .setItem(storageKey, JSON.stringify(session))
-        .catch(() => undefined);
-    } else if (event === "SIGNED_OUT") {
-      current = undefined;
-      void storage.removeItem(storageKey).catch(() => undefined);
+  let live = true;
+  let last: string | undefined;
+  const emit = (session: Session | null) => {
+    if (!live) return;
+    const key = session
+      ? `${session.access_token} ${session.refresh_token}`
+      : "";
+    if (key === last) return;
+    last = key;
+    listener(session);
+  };
+  // Reads one at a time (supabase-js hands concurrent getSession() calls the
+  // read already in flight, which may predate the change): a change during a
+  // read reads again after it. A read overtaken by a change or an auth event
+  // is dropped.
+  let reading = false;
+  let dirty = false;
+  let events = 0;
+  const reread = async () => {
+    dirty = true;
+    if (reading) return;
+    reading = true;
+    try {
+      while (dirty && live) {
+        dirty = false;
+        const at = events;
+        const { data } = await client.auth.getSession();
+        if (!dirty && at === events) emit(data.session);
+      }
+    } catch {
+      /* the next change reads again */
+    } finally {
+      reading = false;
     }
+  };
+  const { data } = client.auth.onAuthStateChange((_event, session) => {
+    events++;
+    emit(session);
   });
   const onChanged = (
     changes: Record<string, StorageChange>,
     areaName: string,
   ) => {
-    const change = changes[storageKey];
-    if (areaName !== name || !change) return;
-    if (change.newValue == null) {
-      if (current !== undefined) {
-        current = undefined;
-        void client.auth.signOut({ scope: "local" }).catch(() => undefined);
-      }
-      return;
-    }
-    let saved: Partial<Session> | null = null;
-    try {
-      saved =
-        typeof change.newValue === "string"
-          ? (JSON.parse(change.newValue) as Partial<Session>)
-          : (change.newValue as Partial<Session>);
-    } catch {
-      return;
-    }
-    if (
-      !saved?.access_token ||
-      !saved.refresh_token ||
-      saved.refresh_token === current
-    )
-      return;
-    const next = {
-      access_token: saved.access_token,
-      refresh_token: saved.refresh_token,
-    };
-    current = next.refresh_token;
-    // This context's own write (supabase-js saves through the same key)
-    // needs nothing: only a session another context saved is taken.
-    void client.auth
-      .getSession()
-      .then(({ data: own }) =>
-        own.session?.refresh_token === next.refresh_token
-          ? undefined
-          : client.auth.setSession(next),
-      )
-      .catch(() => undefined);
+    if (areaName === name && changes[storageKey]) void reread();
   };
-  const events = getChrome().storage.onChanged;
-  events.addListener(onChanged);
+  const changed = getChrome().storage.onChanged;
+  changed.addListener(onChanged);
+  void reread();
   return () => {
+    live = false;
     data.subscription.unsubscribe();
-    events.removeListener(onChanged);
+    changed.removeListener(onChanged);
   };
 }

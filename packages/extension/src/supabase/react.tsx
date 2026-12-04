@@ -1,6 +1,10 @@
 import * as React from "react";
 import type { Session } from "@supabase/supabase-js";
-import type { AuthClient } from "./index";
+import {
+  onExtensionSession,
+  type AuthClient,
+  type ExtensionAuthOptions,
+} from "./index";
 
 export interface ExtensionSession {
   /** The signed-in session, or `null` when signed out. */
@@ -10,30 +14,28 @@ export interface ExtensionSession {
 }
 
 /**
- * The extension's Supabase session in a React page (side panel, popup,
- * options), kept current as it's signed in, refreshed or signed out here or,
- * with `keepSessionSaved`, in any other page or the service worker.
+ * The extension's Supabase session in a React page (side panel, options),
+ * kept current as it's signed in, refreshed or signed out here or in any
+ * other page or the service worker; see `onExtensionSession`. Pass the same
+ * `storageKey` and `area` as the client's `extensionAuthOptions`.
  */
-export function useExtensionSession(client: AuthClient): ExtensionSession {
+export function useExtensionSession(
+  client: AuthClient,
+  options: ExtensionAuthOptions = {},
+): ExtensionSession {
   const [state, setState] = React.useState<ExtensionSession>({
     session: null,
     ready: false,
   });
-  React.useEffect(() => {
-    let live = true;
-    client.auth
-      .getSession()
-      .then(
-        ({ data }) => live && setState({ session: data.session, ready: true }),
-      )
-      .catch(() => live && setState({ session: null, ready: true }));
-    const { data } = client.auth.onAuthStateChange((_event, session) => {
-      if (live) setState({ session, ready: true });
-    });
-    return () => {
-      live = false;
-      data.subscription.unsubscribe();
-    };
-  }, [client]);
+  const { storageKey, area } = options;
+  React.useEffect(
+    () =>
+      onExtensionSession(
+        client,
+        (session) => setState({ session, ready: true }),
+        { storageKey, area },
+      ),
+    [client, storageKey, area],
+  );
   return state;
 }

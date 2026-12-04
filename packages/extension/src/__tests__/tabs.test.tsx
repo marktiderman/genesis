@@ -49,6 +49,23 @@ describe("matchesUrl", () => {
       matchesUrl("https://x.test/", g),
     ]).toEqual([true, true]);
     expect(matchesUrl("not a url", ITEMS)).toBe(false);
+    // Scheme and host in any case; the path as written.
+    expect(matchesUrl("https://example.com/a", "HTTPS://Example.COM/*")).toBe(
+      true,
+    );
+    expect(matchesUrl("https://example.com/A", "https://example.com/a")).toBe(
+      false,
+    );
+    // A RegExp matches anywhere unless anchored, as documented.
+    expect(matchesUrl("https://evil.test/?q=example.com", /example\.com/)).toBe(
+      true,
+    );
+    expect(
+      matchesUrl(
+        "https://evil.test/?q=example.com",
+        /^https:\/\/example\.com\//,
+      ),
+    ).toBe(false);
   });
 });
 
@@ -114,6 +131,45 @@ describe("sidePanelOn", () => {
   });
 });
 
+describe("with host access only (no tabs permission)", () => {
+  beforeEach(() => {
+    fake.uninstall();
+    fake = installChromeFake({ hostAccess: ["https://example.com/*"] });
+  });
+
+  it("sidePanelOn turns the panel off when a tab leaves for a site it can't read", async () => {
+    const tab = fake.openTab({ url: "https://example.com/acme/items/1" });
+    sidePanelOn(ITEMS);
+    await settle();
+    expect(fake.sidePanelFor(tab.id!).enabled).toBe(true);
+    fake.navigate(tab.id!, "https://elsewhere.test/acme/items/1");
+    expect(fake.sidePanelFor(tab.id!).enabled).toBe(false);
+    const other = fake.openTab({ url: "https://elsewhere.test/x" });
+    await settle();
+    expect(fake.sidePanelFor(other.id!).enabled).toBe(false);
+    fake.closeTab(other.id!);
+  });
+
+  it("onActiveTabUrl reports such a tab with url null, never the previous address", async () => {
+    const a = fake.openTab({ url: "https://example.com/a" });
+    const seen: (string | null)[] = [];
+    onActiveTabUrl((t) => seen.push(t.url));
+    await settle();
+    fake.openTab({ url: "https://elsewhere.test/b" });
+    await settle();
+    fake.activate(a.id!);
+    await settle();
+    fake.navigate(a.id!, "https://elsewhere.test/c");
+    await settle();
+    expect(seen).toEqual([
+      "https://example.com/a",
+      null,
+      "https://example.com/a",
+      null,
+    ]);
+  });
+});
+
 describe("onActiveTabUrl", () => {
   it("reports the active tab now, on every address change and on every switch", async () => {
     const a = fake.openTab({ url: "https://example.com/a" });
@@ -150,7 +206,7 @@ describe("onActiveTabUrl", () => {
   it("follows another window when asked", async () => {
     fake.openTab({ url: "https://example.com/one" });
     fake.openTab({ url: "https://example.com/two", windowId: 2 });
-    const seen: string[] = [];
+    const seen: (string | null)[] = [];
     onActiveTabUrl((t) => seen.push(t.url), { windowId: 2 });
     await settle();
     expect(seen).toEqual(["https://example.com/two"]);
