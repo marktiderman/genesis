@@ -209,6 +209,8 @@ interface GitView {
   touched: Set<string>;
   /** Migrations that existed at the merge base and were modified, deleted or renamed. */
   edited: Array<{ file: string; status: "modified" | "deleted" | "renamed" }>;
+  /** The merge base's commit. */
+  mergeBase: string;
 }
 
 function git(root: string, args: string[]): string | null {
@@ -244,7 +246,7 @@ function gitView(root: string, dir: string, base: string): GitView | { reason: s
       edited.push({ file: a, status: "modified" });
     } else if (status.startsWith("D")) edited.push({ file: a, status: "deleted" });
   }
-  return { touched, edited };
+  return { touched, edited, mergeBase };
 }
 
 export function checkSupabasePack(ctx: DoctorContext): void {
@@ -254,10 +256,7 @@ export function checkSupabasePack(ctx: DoctorContext): void {
   const dir = settings.migrations ?? DEFAULT_MIGRATIONS;
   const abs = path.join(ctx.root, dir);
   if (!existsSync(abs)) throw new DoctorConfigError(`the supabase pack reads ${dir}, which doesn't exist; set doctor.supabase.migrations`);
-  const migrations: Migration[] = readdirSync(abs)
-    .filter((n) => n.endsWith(".sql"))
-    .sort()
-    .map((n) => ({ file: `${dir}/${n}`, statements: sqlStatements(readFileSync(path.join(abs, n), "utf8")) }));
+  const migrations = readMigrations(ctx.root, dir);
   const exposed = new Set((settings.exposedSchemas ?? DEFAULT_EXPOSED).map((s) => s.toLowerCase()));
 
   const base = settings.base ?? DEFAULT_BASE;
@@ -336,6 +335,105 @@ export function apiSchemas(toml: string): { enabled: boolean; schemas: string[];
   return { enabled, schemas, line: start + at + 2 };
 }
 
+/** Every `.sql` file in the migrations folder (app-relative), in the order they apply. */
+function readMigrations(root: string, dir: string): Migration[] {
+  return readdirSync(path.join(root, dir))
+    .filter((n) => n.endsWith(".sql"))
+    .sort()
+    .map((n) => ({ file: `${dir}/${n}`, statements: sqlStatements(readFileSync(path.join(root, dir, n), "utf8")) }));
+}
+
+/** The supabase/config.toml beside the migrations folder, relative to the app. */
+const apiConfigFile = (dir: string) => path.posix.join(path.posix.dirname(dir), "config.toml");
+
+/** The `[api]` table of the config.toml beside the migrations folder, or null when there's none. */
+function readApiSchemas(root: string, dir: string): ReturnType<typeof apiSchemas> {
+  const abs = path.join(root, apiConfigFile(dir));
+  return existsSync(abs) ? apiSchemas(readFileSync(abs, "utf8")) : null;
+}
+
+export const DATA_API_SCHEMAS = "data-api-schemas";
+/** The security pack's notice that it couldn't tell new migrations from applied ones: its own id, so `rules` on the rule never raises it. */
+export const SECURITY_SKIPPED = "security-skipped";
+
+/** Which findings a scoped check reports: the object (`schema.name`) and the migrations that changed it. */
+type Scope = (subject: string, changedIn: string[]) => boolean;
+
+/** The schemas a config.toml's `[api]` serves: its list when the Data API is on and lists any, else none. */
+const servedBy = (api: ReturnType<typeof apiSchemas>): string[] => (api?.enabled && api.schemas.length ? api.schemas : []);
+
+/** The `[api]` table of the config.toml beside the migrations folder as it was at `rev`, or null when there was none. */
+function apiSchemasAt(root: string, dir: string, rev: string): ReturnType<typeof apiSchemas> {
+  const text = git(root, ["show", `${rev}:./${apiConfigFile(dir)}`]);
+  return text === null ? null : apiSchemas(text);
+}
+
+/**
+ * The `security` pack. Turned on with `doctor.packs: ["security"]`; each rule is set with
+ * `doctor.rules.<rule>` like any other. It reads the supabase pack's settings (`migrations`,
+ * `base`, `since`, `exposedSchemas`), which listing either pack allows.
+ *
+ * - data-api-schemas: when `doctor.supabase.exposedSchemas` isn't set, the schemas
+ *   supabase/config.toml's `[api] schemas` serves (the Data API on, the list not empty) get the
+ *   supabase pack's row level security and view checks. With the supabase pack on, that's the
+ *   schemas it doesn't already check (anything but public); without it, every served schema, and
+ *   the grant check too. Reported: a table or view a new or changed migration created, moved,
+ *   renamed or opened up, and everything in a schema this branch's config.toml starts serving.
+ *   `security.allMigrations: true` reports every migration.
+ *
+ * Quiet when the database files live in another app, when there's no migrations folder or
+ * config.toml, and when `exposedSchemas` is set (it is the app's word on what is served).
+ */
+export function checkSecurityPack(ctx: DoctorContext): void {
+  if (databaseElsewhere(ctx.root)) return;
+  const settings = ctx.config.supabase ?? {};
+  if (settings.exposedSchemas) return;
+  const dir = settings.migrations ?? DEFAULT_MIGRATIONS;
+  if (!existsSync(path.join(ctx.root, dir))) return;
+  const served = servedBy(readApiSchemas(ctx.root, dir));
+  if (!served.length) return;
+  const supabasePack = ctx.config.packs?.includes("supabase") ?? false;
+  // The supabase pack already checks its default exposed schemas; this rule adds the rest.
+  const extra = new Set(served.filter((s) => !(supabasePack && DEFAULT_EXPOSED.includes(s))));
+  if (!extra.size) return;
+  const tomlFile = apiConfigFile(dir);
+  const migrations = readMigrations(ctx.root, dir);
+
+  /** A migration this branch added or changed; every one with allMigrations. */
+  let isNew: (file: string) => boolean = () => true;
+  /** A schema this branch's config.toml started serving: everything in it is new. */
+  let newlyServed: (schema: string) => boolean = () => true;
+  if (ctx.config.security?.allMigrations !== true) {
+    const base = settings.base ?? DEFAULT_BASE;
+    const view = gitView(ctx.root, dir, base);
+    const since = settings.since;
+    if ("reason" in view && since === undefined) {
+      ctx.report({
+        rule: SECURITY_SKIPPED,
+        level: "warn",
+        file: dir,
+        message: `data-api-schemas skipped: can't tell new migrations from applied ones (${view.reason}); fetch the base ref (CI: fetch-depth 0), or set doctor.supabase.base or doctor.supabase.since, or doctor.security.allMigrations to check every migration`,
+      });
+      return;
+    }
+    isNew = (file) => (since === undefined || path.posix.basename(file) >= since) && ("reason" in view || view.touched.has(file));
+    if ("reason" in view) newlyServed = () => false;
+    else {
+      const before = new Set(servedBy(apiSchemasAt(ctx.root, dir, view.mergeBase)));
+      newlyServed = (schema) => !before.has(schema);
+    }
+  }
+
+  const scope: Scope = (subject, changedIn) => newlyServed(schemaOf(subject)) || changedIn.some(isNew);
+  const note = ` (a schema ${tomlFile} [api] schemas serves)`;
+  const as = (suffix: string): DoctorContext => ({ ...ctx, report: (f) => ctx.report({ ...f, rule: DATA_API_SCHEMAS, message: `${f.message}${suffix}` }) });
+  checkRls(as(note), migrations, extra, scope);
+  checkViewInvoker(as(note), migrations, extra, scope);
+  // With the supabase pack on, its migration-grants already reads every new migration; a grant
+  // check against the served schemas would repeat its blanket findings.
+  if (!supabasePack) checkGrants(as(""), migrations.filter((m) => isNew(m.file)), new Set(served));
+}
+
 /**
  * `exposed-schema-created-later`: every schema the Data API serves exists before the API starts.
  * A Supabase branch applies config.toml's `[api]` section (its Configure step) before it runs the
@@ -352,9 +450,8 @@ function checkExposedSchemasCreatedLater(ctx: DoctorContext, dir: string, migrat
       if (m && m[1] !== "authorization" && !created.has(m[1])) created.set(m[1], { file, line });
     }
   }
-  const tomlFile = path.posix.join(path.posix.dirname(dir), "config.toml");
-  const tomlText = existsSync(path.join(ctx.root, tomlFile)) ? readFileSync(path.join(ctx.root, tomlFile), "utf8") : null;
-  const api = tomlText === null ? null : apiSchemas(tomlText);
+  const tomlFile = apiConfigFile(dir);
+  const api = readApiSchemas(ctx.root, dir);
   const sources: Array<{ schema: string; file: string; line?: number; where: string }> = [];
   if (api?.enabled) for (const schema of api.schemas) sources.push({ schema, file: tomlFile, line: api.line, where: `${tomlFile} [api] schemas` });
   // The Data API is off: nothing is served, whatever exposedSchemas says.
@@ -519,8 +616,9 @@ function checkGrants(ctx: DoctorContext, migrations: Migration[], exposed: Set<s
 }
 
 /** `migration-rls`: after every migration, each table in an exposed schema has row level security on. */
-function checkRls(ctx: DoctorContext, migrations: Migration[], exposed: Set<string>): void {
-  const tables = new Map<string, { rls: boolean; file: string; line: number; disabled: boolean }>();
+function checkRls(ctx: DoctorContext, migrations: Migration[], exposed: Set<string>, scope?: Scope): void {
+  /** `changed`: every migration that created, moved, renamed or disabled RLS on the table. */
+  const tables = new Map<string, { rls: boolean; file: string; line: number; disabled: boolean; changed: string[] }>();
   const name = String.raw`([\w$.]+)`;
   const target = String.raw`^alter table (?:if exists )?(?:only )?${name}`;
   for (const { file, statements } of migrations) {
@@ -529,7 +627,7 @@ function checkRls(ctx: DoctorContext, migrations: Migration[], exposed: Set<stri
       if (bodies.some((b) => /\benable row level security\b/.test(b))) for (const t of tables.values()) t.rls = true;
       const create = new RegExp(String.raw`^create (?:(?:global |local )?(?:temp|temporary) |unlogged )?table (?:if not exists )?${name}`).exec(sql);
       if (create) {
-        if (!/^create (?:global |local )?(?:temp|temporary) /.test(sql)) tables.set(qualify(create[1]), { rls: false, file, line, disabled: false });
+        if (!/^create (?:global |local )?(?:temp|temporary) /.test(sql)) tables.set(qualify(create[1]), { rls: false, file, line, disabled: false, changed: [file] });
         continue;
       }
       const rename = new RegExp(`${target} rename to ([\\w$]+)$`).exec(sql);
@@ -540,14 +638,14 @@ function checkRls(ctx: DoctorContext, migrations: Migration[], exposed: Set<stri
         const state = tables.get(from);
         if (state) {
           tables.delete(from);
-          tables.set(to, state);
+          tables.set(to, { ...state, changed: [...state.changed, file] });
         }
         continue;
       }
       const alter = new RegExp(target).exec(sql);
       if (alter && /\b(?:enable|disable) row level security\b/.test(sql)) {
         const t = qualify(alter[1]);
-        if (/\bdisable row level security\b/.test(sql)) tables.set(t, { rls: false, file, line, disabled: true });
+        if (/\bdisable row level security\b/.test(sql)) tables.set(t, { rls: false, file, line, disabled: true, changed: [...(tables.get(t)?.changed ?? []), file] });
         else {
           const state = tables.get(t);
           if (state) state.rls = true;
@@ -559,7 +657,7 @@ function checkRls(ctx: DoctorContext, migrations: Migration[], exposed: Set<stri
     }
   }
   for (const [t, at] of tables) {
-    if (at.rls || !exposed.has(schemaOf(t))) continue;
+    if (at.rls || !exposed.has(schemaOf(t)) || (scope && !scope(t, at.changed))) continue;
     ctx.report({
       rule: "migration-rls",
       file: at.file,
@@ -578,8 +676,9 @@ function checkRls(ctx: DoctorContext, migrations: Migration[], exposed: Set<stri
  * its owner, so it reads past row-level security on every table it selects from.
  * `create or replace view` without the option turns it off again.
  */
-function checkViewInvoker(ctx: DoctorContext, migrations: Migration[], exposed: Set<string>): void {
-  const views = new Map<string, { invoker: boolean; file: string; line: number }>();
+function checkViewInvoker(ctx: DoctorContext, migrations: Migration[], exposed: Set<string>, scope?: Scope): void {
+  /** `changed`: every migration that created, replaced, renamed or set or reset the view's security_invoker. */
+  const views = new Map<string, { invoker: boolean; file: string; line: number; changed: string[] }>();
   const name = String.raw`([\w$.]+)`;
   const invokerOn = /\bsecurity_invoker\s*(?:=\s*(?:true|on|yes|1|'true'|'on'))?\s*(?:,|\))/;
   for (const { file, statements } of migrations) {
@@ -588,13 +687,17 @@ function checkViewInvoker(ctx: DoctorContext, migrations: Migration[], exposed: 
       if (create) {
         if (/^create (?:or replace )?(?:temp|temporary) /.test(sql)) continue;
         const options = /^[^(]*?\bwith\s*(\([^)]*\))\s*as\b/.exec(sql)?.[1] ?? "";
-        views.set(qualify(create[1]), { invoker: invokerOn.test(options), file, line });
+        const key = qualify(create[1]);
+        views.set(key, { invoker: invokerOn.test(options), file, line, changed: [...(views.get(key)?.changed ?? []), file] });
         continue;
       }
       const alter = new RegExp(String.raw`^alter view (?:if exists )?${name} (set|reset) (\([^)]*\))`).exec(sql);
       if (alter && /\bsecurity_invoker\b/.test(alter[3])) {
         const state = views.get(qualify(alter[1]));
-        if (state) state.invoker = alter[2] === "set" && invokerOn.test(alter[3]);
+        if (state) {
+          state.invoker = alter[2] === "set" && invokerOn.test(alter[3]);
+          state.changed.push(file);
+        }
         continue;
       }
       const rename = new RegExp(String.raw`^alter view (?:if exists )?${name} rename to ([\w$]+)$`).exec(sql);
@@ -603,7 +706,7 @@ function checkViewInvoker(ctx: DoctorContext, migrations: Migration[], exposed: 
         const state = views.get(from);
         if (state) {
           views.delete(from);
-          views.set(`${schemaOf(from)}.${rename[2]}`, state);
+          views.set(`${schemaOf(from)}.${rename[2]}`, { ...state, changed: [...state.changed, file] });
         }
         continue;
       }
@@ -612,7 +715,7 @@ function checkViewInvoker(ctx: DoctorContext, migrations: Migration[], exposed: 
     }
   }
   for (const [v, at] of views) {
-    if (at.invoker || !exposed.has(schemaOf(v))) continue;
+    if (at.invoker || !exposed.has(schemaOf(v)) || (scope && !scope(v, at.changed))) continue;
     ctx.report({
       rule: "migration-view-rls",
       file: at.file,

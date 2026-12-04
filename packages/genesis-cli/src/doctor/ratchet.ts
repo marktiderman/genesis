@@ -213,6 +213,9 @@ const NEVER_RATCHETED = new Set([
   "agent-guide-stale",
   "contracts-stale",
   "stale-extension",
+  // Already scoped to what the branch changed; its findings sit where the object was opened, often an untouched migration.
+  "data-api-schemas",
+  "security-skipped",
   "extension-added",
 ]);
 

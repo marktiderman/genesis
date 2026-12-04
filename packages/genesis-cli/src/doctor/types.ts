@@ -138,12 +138,21 @@ export interface ContractsConfig {
 export type PluginSpec = string | [string, unknown];
 
 /** An opt-in rule pack. */
-export type DoctorPack = "native" | "supabase" | "packages";
+export type DoctorPack = "native" | "supabase" | "packages" | "security";
 
 /** Settings for the `packages` pack (the app's local packages). */
 export interface PackagesPackConfig {
   /** The git ref the change gate compares against when `--base` isn't given. No default: without one the gate is skipped (info). */
   base?: string;
+}
+
+/** Settings for the `security` pack (opt-in security rules). */
+export interface SecurityPackConfig {
+  /**
+   * `data-api-schemas` checks every migration, not only the new or changed ones. Default false:
+   * an app adopting the pack isn't failed on migrations it has already applied.
+   */
+  allMigrations?: boolean;
 }
 
 /** Settings for the `native` pack. */
@@ -176,11 +185,12 @@ export interface SupabasePackConfig {
 
 /** The `doctor` block of genesis.config.json (or package.json `genesis.doctor`). */
 export interface DoctorConfig {
-  /** Opt-in rule packs: `native` (Expo apps) and `supabase` (migrations). Default none. */
+  /** Opt-in rule packs: `native` (Expo apps), `supabase` (migrations), `packages` (local packages) and `security`. Default none. */
   packs?: DoctorPack[];
   native?: NativePackConfig;
   supabase?: SupabasePackConfig;
   packages?: PackagesPackConfig;
+  security?: SecurityPackConfig;
   /** Folders to scan, relative to the app root. Default `["src"]` (`["app", "src", "components"]` with the native pack). */
   src?: string[];
   /** File extensions to scan. Default `.ts .tsx .js .jsx .mts .cts .css`. */

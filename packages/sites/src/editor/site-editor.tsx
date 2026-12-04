@@ -1093,6 +1093,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
                 <TabsContent value="publish" className="mt-0 min-h-0 flex-1 overflow-y-auto">
                   <PublishPanel
                     pagePath={open.path}
+                    pageKind={open.kind}
                     pageTitle={pageTitle}
                     siteName={site.name}
                     issues={issues}
