@@ -1,0 +1,31 @@
+# Layouts: a view as a list on the phone (NativeResourceView over in-memory rows). Sorts by
+# revenue, searches, and taps a client to open it in its peek.
+appId: com.streamlineddigital.genesis.dev
+tags:
+  - workbench
+  - layouts
+---
+- runFlow: ../subflows/open-workbench.yaml
+- tapOn: "Layouts"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-open-resource-list"
+    timeout: 10000
+- tapOn:
+    id: "workbench-open-resource-list"
+- extendedWaitUntil:
+    visible: "Acme Ltd"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: resource-list
+- tapOn: "Revenue"
+- extendedWaitUntil:
+    visible: "Sorted by Revenue"
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: resource-list-revenue
+- tapOn: "Acme Ltd"
+- extendedWaitUntil:
+    visible: "Joined"
+    timeout: 5000
+- takeScreenshot: resource-list-peek

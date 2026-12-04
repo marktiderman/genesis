@@ -1,0 +1,30 @@
+# Standards: the theme. Switches the app to dark and back to the system's choice, previews
+# another accent, and keeps a screenshot of the tokens below.
+appId: com.streamlineddigital.genesis.dev
+tags:
+  - workbench
+  - standards
+---
+- runFlow: ../subflows/open-workbench.yaml
+- tapOn:
+    id: "workbench-open-theme"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-theme"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: theme
+- tapOn: "Dark"
+- extendedWaitUntil:
+    visible: "Drawing in dark mode."
+    timeout: 5000
+- tapOn:
+    id: "workbench-theme-accent-green"
+- waitForAnimationToEnd
+- takeScreenshot: theme-dark-green
+- tapOn: "System"
+- swipe:
+    direction: UP
+    duration: 800
+- waitForAnimationToEnd
+- takeScreenshot: theme-tokens
