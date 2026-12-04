@@ -40,7 +40,7 @@ import { AssetPicker } from "./asset-picker";
 import { scrollCanvasTo } from "./canvas-dom";
 import { Autosaver, type AutosaveState } from "./autosave";
 import { createEditorConfig, friendlyIssue, type CanvasMetadata } from "./config";
-import { countTypes, fromEditorData, h1SectionId, placeholderSnapshot, toEditorData, type EditorData } from "./data";
+import { countTypes, fromEditorData, h1SectionId, placeholderSnapshot, toEditorData, type EditorData, type FromItemOptions } from "./data";
 import { EditorLockContext, genesisOverrides } from "./overrides";
 import { isLandingPage, landingDirectory } from "../core/landing";
 import { LandingPanel } from "./landing-panel";
@@ -297,6 +297,35 @@ function useCanvasFrame(css: string | null, href: string | undefined, theme: str
   );
 }
 
+type PageHistory = { histories: { state: Record<string, unknown>; id?: string }[]; index: number };
+
+/** Keeps the open page's undo history, so switching pages and back doesn't lose it. */
+function HistoryKeeper({ pageId, store }: { pageId: string; store: Map<string, PageHistory> }) {
+  const histories = usePuck((s) => s.history.histories);
+  const index = usePuck((s) => s.history.index);
+  React.useEffect(() => {
+    store.set(pageId, { histories: histories as PageHistory["histories"], index });
+  }, [pageId, store, histories, index]);
+  return null;
+}
+
+/**
+ * The history a page reopens with: the one it had, when its current state is
+ * still the page as opened (a reload or a publish's migration starts afresh).
+ */
+function initialHistoryFor(store: Map<string, PageHistory>, pageId: string, data: unknown, options: FromItemOptions): PageHistory | undefined {
+  const kept = store.get(pageId);
+  const current = kept?.histories[kept.index]?.state as { data?: unknown } | undefined;
+  if (!kept || !current?.data) return undefined;
+  // Compared as saved documents: the editor's copy and the reloaded one differ in key order and defaults.
+  const saved = (d: unknown) => stableJson(fromEditorData(d as never, options));
+  return saved(current.data) === saved(data) ? kept : undefined;
+}
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : v));
+}
+
 function Toolbar({ siteName, pageTitle, titleId, saveStatus, mode, viewport, onViewport, onPreview }: { siteName: string; pageTitle: string; titleId: string; saveStatus: SaveStatus; mode: "edit" | "publishing" | "view"; viewport: Viewport; onViewport(v: Viewport): void; onPreview(): void }) {
   const history = usePuck((s) => s.history);
   const dispatch = usePuck((s) => s.dispatch);
@@ -403,6 +432,7 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, checks, ass
   const [pages, setPages] = React.useState<PageMeta[]>([]);
   const [open, setOpen] = React.useState<OpenPage | null>(null);
   const [editorKey, setEditorKey] = React.useState(0);
+  const histories = React.useRef(new Map<string, PageHistory>()).current;
   const [siteState, setSiteState] = React.useState<AutosaveState<SiteDoc> | null>(null);
   const [pageState, setPageState] = React.useState<AutosaveState<PageDoc> | null>(null);
   const [invalid, setInvalid] = React.useState<string | null>(null);
@@ -1077,6 +1107,10 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, checks, ass
           key={editorKey}
           config={editor.config}
           data={open.data as unknown as Data}
+          {...(() => {
+            const kept = initialHistoryFor(histories, open.id, open.data, { slotKeys, placeholders: open.placeholders });
+            return kept ? { initialHistory: { histories: kept.histories as [{ state: Record<string, unknown> }, ...{ state: Record<string, unknown> }[]], index: kept.index, appendData: false as const } } : {};
+          })()}
           onChange={onChange}
           permissions={permissions}
           overrides={overrides}
@@ -1091,6 +1125,7 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, checks, ass
         >
           <div className="flex h-full min-h-0 flex-col">
           <SelectionWatcher onSelect={() => setRightTab("edit")} />
+          <HistoryKeeper pageId={open.id} store={histories} />
           <PendingShow pending={pendingShow} />
           <p role="status" className="sr-only">
             {announcement}

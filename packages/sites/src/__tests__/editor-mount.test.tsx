@@ -430,3 +430,31 @@ function findLabelFor(el: HTMLElement, text: string): string {
   if (!l?.htmlFor) throw new Error(`No label ${text}.`);
   return l.htmlFor;
 }
+
+describe("SiteEditor undo across pages", () => {
+  it("keeps a page's undo history when you open another page and come back", async () => {
+    const { store, siteId } = await publishableSite();
+    await store.createPage(siteId, { path: "/about", doc: { schemaVersion: 1, root: { props: { title: "About" } }, content: [] } });
+    const el = await mount({ siteId, store, autosaveDelay: 0 });
+    const undo = () => el.querySelector('[aria-label="Undo"]') as HTMLButtonElement;
+    await type(field(el, "Page title"), "Home, edited");
+    await waitFor(() => !undo().disabled, "an edit to undo");
+    await waitFor(() => el.querySelector('header [role="status"]')?.textContent === "All changes saved", "the save");
+
+    const open = async (path: string) => {
+      await openTab(el, "Pages");
+      const button = [...el.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(path) && !b.getAttribute("aria-label"))!;
+      await act(async () => button.click());
+      await waitFor(() => el.textContent?.includes(`(${path})`), `the page at ${path}`);
+      await settle();
+    };
+    await open("/about");
+    expect(undo().disabled).toBe(true);
+    await open("/");
+    await waitFor(() => !undo().disabled, "the home page's history back");
+    await act(async () => undo().click());
+    await settle();
+    await openTab(el, "Edit");
+    expect(field(el, "Page title").value).toBe("Home");
+  });
+});
