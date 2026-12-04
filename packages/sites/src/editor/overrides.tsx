@@ -194,7 +194,7 @@ function ComponentItem({ name, info, announce }: { name: string; info: ReadonlyM
           Limit reached
         </Badge>
       ) : (
-        <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 px-2" aria-label={`Add ${label}`} disabled={locked} onPointerDown={(e) => e.stopPropagation()} onClick={add}>
+        <Button type="button" size="sm" variant="outline" className="h-7 min-w-11 shrink-0 px-2" aria-label={`Add ${label}`} disabled={locked} onPointerDown={(e) => e.stopPropagation()} onClick={add}>
           Add
         </Button>
       )}
