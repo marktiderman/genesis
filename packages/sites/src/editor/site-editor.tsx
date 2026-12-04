@@ -677,7 +677,7 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, assets, onP
     if (!(await flushAll())) return;
     setChecking(true);
     try {
-      const result = await checkSite(store, siteId, { brand, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}) });
+      const result = await checkSite(store, siteId, { brand, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}) });
       setIssues(result.issues);
     } catch (err) {
       setIssues([{ severity: "error", code: "check-failed", message: `The checks couldn't run: ${(err as Error).message}` }]);
@@ -859,7 +859,7 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, assets, onP
       for (const s of savers) s?.pause();
       held = true;
       published = await publishedDrafts();
-      const result = await publishSite(store, siteId, { brand, note, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}) });
+      const result = await publishSite(store, siteId, { brand, note, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}) });
       if ("blocked" in result) {
         setIssues(result.blocked);
         setNotice({ tone: "error", text: "Not published: fix the problems the checks list." });

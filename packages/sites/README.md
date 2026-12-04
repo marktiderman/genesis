@@ -461,9 +461,11 @@ genesis-forms). An unknown slug renders nothing and logs.
 
 In the editor, give `<SiteEditor>` a `listForms` service
 (`() => Promise<{ slug, title }[]>`) and the form section's field becomes a
-picker of your forms. Pass the same `forms` resolver to `checkSite` and
-`publishSite`: a form section naming a slug the resolver doesn't know is an
-error that blocks publishing, so a page never ships with an empty form.
+picker of your forms. Pass `listForms` (and `forms`) to `checkSite` and
+`publishSite` too: a form section whose slug isn't on that list is an error
+that blocks publishing, so the check agrees with the picker. Without
+`listForms`, the check asks the `forms` resolver, which must then return null
+for a slug you don't have (a resolver that embeds any slug passes them all).
 
 The Photo grid and Logo row start with sample pictures (`/_gs/sample/…`),
 drawn inline in the editor and the preview. They don't publish: the check

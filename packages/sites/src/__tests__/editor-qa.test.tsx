@@ -101,6 +101,19 @@ describe("a form section", () => {
     expect((await checkSite(store, siteId, { brand })).issues.some((i) => i.code === "form-missing")).toBe(false);
   });
 
+  it("agrees with the picker: given the host's list, a slug must be on it, whatever the resolver embeds", async () => {
+    const store = createMemorySiteStore();
+    const t = landingPage({ brand, message: { headline: "Hello" }, form: { slug: "contact" } });
+    const { siteId } = await store.createSite({ site: t.site, pages: t.pages });
+    // A resolver that embeds any well-formed slug passes everything on its own.
+    const any: FormsResolver = (slug) => ({ kind: "embed", url: `https://forms.example/${slug}`, title: slug });
+    const missing = (await checkSite(store, siteId, { brand, forms: any, listForms: async () => [{ slug: "waitlist", title: "Waitlist" }] })).issues.filter((i) => i.code === "form-missing");
+    expect(missing).toHaveLength(1);
+    expect((await checkSite(store, siteId, { brand, forms: any, listForms: async () => [{ slug: "contact", title: "Contact" }] })).issues.some((i) => i.code === "form-missing")).toBe(false);
+    // A list that can't load leaves the resolver to decide.
+    expect((await checkSite(store, siteId, { brand, forms: any, listForms: () => Promise.reject(new Error("offline")) })).issues.some((i) => i.code === "form-missing")).toBe(false);
+  });
+
   it("frames a form served over http from this computer, and only from here", async () => {
     expect(isLocalDevUrl("http://localhost:8081/f/class")).toBe(true);
     expect(isLocalDevUrl("http://app.localhost:3999/f/x")).toBe(true);
