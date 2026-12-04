@@ -327,3 +327,54 @@ describe("SiteEditor landing pages", () => {
     expect(el.querySelector("[data-gs-landing]")?.textContent).toContain("/offers/spring");
   });
 });
+
+describe("SiteEditor redirects", () => {
+  it("lists the site's redirects, adds one to a host destination from the picker, and edits and removes them", async () => {
+    const { store, siteId } = await publishableSite();
+    await store.createPage(siteId, { path: "/lp/spring", kind: "landing", doc: { schemaVersion: 1, root: { props: { title: "Spring" } }, content: [] } });
+    const draft = (await store.getDraft(siteId))!;
+    await store.saveSiteDraft(siteId, draft.rev, { ...draft.site, redirects: [{ from: "/feedback", to: "https://example.com/f/feedback", status: 302 }] });
+    const el = await mount({ siteId, store, destinations: [{ group: "Forms", label: "Join form", path: "/f/join" }] });
+    await openTab(el, "Pages");
+
+    const section = await waitFor(() => el.querySelector<HTMLElement>("[data-gs-redirects]"), "the Redirects section");
+    expect(section.textContent).toContain("/feedback");
+    expect(section.textContent).toContain("https://example.com/f/feedback");
+    expect(section.textContent).toContain("Temporary");
+
+    await act(async () => buttons(el, "New redirect")[0]!.click());
+    const dialog = await waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]'), "the New redirect dialog");
+    await type(field(dialog, "Old address"), "/");
+    expect(dialog.textContent).toContain("The home page can't redirect.");
+    await type(field(dialog, "Old address"), "/join");
+    const picker = field(dialog, "Goes to") as unknown as HTMLButtonElement;
+    await act(async () => picker.click());
+    const options = await waitFor(() => (document.querySelectorAll('[role="option"]').length ? [...document.querySelectorAll<HTMLElement>('[role="option"]')] : null), "the destinations");
+    expect(options.map((o) => o.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Spring"), expect.stringContaining("Join form")]));
+    await act(async () => options.find((o) => o.textContent?.includes("Join form"))!.click());
+    await settle();
+    await act(async () => dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await waitFor(() => section.textContent?.includes("Join form (/f/join)"), "the redirect to be added");
+
+    await act(async () => [...section.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Edit the redirect from /feedback")!.click());
+    const edit = await waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]'), "the Edit redirect dialog");
+    expect(field(edit, "Old address").value).toBe("/feedback");
+    expect((edit.querySelector('input[aria-label="Other address"]') as HTMLInputElement).value).toBe("https://example.com/f/feedback");
+    await type(field(edit, "Old address"), "/feedback-form");
+    await act(async () => edit.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await waitFor(() => section.textContent?.includes("/feedback-form"), "the redirect to be edited");
+    expect((await waitFor(() => document.querySelector('[role="dialog"]') === null || null, "the dialog to close"))).toBe(true);
+
+    await act(async () => [...section.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Remove the redirect from /feedback-form")!.click());
+    const confirm = await waitFor(() => document.querySelector<HTMLElement>('[role="alertdialog"]'), "the remove confirmation");
+    await act(async () => buttons(confirm, "Remove redirect")[0]!.click());
+    await waitFor(() => !section.textContent?.includes("/feedback-form"), "the redirect to be removed");
+
+    await act(async () => mounted!.root.unmount());
+    mounted!.el.remove();
+    mounted = null;
+    await settle();
+    expect((await store.getDraft(siteId))!.site.redirects).toEqual([{ from: "/join", to: "/f/join", status: 301 }]);
+  });
+});
+

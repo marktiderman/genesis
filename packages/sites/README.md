@@ -102,7 +102,11 @@ export async function handle(request: Request) {
 `handleSiteRequest` answers `GET` and `HEAD` and returns `null` for anything it
 doesn't own: another method, a reserved path (`/api`, `/_server`, `/auth`, and
 `/_gs`, where it serves its own assets), an unknown path (or the site's 404 page
-with `unknownPath: "not-found"`), or a site that isn't published. In order, it
+with `unknownPath: "not-found"`), or a site that isn't published. The 404 page
+is the site's page at `/404` (`NOT_FOUND_PATH`), made in the editor's Page not
+found section from `notFoundPageDoc()` and edited like any page; it answers 404
+with `noindex` at every unknown address and at `/404` itself, and stays out of
+the sitemap. A site without one shows a built-in "Page not found". In order, it
 serves:
 
 1. its own content-hashed assets under `/_gs/` (immutable);
@@ -420,6 +424,18 @@ pages; `robots.txt` points at it, or disallows everything for a `noindex` site
 and in preview. Moving a page (`store.movePage`) leaves a 301 from the old
 path and rewrites older redirects to point at the new one, so there are no
 chains.
+
+Editors add their own redirects in the editor's Redirects section (Pages tab):
+an old or short address, permanent (301) or temporary (302), to one of the
+site's pages or landing pages, a place the host app publishes on the site's
+address, or any other link. Pass those places as `SiteEditor`'s
+`destinations` (`{ group: "Forms", label: "Feedback", path: "/f/feedback" }`).
+The section refuses an address a page or another redirect has, the home page
+and reserved paths, and a destination that redirects again; adding one points
+earlier redirects to its address straight at its destination. The same rules
+are exported for your own screens: `redirectFromProblems`,
+`redirectToProblems`, `upsertRedirect`, `removeRedirect` and
+`redirectDestinations`.
 
 ## Forms
 

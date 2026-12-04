@@ -258,7 +258,9 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
     // Redirects answer before pages, so the page there could never be reached.
     if (paths.has(r.from)) issues.push({ severity: "error", code: "redirect-shadows-page", path: r.from, message: `The redirect from ${r.from} hides the page there; remove the redirect.` });
     const target = r.to.split(/[?#]/)[0]!;
-    if (r.to.startsWith("/") && !paths.has(target)) {
+    // A reserved path is the host app's (a form, an offer), never a page of the site.
+    const appPath = options.reserved !== undefined ? isReservedPath(target, options.reserved) : isReservedPath(target);
+    if (r.to.startsWith("/") && !paths.has(target) && !appPath) {
       issues.push({ severity: "warning", code: "redirect-to-missing-page", path: r.from, message: `The redirect from ${r.from} goes to ${target}, where there's no page (was it deleted?).` });
     }
     if (options.reserved !== undefined ? isReservedPath(r.from, options.reserved) : isReservedPath(r.from)) {

@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ASSETS } from "../web/assets.generated";
 import { ASSETS_PREFIX, handleSiteRequest, type SiteRequestOptions } from "../web/index";
-import { checkHtmlOutline, createMemorySiteStore, exampleBrands, isConflict, landingPage, onePageSite, PublishBlockedError, withCacheInvalidation } from "../index";
+import { checkHtmlOutline, createMemorySiteStore, exampleBrands, isConflict, landingPage, notFoundPageDoc, onePageSite, PublishBlockedError, withCacheInvalidation } from "../index";
 import { brand, contactForm, formsResolver, seededStore } from "./fixtures";
 
 const ORIGIN = "https://riverside.example";
@@ -131,6 +131,31 @@ describe("what isn't a page", () => {
     const html = await res.text();
     expect(html).toContain("Page not found");
     expect(html).toContain('content="noindex, nofollow"');
+  });
+
+  it("serves the site's own 404 page (its page at /404) for an unknown path, with status 404 and noindex", async () => {
+    const store = createMemorySiteStore();
+    const t = onePageSite({ name: "Hilltop Collective", message: { headline: "Made on the hill" }, colors: { primary: "#b45309" } });
+    const doc = notFoundPageDoc({ title: "Lost on the hill" });
+    await store.createSite({ id: "one", site: t.site, pages: [...t.pages, { path: "/404", kind: "page", doc }] });
+    await store.publish("one", { brand: t.brand });
+    const o: SiteRequestOptions = { store, brand: { getBrand: () => t.brand }, siteId: "one", origin: ORIGIN, unknownPath: "not-found" };
+    for (const path of ["/nope", "/404"]) {
+      const res = (await handleSiteRequest(get(path), o))!;
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=300, stale-while-revalidate=86400");
+      const html = await res.text();
+      expect(html).toContain("Lost on the hill");
+      expect(html).toContain("There&#x27;s no page at this address");
+      expect(html).toContain('content="noindex, nofollow"');
+      expect(html).not.toContain('rel="canonical"');
+      expect(html).not.toContain("application/ld+json");
+      expect(checkHtmlOutline(html)).toEqual([]);
+    }
+    // Falling through leaves an unknown path to the host, as before.
+    expect(await handleSiteRequest(get("/nope"), { ...o, unknownPath: "fall-through" })).toBeNull();
+    // Never in the sitemap.
+    expect(await (await handleSiteRequest(get("/sitemap.xml"), o))!.text()).not.toContain("/404");
   });
 
   it("returns null for a site that isn't published, and for POSTs", async () => {

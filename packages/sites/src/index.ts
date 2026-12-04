@@ -65,6 +65,16 @@ export {
   landingSlugOf,
   landingSlugProblems,
 } from "./core/landing";
+export { NOT_FOUND_PATH, isNotFoundPage, notFoundPageDoc } from "./core/not-found";
+export {
+  redirectDestinations,
+  redirectFromProblems,
+  redirectToProblems,
+  removeRedirect,
+  upsertRedirect,
+  type RedirectContext,
+  type RedirectDestination,
+} from "./core/redirects";
 export {
   BUILT_IN_SECTION_TYPES,
   SECTION_CATEGORIES,
