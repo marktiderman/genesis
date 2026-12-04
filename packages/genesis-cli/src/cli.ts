@@ -472,12 +472,11 @@ program
   .description(`Write the agent guide from the installed Genesis packages: .claude/skills/genesis/SKILL.md and a marked block in AGENTS.md`)
   .option("--check", "Write nothing; exit 1 if either is missing or out of date (for CI)", false)
   .option("--rules", "Check the repo against the agent rules of engagement a script can check (docs/agents/RULES.md); exit 1 on a break", false)
-  .option("--batch <pattern>", "With --rules: the branch pattern staging batches use in workflow filters", "staging/**")
   .option("--hooks", "Also write the agent hooks into .claude/settings.json: the Genesis rules for Explore and Plan subagents, and deny rules for secret files", false)
   .option("--hook <name>", "Run as a Claude Code hook and print its output (subagent-start); never fails")
   .option("--mcp", "Also write the genesis mcp server's entry into .mcp.json (other servers are kept); with --check, check it", false)
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
-  .action(async (opts: { check: boolean; rules: boolean; batch: string; dir: string; hooks: boolean; hook?: string; mcp: boolean }) => {
+  .action(async (opts: { check: boolean; rules: boolean; dir: string; hooks: boolean; hook?: string; mcp: boolean }) => {
     const root = path.resolve(opts.dir);
     if (opts.hook) {
       // A hook must never break the session: any failure prints nothing and exits 0.
@@ -497,10 +496,10 @@ program
         return program.error(`--rules checks a repository: ${root} has no packages/ or .github/workflows/. Run it from the repo root or pass --dir.`);
       }
       const { checkAgentRules } = await import("./agent-rules.js");
-      const problems = checkAgentRules(root, { batch: opts.batch });
+      const problems = checkAgentRules(root);
       for (const p of problems) console.error(`✗ ${p.rule}: ${p.message}`);
       if (problems.length) process.exitCode = 1;
-      else console.log("✔ The repo keeps the checkable rules of engagement (first-version, batch-ci).");
+      else console.log("✔ The repo keeps the checkable rules of engagement (first-version).");
       return;
     }
     const doctor = await import("./doctor/index.js");

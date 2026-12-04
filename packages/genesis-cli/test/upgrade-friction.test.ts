@@ -429,28 +429,13 @@ describe("dependencies not installed", () => {
 });
 
 describe("npx in an app with an npm override", () => {
-  it("genesis-cli pins no zod of its own (EOVERRIDE is the app's override against its direct dependency), and the README says what to run", () => {
+  it("genesis-cli pins no zod of its own (EOVERRIDE is the app's override against its direct dependency)", () => {
     const pkg = JSON.parse(read(path.join(__dirname, ".."), "package.json")) as Record<string, Record<string, string> | undefined>;
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) expect(pkg[field]?.zod).toBeUndefined();
-    const readme = read(path.join(__dirname, ".."), "README.md");
-    expect(readme).toContain("**`npx` stops with `EOVERRIDE`.**");
-    expect(readme).toContain('"overrides": { "zod": "$zod" }');
   });
 });
 
 describe("what a message points at", () => {
-  it("the persistQueries deprecation links the guide by URL and says it can take a native build", () => {
-    const source = readFileSync(path.join(PACKAGES, "native", "src", "persist.ts"), "utf8");
-    const tags = [...source.matchAll(/^ \* @deprecated (.*)$/gm)].map((m) => m[1]!);
-    expect(tags).toHaveLength(2);
-    for (const tag of tags) {
-      expect(tag).toContain("https://github.com/marktiderman/genesis/blob/main/docs/MIGRATION.md");
-      expect(tag).toContain("can't ship as an OTA update");
-      expect(tag).not.toContain("(docs/MIGRATION.md)");
-    }
-    expect(readFileSync(path.join(PACKAGES, "..", "docs", "MIGRATION.md"), "utf8")).toContain("can't always ship as an OTA update");
-  });
-
   it("a codemod that edited package.json says nothing was installed, with the command", () => {
     const root = makeApp({ "pnpm-lock.yaml": "" });
     expect(codemodInstallNote(root, ["eslint.config.js", "package.json"], false)).toMatch(/^Not installed yet.*`pnpm install`/);

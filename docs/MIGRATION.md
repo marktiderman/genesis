@@ -16,8 +16,8 @@ This file is appended to (never rewritten) at every release. Newest version on t
 🟢 **An app on GitHub's release trigger keeps it.** `genesis upgrade` writes
 `"release": { "trigger": "github" }` into genesis.config.json when the app has
 `.github/workflows/native-release.yml` and names no trigger. Nothing about its releases changes.
-`genesis doctor` then warns (`release-trigger-github`) that a blocked GitHub Actions account would
-stop its releases silently, and names the move.
+A blocked GitHub Actions account would stop its releases silently, so the move below is worth
+making.
 
 🟡 **Moving to EAS's trigger is recommended, and is your call.** Before you run it:
 
@@ -449,8 +449,7 @@ The umbrella `@marktiderman/genesis` takes a **minor** for the same break (it is
   - A `scopeTimeZone` the runtime doesn't know throws in development and is reported
     (`reportError`) in production, before the viewer's clock is used.
   - `genesis doctor`'s `removed-scope-name` rule (error) lists every one left, so `doctor
-    --strict` fails in CI until the codemod has run; `scope-practice-id` (info) notes an untyped
-    `scope.practiceId` read.
+    --strict` fails in CI until the codemod has run.
 - **New:** `ViewerScope`'s `scopeTimeZone` (`useViewerScope().scopeTimeZone`) is the scope's clock.
   `timeZone: "scope"` columns read on it on the web as well; before, the web drew a practice-clock
   column on the viewer's clock.

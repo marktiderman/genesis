@@ -325,8 +325,7 @@ one `preview` label serves both; name it in `pull_request_labeled.labels` as Git
 The checks above only gate a merge when a ruleset requires them. Every Genesis app's repository
 carries the same rulesets and merge settings, made by the CLI, never by hand:
 `genesis repo protect --dry-run` shows the diff, `genesis repo protect` makes it (as the
-repository's admin), the doctor's `repo-protection` rule reports drift, and the setup wizard offers
-it as the `github.branch-protection` step. The genesis-cli README ("genesis repo") has the flags.
+repository's admin), and the setup wizard offers it as the `github.branch-protection` step. The genesis-cli README ("genesis repo") has the flags.
 
 | Ruleset | On | Rules | Why |
 |---|---|---|---|

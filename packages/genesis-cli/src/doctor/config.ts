@@ -157,8 +157,8 @@ export interface GenesisConfigFile {
   repo?: GenesisRepo;
   /**
    * A `repo` that isn't the branch-protection block (an app's own value from before Genesis read
-   * the key, or a mistake in it): never fatal here (the Expo plugin reads this file), reported by
-   * the doctor's `repo-protection`, and refused by `genesis repo`, which validates it strictly.
+   * the key, or a mistake in it): never fatal here (the Expo plugin reads this file), and refused
+   * by `genesis repo`, which validates it strictly.
    */
   repoProblem?: string;
   /**
@@ -420,7 +420,7 @@ export function sentryProject(config: Pick<GenesisConfigFile, "observability"> |
 }
 
 /**
- * The `repo` block: what `genesis repo protect` and the doctor's `repo-protection` read
+ * The `repo` block: what `genesis repo protect` reads
  * (docs/APP-CI.md, "Branch protection"). Every key is optional: the required checks come from the
  * app's workflows, and staging protection is on when the repository already has staging batches.
  */
@@ -547,7 +547,7 @@ const LEVELS = new Set(["error", "warn", "info", "off"]);
  */
 export const META_RULES: ReadonlySet<string> = new Set(["extension-invalid"]);
 /** Rules about the config's own entries: an extension can't cover them. */
-const CONFIG_RULES = new Set(["stale-exception", "stale-extension", "package-rule-override"]);
+const CONFIG_RULES = new Set(["stale-exception", "stale-extension"]);
 const EXTENSION_KEYS = new Set(["rule", "file", "buildsOn", "reason", "upstream"]);
 const PATTERN_KEYS = new Set(["id", "level", "files", "exclude", "forbid", "require", "path", "message", "newOnly"]);
 const PACKAGE_RULE_KEYS = new Set(["level", "files", "exclude", "reason"]);

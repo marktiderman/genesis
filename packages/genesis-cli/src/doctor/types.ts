@@ -268,7 +268,7 @@ export interface DoctorConfig {
   plugins?: PluginSpec[];
   /**
    * The web app's file-based routes folder, read by the structure rules
-   * (`hand-rolled-sub-nav`, `resource-workspace`, `page-layout`). Default: the
+   * (`hand-rolled-sub-nav`, `page-layout`). Default: the
    * first of `src/routes`, `src/app`, `app`, `src/pages`, `pages` that exists.
    */
   routesDir?: string;

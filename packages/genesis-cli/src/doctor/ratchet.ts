@@ -205,7 +205,6 @@ export function touched(file: string, changed: ReadonlySet<string>): boolean {
 const NEVER_RATCHETED = new Set([
   ...META_RULES,
   "stale-exception",
-  "package-rule-override",
   "package-rules-invalid",
   "package-doctor-declaration",
   "plugin-error",

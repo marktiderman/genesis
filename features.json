@@ -3450,7 +3450,7 @@
     {
       "id": "repo-protection",
       "name": "Branch protection",
-      "summary": "One GitHub ruleset standard for every Genesis app's repository: genesis repo protect creates or converges the default-branch and staging-batch rulesets and the merge settings, with the required checks read from the app's own workflows; the doctor's repo-protection rule reports drift; genesis repo prune-staging deletes merged batches through the admin bypass, with no rule turned off.",
+      "summary": "One GitHub ruleset standard for every Genesis app's repository: genesis repo protect creates or converges the default-branch and staging-batch rulesets and the merge settings, with the required checks read from the app's own workflows; genesis repo prune-staging deletes merged batches through the admin bypass, with no rule turned off.",
       "category": "Tooling",
       "status": "building",
       "claimedBy": "feat/repo-protect",
@@ -3483,7 +3483,6 @@
       "links": {
         "code": [
           "packages/genesis-cli/src/repo",
-          "packages/genesis-cli/src/doctor/repo-protection.ts",
           "packages/genesis-cli/src/wizard/steps/github-protect.ts"
         ],
         "docs": [
@@ -8758,7 +8757,7 @@
       ],
       "contributes": [
         "package.json: genesis.overlay",
-        "doctor rules: overlay-unmarked, overlay-invalid, overlay-age, overlay-version, overlay-behind",
+        "doctor rules: overlay-unmarked, overlay-invalid, overlay-behind",
         "genesis upgrade: overlays rebased onto the release, with a checklist"
       ],
       "owner": "mark",

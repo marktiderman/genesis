@@ -1515,7 +1515,7 @@ export const features = defineFeatures({
   },
   "repo-protection": {
     name: "Branch protection",
-    summary: "One GitHub ruleset standard for every Genesis app's repository: genesis repo protect creates or converges the default-branch and staging-batch rulesets and the merge settings, with the required checks read from the app's own workflows; the doctor's repo-protection rule reports drift; genesis repo prune-staging deletes merged batches through the admin bypass, with no rule turned off.",
+    summary: "One GitHub ruleset standard for every Genesis app's repository: genesis repo protect creates or converges the default-branch and staging-batch rulesets and the merge settings, with the required checks read from the app's own workflows; genesis repo prune-staging deletes merged batches through the admin bypass, with no rule turned off.",
     category: "Tooling",
     status: "building",
     claimedBy: "feat/repo-protect",
@@ -1532,7 +1532,7 @@ export const features = defineFeatures({
     ],
     reviewedAt: "2026-11-21",
     links: {
-      code: ["packages/genesis-cli/src/repo", "packages/genesis-cli/src/doctor/repo-protection.ts", "packages/genesis-cli/src/wizard/steps/github-protect.ts"],
+      code: ["packages/genesis-cli/src/repo", "packages/genesis-cli/src/wizard/steps/github-protect.ts"],
       docs: ["docs/APP-CI.md", "packages/genesis-cli/README.md"],
     },
   },
@@ -3815,7 +3815,7 @@ export const features = defineFeatures({
     keywords: ["overlay", "local copy", "patch a package", "shadow package", "workspace override", "promote upstream"],
     platforms: { cli: "building" },
     requires: ["local-packages", "cli-doctor"],
-    contributes: ["package.json: genesis.overlay", "doctor rules: overlay-unmarked, overlay-invalid, overlay-age, overlay-version, overlay-behind", "genesis upgrade: overlays rebased onto the release, with a checklist"],
+    contributes: ["package.json: genesis.overlay", "doctor rules: overlay-unmarked, overlay-invalid, overlay-behind", "genesis upgrade: overlays rebased onto the release, with a checklist"],
     owner: "mark",
     apps: ["cli"],
     audience: ["developer", "agent"],

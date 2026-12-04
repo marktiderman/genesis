@@ -30,7 +30,7 @@ import { checkPackagesPack } from "./packages.js";
 import { checkSecurityPack, checkSupabasePack } from "./supabase.js";
 import { checkVersionSkew } from "./versions.js";
 import { checkDuplicatePackages, checkPeerRanges } from "./installs.js";
-import { checkHandRolledSubNav, checkLocalGenesisCopies, checkPageLayouts, checkRecordViews } from "./structure.js";
+import { checkHandRolledSubNav, checkLocalGenesisCopies, checkPageLayouts } from "./structure.js";
 import { checkIsoDateSlices } from "./dates.js";
 import { checkRemovedScopeNames, checkStudioServerImports, checkTreeViews } from "./api-usage.js";
 import { checkAppParts } from "./custom-views.js";
@@ -47,7 +47,6 @@ import { checkOverlays } from "./overlays.js";
 import { checkLockFiles } from "./lock-files.js";
 import { checkDatabaseHome } from "./database.js";
 import { checkConfigKeys, settingsCheck, type SettingsCheckOptions } from "./settings.js";
-import { checkEslintConfig } from "./eslint-config.js";
 import { checkFigmaRoutesRule } from "./figma-routes.js";
 import { checkMigrationDrift } from "./migration-drift.js";
 import { missedValueCheck, STALE_DECLINED } from "./missed-value.js";
@@ -60,7 +59,7 @@ import { activePacks, detectSurfaces, packOf, requiredFinding, VALIDATION_RULES,
 import type { DoctorConfig, DoctorContext, DoctorPack, DoctorPlugin, DoctorResult, Finding, FindingInput, ExtensionEntry, GenesisFacts, Level } from "./types.js";
 
 /** Built-in rules ratcheted under --base without config (a deprecation, or a config Genesis now wants changed, lands on existing code). */
-const RATCHETED_BY_DEFAULT = ["deprecated-import", "genesis-eslint-config"] as const;
+const RATCHETED_BY_DEFAULT = ["deprecated-import"] as const;
 
 export type * from "./types.js";
 export {
@@ -359,7 +358,6 @@ export function builtinChecks(config: DoctorConfig, options: { contracts?: boole
     { name: "peer-ranges", check: checkPeerRanges },
     { name: "hand-rolled-sub-nav", check: checkHandRolledSubNav },
     { name: "local-genesis-copies", check: checkLocalGenesisCopies },
-    { name: "resource-workspaces", check: checkRecordViews },
     { name: "page-layouts", check: checkPageLayouts },
     { name: "iso-date-slices", check: checkIsoDateSlices },
     { name: "resource-view-trees", check: checkTreeViews },
@@ -375,7 +373,6 @@ export function builtinChecks(config: DoctorConfig, options: { contracts?: boole
     { name: "database-elsewhere", check: checkDatabaseHome },
     { name: "settings", check: settingsCheck(options.settings ?? {}) },
     { name: "genesis-config-keys", check: checkConfigKeys },
-    { name: "eslint-config", check: checkEslintConfig },
     { name: "migration-drift", check: checkMigrationDrift },
     ...(config.rules?.["missed-value"] === "off" ? [] : [{ name: "missed-value", check: missedValueCheck() }]),
     // Its advisories are required, so it always runs (doctor.network: false reads only its cache).

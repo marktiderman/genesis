@@ -4,8 +4,8 @@
  *
  * The screen layouts and replacements are read from the installed native
  * package's declarations, like the core rules read the web package; the
- * wrapped-primitive list is shared with the repo's check-forbidden-imports
- * gate. Literal colors in native code are reported by rules.ts checkColors
+ * wrapped-primitive list is scripts/lib/native-primitives.mjs. Literal colors
+ * in native code are reported by rules.ts checkColors
  * as `native-literal-color`.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -294,9 +294,6 @@ export function checkReleaseLaneTwice(ctx: DoctorContext): void {
  * nothing (an error). Another GitHub workflow of the repository's own that releases on a push to
  * main counts as GitHub's trigger. Files on the other trigger than the config names are drift (a warning):
  * the next genesis add template release or genesis upgrade rewrites them.
- *
- * `release-trigger-github` (a warning): releases start on GitHub Actions (release.trigger
- * "github"), so a blocked Actions account stops them silently; it names the move to EAS's trigger.
  */
 export function checkReleaseLaneLive(ctx: DoctorContext): void {
   const deployFile = path.join(ctx.root, LANE_DISPATCH_TARGET);
@@ -351,14 +348,6 @@ export function checkReleaseLaneLive(ctx: DoctorContext): void {
       message: ownStarter
         ? `genesis.config.json release.trigger is "eas", but releases still start from GitHub Actions (${shownNative}, the repository's own workflow), so a merge ships only while GitHub Actions runs. Run genesis add template release --trigger eas, which gives deploy-production.yml its push trigger, and remove ${shownNative} in the same change (it isn't Genesis's, so nothing removes it, and kept beside EAS's trigger every release would go out twice); or set release.trigger to "github" to keep it (docs/NATIVE-RELEASE.md, "Moving to EAS's trigger")`
         : `genesis.config.json release.trigger is "eas", but releases still start from GitHub Actions (${shownNative}), so a merge ships only while GitHub Actions runs. Run genesis add template release --trigger eas, which gives deploy-production.yml its push trigger and retires ${shownNative} once the EAS project's GitHub link is confirmed; or genesis add template release --trigger github to keep GitHub's (docs/NATIVE-RELEASE.md, "Moving to EAS's trigger")`,
-    });
-  } else if (trigger === "github" && githubLive && !easLive) {
-    ctx.report({
-      rule: "release-trigger-github",
-      level: "warn",
-      file: shownNative,
-      subject: "release.trigger",
-      message: `releases start on GitHub Actions (${shownNative}), so when GitHub Actions can't run (billing, an outage) a merge to main ships nothing and nothing says so. Genesis's default is EAS Workflows' own trigger (ADR 0026): link the repository to the EAS project on expo.dev, then run genesis add template release --trigger eas (docs/NATIVE-RELEASE.md, "Moving to EAS's trigger"). To keep GitHub's on purpose, set "release-trigger-github": "off" under doctor.rules`,
     });
   } else if (trigger === "github" && !githubLive) {
     ctx.report({

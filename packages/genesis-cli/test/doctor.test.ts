@@ -172,13 +172,9 @@ describe("built-in rules", () => {
     expect(brief(r.findings)).toEqual(["shadowed-export src/button.tsx:1 Button", "shadowed-export src/button.tsx:4 Card"]);
   });
 
-  it("local-primitives and starter-leftover", async () => {
+  it("local-primitives", async () => {
     const r = await run("local-primitives");
-    expect(brief(r.findings)).toEqual([
-      "starter-leftover components.json:0 components.json",
-      "local-primitives src/components/ui:0 src/components/ui",
-    ]);
-    expect(r.findings.find((f) => f.rule === "starter-leftover")?.level).toBe("warn");
+    expect(brief(r.findings)).toEqual(["local-primitives src/components/ui:0 src/components/ui"]);
     expect(r.ok).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { formatReport, genesisInstalls, loadGenesis, runDoctor, satisfies, toJson, validateConfig, webRoutes, type DoctorConfig, type Finding } from "../src/doctor/index.js";
+import { genesisInstalls, loadGenesis, runDoctor, satisfies, validateConfig, webRoutes, type DoctorConfig, type Finding } from "../src/doctor/index.js";
 import { scanFiles } from "../src/doctor/scan.js";
 import { createTrail, stripForImports } from "../src/doctor/trail.js";
 import { cleanupApps, makeApp } from "./doctor-helpers.js";
@@ -324,42 +324,6 @@ describe("duplicate-genesis-package", () => {
     ]);
     expect(copies[0]!.requiredBy).toEqual([{ by: "@marktiderman/genesis-data-server@0.2.1", range: "1.6.0" }]);
     expect(copies[1]!.requiredBy).toEqual([{ by: "the app", range: "^1.7.0" }]);
-  });
-});
-
-describe("resource-workspace", () => {
-  const detail = (header: boolean) =>
-    `export const Route = createFileRoute("/x")({ component: () => <DetailPage title="x">${header ? "<AppShellPageHeader><h1 /></AppShellPageHeader>" : ""}</DetailPage> });`;
-
-  it("reports the detail pages beside one that uses AppShellPageHeader", async () => {
-    const f = await run(
-      app({
-        "src/routes/_shell/route.tsx": SHELL_LAYOUT,
-        "src/routes/_shell/forms.$formId.tsx": detail(true),
-        "src/routes/_shell/courses.$courseId.tsx": detail(false),
-        "src/routes/_shell/courses.index.tsx": detail(false),
-        "src/routes/_shell/my/lessons.$id.tsx": detail(false),
-      }),
-    );
-    expect(brief(f, "resource-workspace")).toEqual(["src/routes/_shell/courses.$courseId.tsx:0"]);
-    expect(f.find((x) => x.rule === "resource-workspace")!.level).toBe("info");
-    expect(f.find((x) => x.rule === "resource-workspace")!.message).toContain("unlike forms.$formId.tsx");
-  });
-
-  it("is info: shown in text and --json, never failing, --strict included", async () => {
-    const root = app({ "src/routes/forms.$formId.tsx": detail(true), "src/routes/courses.$courseId.tsx": detail(false) });
-    const strict = await runDoctor({ root, config: {}, strict: true });
-    expect(strict).toMatchObject({ ok: true, errors: 0, warnings: 0, infos: 1 });
-    expect(formatReport(strict)).toMatch(/^INFO  src\/routes\/courses\.\$courseId\.tsx  \[resource-workspace\]/m);
-    expect(formatReport(strict)).toContain("PASS (0 warnings, 1 info)");
-    expect(toJson(strict)).toMatchObject({ ok: true, infos: 1, findings: [{ rule: "resource-workspace", level: "info" }] });
-    // A level override can raise it.
-    expect((await runDoctor({ root, config: { rules: { "resource-workspace": "warn" } }, strict: true })).ok).toBe(false);
-  });
-
-  it("says nothing when no detail page uses it", async () => {
-    const f = await run(app({ "src/routes/a.$id.tsx": detail(false), "src/routes/b.$id.tsx": detail(false) }));
-    expect(brief(f, "resource-workspace")).toEqual([]);
   });
 });
 
