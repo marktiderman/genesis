@@ -141,12 +141,10 @@ describe("signInWithWebAuthFlow", () => {
 
   it("refuses tokens in the fragment unless asked, and takes them when asked", async () => {
     const supabase = client();
-    const setSession = vi
-      .spyOn(supabase.auth, "setSession")
-      .mockResolvedValue({
-        data: { session: sessionJson(9), user: sessionJson(9).user },
-        error: null,
-      } as never);
+    const setSession = vi.spyOn(supabase.auth, "setSession").mockResolvedValue({
+      data: { session: sessionJson(9), user: sessionJson(9).user },
+      error: null,
+    } as never);
     fake.webAuthFlow(
       () =>
         "https://testextensionid.chromiumapp.org/#access_token=a9&refresh_token=r9",
@@ -246,6 +244,53 @@ describe("onExtensionSession", () => {
       DEFAULT_SESSION_KEY
     ];
     expect(JSON.parse(String(saved)).refresh_token).toBe("r3");
+  });
+});
+
+describe("onExtensionSession, edge cases", () => {
+  it("reports a user update that keeps both tokens", async () => {
+    await saveElsewhere(1);
+    const panel = client();
+    const seen: string[] = [];
+    let fire: (event: string, s: unknown) => void = () => undefined;
+    const real = panel.auth.onAuthStateChange.bind(panel.auth);
+    vi.spyOn(panel.auth, "onAuthStateChange").mockImplementation((cb) => {
+      fire = cb as typeof fire;
+      return real(cb);
+    });
+    onExtensionSession(panel, (s) =>
+      seen.push(`${s?.refresh_token} ${s?.user.user_metadata.name ?? ""}`),
+    );
+    await settle();
+    const updated = {
+      ...sessionJson(1),
+      user: { ...sessionJson(1).user, user_metadata: { name: "Ada" } },
+    };
+    fire("USER_UPDATED", updated);
+    expect(seen.at(-1)).toBe("r1 Ada");
+  });
+
+  it("keeps the last session when a read fails, and reads again on the next change", async () => {
+    await saveElsewhere(1);
+    const panel = client();
+    const seen: (string | null)[] = [];
+    onExtensionSession(panel, (s) => seen.push(s?.refresh_token ?? null));
+    await settle();
+    expect(seen).toEqual(["r1"]);
+    const getSession = vi.spyOn(panel.auth, "getSession");
+    getSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: new Error("offline"),
+    } as never);
+    await saveElsewhere(2);
+    await settle();
+    expect(seen).toEqual(["r1"]);
+    getSession.mockRejectedValueOnce(new Error("boom"));
+    await saveElsewhere(3);
+    await settle();
+    await saveElsewhere(4);
+    await settle();
+    expect(seen).toEqual(["r1", "r4"]);
   });
 });
 

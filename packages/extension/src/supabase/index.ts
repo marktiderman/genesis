@@ -221,12 +221,14 @@ export function onExtensionSession(
 ): () => void {
   let live = true;
   let last: string | undefined;
-  const emit = (session: Session | null) => {
+  // Auth events reach the listener even with the same tokens (USER_UPDATED
+  // keeps both); the first session and a re-read only when they're new.
+  const emit = (session: Session | null, always = false) => {
     if (!live) return;
     const key = session
-      ? `${session.access_token} ${session.refresh_token}`
+      ? `${session.access_token} ${session.refresh_token} ${session.user?.updated_at ?? ""}`
       : "";
-    if (key === last) return;
+    if (key === last && !always) return;
     last = key;
     listener(session);
   };
@@ -241,22 +243,22 @@ export function onExtensionSession(
     dirty = true;
     if (reading) return;
     reading = true;
-    try {
-      while (dirty && live) {
-        dirty = false;
-        const at = events;
-        const { data } = await client.auth.getSession();
-        if (!dirty && at === events) emit(data.session);
+    while (dirty && live) {
+      dirty = false;
+      const at = events;
+      try {
+        const { data, error } = await client.auth.getSession();
+        // A failed read isn't a sign-out: keep the last session.
+        if (!error && !dirty && at === events) emit(data.session);
+      } catch {
+        /* as a failed read; a later change reads again */
       }
-    } catch {
-      /* the next change reads again */
-    } finally {
-      reading = false;
     }
+    reading = false;
   };
-  const { data } = client.auth.onAuthStateChange((_event, session) => {
+  const { data } = client.auth.onAuthStateChange((event, session) => {
     events++;
-    emit(session);
+    emit(session, event !== "INITIAL_SESSION");
   });
   const onChanged = (
     changes: Record<string, StorageChange>,
