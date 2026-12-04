@@ -1,3 +1,4 @@
+// @feat:cli-inventory @feat:cli-doctor
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as path from "node:path";
@@ -204,8 +205,19 @@ describe("doctor recommendations", () => {
     // notes (create, update) and projects (create, delete) repeat the pattern by hand; tasks has resourceActions.
     expect(recs.filter((f) => f.rule === "actions/combine").map((f) => f.subject)).toEqual(["notes", "projects"]);
     expect(recs.filter((f) => f.rule === "actions/package-verbs").map((f) => `${f.line}:${f.subject}`)).toEqual(["4:chat.send", "5:chat.react"]);
-    expect(formatReport(result)).toMatch(/Opportunities \(\d+, info: never fail a run/);
     expect(toJson(result).findings.some((f) => f.rule === "actions/decouple")).toBe(true);
+  });
+
+  it("the text report counts each recommendation rule, and lists each finding only with --verbose", async () => {
+    const result = await runDoctor({ root: makeApp(null, APP), config: {} });
+    const summary = "Opportunities (info, never fail a run): actions/combine 2, actions/decouple 5, actions/package-verbs 2; run genesis inventory for the list";
+    const plain = formatReport(result).split("\n");
+    expect(plain).toContain(`${summary} (genesis doctor --verbose lists each)`);
+    expect(plain.some((l) => /\[actions\//.test(l))).toBe(false);
+    const verbose = formatReport(result, { verbose: true }).split("\n");
+    expect(verbose).toContain(`${summary}:`);
+    expect(verbose.filter((l) => /^  \S.*\[actions\//.test(l))).toHaveLength(9);
+    expect(verbose).toContain("  src/screens/notes.tsx:8  [actions/decouple] " + result.findings.find((f) => f.subject === ".rpc(save_task)")!.message);
   });
 
   it("never fails --strict: only recommendations, and a config that tries to raise them", async () => {

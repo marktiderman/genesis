@@ -133,8 +133,9 @@ wasn't.
 
 `genesis doctor` reads the same scan for three recommendations. They are always on and always
 `info`: they never fail a run, `--strict` included. `doctor.rules` can switch one off (`"off"`);
-any other level set there is ignored, so none can be made to fail. The text report lists them
-under "Opportunities"; `--json` lists them with the other findings, by rule id.
+any other level set there is ignored, so none can be made to fail. The text report gives one
+count per rule under "Opportunities" and lists each finding only with `--verbose`; `--json` lists
+them with the other findings, by rule id.
 
 | Rule | Recommends |
 | --- | --- |

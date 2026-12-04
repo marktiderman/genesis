@@ -504,7 +504,7 @@ function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: Rea
   return out.sort((x, y) => x.file.localeCompare(y.file) || x.line - y.line || x.rule.localeCompare(y.rule));
 }
 
-/** The human-readable report. `verbose` lists the components no file imports; otherwise only their count. */
+/** The human-readable report. `verbose` lists the components no file imports and each opportunity (`actions/*`); otherwise only their counts. */
 export function formatReport(result: DoctorResult, options: { verbose?: boolean } = {}): string {
   const g = result.genesis;
   const lines = [
@@ -525,8 +525,16 @@ export function formatReport(result: DoctorResult, options: { verbose?: boolean 
       : "Missed value: none",
   );
   if (opportunities.length) {
-    lines.push(`Opportunities (${opportunities.length}, info: never fail a run; genesis inventory maps them):`);
-    for (const f of opportunities) lines.push(`  ${f.file}${f.line ? `:${f.line}` : ""}  [${f.rule}] ${f.message}`);
+    // One count per rule; each finding only with --verbose (an app can have hundreds, and this
+    // report is also the message a failing doctor test prints).
+    const byRule = new Map<string, number>();
+    for (const f of opportunities) byRule.set(f.rule, (byRule.get(f.rule) ?? 0) + 1);
+    const counts = [...byRule].sort(([a], [b]) => a.localeCompare(b)).map(([rule, n]) => `${rule} ${n}`).join(", ");
+    lines.push(
+      `Opportunities (info, never fail a run): ${counts}; run genesis inventory for the list` +
+        (options.verbose ? ":" : " (genesis doctor --verbose lists each)"),
+    );
+    if (options.verbose) for (const f of opportunities) lines.push(`  ${f.file}${f.line ? `:${f.line}` : ""}  [${f.rule}] ${f.message}`);
   }
   lines.push(`Primitives: ${result.primitives.rules} rules from ${result.primitives.packages} packages; see genesis catalog`);
   if (result.extensionsAdded?.length) {

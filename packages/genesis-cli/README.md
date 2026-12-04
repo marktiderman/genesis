@@ -2039,7 +2039,8 @@ The MCP server serves it as the read-only tool `inventory {status?}`, and
 
 The doctor reads the same scan for three recommendations, `actions/decouple`, `actions/combine`
 and `actions/package-verbs`: always `info`, so they never fail a run, `--strict` included
-(`doctor.rules` can only switch one off). They are listed under "Opportunities" in the report.
+(`doctor.rules` can only switch one off). The text report counts them per rule under "Opportunities" and lists each one only with
+`--verbose`; `genesis inventory` maps them.
 
 ## genesis figma:routes
 

@@ -120,9 +120,10 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    `{ run(target, input?), pending, availability(target) }` for a drawer, a wizard or a button;
    `ActionRegistry` finds one by id for the palette and keyboard, which run it through the runner.
    genesis-ui and genesis-ui-native only draw it: the web's `useListActions` runs on it (stage b);
-   **Planned** (`view-actions`, stage c): `NativeResourceView`'s runner is replaced by it, and the
-   create, edit and delete callbacks (ResourcePage, `use-native-resource-view`) become the default
-   actions.
+   on the phone (stage c, done) `NativeResourceView` runs every action through it, its form sheet
+   saves through the default create and update actions (or the app's own of those ids), and
+   Delete runs the delete action. On the web, ResourcePage's create, edit and delete callbacks
+   becoming the default actions remains (point 9).
    - The confirm is `ConfirmDialog` / `useConfirm` on the web and the system alert on the phone,
      behind one `confirm(spec) => Promise<boolean>` the runner takes.
    - A bulk run reports per item (`ItemOutcome`: ok, committed with a note, failed with why), and
@@ -210,17 +211,21 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    8; the `client init` template remains). Each stage ships with its tests; an app adopts stage by
    stage.
 
-10. **Proposed, not adopted: commands, one declaration per verb, in the app.** An app may declare
-    each verb once as a command: the typed database function that does it, the input schema, and
-    the capability the row's `_can` column must hold for a person to run it. From that one
-    declaration the app derives the Genesis action (`defineAction`: its target, input, `available`
-    from `_can`, `run` calling the function), the view's row actions, the provider's create and
-    update rules (`writes`) and its MCP tools, so a verb is written once and every surface offers
-    the same thing. Genesis's actions stay the runtime every surface runs: a command produces
-    action definitions and adds no second runner, registry or confirm. This is the direction
-    proposed for apps to try in their own client layer; nothing in Genesis's packages ships or
-    requires it, and it moves into a package only by a later decision, once an app has shown the
-    shape holds.
+## Proposals
+
+Not decisions: directions written down for apps to try, adopted into Genesis's packages only by a
+later ADR.
+
+- **Commands: one declaration per verb, in the app.** An app may declare each verb once as a
+  command: the typed database function that does it, the input schema, and the capability a row
+  must hold for a person to run it (one of the row's capabilities as the data source returns them,
+  the same facts a view's `can` guards read). From that one declaration the app derives the Genesis
+  action (`defineAction`: its target, its `input`, `available` from that capability, `run` calling
+  the function), the view's row actions, the provider's create and update rules (`writes`) and its
+  MCP tools, so a verb is written once and every surface offers the same thing. Genesis's actions
+  stay the runtime every surface runs: a command only produces action definitions and adds no
+  second runner, registry or confirm. Nothing in Genesis's packages ships or requires it; it moves
+  into a package only once an app has shown the shape holds.
 
 ## Glossary
 
