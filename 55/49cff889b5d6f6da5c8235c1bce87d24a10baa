@@ -1,0 +1,219 @@
+.changeset/doctor-guards-recipe.md
+  s_3208ef2c3cd599::t_2d5955ae69fc26 1-13
+.changeset/doctor-remove-process-rules.md
+  s_3208ef2c3cd599::t_dc44cab82245b6 1-11
+.changeset/ui-skill-allow-grew.md
+  s_3208ef2c3cd599::t_126dfd29617afa 2,5
+.github/workflows/ci.yml
+  s_3208ef2c3cd599::t_1fdc3062350801 169
+.github/workflows/claude-review.yml
+  s_3208ef2c3cd599::t_9d6c7f384f53e0 66-67,80-81
+.github/workflows/conformance.yml
+  s_3208ef2c3cd599::t_4d528614dd11ab 8-9
+.github/workflows/tarball-integrity.yml
+  s_3208ef2c3cd599::t_ab4d94631a477a 59
+AGENTS.md
+  s_3208ef2c3cd599::t_0ad2604ea7238b 10,16-21,197
+CONTRIBUTING.md
+  s_3208ef2c3cd599::t_e3d07cac4b48d8 56
+README.md
+  s_3208ef2c3cd599::t_c11847b523a373 138,143-149
+apps/native-workbench/README.md
+  s_3208ef2c3cd599::t_97270eeadfc9e3 48
+apps/native-workbench/workbench-coverage.json
+  s_3208ef2c3cd599::t_cb73f304e6d77d 2
+apps/sample/app/data/primitives.json
+  s_3208ef2c3cd599::t_0a37d4d5638f42 2,18,1585,1592-1598,1620-1626,1634-1640,2852-2923,3800,4235-4241,4254,4311-4317,4330,5623-5635,7884-8017,8430,8451-8457,8479-8485,8528-8534,9266,9275-9281,9289-9295,9303-9309,9860,10717-10731,10805-10811,11385,11406-11412,11427-11433,11496-11502,11517-11523,11559-11565,11754,11812,11815-11822,11963,11968-11983,12011-12015,12059-12060,12105-12114,12125,12128-12152,12157-12170,13902,13933-13937,14064-14070,36196,36199-36206
+apps/sample/conformance/allow.json
+  s_3208ef2c3cd599::t_46fbc5d144ffc5 2
+apps/sample/scripts/check-demo-coverage.ts
+  s_3208ef2c3cd599::t_fdcae460e8b5d2 11
+docs/APP-CI.md
+  s_3208ef2c3cd599::t_bcf2d7a2a89948 310,328
+docs/FRAMEWORK.md
+  s_3208ef2c3cd599::t_ad0a04c9768d36 157-161,268,270-271
+docs/MIGRATION.md
+  s_3208ef2c3cd599::t_1f1c3d4095deca 14-44
+docs/NATIVE-RELEASE.md
+  s_3208ef2c3cd599::t_474aa0e9a854ac 193
+docs/RELEASING.md
+  s_3208ef2c3cd599::t_cf82f77c79c988 20
+docs/SITES.md
+  s_3208ef2c3cd599::t_ccaa1af3183d71 426,459
+docs/adr/0026-eas-owns-the-release-trigger.md
+  s_3208ef2c3cd599::t_bee775a455da5a 57
+docs/component-reference.md
+  s_3208ef2c3cd599::t_32e18c556ee633 7,687,725,729,732,759,2644,2675,2700,2706,2725-2727,7385,7496,7529,7542,7618,7639,7654,10474,10504,10517,10525,10527,10540,10543-10544,10558-10559,10583-10585,10587,10592,10619,10625,10664-10666,10708,10738,10751,10759,10761,10774,10777-10778,10792-10793,10817-10819,10821,10826,10853,10859,10898-10900,10942,10949,10957,10975,11099,11116,11141,14764,14875,14908,14921,14997,15018,15033,15131,15232,15255,15266,15306,15322,15336,15687-15698
+features.json
+  s_3208ef2c3cd599::t_1773fdde6e6a35 479,533,3376,3397-3400,3443,3486,3513,5495,5501,8820,9398,9411,9413,9431
+features.ts
+  s_3208ef2c3cd599::t_762166bd11249c 223,1481,1491-1496,1532,1547,1564,2421,3847,4117,4122,4124,4131
+package.json
+  s_3208ef2c3cd599::t_5a797d83981351 26
+packages/chat/CHANGELOG.md
+  s_3208ef2c3cd599::t_27d14c2e620f13 3-13
+packages/chat/package.json
+  s_3208ef2c3cd599::t_5eb56ef99e3588 3
+packages/core/CHANGELOG.md
+  s_3208ef2c3cd599::t_793b7e645d731c 3-28
+packages/core/package.json
+  s_3208ef2c3cd599::t_83ef9d35ca9109 3
+packages/genesis-cli/CHANGELOG.md
+  s_3208ef2c3cd599::t_2cdc4a599f2e8e 3-8
+packages/genesis-cli/README.md
+  s_3208ef2c3cd599::t_0fb1fc2297688d 332,775,970,978-1046,1049-1050,1061,1094,1106,1139,1211,1261-1264,1271-1274,1332,1366,1368,1482,1529-1533,1604,1636,1723-1726,2201-2202
+packages/genesis-cli/package.json
+  s_3208ef2c3cd599::t_a6cc1c1c607840 3
+packages/genesis-cli/src/agent-rules.ts
+  s_3208ef2c3cd599::t_f86d73d1a61368 15,62-63
+packages/genesis-cli/src/cli.ts
+  s_3208ef2c3cd599::t_5ba7b614dc5778 427-447,500,520,523
+packages/genesis-cli/src/doctor/api-usage.ts
+  s_3208ef2c3cd599::t_7e53668be5c2ec 23
+packages/genesis-cli/src/doctor/config.ts
+  s_3208ef2c3cd599::t_c012a5876089c1 15,160-161,423,544-546,548,550,555,835-836,847,851-854,865,899
+packages/genesis-cli/src/doctor/extensions.ts
+  s_3208ef2c3cd599::t_74df6bb9a1b4ba 164-165,167-168
+packages/genesis-cli/src/doctor/guards-report.ts
+  s_3208ef2c3cd599::t_b02cb7826fcbae 2-3,5-9,11-47,50-60,63-124,128-134,136-137,139-152,155-184,187-200,203-213,216-220,223-232,235,238-249,252-258,260-262,264-266,268-285
+packages/genesis-cli/src/doctor/guards.ts
+  s_3208ef2c3cd599::t_46b9bb8690de9b 1-211
+packages/genesis-cli/src/doctor/index.ts
+  s_3208ef2c3cd599::t_5a686aa92838da 33,58-60,63,124-136,204,208,260,262,278,280,343-363,393-395,401-407,409-412,414,417-432,434-435,438,443,446,448-470,476-487,489
+packages/genesis-cli/src/doctor/installs.ts
+  s_3208ef2c3cd599::t_9431de2d9a4186 244-245
+packages/genesis-cli/src/doctor/migration-drift.ts
+  s_3208ef2c3cd599::t_30b78f77a0f197 5,53-54
+packages/genesis-cli/src/doctor/native.ts
+  s_3208ef2c3cd599::t_e052264d90c146 7-8,284
+packages/genesis-cli/src/doctor/overlays.ts
+  s_3208ef2c3cd599::t_017e162e9b7c1f 165
+packages/genesis-cli/src/doctor/packages.ts
+  s_3208ef2c3cd599::t_a3ef79760c9190 16-18,261-262,269-271,319,328,331
+packages/genesis-cli/src/doctor/primitives.ts
+  s_3208ef2c3cd599::t_e3f6dbc8ef27f1 172,178
+packages/genesis-cli/src/doctor/ratchet.ts
+  s_3208ef2c3cd599::t_c4c23fc2395808 19,208-211,228
+packages/genesis-cli/src/doctor/rules.ts
+  s_3208ef2c3cd599::t_232459ad85a7f5 90-91,104
+packages/genesis-cli/src/doctor/structure.ts
+  s_3208ef2c3cd599::t_31b64e0dfd2995 164
+packages/genesis-cli/src/doctor/surfaces.ts
+  s_3208ef2c3cd599::t_ff88b93814ceeb 2-3,7-10,12-21
+packages/genesis-cli/src/doctor/types.ts
+  s_3208ef2c3cd599::t_8ff515aa29e616 51-55,146,193-198,271
+packages/genesis-cli/src/fix/builtin.ts
+  s_3208ef2c3cd599::t_76e85aef84d2ca 476-477,518
+packages/genesis-cli/src/repo/index.ts
+  s_3208ef2c3cd599::t_c31dab878a351c 5
+packages/genesis-cli/src/upgrade/eslint-config.ts
+  s_3208ef2c3cd599::t_eb244a538f63f9 3
+packages/genesis-cli/src/vite.ts
+  s_3208ef2c3cd599::t_eeef0233a2af29 4-7,25,49-55
+packages/genesis-cli/test/agent-rules.test.ts
+  s_3208ef2c3cd599::t_9a17eca9428078 7
+packages/genesis-cli/test/doctor-api-usage.test.ts
+  s_3208ef2c3cd599::t_f13aff0088c856 155,166
+packages/genesis-cli/test/doctor-behind.test.ts
+  s_3208ef2c3cd599::t_89e32fad16f451 230-231,234-235
+packages/genesis-cli/test/doctor-extensions.test.ts
+  s_3208ef2c3cd599::t_d99b3671242dec 67-69,71
+packages/genesis-cli/test/doctor-guards.test.ts
+  s_3208ef2c3cd599::t_7bb40580eb3a81 1-3,5-6,8-23,26-33,36-45,48-54,57-67,70-74,77-84,87-143
+packages/genesis-cli/test/doctor-migration-drift.test.ts
+  s_3208ef2c3cd599::t_4e343241b27f6e 44
+packages/genesis-cli/test/doctor-overlays.test.ts
+  s_3208ef2c3cd599::t_de2c6039cb763e 56
+packages/genesis-cli/test/doctor-package-rules.test.ts
+  s_3208ef2c3cd599::t_96034b179a91ed 214,543,554-556,635-639,641-644,753
+packages/genesis-cli/test/doctor-packages.test.ts
+  s_3208ef2c3cd599::t_84907010c99170 44,69,79,95,97-98,183,214,217
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_3208ef2c3cd599::t_c375c37e31a5ea 83,351,804-805,842-843
+packages/genesis-cli/test/doctor-structure.test.ts
+  s_3208ef2c3cd599::t_558a3d053ddbfd 5,253,626,640,657,663,672,852,872,981,1066,1073
+packages/genesis-cli/test/doctor-vite.test.ts
+  s_3208ef2c3cd599::t_0238176d02b7fc 14,20,42-49
+packages/genesis-cli/test/doctor.test.ts
+  s_3208ef2c3cd599::t_e18bdf6f1d7764 175,177,321-324
+packages/genesis-cli/test/fix-engine.test.ts
+  s_3208ef2c3cd599::t_c5300668be5f2b 222
+packages/genesis-cli/test/repo-protect.test.ts
+  s_3208ef2c3cd599::t_1992d7ca2cc705 29,422
+packages/genesis-cli/test/setup-all-packs.ts
+  s_3208ef2c3cd599::t_e3d5f4a0dc13d4 1-13
+packages/genesis-cli/test/shared-database.test.ts
+  s_3208ef2c3cd599::t_8002c8b9c10375 124-125,146
+packages/genesis-cli/test/upgrade-friction.test.ts
+  s_3208ef2c3cd599::t_aac4026a05015e 432
+packages/genesis-cli/vitest.config.ts
+  s_3208ef2c3cd599::t_3ce40f1084f83c 9-11
+packages/genesis/CHANGELOG.md
+  s_3208ef2c3cd599::t_a8e58fc27b3866 3-12
+packages/genesis/package.json
+  s_3208ef2c3cd599::t_d4e7714346f30f 3
+packages/sites/CHANGELOG.md
+  s_3208ef2c3cd599::t_84b6cd03ef0c94 3-24
+packages/sites/README.md
+  s_3208ef2c3cd599::t_2f03c5040f57a8 427
+packages/sites/package.json
+  s_3208ef2c3cd599::t_711ca3560325a3 3
+packages/sites/src/__tests__/editor-qa.test.tsx
+  s_3208ef2c3cd599::t_80783f66a1dcb4 10,95-112
+packages/sites/src/__tests__/fixtures.ts
+  s_3208ef2c3cd599::t_83e48c15bf7b22 25
+packages/sites/src/editor/config.tsx
+  s_3208ef2c3cd599::t_ce7947022610a5 112,119-123,126-132
+packages/sites/src/sections/schedule.tsx
+  s_3208ef2c3cd599::t_2c141ec8f16a85 28
+packages/ui-native/CHANGELOG.md
+  s_3208ef2c3cd599::t_028a2f02a3148b 3-39
+packages/ui-native/README.md
+  s_3208ef2c3cd599::t_91b537c55902f3 363
+packages/ui-native/package.json
+  s_3208ef2c3cd599::t_bc7cdc0838e523 3
+packages/ui/CHANGELOG.md
+  s_3208ef2c3cd599::t_d1c38b9e905736 3-33
+packages/ui/EXTENDING.md
+  s_3208ef2c3cd599::t_c182285a17ca17 202
+packages/ui/SKILL.md
+  s_3208ef2c3cd599::t_a4a6729fe49627 65
+packages/ui/package.json
+  s_3208ef2c3cd599::t_728a22c52a0e2d 3
+scripts/__tests__/check-package-layers.test.mjs
+  s_3208ef2c3cd599::t_bb3c6e26b9ecba 12,107-109
+scripts/__tests__/color-literals.test.mjs
+  s_3208ef2c3cd599::t_da1855011c1f50 1
+scripts/check-code-connect.mjs
+  s_3208ef2c3cd599::t_f80fdaad88b525 77
+scripts/check-package-layers.mjs
+  s_3208ef2c3cd599::t_8ed6d21be46b4c 3-4,22-24,114-118,135-142,145
+scripts/lib/color-literals.mjs
+  s_3208ef2c3cd599::t_80a973416a88ea 2-3
+scripts/lib/native-primitives.mjs
+  s_3208ef2c3cd599::t_e01712e32f9815 2-4
+scripts/pgtap-local/README.md
+  s_3208ef2c3cd599::t_4dc0b9da1276ec 14-16
+scripts/pgtap-local/suites.sh
+  s_3208ef2c3cd599::t_a729e6abff28c3 4-9,40-42,44-61,63,65-66,68-73
+scripts/verify-tarball-integrity.mjs
+  s_3208ef2c3cd599::t_555ab10dfd6a69 110
+ui-parity.json
+  s_3208ef2c3cd599::t_aa9fb5e530a735 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5549cff889b5d6f6da5c8235c1bce87d24a10baa",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
