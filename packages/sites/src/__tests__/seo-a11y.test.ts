@@ -123,6 +123,19 @@ describe("JSON-LD", () => {
     expect(faqPageJsonLd({ content: [] })).toBeNull();
   });
 
+  it("reads rich text answers as their words, and skips an answer with none", () => {
+    const rich = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Call " }, { type: "text", text: "555 0100", marks: [{ type: "link", attrs: { href: "tel:5550100" } }] }, { type: "text", text: "." }] },
+        { type: "paragraph", content: [{ type: "text", text: "Line one" }, { type: "hardBreak" }, { type: "text", text: "line two" }] },
+      ],
+    };
+    const page = { content: [{ id: "f", type: "faq", props: { heading: "Q", items: [{ question: "How?", answer: rich }, { question: "Empty?", answer: { type: "doc", content: [{ type: "paragraph" }] } }] } }] };
+    const ld = faqPageJsonLd(page as never) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+    expect(ld.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual([["How?", "Call 555 0100. Line one line two"]]);
+  });
+
   it("builds a BreadcrumbList through ancestor pages", () => {
     const pages = [...snap.pages, { id: "x", path: "/about/team", kind: "page" as const, doc: { ...snap.pages[1]!.doc, root: { props: { title: "Team" } } } }];
     const crumbs = breadcrumbJsonLd(pages, pages[3]!, ORIGIN) as { itemListElement: { name: string; position: number }[] };

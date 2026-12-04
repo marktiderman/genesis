@@ -154,6 +154,27 @@ export function localBusinessJsonLd(site: SiteDoc, path: string, origin: string,
  * The page's questions and answers as one FAQPage: every visible `faq`
  * section's items, in order. Null when the page has none.
  */
+/**
+ * An FAQ answer as plain text: a string as it is, or a rich text document's
+ * words (text in a block runs together; blocks and line breaks are spaces).
+ */
+function answerText(answer: unknown): string {
+  if (typeof answer === "string") return answer.trim();
+  const out: string[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as { type?: unknown; text?: unknown; content?: unknown };
+    if (n.type === "text" && typeof n.text === "string") out.push(n.text);
+    else if (n.type === "hardBreak") out.push(" ");
+    if (Array.isArray(n.content)) {
+      n.content.forEach(walk);
+      if (n.type !== "doc") out.push(" ");
+    }
+  };
+  walk(answer);
+  return out.join("").replace(/\s+/g, " ").trim();
+}
+
 export function faqPageJsonLd(page: Pick<PageDoc, "content">): Record<string, unknown> | null {
   const items: { question: string; answer: string }[] = [];
   const walk = (nodes: readonly { type: string; hidden?: boolean | undefined; props: Record<string, unknown> }[]) => {
@@ -161,7 +182,8 @@ export function faqPageJsonLd(page: Pick<PageDoc, "content">): Record<string, un
       if (node.hidden) continue;
       if (node.type === "faq" && Array.isArray(node.props.items)) {
         for (const item of node.props.items as { question?: unknown; answer?: unknown }[]) {
-          if (typeof item?.question === "string" && typeof item.answer === "string" && item.question.trim() && item.answer.trim()) items.push({ question: item.question.trim(), answer: item.answer.trim() });
+          const answer = answerText(item?.answer);
+          if (typeof item?.question === "string" && item.question.trim() && answer) items.push({ question: item.question.trim(), answer });
         }
       }
     }
