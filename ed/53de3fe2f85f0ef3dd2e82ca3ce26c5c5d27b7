@@ -1,0 +1,69 @@
+.changeset/doctor-security-pack.md
+  s_3208ef2c3cd599::t_b5664681e4c61e 1-13
+.changeset/site-analytics.md
+  s_3208ef2c3cd599::t_0018aea6f03468 1-5
+AGENTS.md
+  s_3208ef2c3cd599::t_a89b10e4ce418b 191
+apps/sample/conformance/allow.json
+  s_3208ef2c3cd599::t_ddeb8407673f19 11140-11175
+features.json
+  s_3208ef2c3cd599::t_eb23e282d989c5 2805-2861
+features.ts
+  s_3208ef2c3cd599::t_e90dfdcb1f450b 1237-1260
+packages/genesis-cli/README.md
+  s_3208ef2c3cd599::t_4608be5692c9f9 1211,1286-1304
+packages/genesis-cli/src/doctor/config.ts
+  s_3208ef2c3cd599::t_c11ba1b117d762 532,555,561,927-931
+packages/genesis-cli/src/doctor/index.ts
+  s_3208ef2c3cd599::t_d524cdd0f674bb 30,336
+packages/genesis-cli/src/doctor/ratchet.ts
+  s_3208ef2c3cd599::t_095ae905799c75 216-218
+packages/genesis-cli/src/doctor/rules.ts
+  s_3208ef2c3cd599::t_ff014953645ed2 70-72
+packages/genesis-cli/src/doctor/supabase.ts
+  s_3208ef2c3cd599::t_5f1cf98a5bd36a 212-213,249,259,338-436,453-454,619-621,630,641,648,660,679-681,690-691,697-700,709,718
+packages/genesis-cli/src/doctor/types.ts
+  s_3208ef2c3cd599::t_b93a19295d3fc3 141,149-157,188,193
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_3208ef2c3cd599::t_2cc0596c6f4b32 791-958
+packages/genesis-cli/test/fix-engine.test.ts
+  s_3208ef2c3cd599::t_ecc64bec20766a 232
+packages/sites/README.md
+  s_3208ef2c3cd599::t_701958b89c7aee 501-545
+packages/sites/package.json
+  s_3208ef2c3cd599::t_4a2740431c6ce0 60-63
+packages/sites/src/__tests__/analytics-loader.test.ts
+  s_3208ef2c3cd599::t_209a4d357269ba 1-79
+packages/sites/src/__tests__/analytics.test.ts
+  s_3208ef2c3cd599::t_15d472f13b61bd 1-228
+packages/sites/src/analytics/index.ts
+  s_3208ef2c3cd599::t_acd95f28167097 1-411
+packages/sites/src/editor/overrides.tsx
+  s_3208ef2c3cd599::t_5099c103e0bf73 197
+packages/sites/src/islands/loader.ts
+  s_3208ef2c3cd599::t_e0e9fa2c959194 149-179
+packages/sites/src/web/document.tsx
+  s_3208ef2c3cd599::t_f9c9f30572e2b6 4,57-61,181-182,235,261
+packages/sites/src/web/handler.ts
+  s_3208ef2c3cd599::t_6b8d104bc5cf0d 33,105-113,118-129,363-390,400-402,594
+packages/sites/src/web/index.ts
+  s_3208ef2c3cd599::t_015e122c4407b4 7
+packages/sites/tsup.config.ts
+  s_3208ef2c3cd599::t_8d03b726acefc2 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed53de3fe2f85f0ef3dd2e82ca3ce26c5c5d27b7",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
