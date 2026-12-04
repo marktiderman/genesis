@@ -33,6 +33,7 @@
   },
   "release": {
     "trigger": "eas",
+    "approveBuilds": true,
     "platforms": ["ios"],
     "paths": ["packages"]
   }

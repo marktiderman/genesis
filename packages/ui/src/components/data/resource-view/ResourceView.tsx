@@ -3,10 +3,14 @@
 // the peek, the form, delete, saved views and slots are all ResourcePage's. Every ResourcePage
 // prop still works as an escape hatch, and the screen's own props win over the view.
 
-import { useContext, useMemo, type ComponentType, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, type ComponentType, type ReactNode } from "react";
 import { useListState, useViewer, type DataRow, type ResourceContract } from "@marktiderman/genesis-core";
 import { groupRows, groupTotals, plural, rowPicture, type RecordOpen, type RecordView as RecordViewDef, type ResourceView as View, type ViewGallery } from "@marktiderman/genesis-core/resource-view";
+import { resourceActions, viewActionId, withActions, type AnyActionDefinition } from "@marktiderman/genesis-core/actions";
 import { ResourcePage, type ResourceAction, type ResourcePageProps } from "../ResourcePage";
+import type { ResourceRowMenuItem } from "../RowMenu";
+import { ActionButton, canOfferAction, useActionSurface } from "../action-surface";
+import { useRegisterActions } from "../../ui/action-commands";
 import { ConfirmDeleteDialog } from "../ConfirmDeleteDialog";
 import type { SearchParamsAdapter } from "../../../navigation";
 import type { ResourceUrlStateOptions } from "../../../hooks/use-resource-url-state";
@@ -136,6 +140,17 @@ export interface ResourceViewOptions {
    * for actions an app runs through its own function.
    */
   onAction?: ((name: string, row: Record<string, unknown>) => void | Promise<void>) | undefined;
+  /**
+   * The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by
+   * `withActions(resourceActions(view) + actionsOfView(view), actions)`, so one with a default's
+   * or a view action's id takes its place and a new id adds one. With no other code, a `one` action
+   * shows in the row menu, a `many` action in the bulk bar and a `none` action in the toolbar (and
+   * in the palette, inside an `ActionsProvider`), each run through core's runner: its
+   * `available` (hidden, or disabled with its reason), its `form` for input, its confirm, run once,
+   * refresh, and a bulk run's outcome item by item. An action with an `input` schema shows only
+   * with its `form`; `<resource>.create` and `<resource>.update` keep the page's own form.
+   */
+  actions?: readonly AnyActionDefinition[] | undefined;
 }
 
 export type ResourceViewProps<T extends Row = Row> = ResourceViewOptions &
@@ -287,7 +302,7 @@ function useResourceViewModel<T extends Row>(props: ResourceViewProps<T>): Resou
     calendar: _calendar, board: _board, gallery: screenGallery, detail: screenDetail,
     noun: screenNoun, nounPlural: screenNounPlural, formTitles: screenFormTitles, countFormat: screenCountFormat,
     defaultSegment: _defaultSegment, types: _types, switcher: _switcher, groupBy: screenGroupBy, rowActions: screenRowActions, refusals: screenRefusals,
-    export: screenExport, filterSlot, onAction, urlState: _urlState, rows, inbox: _inbox,
+    export: screenExport, filterSlot, onAction, urlState: _urlState, rows, inbox: _inbox, actions: ownActions,
     ...rest
   } = props;
   const model = useListModel(props as ResourceViewProps<Row>);
@@ -402,7 +417,9 @@ function useResourceViewModel<T extends Row>(props: ResourceViewProps<T>): Resou
     refusals,
     ...(onAction ? { onRun: onAction as (name: string, row: T) => void | Promise<void> } : {}),
   });
-  const showRowActions = (screenRowActions ?? listDefaults.rowActions ?? false) && view.actions().length > 0;
+  const own = useOwnActions<T>(view, ownActions, actions.definitions, refusals);
+  // A screen that passes its own row actions shows the row menu, unless it turns it off.
+  const showRowActions = (screenRowActions ?? (own.rowItems.length > 0 || (listDefaults.rowActions ?? false))) && (view.actions().length > 0 || own.rowItems.length > 0 || own.replaces);
   const onExportView = useViewExport(view as never, presetName);
   const savedViewProps = useViewSavedViews(
     view as never,
@@ -602,9 +619,13 @@ function useResourceViewModel<T extends Row>(props: ResourceViewProps<T>): Resou
     ...(rest.onLoadView ? { onLoadView: rest.onLoadView } : {}),
     ...(rest.onDeleteView ? { onDeleteView: rest.onDeleteView } : {}),
   });
-  // Row actions with their reasons, and bulk actions from the view beside the screen's.
-  if (showRowActions && rest.rowMenu === undefined) pageProps.rowMenu = actions.rowMenu;
-  if (actions.bulkActions.length) pageProps.bulkActions = [...actions.bulkActions, ...(rest.bulkActions ?? [])];
+  // Row actions with their reasons, and bulk actions from the view beside the screen's; the app's
+  // own declared actions over both (in an action's place when it shares its id, else after).
+  if (showRowActions && rest.rowMenu === undefined) pageProps.rowMenu = own.rowMenu(actions.rowMenu);
+  const bulkFromView = own.bulk(actions.bulkActions);
+  if (bulkFromView.length) pageProps.bulkActions = [...bulkFromView, ...(rest.bulkActions ?? [])];
+  // `none` actions: buttons in the toolbar, beside the screen's own.
+  if (own.toolbar) pageProps.toolbar = <>{pageProps.toolbar}{own.toolbar}</>;
   // A view that runs actions on many rows deletes many too, through the page's own delete (its
   // `can`, the recycle-bin wording, one confirm step). Not with the screen's `onDelete` or `rows`.
   if (actions.bulkActions.length && rest.allowDelete !== false && rest.bulkDelete === undefined && rows === undefined) {
@@ -635,6 +656,9 @@ function useResourceViewModel<T extends Row>(props: ResourceViewProps<T>): Resou
 
   const confirming = actions.confirming;
   const confirm = (
+    <>
+    {actions.dialogs}
+    {own.dialogs}
     <ConfirmDeleteDialog
       open={confirming !== null}
       onOpenChange={(open) => !open && actions.setConfirming(null)}
@@ -645,8 +669,129 @@ function useResourceViewModel<T extends Row>(props: ResourceViewProps<T>): Resou
       description=""
       confirmLabel={confirming?.label ?? m.common.save}
     />
+    </>
   );
   return { pageProps, confirm, restoreKey: listState.restore.nonce };
+}
+
+/** The same list as last render when it holds the same items, so a registration isn't redone for a new array. */
+function useSameList<A>(items: readonly A[]): readonly A[] {
+  const kept = useRef(items);
+  const same = kept.current.length === items.length && kept.current.every((x, i) => x === items[i]);
+  useLayoutEffect(() => {
+    if (!same) kept.current = items;
+  });
+  return same ? kept.current : items;
+}
+
+type ListBulkAction<T extends Row> = NonNullable<ResourcePageProps<T>["bulkActions"]>[number];
+
+/**
+ * The app's own declared actions on a list (ADR 0030, stage b): `one` in the row menu, `many` in
+ * the bulk bar, `none` in the toolbar and the palette, all through one runner. An action with a
+ * default's id (`<resource>.delete`) or a view action's (`<resource>.archive`, its bulk form
+ * `<resource>.archiveMany`) runs in that item's place.
+ */
+function useOwnActions<T extends Row>(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any contract
+  view: View<ResourceContract<any>, T & DataRow>,
+  given: readonly AnyActionDefinition[] | undefined,
+  viewDefinitions: readonly AnyActionDefinition[],
+  refusals: "disable" | "hide",
+) {
+  const surface = useActionSurface({ testID: "resource-view-action" });
+  const defaults = useMemo(() => resourceActions(view as never), [view]);
+  // The whole list, as every surface reads it: the defaults, the view's, then the app's over them.
+  const merged = useMemo(() => (given?.length ? withActions([...defaults, ...viewDefinitions], given) : null), [defaults, viewDefinitions, given]);
+  const own = useMemo(() => (merged ? merged.filter((a) => given!.includes(a) && canOfferAction(a)) : []), [merged, given]);
+  const ids = useMemo(() => {
+    const of = (verb: string) => defaults.find((d) => d.id.endsWith(`.${verb}`))?.id;
+    return { create: of("create"), update: of("update"), delete: of("delete") };
+  }, [defaults]);
+  const viewIds = useMemo(() => new Map(view.actions().map((a) => [viewActionId(view as never, a.name), a.name] as const)), [view]);
+  // The page's own form takes create's and update's input: theirs keep it (planned: the default actions run the form).
+  const one = own.filter((a) => a.target === "one" && a.id !== ids.update);
+  const many = own.filter((a) => a.target === "many");
+  const none = own.filter((a) => a.target === "none" && a.id !== ids.create);
+  const replaces = one.some((a) => a.id === ids.delete || viewIds.has(a.id));
+  const rowItems = one.filter((a) => a.id !== ids.delete && !viewIds.has(a.id));
+
+  const itemOf = (a: AnyActionDefinition, row: T, key: string): ResourceRowMenuItem | null => {
+    const offered = surface.availability(a, row);
+    if (offered.state === "hidden" || (offered.state === "disabled" && refusals === "hide")) return null;
+    return {
+      key,
+      label: a.label,
+      ...(a.tone === "destructive" ? { destructive: true } : {}),
+      ...(offered.state === "disabled" ? { reason: offered.reason } : {}),
+      onSelect: () => void surface.run(a, row),
+    };
+  };
+
+  const rowMenu = (base: (row: T, builtIn: Parameters<NonNullable<ResourcePageProps<T>["rowMenu"]>>[1]) => ResourceRowMenuItem[]) =>
+    one.length === 0
+      ? base
+      : (row: T, builtIn: Parameters<NonNullable<ResourcePageProps<T>["rowMenu"]>>[1]) => {
+          const replacement = (key: string) => one.find((a) => (key === "delete" ? a.id === ids.delete : viewIds.get(a.id) === key));
+          const items: ResourceRowMenuItem[] = [];
+          for (const item of base(row, builtIn)) {
+            const a = replacement(item.key);
+            if (!a) items.push(item);
+            else {
+              const replaced = itemOf(a, row, item.key);
+              if (replaced) items.push(replaced);
+            }
+          }
+          // An app's delete with no page delete to replace (the view refuses it, the screen's `can`) still shows.
+          for (const a of one) {
+            const placed = a.id === ids.delete ? items.some((i) => i.key === "delete") || !!builtIn.delete : viewIds.has(a.id) ? true : false;
+            if (placed) continue;
+            const item = itemOf(a, row, a.id);
+            if (item) items.push(item);
+          }
+          return items;
+        };
+
+  const bulkOf = (a: AnyActionDefinition, testId: string): ListBulkAction<T> => ({
+    label: a.label,
+    ...(a.tone === "destructive" ? { variant: "destructive" as const } : {}),
+    testId,
+    reason: (rows: T[]) => {
+      if (!rows.length) return undefined;
+      const offered = surface.availability(a, rows);
+      return offered.state === "disabled" ? offered.reason : undefined;
+    },
+    onAction: (_ids: string[], context: { rows: T[] }) => void surface.run(a, context.rows),
+  });
+  const bulk = (base: ListBulkAction<T>[]): ListBulkAction<T>[] => {
+    if (many.length === 0) return base;
+    const used = new Set<AnyActionDefinition>();
+    // The view's bulk entries are `bulk-<name>`: an app action with that action's bulk id runs in its place.
+    const out = base.map((b) => {
+      const name = b.testId?.startsWith("bulk-") ? b.testId.slice(5) : undefined;
+      const id = name === undefined ? undefined : viewActionId(view as never, name);
+      const a = id ? many.find((x) => x.id === `${id}Many`) : undefined;
+      if (!a) return b;
+      used.add(a);
+      return bulkOf(a, b.testId!);
+    });
+    for (const a of many) if (!used.has(a)) out.push(bulkOf(a, `bulk-${a.id}`));
+    return out;
+  };
+
+  const toolbar = none.length ? (
+    <span data-slot="view-actions" className="inline-flex flex-wrap items-center gap-2">
+      {none.map((a) => (
+        <ActionButton key={a.id} action={a} surface={surface} testID={`resource-view-action-${a.id}`} />
+      ))}
+    </span>
+  ) : null;
+
+  // The palette: the list's `none` actions while it's mounted.
+  const paletteActions = useSameList(none);
+  useRegisterActions(paletteActions.length ? { actions: paletteActions, availability: surface.availability, run: surface.run, group: view.title } : null);
+
+  return { rowItems, replaces, rowMenu, bulk, toolbar, dialogs: own.length ? surface.dialogs : null };
 }
 
 /**

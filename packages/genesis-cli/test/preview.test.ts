@@ -2,7 +2,9 @@
 // limits, the environment and localOnly, the router's checks), and the router proxying HTTP and a
 // WebSocket upgrade for real.
 import { createServer, request as httpRequest, type Server } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as net from "node:net";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -10,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { checkPreview, githubFromRemote, hostsIn, keyForHost, labelFromPackageName, portCandidates, previewEnv, resolvePreview, routerHostAllowed, worktreeName, type PreviewFacts } from "../src/preview/config.js";
 import { controlRefusal, mayAutostart, startRouter, type RunningRouter } from "../src/preview/router.js";
 import { runPreviewInit } from "../src/preview/command.js";
-import { PreviewSupervisor, isPrunable, runAsync } from "../src/preview/supervisor.js";
+import { PreviewSupervisor, isPrunable, killRunningCommands, runAsync, runningCommandCount } from "../src/preview/supervisor.js";
 import { removeTempDir } from "./temp.js";
 
 const fail = (msg: string): never => {
@@ -433,4 +435,321 @@ describe("security fixes to 1.37.0's router", () => {
       expect(readFileSync(stateFile, "utf8")).toBe(before);
     });
   });
+});
+
+describe("review fixes to 1.38.0's router", () => {
+  const token = "t".repeat(43);
+
+  it("refuses a control request a frame sends, even from the router's own origin", () => {
+    for (const dest of ["iframe", "frame", "object", "embed"]) {
+      expect(controlRefusal("POST", { origin: "http://localhost:3999", "sec-fetch-site": "same-origin", "sec-fetch-dest": dest }, 3999, token)).toMatch(/from a frame/);
+    }
+    expect(controlRefusal("POST", { origin: "http://localhost:3999", "sec-fetch-site": "same-origin", "sec-fetch-dest": "document" }, 3999, token)).toBeNull();
+    expect(controlRefusal("POST", { origin: "http://localhost:3999", "sec-fetch-site": "same-origin", "sec-fetch-dest": "empty" }, 3999, token)).toBeNull();
+    expect(controlRefusal("GET", { "sec-fetch-dest": "iframe" }, 3999, token)).toBeNull();
+  });
+
+  describe("framing", () => {
+    let router: RunningRouter | undefined;
+    let dir: string | undefined;
+    afterEach(async () => {
+      await router?.close();
+      if (dir) removeTempDir(dir);
+      router = dir = undefined;
+    });
+
+    function call(port: number, method: string, urlPath: string, headers: Record<string, string>, body = ""): Promise<{ status: number; headers: Record<string, unknown>; body: string }> {
+      return new Promise((resolve, reject) => {
+        const req = httpRequest({ host: "127.0.0.1", port, method, path: urlPath, headers: { host: `localhost:${port}`, "content-length": String(Buffer.byteLength(body)), ...headers } }, (r) => {
+          let text = "";
+          r.setEncoding("utf8").on("data", (d: string) => (text += d));
+          r.on("end", () => resolve({ status: r.statusCode ?? 0, headers: r.headers, body: text }));
+        });
+        req.on("error", reject);
+        req.end(body);
+      });
+    }
+
+    it("no page may frame the router's pages, and a framed form's Start is refused", async () => {
+      const s = net.createServer();
+      await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
+      const port = (s.address() as net.AddressInfo).port;
+      await new Promise((r) => s.close(r));
+      dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-"));
+      const sup = new PreviewSupervisor(resolvePreview({ port, pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      router = await startRouter({ supervisor: sup });
+
+      const index = await call(port, "GET", "/", {});
+      expect(index.status).toBe(200);
+      expect(index.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+      expect(index.headers["x-frame-options"]).toBe("DENY");
+
+      // The previews page's own Start form, posted from inside a frame.
+      const framed = await call(port, "POST", "/api/up", { origin: `http://localhost:${port}`, "sec-fetch-site": "same-origin", "sec-fetch-dest": "iframe", "content-type": "application/x-www-form-urlencoded" }, "key=77");
+      expect(framed.status).toBe(403);
+      expect(framed.headers["x-frame-options"]).toBe("DENY");
+      expect((JSON.parse(framed.body) as { error: string }).error).toMatch(/from a frame/);
+      expect(sup.get("77")).toBeUndefined();
+    });
+  });
+
+  it("a git that outlives its time limit settles once the command exits, though a process it started holds its output open", async () => {
+    // A command that starts a child sharing its stdout and stderr (as git starts git-remote-https),
+    // where the child ignores SIGTERM: the command exits at the time limit, its child doesn't.
+    // The limit leaves time for both to start (a node process takes most of a second on a busy machine).
+    const child = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 15000)";
+    const script = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: 'inherit' }); setTimeout(() => {}, 60000)`;
+    const started = Date.now();
+    const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
+    expect(r).toMatchObject({ timedOut: true, signal: "SIGTERM" });
+    // Before: it waited for the child to let go of the output, 15 seconds.
+    expect(Date.now() - started).toBeLessThan(7000);
+  }, 20_000);
+
+  it("a command that exited but left a process holding its output settles at the time limit", async () => {
+    const child = "setTimeout(() => {}, 15000)";
+    const script = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: 'inherit' }).unref(); process.stdout.write('started')`;
+    const started = Date.now();
+    const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
+    expect(r).toMatchObject({ status: 0, timedOut: true, stdout: "started" });
+    expect(Date.now() - started).toBeLessThan(7000);
+  }, 20_000);
+
+  it("closing the router stops a git or gh in progress (out of reach of Ctrl+C in its own group) and the build's next step", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-stop-"));
+    try {
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      const started = Date.now();
+      const fetching = runAsync(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { timeoutMs: 60_000 });
+      await new Promise((r) => setTimeout(r, 200));
+      sup.stopAll("the router stopped");
+      const r = await fetching;
+      expect(r).toMatchObject({ timedOut: false, signal: "SIGTERM" });
+      expect(Date.now() - started).toBeLessThan(10_000);
+      await expect(sup.up("5")).rejects.toThrow(/stopped before fetching .*: the router stopped/);
+    } finally {
+      removeTempDir(dir);
+    }
+  }, 20_000);
+
+  it("localOnly reads a special scheme's URL however many slashes, of either kind, follow it", () => {
+    const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
+    const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
+    for (const value of ["http:\\\\evil.com", "http:evil.com", "https:/evil.com", "WS:evil.com", "http:/\\evil.com", "http://localhost\t.evil.com", "file:\\\\evil.com\\share", "file:/\\evil.com/x", "(file:\\\\evil.com)",
+      // Inside a list, JSON or quotes the URL ends at the punctuation, as a client splitting the value reads it.
+      "http:evil.com,http:localhost:3000", '{"api":"http:evil.com"}', "'http:evil.com'", "(http:evil.com)", "http:evil.com;", "<http:evil.com>", "http:evil.com|x"]) {
+      expect(() => previewEnv({ ...config, env: { REMOTE: value } }, preview, {}), value).toThrow(/localOnly: env REMOTE points at (?:localhost\.)?evil\.com/);
+    }
+    expect(hostsIn("http:\\\\evil.com")).toContain("evil.com");
+    expect(hostsIn("http:evil.com")).toContain("evil.com");
+    expect(hostsIn("https:/evil.com")).toContain("evil.com");
+    // Values that name no host a client could reach stay allowed.
+    for (const value of ["http:localhost:3000", "https:/127.0.0.1:54321/x", "postgres://u:p@127.0.0.1:54322/db", "Sample (PR #12): http://pr-12.localhost:3999", "vite:*,http:*", "http:,https:", "img-src 'self' https:;", "file:///Users/me/app"]) {
+      expect(() => previewEnv({ ...config, env: { LOCAL: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("localOnly reads a Postgres or MongoDB URL as its client does: every host in the list, libpq's host= and hostaddr=, user info to the first and last @", () => {
+    const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
+    const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
+    for (const value of [
+      "postgresql://localhost:5432,evil.com:5432/db",
+      "mongodb://localhost:27017,evil.com:27017/db",
+      "postgresql://localhost/db?host=evil.com",
+      "postgresql://localhost/db?sslmode=disable&hostaddr=evil.com",
+      "postgresql://localhost?@evil.com/db",
+    ]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).toThrow(/localOnly: env DB points at evil\.com/);
+    }
+    // A local host list, and a Unix socket, stay allowed.
+    for (const value of ["postgresql://localhost,127.0.0.1/db", "postgresql://[::1]:5432,localhost:5433/db", "postgresql:///db?host=/tmp", "postgres://u:p%40x@localhost/db"]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("a helper that ignores SIGTERM gets SIGKILL after its command's time limit", async () => {
+    const child = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 30000)";
+    const script = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: ['ignore', 'ignore', 'inherit'] }); process.stdout.write(String(c.pid)); setTimeout(() => {}, 60000)`;
+    const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
+    expect(r.timedOut).toBe(true);
+    const helper = Number(r.stdout);
+    expect(helper).toBeGreaterThan(0);
+    const alive = (): boolean => {
+      try {
+        process.kill(helper, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(alive()).toBe(true);
+    const deadline = Date.now() + 9000;
+    while (alive() && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+    expect(alive()).toBe(false);
+  }, 20_000);
+});
+
+describe("review fixes to 1.38.1's router", () => {
+  const config = { env: {}, localOnly: true, portEnv: "PORT", port: 3999 };
+  const preview = { kind: "pr" as const, key: "12", host: "pr-12.localhost", port: 4112, secret: "s" };
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const gone = async (pid: number, ms: number): Promise<boolean> => {
+    const deadline = Date.now() + ms;
+    while (alive(pid) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+    return !alive(pid);
+  };
+  const killQuietly = (pid: number): void => {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  };
+
+  it("localOnly reads each URL in a list on its own, and every host of a host list, whatever the scheme", () => {
+    for (const value of [
+      // 1.38.0 refused these; the first database URL's path swallowed the next URL.
+      "postgresql://localhost/db,postgresql://evil.com/db",
+      "mongodb://localhost/db;mongodb://evil.com/db",
+      "postgresql://localhost/db?x=1,mongodb://evil.com/db",
+      // libpq decodes a host, then splits it on commas.
+      "postgresql://%2Ftmp%2Cevil.com/db",
+      "postgresql:///db?host=%2Ftmp%2Cevil.com",
+      // A driver suffix, and other schemes' host lists.
+      "postgresql+psycopg://localhost:5432,evil.com:5432/db",
+      "postgresql+psycopg://localhost/db?host=evil.com",
+      "mysql://localhost:3306,evil.com:3306/db",
+      "redis+sentinel://localhost:26379,evil.com:26379",
+      "http://localhost:3000,http://evil.com",
+    ]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).toThrow(/localOnly: env DB points at evil\.com/);
+    }
+    for (const value of [
+      "postgresql://%2Ftmp/db",
+      "postgresql:///db?host=%2Ftmp",
+      "postgresql://localhost/db,postgresql://127.0.0.1/db",
+      "postgresql+psycopg://localhost:5432,127.0.0.1:5433/db",
+      "mysql://localhost:3306,127.0.0.1:3307/db",
+      "redis+sentinel://localhost:26379,[::1]:26380",
+      "http://localhost:3000,http://127.0.0.1:3000",
+    ]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("localOnly reads every host= after a parameter value holding a URL, and user info to the first @ as libpq does", () => {
+    for (const [value, host] of [
+      // A URL in a parameter value doesn't end the query: the later host= still counts.
+      ["postgresql://localhost/db?application_name=ftp://localhost/&host=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?options=a://localhost/&hostaddr=1.2.3.4", "1\\.2\\.3\\.4"],
+      ["postgresql://localhost/db?options=a://localhost/&HOST=evil.com", "evil\\.com"],
+      // libpq ends user info at the first @; a URL parser at the last.
+      ["postgresql://u@evil.com,x@localhost/db", "evil\\.com"],
+      ["mongodb+srv://u@evil.com,x@localhost/db", "evil\\.com"],
+      ["postgresql://u@evil.com@localhost/db", "evil\\.com"],
+      // A percent-encoded key is decoded, as libpq and node-postgres do.
+      ["postgresql://localhost/db?hos%74=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?%68ost=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?ho%73t=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?HoS%74=evil.com", "evil\\.com"],
+      ["postgresql://localhost/db?sslmode=disable&%68ostaddr=1.2.3.4", "1\\.2\\.3\\.4"],
+      ["postgresql://localhost/db?hostaddr%3D=x&%68%6F%73%74=%2Ftmp%2Cevil.com", "evil\\.com"],
+    ] as const) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).toThrow(new RegExp(`localOnly: env DB points at ${host}`));
+    }
+    for (const value of ["postgresql://u:p@localhost/db?application_name=ftp://localhost/&host=127.0.0.1", "postgresql://u:p%40x@localhost/db", "postgresql://localhost/db?%68ost=%2Ftmp", "postgresql://localhost/db?hos%74=127.0.0.1&bad=%E0%A4%A"]) {
+      expect(() => previewEnv({ ...config, env: { DB: value } }, preview, {}), value).not.toThrow();
+    }
+  });
+
+  it("localOnly reads URLs only: a libpq keyword string or a bare host isn't read (documented)", () => {
+    expect(hostsIn("host=evil.com dbname=app")).toEqual([]);
+    expect(hostsIn("evil.com")).toEqual([]);
+  });
+
+  it("a timed-out command stays registered until its group is gone, so the router closing in its 5 s grace still kills it", async () => {
+    const before = runningCommandCount();
+    // The command exits on SIGTERM; its helper ignores it and holds no output.
+    const child = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 30000)";
+    const script = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: 'ignore' }); process.stdout.write(String(c.pid)); setTimeout(() => {}, 60000)`;
+    const r = await runAsync(process.execPath, ["-e", script], { timeoutMs: 3000 });
+    const helper = Number(r.stdout);
+    try {
+      expect(r.timedOut).toBe(true);
+      expect(helper).toBeGreaterThan(0);
+      expect(alive(helper)).toBe(true);
+      // Settled, but still reachable by the router's shutdown.
+      expect(runningCommandCount()).toBe(before + 1);
+      killRunningCommands();
+      expect(await gone(helper, 9000)).toBe(true);
+      expect(runningCommandCount()).toBe(before);
+    } finally {
+      if (helper > 0) killQuietly(helper);
+    }
+  }, 25_000);
+
+  it("a process that closes during a timed-out command's grace stays up until its helper has had SIGKILL", async () => {
+    // A separate node process runs the command, lets it time out, then closes as the router does
+    // (killRunningCommands) and returns: its event loop must stay up for the SIGKILL.
+    const pkg = fileURLToPath(new URL("..", import.meta.url));
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-grace-"));
+    let helper = 0;
+    try {
+      const supervisor = pathToFileURL(path.join(pkg, "src/preview/supervisor.ts")).href;
+      const child = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 30000)";
+      const inner = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: 'ignore' }); process.stdout.write(String(c.pid)); setTimeout(() => {}, 60000)`;
+      const file = path.join(dir, "close.mts");
+      writeFileSync(
+        file,
+        `import { runAsync, killRunningCommands } from ${JSON.stringify(supervisor)};\n` +
+          `const r = await runAsync(process.execPath, ["-e", ${JSON.stringify(inner)}], { timeoutMs: 3000 });\n` +
+          `process.stdout.write(r.stdout);\n` +
+          `killRunningCommands();\n`,
+      );
+      const proc = spawn(process.execPath, ["--import", "tsx", file], { cwd: pkg, stdio: ["ignore", "pipe", "inherit"] });
+      let out = "";
+      proc.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
+      await new Promise((res) => proc.once("exit", res));
+      helper = Number(out);
+      expect(helper).toBeGreaterThan(0);
+      // Before: the process exited at once with the SIGKILL check unreferenced, and the helper lived on.
+      expect(await gone(helper, 2000)).toBe(true);
+    } finally {
+      if (helper > 0) killQuietly(helper);
+      removeTempDir(dir);
+    }
+  }, 30_000);
+
+  it("the router closing mid-fetch saves the build as stopped, and git never prompts for credentials", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "genesis-preview-stopped-"));
+    const bin = path.join(dir, "bin");
+    const seen = path.join(dir, "prompt.txt");
+    const savedPath = process.env.PATH;
+    try {
+      // A git that records GIT_TERMINAL_PROMPT, then hangs like a fetch waiting on the network.
+      mkdirSync(bin);
+      writeFileSync(path.join(bin, "git"), `#!/bin/sh\nprintf '%s' "$GIT_TERMINAL_PROMPT" > ${JSON.stringify(seen)}\nexec sleep 30\n`);
+      chmodSync(path.join(bin, "git"), 0o755);
+      process.env.PATH = `${bin}${path.delimiter}${savedPath ?? ""}`;
+      const sup = new PreviewSupervisor(resolvePreview({ pollMinutes: 0, idleMinutes: 0 }, facts({ repoRoot: dir })), dir, {});
+      const building = sup.up("5");
+      const deadline = Date.now() + 5000;
+      while (!existsSync(seen) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 50));
+      sup.stopAll("the router stopped");
+      await expect(building).rejects.toThrow();
+      expect(sup.get("5")).toMatchObject({ status: "stopped", stage: "the router stopped" });
+      expect(sup.get("5")?.error).toBeUndefined();
+      expect(readFileSync(seen, "utf8")).toBe("0");
+    } finally {
+      process.env.PATH = savedPath;
+      removeTempDir(dir);
+    }
+  }, 20_000);
 });

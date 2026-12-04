@@ -16,6 +16,7 @@ import { Label } from "@marktiderman/genesis-ui/label";
 import type { Prefs } from "../prefs";
 import { connectSurface, type Surface, type SurfaceMode } from "../surfaces";
 import { commandKeys, shortcutKeys } from "../keys";
+import { onActiveTabUrl, type ActiveTab } from "../tabs";
 
 /**
  * React pieces for an extension's pages, built on Genesis UI. Bring your own
@@ -38,6 +39,23 @@ export function usePrefs<T extends Record<string, unknown>>(
     };
   }, [prefs]);
   return [value, prefs.set];
+}
+
+/**
+ * The active tab and its address, kept current as it navigates (single-page
+ * navigation included) or another tab is switched to; see `onActiveTabUrl`.
+ * For the side panel. `null` until known.
+ */
+export function useActiveTabUrl(options?: {
+  windowId?: number;
+}): ActiveTab | null {
+  const [tab, setTab] = React.useState<ActiveTab | null>(null);
+  const windowId = options?.windowId;
+  React.useEffect(
+    () => onActiveTabUrl(setTab, windowId === undefined ? {} : { windowId }),
+    [windowId],
+  );
+  return tab;
 }
 
 /** This page as a surface (panel, bar, side panel or popup); see `connectSurface`. */

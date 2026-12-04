@@ -54,7 +54,9 @@ The showcase ships to TestFlight (iOS only) through Genesis's own release lane
 (`genesis add template release`; `genesis.config.json` `appFolder` and `release`). On a merge to
 Genesis `main` that changes this app (`apps/native-workbench/**`) or the packages it reads
 (`packages/**`), `.eas/workflows/deploy-production.yml` runs on EAS: when the fingerprint changed it
-builds and submits to TestFlight, otherwise it publishes an update to the builds already out. Docs,
+waits for the maintainer to approve the build on expo.dev (`release.approveBuilds`), then builds
+and submits to TestFlight; otherwise it publishes an update to the builds already out, without
+asking. Docs,
 Markdown, `.maestro/` and CI files never start it. Nobody builds or submits by hand.
 
 On EAS, `postinstall` (`scripts/eas-build-packages.mjs`) builds the workspace packages the app
@@ -70,4 +72,10 @@ for the app and one for its notification service extension, the push key and the
 Connect API key it submits with. TestFlight's internal group "Team (Expo)" has the testers.
 
 Build 1 (1.0.0) was built and submitted by hand once, to create the App Store record; every
-release since goes through the lane.
+release since goes through the lane. One setup step is still the maintainer's: **add `EXPO_TOKEN`**
+(an Expo robot token) to the EAS environment `production`, and say where a failed release goes
+(`release.failureEmails` here, or `RELEASE_FAILURE_WEBHOOK`). Until then the lane can't publish
+updates.
+
+A merge to `main` that changes native code asks for approval of the TestFlight build (expo.dev, the
+project's Workflows, the run's "Approve iOS build" job), and builds and submits it once approved.

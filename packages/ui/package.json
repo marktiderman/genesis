@@ -1,6 +1,6 @@
 {
   "name": "@marktiderman/genesis-ui",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -129,6 +129,10 @@
     "./accordion": {
       "types": "./dist/components/ui/accordion.d.ts",
       "import": "./dist/components/ui/accordion.js"
+    },
+    "./action-commands": {
+      "types": "./dist/components/ui/action-commands.d.ts",
+      "import": "./dist/components/ui/action-commands.js"
     },
     "./alert": {
       "types": "./dist/components/ui/alert.d.ts",

@@ -48,6 +48,12 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./actions": {
+      "types": "./dist/actions.d.ts",
+      "react-native": "./src/core/actions.ts",
+      "import": "./dist/actions.js",
+      "default": "./dist/actions.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "react-native": "./src/react/index.tsx",
@@ -97,7 +103,7 @@
   },
   "peerDependencies": {
     "@marktiderman/genesis-ai": "workspace:>=0.1.0 <1.0.0",
-    "@marktiderman/genesis-core": "workspace:>=2.21.0 <3.0.0",
+    "@marktiderman/genesis-core": "workspace:>=2.24.0 <3.0.0",
     "@marktiderman/genesis-design-system": "workspace:>=1.14.0 <2.0.0",
     "@marktiderman/genesis-ui": "workspace:>=3.3.0 <4.0.0",
     "@marktiderman/genesis-ui-native": "workspace:>=3.18.0 <4.0.0",
@@ -208,6 +214,34 @@
     "layer": "primitive",
     "group": "collaboration",
     "owner": "@marktiderman",
+    "actions": {
+      "import": "@marktiderman/genesis-chat/actions",
+      "clients": [
+        "createChatClient"
+      ],
+      "verbs": {
+        "startConversation": "chat.startConversation",
+        "send": "chat.send",
+        "edit": "chat.edit",
+        "remove": "chat.remove",
+        "react": "chat.react",
+        "pin": "chat.pin",
+        "save": "chat.save",
+        "report": "chat.report",
+        "markRead": "chat.markRead",
+        "deleteConversationForMe": "chat.deleteForMe",
+        "setMySettings": "chat.setMySettings",
+        "updateConversation": "chat.updateConversation",
+        "addMembers": "chat.addMembers",
+        "removeMember": "chat.removeMember",
+        "setStatus": "chat.setStatus",
+        "setTopic": "chat.setTopic",
+        "schedule": "chat.schedule",
+        "cancelScheduled": "chat.cancelScheduled",
+        "setAvailability": "chat.setAvailability",
+        "broadcast": "chat.broadcast"
+      }
+    },
     "blocks": {
       "chat": {
         "feature": {

@@ -409,6 +409,28 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
   return out;
 }
 
+/** What `actionsOfView` takes. @stability Beta */
+export interface ActionsOfViewOptions<Row extends DataRow = DataRow> extends Pick<ResourceActionsOptions<Row>, "versionOf"> {
+  /**
+   * Runs a view action on one row in place of the provider's `runAction`: the screen's own executor
+   * (ResourceView's and RecordView's `onAction`). The bulk form runs it per row too, unless the
+   * view's `bulk.run` takes the rows itself.
+   */
+  run?: (name: string, row: Row) => unknown;
+}
+
+/**
+ * The id `actionsOfView` gives a view's named action: `<resource>.<name as a camelCase segment>`
+ * (`"mark paid"` on `invoices` → `invoices.markPaid`); its bulk form is the id with `Many` after.
+ * Undefined for a blank name.
+ *
+ * @stability Beta
+ */
+export function viewActionId(view: ResourceView<ResourceContract, DataRow> | AnyView, name: string): string | undefined {
+  const segment = idSegmentOf(name);
+  return segment ? `${idPrefix((view as AnyView).resource)}.${segment}` : undefined;
+}
+
 /**
  * A view's named actions (`defineView({ actions })`, ADR 0017 and 0028) as definitions:
  * `<resource>.<name>`, one row, guarded by `can`, run by the provider's `runAction` at the row's
@@ -421,7 +443,7 @@ export function resourceActions<Row extends DataRow>(view: ResourceView<Resource
  *
  * @stability Beta
  */
-export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceContract, Row> | AnyView, options: Pick<ResourceActionsOptions<Row>, "versionOf"> = {}): AnyActionDefinition[] {
+export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceContract, Row> | AnyView, options: ActionsOfViewOptions<Row> = {}): AnyActionDefinition[] {
   const v = view as AnyView;
   const resource = v.resource;
   const out: AnyActionDefinition[] = [];
@@ -453,6 +475,7 @@ export function actionsOfView<Row extends DataRow>(view: ResourceView<ResourceCo
     if (!claim(id, a.name)) continue;
     const words = a.confirm ? { title: a.confirm, confirmLabel: a.label } : undefined;
     const runOne = async (row: Row, provider: DataProvider | null) => {
+      if (options.run) return options.run(a.name, row);
       if (!provider?.runAction) throw new Error(`[${resource}] the data provider runs no actions, so "${a.name}" can't run here.`);
       const version = options.versionOf?.(row);
       return provider.runAction(resource, { id: encodeRecordKey(v.contract, row as DataRow), action: a.name, ...(version == null ? {} : { expectedVersion: version }) });

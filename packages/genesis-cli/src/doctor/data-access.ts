@@ -29,19 +29,19 @@ import { lineAt } from "./scan.js";
 import { blankStrings } from "./source.js";
 import type { DoctorContext } from "./types.js";
 
-const SCRIPT_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]);
+export const SCRIPT_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".next", ".output", ".turbo", "coverage", ".expo"]);
 const TEST_FILE = /(^|\/)(__tests__\/|[^/]+\.(test|spec)\.[cm]?[jt]sx?$)/;
 const DOCS = "docs/DATA-ACCESS.md";
 
 /** A table write chained on `.from("…")` (or `.schema("…").from("…")`): the table and the verb. */
-const TABLE_WRITE = /\.from\(\s*(["'`])([\w.]+)\1\s*\)\s*\.\s*(insert|update|upsert|delete)\s*\(/g;
+export const TABLE_WRITE = /\.from\(\s*(["'`])([\w.]+)\1\s*\)\s*\.\s*(insert|update|upsert|delete)\s*\(/g;
 
 /** `.from(` right after Supabase Storage (`supabase.storage.from("bucket")`): a bucket, not a table. */
-const STORAGE_BEFORE = /\bstorage\s*\??\.?\s*$/;
+export const STORAGE_BEFORE = /\bstorage\s*\??\.?\s*$/;
 
 /** The text of the balanced `{…}`, `(…)` or `[…]` that opens at `start`, or "" when it doesn't close. */
-function balanced(code: string, start: number): string {
+export function balanced(code: string, start: number): string {
   const open = code[start];
   const close = open === "{" ? "}" : open === "(" ? ")" : open === "[" ? "]" : "";
   if (!close) return "";
@@ -59,7 +59,7 @@ function balanced(code: string, start: number): string {
 }
 
 /** The test files under the app (the doctor's own scan leaves tests out). */
-function testFiles(root: string): string[] {
+export function testFiles(root: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     let entries: import("node:fs").Dirent[];
@@ -83,7 +83,7 @@ function testFiles(root: string): string[] {
 }
 
 /** The object `{…}` a `const`/`let`/`var` named `name` is set to in the file, or null. */
-function initializer(code: string, blank: string, name: string): { text: string; keyword: string; at: number } | null {
+export function initializer(code: string, blank: string, name: string): { text: string; keyword: string; at: number } | null {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const decl = new RegExp(`\\b(const|let|var)\\s+${escaped}(?![\\w$])[^=;]*=\\s*\\{`).exec(blank);
   if (!decl) return null;
@@ -96,7 +96,7 @@ function initializer(code: string, blank: string, name: string): { text: string;
  * says so (not one in an object nested in it, a resource's config say), and no top-level spread
  * after that key could set it again (`{ access: "declared", ...overrides }`).
  */
-function objectDeclares(object: string): boolean {
+export function objectDeclares(object: string): boolean {
   const blank = blankStrings(object);
   let depth = 0;
   let declaredAt = -1;

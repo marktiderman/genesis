@@ -1,6 +1,7 @@
 import { defineConfig } from "tsup";
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { buildCatalog } from "./src/blocks/catalog";
+import { buildConfigDocs } from "./src/wizard/config-docs";
 import { PACKED_GITIGNORE, STARTER_EXCLUDE, walk } from "./src/blocks/walk";
 
 /**
@@ -10,8 +11,10 @@ import { PACKED_GITIGNORE, STARTER_EXCLUDE, walk } from "./src/blocks/walk";
  * (the files of apps/genesis-rn-starter an app owns), each the version this
  * CLI is released with.
  */
-function bundleAssets() {
+async function bundleAssets() {
   writeFileSync("dist/genesis-catalog.json", `${JSON.stringify(buildCatalog(".."), null, 2)}\n`);
+  // What each genesis.config.json setting means, from the config types' own comments (the wizard's Config view).
+  writeFileSync("dist/genesis-config-docs.json", `${JSON.stringify(await buildConfigDocs("."), null, 2)}\n`);
   rmSync("dist/templates", { recursive: true, force: true });
   cpSync("../../templates", "dist/templates", { recursive: true });
   const starter = "../../apps/genesis-rn-starter";
@@ -25,7 +28,7 @@ function bundleAssets() {
     // The monorepo's pnpm settings (hoisted layout, allowed builds, one React); init drops its workspace list.
     cpSync("../../pnpm-workspace.yaml", "dist/starter/pnpm-workspace.yaml");
   }
-  console.log("  assets ✔ catalog, templates, starter");
+  console.log("  assets ✔ catalog, config docs, templates, starter");
 }
 
 // Three passes: library code (no shebang), the lint pieces (ESM and CommonJS), the CLI entry (with shebang).
@@ -35,6 +38,7 @@ export default defineConfig([
       index: "src/index.ts",
       scaffolder: "src/scaffolder.ts",
       doctor: "src/doctor/index.ts",
+      inventory: "src/inventory/index.ts",
       verify: "src/verify/index.ts",
       vite: "src/vite.ts",
       expo: "src/expo.ts",

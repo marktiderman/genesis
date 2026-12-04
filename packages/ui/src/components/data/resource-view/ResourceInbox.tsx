@@ -458,6 +458,7 @@ export function ResourceInbox<T extends Row = Row>(props: ResourceViewProps<T>) 
           confirmLabel={actions.confirming.label}
         />
       ) : null}
+      {actions.dialogs}
     </div>
   );
 }

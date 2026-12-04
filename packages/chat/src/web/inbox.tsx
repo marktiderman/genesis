@@ -44,7 +44,9 @@ import {
   type ChatAttachmentKind,
   type ChatConfirm,
   type ChatInboxActionLabels,
+  type ChatInboxActions,
 } from "../react/index";
+import type { ConfirmSpec } from "@marktiderman/genesis-core/actions";
 import { attachmentPreview } from "../react/previews";
 import { relativeTime, type ResolveUser } from "./format";
 
@@ -188,7 +190,6 @@ export function useConfirmDialog(cancelLabel = "Cancel", fallbackFocus?: () => H
 export function ChatInbox({ resolveUser, onSelect, selectedId, kind, archived = false, fallbackTitle, rowActions, actionLabels, onActionError, slots, className, ...rest }: ChatInboxProps) {
   const { userId: me, attachmentKinds } = useChat();
   const { items, isLoading, error, refetch } = useInbox({ kind, archived });
-  const act = useInboxActions();
   const labels = useMemo(() => ({ ...defaultInboxActionLabels, ...actionLabels }), [actionLabels]);
   const navRef = useRef<HTMLElement>(null);
   const listTabStop = useCallback(
@@ -221,6 +222,12 @@ export function ChatInbox({ resolveUser, onSelect, selectedId, kind, archived = 
     },
     [ask],
   );
+  // Delete for me runs as chat.deleteForMe through genesis-core's runner, which asks with this dialog.
+  const askAction = useCallback(
+    (spec: ConfirmSpec) => confirm(spec.title, spec.body ?? "", spec.confirmLabel ?? labels.deleteConversation),
+    [confirm, labels.deleteConversation],
+  );
+  const act = useInboxActions({ confirm: askAction, labels });
   const rows = useMemo<ChatInboxRow[]>(
     () =>
       items.map((item) => {
@@ -236,7 +243,15 @@ export function ChatInbox({ resolveUser, onSelect, selectedId, kind, archived = 
           askingRow.current = item.conversationId;
           return confirm(title, body, label);
         };
-        const defaults = inboxRowActions(item, act, labels, { confirm: rowConfirm, ...(onActionError ? { onError: onActionError } : {}) });
+        // The row whose Delete asks, for where focus goes back to (the runner asks, not the row).
+        const rowAct: ChatInboxActions = {
+          ...act,
+          deleteForMe: (it) => {
+            askingRow.current = it.conversationId;
+            return act.deleteForMe(it);
+          },
+        };
+        const defaults = inboxRowActions(item, rowAct, labels, { confirm: rowConfirm, ...(onActionError ? { onError: onActionError } : {}) });
         return {
           id: item.conversationId,
           title,

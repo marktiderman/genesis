@@ -851,7 +851,7 @@ describe("refusals", () => {
     act(() => {
       row.dispatchEvent(new CustomEvent("accessibilityaction", { detail: "delete" }));
     });
-    expect(alert.mock.calls.at(-1)?.[0]).toBe("Delete “Contoso”?");
+    await waitFor(() => expect(alert.mock.calls.at(-1)?.[0]).toBe("Delete “Contoso”?"));
     pressAlert("Delete");
     expect((await screen.findByTestId("native-resource-view-refusal")).textContent).toContain("You can't delete this brand.");
     expect(screen.getByTestId("native-resource-view-row-b2")).toBeTruthy();

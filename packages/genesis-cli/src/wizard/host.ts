@@ -32,7 +32,12 @@ import {
   type SettingsUpgrades,
 } from "@marktiderman/genesis-config/settings-protocol";
 import { isLockedEntry, resolveSettings, SETTINGS_PRESETS, SettingsError, type SettingsCatalogue, type SettingsPreset } from "@marktiderman/genesis-config/settings";
-import { GenesisConfigError, readGenesisConfig } from "../doctor/config.js";
+import { GenesisConfigError, loadConfig, readGenesisConfig } from "../doctor/config.js";
+import { FigmaConfigError } from "../figma/routes.js";
+import { LocalPackagesError } from "../blocks/local.js";
+import { ALLOW_ADD_ID, ALLOW_REMOVE_ID, allowAddFix, allowRemoveFix, checkAllowEntry, CONFIG_SET_ID, configSetFix, configView, parseConfigPath, rawAllow } from "./config-view.js";
+import { appFile, DoctorViewError, exceptionsOf, isDismissed, openInEditor, readDismissed, rulesInfo, setDismissed } from "./doctor-view.js";
+import type { AllowEntry } from "../doctor/types.js";
 import { discoverPackages } from "../doctor/package-rules.js";
 import { neededSecrets } from "../doctor/settings.js";
 import type { DoctorResult, Finding } from "../doctor/types.js";
@@ -63,6 +68,11 @@ export interface WizardHostOptions {
   initial?: { preset?: string; without?: string[] };
   /** A fix's output as it runs, redacted (the server sends it on `/events`). */
   publish?: (event: string, data: unknown) => void;
+  /**
+   * Watch the app's files (`watchApp`): the doctor's result is kept between requests only while a
+   * watcher runs, and a change sends `doctor.changed`. Without one, every request runs the doctor.
+   */
+  watch?: (root: string, onChange: (files: string[]) => void, options: { onUnavailable: (why: string) => void }) => () => void;
   /** Test seams. */
   deps?: {
     doctor?: (options: { root: string; configPath?: string; network: boolean }) => Promise<Pick<DoctorResult, "findings">>;
@@ -73,6 +83,8 @@ export interface WizardHostOptions {
     run?: ToolRunner;
     /** The guided steps' requests to outside services (default fetch). */
     fetch?: FetchLike;
+    /** Opens a file in the person's editor (default doctor-view.ts openInEditor). */
+    openFile?: (root: string, file: unknown, line: unknown) => { editor: string };
   };
 }
 
@@ -84,6 +96,7 @@ export const CLI_CAPABILITIES: SettingsCapabilities = Object.freeze({
   runCli: true,
   agent: false,
   proposeChanges: false,
+  openFiles: true,
 }) as SettingsCapabilities;
 
 /** The most of a planned file `plan.file` returns at once. */
@@ -102,10 +115,13 @@ class HostError extends Error {
 }
 
 /** The ops the wizard adds to the protocol's. */
-export const WIZARD_OPS = ["wizard.info", "settings.plan", "init.plan", "install.plan", "plan.file", "step.list", "step.start", "step.submit", "step.verify", "agent.start", "agent.approve", "agent.discard"] as const;
+export const WIZARD_OPS = ["wizard.info", "settings.plan", "config.plan", "exception.plan", "exception.remove.plan", "dismiss", "file.open", "init.plan", "install.plan", "plan.file", "step.list", "step.start", "step.submit", "step.verify", "agent.start", "agent.approve", "agent.discard"] as const;
 
 /** How a plan was made, so `apply` can make the same one again. Never written to disk, never holds a secret. */
-type Recipe = { kind: "install" } | { kind: "step"; id: string; fields: unknown } | { kind: "fix"; fixId: string; subject?: string } | { kind: "set"; key: string; value: unknown; locked?: boolean } | { kind: "clear"; key: string } | { kind: "init"; choices: InitChoices };
+type Recipe = { kind: "install" } | { kind: "step"; id: string; fields: unknown } | { kind: "fix"; fixId: string; subject?: string } | { kind: "set"; key: string; value: unknown; locked?: boolean } | { kind: "clear"; key: string } | { kind: "init"; choices: InitChoices } | { kind: "config"; keys: string[]; change: { value: unknown } | { remove: true } } | { kind: "allow"; entry: AllowEntry } | { kind: "allowRemove"; index: number; expect: { rule: string; file?: string; match?: string } };
+
+/** Errors that say what's wrong with the app's config: safe to show (they name keys, never values a person typed in secret). */
+const isConfigError = (err: unknown) => err instanceof GenesisConfigError || err instanceof FigmaConfigError || err instanceof LocalPackagesError;
 
 const SETTINGS_CLEAR_ID = "settings.clear";
 
@@ -305,6 +321,10 @@ export interface WizardHost {
   /** The app the wizard is on now (after an init, the new app). */
   root(): string;
   mode(): WizardMode;
+  /** A file changed: the next request runs the doctor again. */
+  invalidate(): void;
+  /** Stop watching the app's files. */
+  close(): void;
 }
 
 export function createWizardHost(options: WizardHostOptions): WizardHost {
@@ -322,7 +342,52 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
   /** One apply at a time: two writes never interleave. */
   let queue: Promise<unknown> = Promise.resolve();
 
+  /**
+   * The doctor's last result, reused until a file changes (the watcher calls `invalidate`) or a
+   * plan is applied: on a large app a run takes tens of seconds, and a dismiss or a plan needn't
+   * wait for another. A fix's own recheck always runs it afresh.
+   */
+  let cached: { findings: Promise<Finding[]>; generation: number } | null = null;
+  let generation = 0;
+  const invalidate = () => {
+    generation++;
+    cached = null;
+  };
+  // Kept only while a watcher can say a file changed: otherwise a cached result could go stale unseen.
+  let watching = false;
+  let unwatch: () => void = () => {};
+  const startWatching = () => {
+    unwatch();
+    unwatch = () => {};
+    watching = false;
+    invalidate();
+    if (!options.watch || mode !== "setup") return;
+    watching = true;
+    unwatch = options.watch(
+      root,
+      (files) => {
+        invalidate();
+        publish("doctor.changed", { files: files.slice(0, 20), count: files.length });
+      },
+      {
+        onUnavailable: () => {
+          watching = false;
+          invalidate();
+        },
+      },
+    );
+  };
   const doctor = async (): Promise<Finding[]> => {
+    if (!watching) return freshDoctor();
+    if (cached && cached.generation === generation) return cached.findings;
+    const entry = { findings: freshDoctor(), generation };
+    cached = entry;
+    entry.findings.catch(() => {
+      if (cached === entry) cached = null;
+    });
+    return entry.findings;
+  };
+  const freshDoctor = async (): Promise<Finding[]> => {
     const run =
       deps.doctor ??
       (async (o: { root: string; configPath?: string; network: boolean }) => {
@@ -352,7 +417,10 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     findings,
     network,
     ...(log ? { log } : {}),
-    recheck: async (rules) => (await doctor()).filter((f) => rules.includes(f.rule)),
+    recheck: async (rules) => {
+      invalidate();
+      return (await doctor()).filter((f) => rules.includes(f.rule));
+    },
   });
 
   /** The fix a recipe stands for, and the findings it covers now. */
@@ -361,6 +429,9 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     if (recipe.kind === "clear") return { fix: settingsClearFix(recipe.key), findings: [] };
     if (recipe.kind === "init") return { fix: initAppFix(recipe.choices), findings: [] };
     if (recipe.kind === "install") return { fix: installFix(), findings: [] };
+    if (recipe.kind === "config") return { fix: configSetFix(recipe.keys, recipe.change), findings: [] };
+    if (recipe.kind === "allow") return { fix: allowAddFix(recipe.entry), findings: [] };
+    if (recipe.kind === "allowRemove") return { fix: allowRemoveFix(recipe.index, recipe.expect), findings: [] };
     if (recipe.kind === "step") {
       const runner = runnerFor(recipe.id);
       if (!runner) throw new HostError("not_found", `no guided runner for ${recipe.id}`, 404);
@@ -432,12 +503,16 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
       const missing = fresh.secrets.filter((n) => !vault.has(n));
       if (missing.length) throw new HostError("bad_request", `${fix.id} needs ${missing.join(", ")}: type ${missing.length === 1 ? "its value" : "their values"} in, then apply`);
       publish("apply", { fixId, state: "running" });
+      invalidate();
       const result = await applyPlan(fix, fresh, { ...ctx, secrets: vault }, { expect, keepSecrets: true, ...(deps.run ? { run: deps.run } : {}) });
       recipes.delete(expect);
       plans.delete(expect);
+      // A result read while the fix wrote files is from before it: drop it.
+      invalidate();
       if (fix.id === INIT_FIX_ID && result.verify.ok && recipe.kind === "init") {
         root = path.join(initRoot, recipe.choices.folder ?? recipe.choices.slug);
         mode = "setup";
+        startWatching();
       }
       const pr = result.notes.map((n) => /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(n)?.[0]).find(Boolean);
       const message = [result.written.length ? `Wrote ${result.written.length <= 5 ? result.written.join(", ") : `${result.written.length} files`}` : "", result.ran.length ? `Ran ${result.ran.join("; ")}` : "", ...result.notes, result.verify.message ?? ""].filter(Boolean).join(". ");
@@ -500,12 +575,47 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     };
   };
 
+  /** The doctor's findings, or why it couldn't run (an unreadable config: the Config view shows where). */
+  const doctorRun = async (): Promise<{ findings: Finding[]; error?: string }> => {
+    try {
+      return { findings: await doctor() };
+    } catch (err) {
+      if (isConfigError(err)) return { findings: [], error: (err as Error).message };
+      throw err;
+    }
+  };
+
   const state = async (): Promise<SettingsState> => {
-    const findings = await doctor();
-    const cat = catalogue();
-    const config = readGenesisConfig(root);
-    const layers = fileLayers(root);
+    const ran = await doctorRun();
+    const findings = ran.findings;
+    let cat: SettingsCatalogue | null = null;
+    let config: ReturnType<typeof readGenesisConfig> = null;
+    try {
+      cat = catalogue();
+      config = readGenesisConfig(root);
+    } catch (err) {
+      if (!isConfigError(err)) throw err;
+    }
+    let layers: ReturnType<typeof fileLayers> = { file: {} } as ReturnType<typeof fileLayers>;
+    try {
+      layers = fileLayers(root);
+    } catch (err) {
+      if (!isConfigError(err)) throw err;
+    }
     const resolved = cat ? resolveSettings(cat, layers) : { preset: (config?.preset ?? "max") as SettingsPreset, values: {}, sources: {}, problems: [] };
+    const fixList = await fixes();
+    const dismissed = readDismissed(root);
+    let allow: AllowEntry[] | undefined;
+    try {
+      allow = loadConfig(root, options.configPath).config.allow;
+    } catch {
+      // The doctor's validator refused the config: list the exceptions as written, so a bad one can be removed.
+      allow = rawAllow(root);
+    }
+    const settingsFindings = findingsOf(findings, cat, fixList).map((f, i) => {
+      const src = findings[i]!;
+      return { ...f, ...(src.required ? { required: true } : {}), ...(src.level === "info" && isDismissed(dismissed, src) ? { dismissed: true } : {}) };
+    });
     const name = appName(root);
     const up = await upgrades().catch(() => undefined);
     return {
@@ -513,11 +623,22 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
       catalogue: cat ? Object.values(cat.keys).sort((a, b) => a.key.localeCompare(b.key)) : [],
       resolved,
       layers: { file: layers.file },
-      findings: findingsOf(findings, cat, await fixes()),
+      findings: settingsFindings,
       secrets: secretsOf(findings, cat, resolved.values),
       capabilities: CLI_CAPABILITIES,
       ...(up ? { upgrades: up } : {}),
       audit: { entries: [] },
+      rules: Object.fromEntries(
+        Object.entries(
+          await rulesInfo(
+            findings.map((f) => f.rule),
+            { root, ...(options.configPath ? { configPath: options.configPath } : {}), packages: discoverPackages(root), fixes: fixList },
+          ),
+        ).map(([rule, info]) => [rule, dismissed.some((d) => d.all && d.rule === rule) ? { ...info, dismissed: true } : info]),
+      ),
+      exceptions: exceptionsOf(allow, findings),
+      doctor: { at: new Date().toISOString(), source: "live", ...(ran.error ? { error: ran.error } : {}), ...(watching ? { watching: true } : {}) },
+      config: await configView(root),
     };
   };
 
@@ -533,6 +654,16 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
       ? { switches: starterSwitches(), folderEmpty: !existsSync(initRoot) || fs.readdirSync(initRoot).length === 0, ...(options.initial ? { initial: options.initial } : {}) }
       : { steps: stepList(root), needsInstall: existsSync(path.join(root, "package.json")) && !packagesInstalled(root) }),
   });
+
+  /** A check the person's input failed: its message is theirs to read. */
+  const wrap = <T,>(f: () => T): T => {
+    try {
+      return f();
+    } catch (err) {
+      if (err instanceof ProposalError || err instanceof DoctorViewError) throw new HostError("bad_request", err.message);
+      throw err;
+    }
+  };
 
   const str = (body: Record<string, unknown>, key: string, max = 200): string => {
     const v = body[key];
@@ -568,6 +699,49 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
         if (body.locked !== undefined && typeof body.locked !== "boolean") throw new HostError("bad_request", `"locked" must be true or false`);
         if (!("value" in body)) throw new HostError("bad_request", `"value" is required`);
         return { plan: await makePlan({ kind: "set", key, value: body.value, ...(typeof body.locked === "boolean" ? { locked: body.locked } : {}) }) };
+      }
+      case "config.plan": {
+        if (mode === "init") throw new HostError("unsupported", "There's no app yet: make one first.", 501);
+        const keys = wrap(() => parseConfigPath(body.path));
+        if (body.remove === true) return { plan: await makePlan({ kind: "config", keys, change: { remove: true } }) };
+        if (!("value" in body)) throw new HostError("bad_request", `"value" is required (or "remove": true)`);
+        return { plan: await makePlan({ kind: "config", keys, change: { value: body.value } }) };
+      }
+      case "exception.plan": {
+        if (mode === "init") throw new HostError("unsupported", "There's no app yet: make one first.", 501);
+        const entry = wrap(() => checkAllowEntry({ rule: body.rule, file: body.file, match: body.match, reason: body.reason }));
+        return { plan: await makePlan({ kind: "allow", entry }) };
+      }
+      case "exception.remove.plan": {
+        if (mode === "init") throw new HostError("unsupported", "There's no app yet: make one first.", 501);
+        const index = body.index;
+        if (typeof index !== "number" || !Number.isInteger(index) || index < 0) throw new HostError("bad_request", `"index" must be a whole number`);
+        const rule = str(body, "rule", 120);
+        const opt = (k: string) => (typeof body[k] === "string" ? (body[k] as string) : undefined);
+        const file = opt("file");
+        const match = opt("match");
+        return { plan: await makePlan({ kind: "allowRemove", index, expect: { rule, ...(file ? { file } : {}), ...(match ? { match } : {}) } }) };
+      }
+      case "dismiss": {
+        if (mode === "init") throw new HostError("unsupported", "There's no app yet: make one first.", 501);
+        const rule = str(body, "rule", 120);
+        const opt = (k: string, max: number) => (body[k] === undefined ? undefined : str(body, k, max));
+        const file = opt("file", 1000);
+        const subject = opt("subject", 500);
+        const message = opt("message", 2000);
+        const reason = opt("reason", 300);
+        const findings = body.undo === true ? [] : await doctor();
+        const all = body.all === true;
+        if (all && (file || subject || message)) throw new HostError("bad_request", "all dismisses every finding of the rule: send no file, subject or message with it", 400);
+        wrap(() => setDismissed(root, { rule, ...(all ? { all: true as const } : {}), ...(file ? { file } : {}), ...(subject ? { subject } : {}), ...(message ? { message } : {}), ...(reason ? { reason } : {}) }, findings, body.undo === true));
+        return { ok: true };
+      }
+      case "file.open": {
+        if (mode === "init") throw new HostError("unsupported", "There's no app yet: make one first.", 501);
+        // Inside the app, whatever opens it.
+        wrap(() => appFile(root, body.file));
+        const opened = wrap(() => (deps.openFile ?? openInEditor)(root, body.file, body.line));
+        return { ok: true, editor: opened.editor };
       }
       case "plan": {
         if (mode === "init") throw new HostError("unsupported", "There's no app yet: make one first.", 501);
@@ -642,9 +816,16 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     }
   }
 
+  startWatching();
+
   return {
     root: () => root,
     mode: () => mode,
+    invalidate,
+    close: () => {
+      unwatch();
+      watching = false;
+    },
     async handle(request) {
       if (!request || typeof request !== "object" || Array.isArray(request)) return { status: 400, body: { error: { code: "bad_request", message: "The body must be an object." } } };
       const body = request as Record<string, unknown>;

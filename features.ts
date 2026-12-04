@@ -451,12 +451,11 @@ export const features = defineFeatures({
     },
   },
   "view-actions": {
-    name: "Row and bulk actions in lists",
-    summary: "A view's actions in its lists: a More menu on each table row and the same on right-click (edit, the view's actions, delete; behind rowActions for this minor), and the bulk bar for actions with bulk, run through the provider per row or once through the action's own run. A refused action keeps its guard's reason, shown disabled (refusals: hide leaves it out). Shift-click selects a range, and Select all matching reaches every row the list matches for a run that takes its filters. ResourcePage gains rowMenu, heldFilters and a bulk context for its own users.",
+    name: "Actions",
+    summary: "One definition for every operation a person runs (ADR 0030): defineAction in genesis-core, run through one runner (createActionRunner, useAction) that checks availability and input, confirms, runs, refreshes and reports per item. Every resource gets create, update and delete as default actions (resourceActions), a view's named actions become definitions (actionsOfView), and the surfaces draw the same list: ResourceView's row menu and bulk bar, RecordView's header and the command palette on the web (actions, ActionsProvider, useActionSurface, an action's form as its input dialog), NativeResourceView's menus, swipes and form sheet on the phone with the system alert as its confirm. Genesis packages ship their verbs as actions too (genesis-chat's chatActions, from /actions). A refused action keeps its guard's reason, shown disabled; a bulk run says which rows it skipped and why.",
     status: "building",
-    claimedBy: "claude/lists-vnext",
     kind: "pattern",
-    keywords: ["row actions", "bulk actions", "row menu", "context menu", "right-click", "select all matching", "range select", "shift-click", "refusal reason"],
+    keywords: ["actions", "defineAction", "action runner", "row actions", "bulk actions", "row menu", "command palette", "confirm", "default actions", "refusal reason"],
     platforms: { web: "building", native: "building" },
     entry: { web: "@marktiderman/genesis-ui/data", native: "@marktiderman/genesis-ui-native/data" },
     extends: "resource-page",
@@ -464,13 +463,21 @@ export const features = defineFeatures({
     apps: ["web", "native"],
     audience: ["developer"],
     acceptance: [
-      "A row's menu lists the view's actions, and a refused one shows disabled with its guard's sentence.",
+      "A row's menu, the record's header and the palette list the same actions, and a refused one shows disabled with its guard's sentence.",
       "A bulk action runs on the selected rows its guard allows and says which it skipped and why.",
+      "On the phone, the form sheet saves through the default create and update actions and Delete runs the delete action, confirmed with the system alert.",
     ],
-    reviewedAt: "2026-11-13",
+    reviewedAt: "2026-12-04",
     links: {
-      code: ["packages/ui/src/components/data/RowMenu.tsx", "packages/ui/src/components/data/resource-view/list-controls.tsx", "packages/ui/src/components/data/DataBulkBar.tsx"],
-      docs: ["docs/adr/0017-lists-vnext.md", "docs/RESOURCE-VIEW.md"],
+      code: [
+        "packages/core/src/actions",
+        "packages/core/src/hooks/use-action.ts",
+        "packages/ui/src/components/data/action-surface.tsx",
+        "packages/ui/src/components/ui/action-commands.tsx",
+        "packages/ui-native/src/data/resource-view/actions.ts",
+        "packages/chat/src/core/actions.ts",
+      ],
+      docs: ["docs/adr/0030-actions.md", "docs/adr/0017-lists-vnext.md", "docs/RESOURCE-VIEW.md"],
     },
   },
   "saved-views": {
@@ -1704,6 +1711,25 @@ export const features = defineFeatures({
     visibility: "internal",
     reviewedAt: "2026-11-10",
   },
+  "cli-inventory": {
+    name: "genesis inventory",
+    summary: "The app's own map of its writes, generated from code with no registry file (ADR 0030): resources, their views, the actions on them (declared, defaults, a view's named actions) with the database functions they reach, the events they emit, and the places app code writes around them, each with a status. Markdown or --json (buildInventory from @marktiderman/genesis-cli/inventory), an MCP tool, and never a failure for what it finds. The doctor's actions/* recommendations, always info, read the same scan.",
+    status: "beta",
+    kind: "tool",
+    keywords: ["inventory", "actions", "writes", "map", "recommendations"],
+    owner: "mark",
+    apps: ["cli"],
+    audience: ["developer"],
+    acceptance: [
+      "genesis inventory lists each resource's views and actions with a status and exits 0 whatever it finds.",
+      "The doctor's actions/* recommendations are info: they never fail a run, --strict included.",
+    ],
+    reviewedAt: "2026-12-04",
+    links: {
+      code: ["packages/genesis-cli/src/inventory", "packages/genesis-cli/src/doctor/recommend.ts"],
+      docs: ["docs/INVENTORY.md", "docs/adr/0030-actions.md"],
+    },
+  },
   "cli-introspect": {
     name: "genesis introspect",
     summary: "Writes a checked-in contract of every table from the Postgres catalog or a PostgREST OpenAPI document; --check catches drift in CI.",
@@ -1731,7 +1757,7 @@ export const features = defineFeatures({
   },
   "chrome-extensions": {
     name: "Chrome extension kit",
-    summary: "Build Manifest V3 extensions on Genesis: checked messaging, settings storage, panels, an options page and a chrome.* fake for tests.",
+    summary: "Build Manifest V3 extensions on Genesis: checked messaging, settings storage, panels, a side panel on chosen sites that follows the active tab's address, an options page, a Supabase session, and a chrome.* fake for tests.",
     tagline: "Chrome extensions with the same components and tests as your app.",
     category: "Tooling",
     status: "live",
@@ -1741,7 +1767,12 @@ export const features = defineFeatures({
     apps: ["extension"],
     audience: ["developer"],
     visibility: "public",
-    acceptance: ["A message to the background worker is checked against its schema on both ends."],
+    acceptance: [
+      "A message to the background worker is checked against its schema on both ends.",
+      "The side panel is on only for tabs whose address matches, and follows each tab as it navigates and as tabs are switched.",
+      "The side panel follows the active tab's address, single-page navigation included, without reading the page.",
+      "A Supabase sign-in through Chrome's own window (PKCE) is kept in chrome.storage and followed by every page and the service worker.",
+    ],
     reviewedAt,
     links: { code: ["packages/extension"] },
   },
@@ -2324,7 +2355,7 @@ export const features = defineFeatures({
   },
   "eas-workflows": {
     name: "EAS release workflows",
-    summary: "The release workflows a native app owns, from templates/ (written by genesis init or genesis add template release, refreshed by genesis upgrade, customised in genesis.config.json `release`): Expo's deploy-to-production lane, started by EAS Workflows' own push trigger on every merge to main (release.trigger eas, the default; ADR 0026), which finds each platform's runtime version with the build profile's env and publishes an over-the-air update on a store build that has it, or builds and submits when native code changed; or, with release.trigger github, a GitHub job that publishes JavaScript-only updates itself and hands the rest to a dispatch-only EAS workflow, exactly one of the two written; pull request previews (repack a matching build or build one, an update on pr-<number>, a comment with the install QR code); a manual promote or roll back for an update staged by hand; Maestro on a simulator build; an eas.json whose profiles match the APP_VARIANT variants; and genesis doctor's release-lane-live and release-lane-twice checks that one live trigger starts each release",
+    summary: "The release workflows a native app owns, from templates/ (written by genesis init or genesis add template release, refreshed by genesis upgrade, customised in genesis.config.json `release`): Expo's deploy-to-production lane, started by EAS Workflows' own push trigger on every merge to main (release.trigger eas, the default; ADR 0026), which finds each platform's runtime version with the build profile's env and publishes an over-the-air update on a store build that has it, or builds and submits when native code changed (after an approval on expo.dev with release.approveBuilds); or, with release.trigger github, a GitHub job that publishes JavaScript-only updates itself and hands the rest to a dispatch-only EAS workflow, exactly one of the two written; pull request previews (repack a matching build or build one, an update on pr-<number>, a comment with the install QR code); a manual promote or roll back for an update staged by hand; Maestro on a simulator build; an eas.json whose profiles match the APP_VARIANT variants; and genesis doctor's release-lane-live and release-lane-twice checks that one live trigger starts each release",
     category: "Tooling",
     // Not run against a real EAS project yet: the files pass eas-cli's schema checks offline and
     // the starter's safety tests. Beta once a preview, a deploy and a rollout have run for real.
@@ -2340,7 +2371,7 @@ export const features = defineFeatures({
     visibility: "internal",
     acceptance: [
       "No pull request workflow can submit, build with the production profile or publish to the production channel; a preview update reads the release's EAS environment (to match the release builds' runtime) and goes only to its own pr-<number> channel.",
-      "The production deploy runs only on a push to main, with no require-approval job; its updates go to 100% (EAS allows one rollout at a time), and each store build is submitted in the run that built it.",
+      "The production deploy runs only on a push to main; a require-approval job stands only before a store build, with release.approveBuilds (true in a new app), never before an update; its updates go to 100% (EAS allows one rollout at a time), and each store build is submitted in the run that built it.",
       "Each merge to main has exactly one trigger: deploy-production.yml's own push (release.trigger eas) or native-release.yml (github); upgrade and add template move an app between them atomically, and genesis doctor errors when nothing starts a release.",
       "The starter's eas.json, workflows and rollout check are byte-identical to templates/eas.",
     ],

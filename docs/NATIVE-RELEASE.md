@@ -57,6 +57,8 @@ Nothing on GitHub Actions takes part, so a GitHub billing or runner problem neve
      channel's latest update read first, then Sentry and your hook);
    - none (native code changed): build, then submit to TestFlight and Google Play's internal track
      as a draft. Releasing to the stores stays your step in App Store Connect and Play Console.
+     With `release.approveBuilds` (new apps have it on), the build first waits for your approval:
+     [Approving a build](#approving-a-build).
 4. **Order.** One run at a time (`concurrency`, never cancelling the one in progress). As Expo
    recommends for deploys, a newer push waits and EAS replaces the runs waiting in between with it:
    each run releases both platforms of its commit, and the newest commit on `main` carries every
@@ -129,6 +131,8 @@ dispatch-only. The rest of this section is that lane.
      after the update went out, the release hook still runs, then the run fails saying so;
    - none (native code changed): build, then submit to TestFlight and Google Play's internal track
      as a draft. Releasing to the stores stays your step in App Store Connect and Play Console.
+     With `release.approveBuilds`, the build waits for your approval first
+     ([Approving a build](#approving-a-build)).
 5. **To take an update back**, republish the update group before it:
    `eas update:republish --group <id>` (`eas update:list --branch production`). With no earlier
    update on that platform and runtime version:
@@ -185,6 +189,66 @@ silently. Left over:
   channel that can't be read at all (an API error, a bad token) stops the run, publishing nothing.
 - A build EAS has queued but not started has no record yet, so a merge in that window builds again
   (a wasted build, nothing missed).
+
+### Approving a build
+
+A store build costs EAS build credits; an update costs next to none. With `"approveBuilds": true`
+in `release` (what `genesis init --template native` writes), a merge that needs a build asks
+first: per platform, the run's `approve_<platform>_build` job (Expo's
+[`require-approval`](https://docs.expo.dev/eas/workflows/pre-packaged-jobs/#require-approval) job)
+waits, and `build_<platform>`, then its submission, run only once someone approves it. A merge that
+publishes an update never meets it. An app without the key keeps building without asking (the
+default is `false`, so no upgrade adds a wait); add the line to turn it on:
+
+```json
+{ "release": { "approveBuilds": true } }
+```
+
+then run `genesis add template release` (or wait for the next `genesis upgrade`) to render it.
+
+- **You're emailed when a build starts waiting**, once you say who: beside each approval job, an
+  `ask_<platform>_build` job (Expo's [`email`](https://docs.expo.dev/eas/workflows/pre-packaged-jobs/#email)
+  job) sends "Approve the iOS build?" (or Android) with the commit and a link to the run. It goes to
+  `release.approvalUsernames` (Expo account usernames) and `release.approvalEmails` (addresses),
+  written into the file as they are: Expo's email job takes only literal recipients, never an
+  expression or an EAS variable. Expo emails only members of the project's account. A username
+  keeps an address out of a public repository:
+
+  ```json
+  { "release": { "approveBuilds": true, "approvalUsernames": ["your-expo-username"] } }
+  ```
+
+  With both lists empty there is no email job and nobody is told; `genesis add template release`
+  warns then, and never holds anything back for it.
+- **Approve or reject** on expo.dev: the project's Workflows, the `deploy-production.yml` run
+  ("Action required"), the job "Approve iOS build" (or Android). eas-cli has no approve
+  command; `eas workflow:runs --workflow deploy-production.yml --status ACTION_REQUIRED` lists the
+  runs waiting. Approve within 30 days of when the run was created, or the run fails before the
+  build. The 30 days count from creation, so time the run spent queued behind another release
+  counts too.
+- **Approving** builds and submits as before. The build runs with the access of whoever started the
+  run (EAS's GitHub link, or the token behind `eas workflow:run`), not the approver's.
+- **Rejecting** fails the approval job, so nothing is built. Expo then shows the run as failed, on
+  expo.dev and in the commit's status on GitHub; that can't be changed. No failure report goes
+  out, though: with approvals on, `release_failed` doesn't use `failure()` ("any earlier job
+  failed", which a rejection is) but reads the status of each job it waits on, and reports only
+  when one of them failed. A rejection leaves the build and its submission skipped, not failed, so
+  no webhook post and no email; a real failure in the same run still reports. The next merge that
+  changes the app asks again while no build has that runtime version.
+- **A failure report waits for the decision.** `release_failed` runs once every job it watches has
+  finished, and the build is one of them. So when an update fails in a run where the other
+  platform's build is waiting, the report goes out only after that build is approved (and done)
+  or rejected. Splitting the report so updates report at once doesn't fit EAS's 16 KiB file limit.
+- **While a build waits, later releases wait too**: the run is still open, and one release runs at
+  a time (`concurrency`). On that platform nothing is lost, since no build can take the new
+  runtime's updates yet; the other platform's updates queue behind it. Decide promptly, and reject
+  a build you don't want rather than leaving it. With GitHub's trigger, `native-release.yml` also
+  hands every later commit to EAS while the run is open ("awaiting approval" counts as open), so
+  the same holds there.
+- **The file carries no comments.** With approvals on, the rendered `deploy-production.yml` drops
+  its comment lines to leave room for the approval jobs under EAS's 16 KiB limit; this page and the
+  template in `@marktiderman/genesis-cli` keep the explanations. Without approvals the file is
+  rendered exactly as before.
 
 ## Moving to EAS's trigger
 
@@ -255,6 +319,7 @@ typo can't silently do nothing.
 {
   "appFolder": "mobile",
   "release": {
+    "approveBuilds": true,
     "platforms": ["ios"],
     "environment": "production",
     "paths": ["app/src", "packages/brand"],
@@ -273,6 +338,9 @@ typo can't silently do nothing.
 | --- | --- | --- |
 | `trigger` | `"eas"`, or `"github"` for an app that already has `native-release.yml` | What starts a release on a merge to `main`. `"eas"`: `deploy-production.yml`'s own push trigger on EAS Workflows. `"github"`: `native-release.yml` on GitHub Actions ([GitHub's trigger](#githubs-trigger)). Only one of the two is written. Change it with `genesis add template release --trigger <eas\|github>` ([Moving to EAS's trigger](#moving-to-eass-trigger)). |
 | `failureEmails` | none | With EAS's trigger: who is emailed when a release run fails ([When a release fails](#when-a-release-fails)). |
+| `approveBuilds` | `false` (`true` in a new app's genesis.config.json) | Each store build waits for someone to approve it on expo.dev: an `approve_<platform>_build` job (`require-approval`) before `build_<platform>`, in `deploy-production.yml` for both triggers. Updates never wait ([Approving a build](#approving-a-build)). The approval and email jobs add about 1.3 KB toward EAS's 16 KiB workflow limit (both platforms); the render drops the file's comments to make room, so the file grows by about 120 bytes at most. |
+| `approvalUsernames` | none | With `approveBuilds`: the Expo account usernames emailed when a build starts waiting (`ask_<platform>_build`). |
+| `approvalEmails` | none | With `approveBuilds`: the addresses emailed when a build starts waiting. Written into the workflow file, so prefer usernames in a public repository. |
 | `platforms` | `["ios", "android"]` | The platforms released, in `native-release.yml`, `deploy-production.yml` and `pr-preview.yml`: the other platform's jobs and steps aren't written. |
 | `environment` | `production` | With `trigger: "github"`: the GitHub environment that holds the release secrets (`EXPO_TOKEN`; `SENTRY_AUTH_TOKEN`; the hook's). Limit it to `main`. |
 | `paths` | none | Folders outside the app its bundle reads (every folder its Metro config watches), from the repository root. One list for every workflow: `native-release.yml` runs on them and `pr-preview.yml` previews them. |
@@ -641,7 +709,7 @@ run on each push. The templates start narrow; widen them in the app's copy when 
 | `pr-preview.yml` | A pull request labeled `Preview`. With `release.previews.everyPullRequest`, also pull requests into `main` (and `release.previews.branches`) whose changes touch the app's code folder, `app.json`, `app.config.*`, `eas.json`, `package.json`, a lockfile or `release.paths`. One run per branch at a time. A JavaScript-only change is a fingerprint and an update (no build minutes); only a native change repacks or builds, Android only until iOS is on. | A docs-only pull request has nothing to install. An iOS preview build is an ad hoc build, which installs only on devices registered before it was built: with none, every iOS build job fails. | Add branches or paths under `on.pull_request`. Turn iOS preview builds on with `PREVIEW_IOS=true` in the `preview` EAS environment after `eas device:create`. |
 | `agentic-ci.yml` | A pull request labeled `Agent check`, or by hand. | Each run is a repack or a build, an Expo Simulators session (billed by the minute, capped by `AGENT_MAX_MINUTES`) and the agent's model tokens. | Not on every pull request: its verdict needs a person to read it. |
 | `e2e.yml` | Only by hand. | Maestro jobs need a paid EAS plan, and each run is a simulator build or repack. | Add the `pull_request` trigger in the file's header comment. |
-| `deploy-production.yml` | Every push to `main` that changes the app (with `trigger: "github"`, only when `native-release.yml` starts it). | A store build only when native code changed; otherwise a fingerprint and an update. | Not needed. |
+| `deploy-production.yml` | Every push to `main` that changes the app (with `trigger: "github"`, only when `native-release.yml` starts it). | A store build only when native code changed, and with `release.approveBuilds` only once someone approves it; otherwise a fingerprint and an update. | Not needed. |
 | `native-release.yml` | Only with `trigger: "github"`: every push to `main` that changes the app. | GitHub minutes; EAS only when it must. | Not needed. |
 | `rollout.yml` | Only by hand. | No build. | Not needed. |
 

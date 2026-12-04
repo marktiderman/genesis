@@ -29,6 +29,8 @@ export { createPrefs } from "./prefs";
 export type { Prefs } from "./prefs";
 export { connectSurface, openSurface, syncSidePanel } from "./surfaces";
 export type { OpenSurfaceOptions, Surface, SurfaceMode } from "./surfaces";
+export { matchesUrl, onActiveTabUrl, sidePanelOn } from "./tabs";
+export type { ActiveTab, SidePanelOnOptions, UrlPattern } from "./tabs";
 export { showPageBar } from "./page-bar";
 export type {
   PageBarAction,

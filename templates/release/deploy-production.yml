@@ -1,3 +1,4 @@
+#@no-comments approveBuilds
 # Copy to .eas/workflows/deploy-production.yml.
 # Rendered by genesis from genesis.config.json `release` (genesis add template release, genesis
 # upgrade): change the lane there. docs/NATIVE-RELEASE.md, docs/adr/0026.
@@ -234,9 +235,39 @@ jobs:
 #@end
       wait_for_in_progress: true
 
+#@if approveBuilds
+  approve_ios_build:
+    name: Approve iOS build
+    needs: [source, get_ios_build]
+    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
+    type: require-approval
+
+#@if approvalEmails|approvalUsernames
+  ask_ios_build:
+    name: Email for the iOS approval
+    needs: [source, get_ios_build]
+    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
+    type: email
+    params:
+#@if approvalEmails
+      emails: GENESIS_RELEASE_APPROVAL_EMAILS
+#@end
+#@if approvalUsernames
+      usernames: GENESIS_RELEASE_APPROVAL_USERNAMES
+#@end
+      subject: "Approve the iOS build?"
+      body: "Native code changed in ${{ github.sha }}. Approve or reject the iOS build: ${{ workflow.url }}"
+
+#@end
+#@end
   build_ios:
     name: Build iOS (native code changed)
+#@if !approveBuilds
     needs: [source, get_ios_build]
+#@end
+#@if approveBuilds
+    needs: [source, get_ios_build, approve_ios_build]
+#@end
     if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
     type: build
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
@@ -394,9 +425,39 @@ jobs:
 #@end
       wait_for_in_progress: true
 
+#@if approveBuilds
+  approve_android_build:
+    name: Approve Android build
+    needs: [source, get_android_build]
+    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
+    type: require-approval
+
+#@if approvalEmails|approvalUsernames
+  ask_android_build:
+    name: Email for the Android approval
+    needs: [source, get_android_build]
+    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
+    type: email
+    params:
+#@if approvalEmails
+      emails: GENESIS_RELEASE_APPROVAL_EMAILS
+#@end
+#@if approvalUsernames
+      usernames: GENESIS_RELEASE_APPROVAL_USERNAMES
+#@end
+      subject: "Approve the Android build?"
+      body: "Native code changed in ${{ github.sha }}. Approve or reject the Android build: ${{ workflow.url }}"
+
+#@end
+#@end
   build_android:
     name: Build Android (native code changed)
+#@if !approveBuilds
     needs: [source, get_android_build]
+#@end
+#@if approveBuilds
+    needs: [source, get_android_build, approve_android_build]
+#@end
     if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
     type: build
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
@@ -528,7 +589,14 @@ jobs:
       - hook_android_build
 #@end
 #@end
+#@if !approveBuilds
     if: ${{ failure() }}
+#@end
+#@if approveBuilds
+    # Not failure() ("any previous job failed"): a rejected approval fails its job. A rejection
+    # leaves the build chain "skipped", so only a real failure among these jobs reports.
+    if: ${{ contains(toJSON(after), '"failure"') }}
+#@end
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
     env:
       RELEASE_COMMIT: ${{ github.sha }}

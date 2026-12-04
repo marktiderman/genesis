@@ -22,5 +22,11 @@
       "support": ["support-feedback"],
       "chat": ["chat"]
     }
+  },
+  "release": {
+    "$comment": "Each store build waits for your approval on expo.dev (the run's Approve button); updates never wait. To be emailed when one waits, list your Expo username in approvalUsernames (or addresses in approvalEmails), then run genesis add template release; empty, nobody is emailed. false builds without asking. docs/NATIVE-RELEASE.md, \"Approving a build\".",
+    "approveBuilds": true,
+    "approvalEmails": [],
+    "approvalUsernames": []
   }
 }

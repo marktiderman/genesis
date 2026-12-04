@@ -89,8 +89,12 @@ Every key is optional, and an unknown key or a wrong value fails: in the command
   An unknown placeholder fails.
 - **`localOnly`** refuses any `env` value that names a host other than this computer
   (`localhost`, `127.x.x.x`, `::1`, `*.localhost`), in any URL scheme, naming the variable and
-  never its value. A preview runs a pull request's code: it talks to your local stack, never to a
-  shared or production one. Set it to `false` only for a stack that is truly yours.
+  never its value. Every host in a host list counts (`postgresql://localhost,evil.com/db`), and
+  Postgres URLs are read as libpq reads them (`?host=`, `?hostaddr=`, percent-encoded hosts). It
+  reads URLs only: a libpq keyword string (`host=evil.com dbname=app`) or a bare host in its own
+  variable (`DB_HOST=evil.com`) isn't checked, so write those as URLs or keep them local yourself.
+  A preview runs a pull request's code: it talks to your local stack, never to a shared or
+  production one. Set it to `false` only for a stack that is truly yours.
 - **`stack.up`** is what `genesis dev` runs first, at the repository root (`--no-stack` skips it);
   **`stack.services`** are health URLs `genesis dev` checks and the router's page shows.
 

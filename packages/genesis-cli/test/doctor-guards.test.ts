@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 // This file checks the real default (no packs), not the all-packs one the other doctor tests use.
 vi.unmock("../src/doctor/guards.js");
 
-const { runDoctor, validateConfig, BUILTIN_RULES, REQUIRED_GUARDS, RULE_PACKS, VALIDATION_RULES, NOTICE_RULES, guardsReport, formatGuards } = await import("../src/doctor/index.js");
+const { runDoctor, validateConfig, BUILTIN_RULES, REQUIRED_GUARDS, RULE_PACKS, VALIDATION_RULES, NOTICE_RULES, RECOMMENDATION_RULES, guardsReport, formatGuards } = await import("../src/doctor/index.js");
 const { cleanupApps, makeApp } = await import("./doctor-helpers.js");
 
 afterAll(cleanupApps);
@@ -92,9 +92,9 @@ describe("the recipe: required guards, everything else opt-in", () => {
     expect(on.findings.filter((f) => f.rule === "stale-exception")).toHaveLength(1);
   });
 
-  it("classifies every built-in rule: required, validation, a notice or a pack", () => {
+  it("classifies every built-in rule: required, validation, a notice, a recommendation or a pack", () => {
     const required = new Set(REQUIRED_GUARDS.filter((g) => g.enforcedBy === "doctor").map((g) => g.id));
-    const unclassified = BUILTIN_RULES.filter((r) => !required.has(r) && !VALIDATION_RULES.has(r) && !NOTICE_RULES.has(r) && !RULE_PACKS[r]);
+    const unclassified = BUILTIN_RULES.filter((r) => !required.has(r) && !VALIDATION_RULES.has(r) && !NOTICE_RULES.has(r) && !RECOMMENDATION_RULES.has(r) && !RULE_PACKS[r]);
     expect(unclassified).toEqual([]);
     const builtins = new Set<string>(BUILTIN_RULES);
     expect(Object.keys(RULE_PACKS).filter((r) => !builtins.has(r))).toEqual([]);
@@ -105,7 +105,7 @@ describe("the recipe: required guards, everything else opt-in", () => {
 describe("genesis guards", () => {
   it("lists the required set, the packs, exceptions and what blocks outside the doctor", () => {
     const root = makeApp(null, {
-      "genesis.config.json": JSON.stringify({ doctor: { packs: ["design"], rules: { "iso-date-slice": "warn" }, allow: [{ rule: "raw-color", file: "src/x.ts", reason: "a test" }] } }),
+      "genesis.config.json": JSON.stringify({ doctor: { packs: ["design"], rules: { "iso-date-slice": "warn" }, allow: [{ rule: "raw-color", file: "src/x.ts", reason: "a test" }] }, release: { approveBuilds: true } }),
       ".github/workflows/ci.yml": "on: push\njobs:\n  test:\n    name: Build and test\n    runs-on: ubuntu-latest\n    steps: []\n",
       ".claude/settings.json": JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Edit", hooks: [{ type: "command", command: "node check.mjs" }] }] }, permissions: { deny: ["Read(./.env)"] } }),
       "vite.config.ts": "import { genesisDoctor } from '@marktiderman/genesis-cli/vite';\nexport default { plugins: [genesisDoctor()] };\n",
@@ -134,6 +134,7 @@ describe("genesis guards", () => {
       "claude-hook PreToolUse (Edit)",
       "claude-deny Read(./.env)",
       "vite-plugin genesisDoctor()",
+      "release a store build waits for approval on expo.dev (updates never wait)",
       "vercel buildCommand",
     ]);
     expect(report.notes).toContain("rulesets not read (--offline)");
@@ -141,5 +142,6 @@ describe("genesis guards", () => {
     expect(text).toContain("Required by Genesis");
     expect(text).toContain("Native apps (not this app)");
     expect(text).toContain("design: on");
+    expect(text).toContain("Native release:\n  a store build waits for approval on expo.dev (updates never wait)  (genesis.config.json release.approveBuilds;");
   });
 });

@@ -14,6 +14,7 @@ import {
   defineAction,
   defineEvent,
   resourceActions,
+  viewActionId,
   withActions,
   type ItemOutcome,
 } from "..";
@@ -163,6 +164,27 @@ describe("actionsOfView", () => {
       { name: "Done one", ok: false, note: "It's already done." },
       { name: "Third", ok: false, note: "Locked by someone else." },
     ]);
+  });
+});
+
+describe("actionsOfView with the screen's executor (ADR 0030 stage b)", () => {
+  it("runs each row action, and the bulk form per row, through `run` in place of the provider", async () => {
+    const provider = fakeProvider();
+    const run = vi.fn(async () => undefined);
+    const actions = actionsOfView(view, { run });
+    const runner = createActionRunner({ provider, confirm: yes });
+    await runner.run(actions.find((a) => a.id === "tasks.archive")!, row());
+    expect(run).toHaveBeenCalledWith("archive", row());
+    await runner.run(actions.find((a) => a.id === "tasks.completeMany")!, [row(), row({ id: "t2" })]);
+    expect(run).toHaveBeenCalledWith("complete", row({ id: "t2" }));
+    expect(provider.runAction).not.toHaveBeenCalled();
+  });
+
+  it("names a view action's id as actionsOfView makes it", () => {
+    expect(viewActionId(view, "complete")).toBe("tasks.complete");
+    expect(viewActionId(view, "mark paid")).toBe("tasks.markPaid");
+    expect(viewActionId(view, "  ")).toBeUndefined();
+    expect(actionsOfView(view).map((a) => a.id)).toContain(viewActionId(view, "archive"));
   });
 });
 

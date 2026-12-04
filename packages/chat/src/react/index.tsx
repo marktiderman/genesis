@@ -6,7 +6,9 @@
  * state is TanStack Query's; the renderers in /web and /native only draw.
  */
 import { keepPreviousData, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { ChatInboxActions } from "./inbox-actions";
+import { defaultInboxActionLabels, type ChatInboxActionLabels, type ChatInboxActionsAsking } from "./inbox-actions";
+import { createActionRunner, defineAction, type ActionEvent, type ActionResult, type ActionRunner, type AnyActionDefinition, type ConfirmSpec } from "@marktiderman/genesis-core/actions";
+import { chatActions, withoutConfirm, type ChatActions } from "../core/actions";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatClient, ConversationChannel, MessagePage } from "../core/client";
 import {
@@ -19,6 +21,7 @@ import {
   type StorageUpload,
 } from "../core/outbox";
 import { sendBytes } from "../core/transfer";
+import { chatKeys } from "../core/keys";
 import { currentActivity, firstUnreadId, mergeThread, throttle, upsertMessages, type ThreadItem } from "../core/thread";
 import { attachmentKindFor, randomId } from "../core/media";
 import type {
@@ -39,31 +42,8 @@ import type {
   TopicInput,
 } from "../core/types";
 
-export const chatKeys = {
-  all: ["genesis-chat"] as const,
-  /** Every inbox list (each `inbox(opts)` is under it). */
-  inboxAll: () => ["genesis-chat", "inbox"] as const,
-  inbox: (opts?: object) => ["genesis-chat", "inbox", opts ?? {}] as const,
-  unread: () => ["genesis-chat", "unread"] as const,
-  conversation: (id: string) => ["genesis-chat", "conversation", id] as const,
-  members: (id: string) => ["genesis-chat", "members", id] as const,
-  role: (id: string) => ["genesis-chat", "role", id] as const,
-  pins: (id: string) => ["genesis-chat", "pins", id] as const,
-  files: (paths: string[]) => ["genesis-chat", "files", [...paths].sort()] as const,
-  /** Under the conversation's key, so its `conversation` hint (set_topic broadcasts one) refreshes them. */
-  topics: (id: string) => ["genesis-chat", "conversation", id, "topics"] as const,
-  scheduled: (conversationId?: string | null) => ["genesis-chat", "scheduled", conversationId ?? null] as const,
-  availability: (conversationId: string) => ["genesis-chat", "conversation", conversationId, "availability"] as const,
-  myAvailability: () => ["genesis-chat", "my-availability"] as const,
-  /** Every search's results (each `search(query, id)` is under it). */
-  searchAll: () => ["genesis-chat", "search"] as const,
-  /** One search's page: the limit is in the key, so a 30-result page is never reused where 100 were asked for. */
-  search: (query: string, conversationId?: string | null, limit?: number) =>
-    ["genesis-chat", "search", conversationId ?? null, query, limit ?? 30] as const,
-  previews: (messageIds: string[]) => ["genesis-chat", "previews", [...messageIds].sort()] as const,
-  /** One message's link previews (useLinkPreviews keeps one query per message). */
-  preview: (messageId: string) => ["genesis-chat", "preview", messageId] as const,
-};
+export { chatKeys } from "../core/keys";
+export { chatActions, chatActionWords, withoutConfirm, type ChatActions, type ChatAction, type ChatActionsOptions } from "../core/actions";
 
 /** Refreshes every inbox list and the unread badge: after anything that changes a row. */
 function refreshInbox(queryClient: QueryClient): void {
@@ -193,6 +173,10 @@ interface ChatContextValue {
   clearOutbox(): Promise<void>;
   /** Subscribe to inbox hints (one channel for the app, fanned out here). */
   onInbox(listener: (s: ChatSignal) => void): () => void;
+  /** Chat's verbs as genesis-core actions (`chatActions`), sending through this outbox: what the hooks run. */
+  actions: ChatActions;
+  /** Told about every action a chat hook runs (start, success, error), for the app's analytics. */
+  onActionEvent?: (event: ActionEvent) => void;
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
@@ -228,6 +212,11 @@ export interface ChatProviderProps {
   videoUpload?: ChatVideoUpload;
   /** Cards for your own attachment kinds (`{ form: { title, subtitle, action } }`). */
   attachmentKinds?: Record<string, ChatAttachmentKind>;
+  /**
+   * Told about every chat action the hooks run (genesis-core's `ActionEvent`: `chat.send`,
+   * `chat.pin`… at start, success and error), for the app's analytics. Genesis picks no vendor.
+   */
+  onActionEvent?: (event: ActionEvent) => void;
   children: ReactNode;
 }
 
@@ -251,6 +240,7 @@ export function ChatProvider({
   loadPeople,
   videoUpload,
   attachmentKinds,
+  onActionEvent,
   children,
 }: ChatProviderProps) {
   const queryClient = useQueryClient();
@@ -315,11 +305,18 @@ export function ChatProvider({
     };
   }, [client, userId, outbox, queryClient]);
 
+  // The actions read the client and the person at each run; the outbox is this provider's.
+  const who = useRef(userId);
+  who.current = userId;
+  const actions = useMemo(() => chatActions(client, { outbox, userId: () => who.current }), [client, outbox]);
+
   const value = useMemo<ChatContextValue>(
     () => ({
       client,
       userId,
       outbox,
+      actions,
+      onActionEvent,
       queue,
       loadPeople,
       videoUpload,
@@ -331,7 +328,7 @@ export function ChatProvider({
         return () => listeners.current.delete(l);
       },
     }),
-    [client, userId, outbox, queue, loadPeople, videoUpload, attachmentKinds],
+    [client, userId, outbox, actions, onActionEvent, queue, loadPeople, videoUpload, attachmentKinds],
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
@@ -340,6 +337,59 @@ export function useChat(): ChatContextValue {
   const ctx = useContext(ChatContext);
   if (!ctx) throw new Error("Chat hooks need a <ChatProvider> above them.");
   return ctx;
+}
+
+/**
+ * Chat's verbs as genesis-core actions (`chatActions`), bound to this provider's client and outbox:
+ * run one from a screen of your own with `useAction(useChatActions().pin)`, or list them in a
+ * palette. The chat hooks run the same definitions.
+ */
+export function useChatActions(): ChatActions {
+  return useChat().actions;
+}
+
+/**
+ * Asks before an action that declares a confirmation (genesis-core's runner confirm): the web
+ * passes a dialog, the phone the system alert. Answer `true` to go on.
+ */
+export type ChatActionConfirm = (spec: ConfirmSpec, action: AnyActionDefinition) => Promise<boolean>;
+
+/**
+ * The runner a chat hook runs its writes through (genesis-core's `createActionRunner`): it asks with
+ * `confirm`, makes the action's keys stale in this query cache, and tells the provider's
+ * `onActionEvent`. One per hook, so its run-once guard is the screen's.
+ */
+function useChatRunner(confirm?: ChatActionConfirm): ActionRunner {
+  const { onActionEvent } = useChat();
+  const queryClient = useQueryClient();
+  const latest = useRef({ confirm, onActionEvent });
+  latest.current = { confirm, onActionEvent };
+  return useMemo(
+    () =>
+      createActionRunner({
+        // Fail closed: a hook given no confirm runs only actions that don't ask (`withoutConfirm`).
+        confirm: (spec, action) => {
+          const ask = latest.current.confirm;
+          if (!ask) return Promise.reject(new Error(`"${action.label}" asks before it runs, and this screen can't ask.`));
+          return ask(spec, action);
+        },
+        invalidate: (key) => queryClient.invalidateQueries({ queryKey: [...key] }),
+        onActionEvent: (event) => latest.current.onActionEvent?.(event),
+      }),
+    [queryClient],
+  );
+}
+
+/**
+ * A run's result as the hooks have always answered: the result when done, the error thrown when it
+ * failed (the client's own `ChatError`), and `undefined` when the person cancelled.
+ */
+async function settle<T>(run: Promise<ActionResult<T>>): Promise<T | undefined> {
+  const result = await run;
+  if (result.status === "done") return result.result;
+  if (result.status === "failed") throw result.error;
+  if (result.status === "unavailable") throw new Error(result.reason ?? "That isn't available here.");
+  return undefined;
 }
 
 /** Your conversations, live. `kind` narrows to one kind; `archived` shows the archived ones. */
@@ -373,8 +423,9 @@ export interface UseConversationOptions {
 const READ_REFETCH_MS = 300;
 
 export function useConversation(conversationId: string | null | undefined, opts: UseConversationOptions = {}) {
-  const { client, userId, outbox, queue } = useChat();
+  const { client, userId, outbox, queue, actions } = useChat();
   const queryClient = useQueryClient();
+  const runner = useChatRunner();
   const id = conversationId ?? "";
   const enabled = Boolean(conversationId);
   const pageSize = opts.pageSize ?? 50;
@@ -542,9 +593,9 @@ export function useConversation(conversationId: string | null | undefined, opts:
 
   const markRead = useCallback(async () => {
     if (!enabled || latestSeq === 0) return;
-    await client.markRead(id, latestSeq);
-    refreshInbox(queryClient);
-  }, [client, enabled, id, latestSeq, queryClient]);
+    // chat.markRead: the inbox and the badge go stale.
+    await settle(runner.run(actions.markRead, { id }, { seq: latestSeq }));
+  }, [runner, actions, enabled, id, latestSeq]);
 
   // Your read place is one number for the whole conversation, so only the whole timeline moves
   // it: a topic (or a thread) shows a slice, and marking up to its newest message would also
@@ -630,11 +681,26 @@ export function useConversation(conversationId: string | null | undefined, opts:
   );
   const signalRecordingVideo = useMemo(() => throttle(() => channel.current?.signal("recording-video")), []);
 
-  /** Sends text and files to this conversation (through the outbox: shown at once, retried safely). */
+  /**
+   * Sends text and files to this conversation: `chat.send` through the outbox (shown at once,
+   * retried safely). Resolves with the message's client id once it's queued.
+   */
   const send = useCallback(
-    (input: Omit<SendInput, "conversationId" | "clientId">, files: LocalFile[] = []) =>
-      outbox.send({ ...input, conversationId: id, threadRootId: input.threadRootId ?? opts.threadRootId, topic: input.topic ?? opts.topic }, files),
-    [outbox, id, opts.threadRootId, opts.topic],
+    async (input: Omit<SendInput, "conversationId" | "clientId">, files: LocalFile[] = []): Promise<string> =>
+      // Its own client id per press, so two messages with the same words are two messages.
+      String(
+        await settle(
+          runner.run(actions.send, undefined, {
+            ...input,
+            conversationId: id,
+            threadRootId: input.threadRootId ?? opts.threadRootId,
+            topic: input.topic ?? opts.topic,
+            clientId: (input as { clientId?: string }).clientId ?? outbox.newId(),
+            files,
+          }),
+        ),
+      ),
+    [runner, actions, outbox, id, opts.threadRootId, opts.topic],
   );
 
   return {
@@ -692,11 +758,30 @@ export function useConversation(conversationId: string | null | undefined, opts:
 
 export type ConversationState = ReturnType<typeof useConversation>;
 
-/** Edit, delete, react, pin, save and report, refreshing what they change. */
-export function useMessageActions() {
-  const { client } = useChat();
+/** What `useMessageActions` takes. */
+export interface UseMessageActionsOptions {
+  /**
+   * Asks before Delete (`chat.remove`'s confirmation), as a dialog on the web or the system alert on
+   * the phone. Without it Delete runs at once: for a screen that asked before calling it.
+   */
+  confirm?: ChatActionConfirm;
+}
+
+/**
+ * Edit, delete, react, pin, save and report, refreshing what they change: chat's actions
+ * (`chat.edit`, `chat.remove`, …) run through genesis-core's runner. Each returns the call's
+ * promise: it rejects with the client's error, and Delete resolves without doing anything when the
+ * person cancels.
+ */
+export function useMessageActions(options: UseMessageActionsOptions = {}) {
+  const { client, actions } = useChat();
   const queryClient = useQueryClient();
+  const runner = useChatRunner(options.confirm);
+  const asks = Boolean(options.confirm);
   return useMemo(() => {
+    // As declared when the screen gave a confirm; else without asking (the screen asked itself).
+    const remove = asks ? actions.remove : withoutConfirm(actions.remove);
+    // The message as it is now, into every list holding it: lists aren't refetched (pages would drop).
     const refresh = async (conversationId: string, messageId: string) => {
       const m = await client.message(messageId);
       queryClient.setQueriesData<MessagesData>({ queryKey: chatKeys.conversation(conversationId) }, (prev) =>
@@ -705,28 +790,41 @@ export function useMessageActions() {
     };
     return {
       edit: async (m: ChatMessage, body: string, mentions: string[] = []) => {
-        await client.edit(m.id, body, mentions);
+        await settle(runner.run(actions.edit, m, { body, mentions }));
         await refresh(m.conversationId, m.id);
       },
       remove: async (m: ChatMessage) => {
-        await client.remove(m.id);
+        const result = await runner.run(remove, m);
+        if (result.status === "cancelled") return;
+        await settle(Promise.resolve(result));
         await refresh(m.conversationId, m.id);
-        // Receipts count read places against your latest message (member_reads, chat 0008): with
-        // this one deleted, another may be your latest now.
-        await queryClient.invalidateQueries({ queryKey: chatKeys.members(m.conversationId) });
       },
       react: async (m: ChatMessage, emoji: string, on: boolean) => {
-        await client.react(m.id, emoji, on);
+        await settle(runner.run(actions.react, m, { emoji, on }));
         await refresh(m.conversationId, m.id);
       },
       pin: async (m: ChatMessage, on: boolean) => {
-        await client.pin(m.id, on);
-        void queryClient.invalidateQueries({ queryKey: chatKeys.pins(m.conversationId) });
+        await settle(runner.run(actions.pin, m, { on }));
       },
-      save: (m: ChatMessage, on: boolean, note?: string) => client.save(m.id, on, note),
-      report: (m: ChatMessage, reason: "spam" | "harassment" | "safety" | "other", note?: string) => client.report(m.id, reason, note),
+      save: async (m: ChatMessage, on: boolean, note?: string) => {
+        await settle(runner.run(actions.save, m, { on, ...(note === undefined ? {} : { note }) }));
+      },
+      report: async (m: ChatMessage, reason: "spam" | "harassment" | "safety" | "other", note?: string) =>
+        (await settle(runner.run(actions.report, m, { reason, ...(note === undefined ? {} : { note }) }))) as string,
     };
-  }, [client, queryClient]);
+  }, [client, queryClient, runner, actions, asks]);
+}
+
+/** What `useInboxActions` takes. */
+export interface UseInboxActionsOptions {
+  /**
+   * Asks before Delete for me (`chat.deleteForMe`'s confirmation), as a dialog on the web or the
+   * system alert on the phone. With it, `inboxRowActions` leaves the asking to the action
+   * (`confirmsDelete`); without it Delete for me runs at once, for a screen that asked first.
+   */
+  confirm?: ChatActionConfirm;
+  /** The confirmation's words (`deleteConversationTitle`, `deleteConversationBody`, `deleteConversation`). Default English. */
+  labels?: Partial<ChatInboxActionLabels>;
 }
 
 /**
@@ -737,30 +835,35 @@ export function useMessageActions() {
  * history can't show again on this device when a new message brings it back.
  * `inboxRowActions(item, actions, labels, { confirm })` turns them into the row's swipe and menu.
  */
-export function useInboxActions(): ChatInboxActions {
-  const { client } = useChat();
+export function useInboxActions(options: UseInboxActionsOptions = {}): ChatInboxActionsAsking {
+  const { actions } = useChat();
   const queryClient = useQueryClient();
+  const runner = useChatRunner(options.confirm);
+  const asks = Boolean(options.confirm);
+  const { deleteConversationTitle: title, deleteConversationBody: body, deleteConversation: confirmLabel } = { ...defaultInboxActionLabels, ...options.labels };
   return useMemo(() => {
-    const run = async <T,>(call: () => Promise<T>): Promise<T> => {
-      try {
-        return await call();
-      } finally {
-        refreshInbox(queryClient);
-      }
-    };
+    const deleteForMe = asks
+      ? defineAction({ ...actions.deleteForMe, confirm: { title, body, confirmLabel } })
+      : withoutConfirm(actions.deleteForMe);
+    // Each action makes the inbox and the badge stale, whether it worked or not.
+    const run = <T,>(p: Promise<ActionResult<T>>) => settle(p);
+    const at = (item: { conversationId: string }) => ({ id: item.conversationId });
     return {
       toggleUnread: (item) =>
-        run<unknown>(() => (item.unread > 0 ? client.markRead(item.conversationId) : client.setMySettings(item.conversationId, { markedUnread: true }))),
-      togglePinned: (item) => run(() => client.setMySettings(item.conversationId, { pinned: !item.pinned })),
-      toggleMuted: (item, until = MUTED_FOREVER) => run(() => client.setMySettings(item.conversationId, { mutedUntil: item.muted ? null : until })),
-      setArchived: (item, archived) => run(() => client.setMySettings(item.conversationId, { archived })),
-      deleteForMe: (item) =>
-        run(async () => {
-          await client.deleteConversationForMe(item.conversationId, item.lastSeq);
-          forgetConversation(queryClient, item.conversationId);
-        }),
+        item.unread > 0 ? run(runner.run(actions.markRead, at(item))) : run(runner.run(actions.setMySettings, at(item), { markedUnread: true })),
+      togglePinned: (item) => run(runner.run(actions.setMySettings, at(item), { pinned: !item.pinned })),
+      toggleMuted: (item, until = MUTED_FOREVER) => run(runner.run(actions.setMySettings, at(item), { mutedUntil: item.muted ? null : until })),
+      setArchived: (item, archived) => run(runner.run(actions.setMySettings, at(item), { archived })),
+      deleteForMe: async (item) => {
+        const result = await runner.run(deleteForMe, at(item), { seq: item.lastSeq });
+        if (result.status === "cancelled") return undefined;
+        await settle(Promise.resolve(result));
+        forgetConversation(queryClient, item.conversationId);
+        return undefined;
+      },
+      confirmsDelete: asks,
     };
-  }, [client, queryClient]);
+  }, [actions, queryClient, runner, asks, title, body, confirmLabel]);
 }
 
 /**
@@ -822,15 +925,12 @@ export function useFileUrls(paths: (string | null | undefined)[]): Record<string
 
 /** Starts (or finds again) a conversation, then refreshes the inbox. */
 export function useStartConversation() {
-  const { client } = useChat();
-  const queryClient = useQueryClient();
+  const { actions } = useChat();
+  const runner = useChatRunner();
   return useCallback(
-    async (kind: string, memberIds: string[], opts?: StartConversationOptions) => {
-      const id = await client.startConversation(kind, memberIds, opts);
-      refreshInbox(queryClient);
-      return id;
-    },
-    [client, queryClient],
+    async (kind: string, memberIds: string[], opts?: StartConversationOptions) =>
+      (await settle(runner.run(actions.startConversation, undefined, { kind, memberIds, ...(opts ? { options: opts } : {}) }))) as string,
+    [runner, actions],
   );
 }
 
@@ -841,16 +941,15 @@ export function useStartConversation() {
  * and admins: add one (`setTopic("week-1", { title: "Week 1" })`), close or reopen it.
  */
 export function useTopics(conversationId: string | null | undefined) {
-  const { client } = useChat();
-  const queryClient = useQueryClient();
+  const { client, actions } = useChat();
+  const runner = useChatRunner();
   const id = conversationId ?? "";
   const query = useQuery({ queryKey: chatKeys.topics(id), queryFn: () => client.topics(id), enabled: Boolean(conversationId), staleTime: 60_000 });
   const setTopic = useCallback(
     async (topic: string, input: TopicInput = {}) => {
-      await client.setTopic(id, topic, input);
-      await queryClient.invalidateQueries({ queryKey: chatKeys.topics(id) });
+      await settle(runner.run(actions.setTopic, { id }, { topic, input }));
     },
-    [client, id, queryClient],
+    [runner, actions, id],
   );
   const topics: ChatTopic[] = query.data ?? [];
   return { topics, isLoading: query.isLoading, error: query.error, setTopic, refetch: query.refetch };
@@ -863,15 +962,15 @@ export function useTopics(conversationId: string | null | undefined) {
  * then schedules them with the message. A file marked `hosted` goes to storage too.
  */
 export function useScheduled(conversationId?: string | null, opts: { enabled?: boolean } = {}) {
-  const { client, outbox } = useChat();
+  const { client, outbox, actions } = useChat();
   const queryClient = useQueryClient();
+  const runner = useChatRunner();
   const query = useQuery({
     queryKey: chatKeys.scheduled(conversationId),
     queryFn: () => client.scheduled(conversationId ?? undefined),
     enabled: opts.enabled ?? true,
     staleTime: 30_000,
   });
-  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: ["genesis-chat", "scheduled"] }), [queryClient]);
   const schedule = useCallback(
     async (input: Omit<ScheduleInput, "clientId"> & { clientId?: string }, files: LocalFile[] = []) => {
       const attachments = [...(input.attachments ?? [])];
@@ -879,22 +978,17 @@ export function useScheduled(conversationId?: string | null, opts: { enabled?: b
         const path = await outbox.uploadFile(input.conversationId, f);
         attachments.push({ ...f.meta, kind: f.meta?.kind ?? attachmentKindFor(f.contentType), path, name: f.meta?.name ?? f.name, mime: f.contentType });
       }
-      const id = await client.schedule({ ...input, clientId: input.clientId ?? randomId(), attachments });
-      await refresh();
-      return id;
+      return (await settle(runner.run(actions.schedule, undefined, { ...input, clientId: input.clientId ?? randomId(), attachments }))) as string;
     },
-    [client, outbox, refresh],
+    [runner, actions, outbox],
   );
   const cancel = useCallback(
     async (id: string) => {
       queryClient.setQueriesData<ScheduledMessage[]>({ queryKey: ["genesis-chat", "scheduled"] }, (prev) => (Array.isArray(prev) ? prev.filter((s) => s.id !== id) : prev));
-      try {
-        await client.cancelScheduled(id);
-      } finally {
-        await refresh();
-      }
+      // chat.cancelScheduled makes every scheduled list stale, whether it worked or not.
+      await settle(runner.run(actions.cancelScheduled, { id }));
     },
-    [client, queryClient, refresh],
+    [runner, actions, queryClient],
   );
   const items: ScheduledMessage[] = query.data ?? [];
   return { items, isLoading: query.isLoading, error: query.error, schedule, cancel, refetch: query.refetch };
@@ -905,8 +999,9 @@ export function useScheduled(conversationId?: string | null, opts: { enabled?: b
  * `forUser`). Pair with `awayLine` and `isWithinWorkingHours` from the core.
  */
 export function useAvailability(conversationId?: string | null) {
-  const { client, userId } = useChat();
+  const { client, userId, actions } = useChat();
   const queryClient = useQueryClient();
+  const runner = useChatRunner();
   const mine = useQuery({ queryKey: chatKeys.myAvailability(), queryFn: () => client.myAvailability(), staleTime: 5 * 60_000 });
   const members = useQuery({
     queryKey: chatKeys.availability(conversationId ?? ""),
@@ -916,11 +1011,11 @@ export function useAvailability(conversationId?: string | null) {
   });
   const setMine = useCallback(
     async (input: AvailabilityInput) => {
-      await client.setAvailability(input);
-      await queryClient.invalidateQueries({ queryKey: chatKeys.myAvailability() });
+      // chat.setAvailability makes yours stale; members' are under each conversation's key.
+      await settle(runner.run(actions.setAvailability, undefined, input));
       await queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "genesis-chat" && q.queryKey[3] === "availability" });
     },
-    [client, queryClient],
+    [runner, actions, queryClient],
   );
   const list: ChatAvailability[] = members.data ?? [];
   const forUser = useCallback((id: string) => list.find((a) => a.userId === id) ?? null, [list]);
@@ -938,21 +1033,21 @@ export function useAvailability(conversationId?: string | null) {
 
 /** Sends one message into many conversations (replies come back privately in each). */
 export function useBroadcast() {
-  const { client } = useChat();
-  const queryClient = useQueryClient();
+  const { actions } = useChat();
+  const runner = useChatRunner();
   const [sending, setSending] = useState(false);
   const send = useCallback(
     async (conversationIds: string[], body: string, opts: { silent?: boolean; clientId?: string } = {}) => {
       setSending(true);
       try {
-        const ids = await client.broadcast(conversationIds, opts.clientId ?? randomId(), body, { silent: opts.silent });
-        refreshInbox(queryClient);
-        return ids;
+        return (await settle(
+          runner.run(actions.broadcast, undefined, { conversationIds, body, clientId: opts.clientId ?? randomId(), ...(opts.silent === undefined ? {} : { silent: opts.silent }) }),
+        )) as string[];
       } finally {
         setSending(false);
       }
     },
-    [client, queryClient],
+    [runner, actions],
   );
   return { send, sending };
 }
@@ -1053,4 +1148,4 @@ export function useLinkPreviews(messageIds: (string | null | undefined)[]): Reco
 const EMPTY_PREVIEWS: Record<string, ChatLinkPreview[]> = {};
 
 export type { ThreadItem, LocalFile, QueuedMessage };
-export { defaultInboxActionLabels, inboxRowActions, type ChatConfirm, type ChatInboxActionLabels, type ChatInboxActions, type InboxRowActionsOptions } from "./inbox-actions";
+export { defaultInboxActionLabels, inboxRowActions, type ChatConfirm, type ChatInboxActionLabels, type ChatInboxActions, type ChatInboxActionsAsking, type InboxRowActionsOptions } from "./inbox-actions";

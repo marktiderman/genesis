@@ -159,4 +159,9 @@ describe("genesis-config-unknown-key", () => {
     ]);
     expect(BUILTIN_RULES).toContain("genesis-config-unknown-key");
   });
+
+  it("knows the preview block", async () => {
+    const result = await runDoctor({ root: app({ preview: { port: 3999 } }), config: {} });
+    expect(result.findings.filter((f) => f.rule === "genesis-config-unknown-key")).toEqual([]);
+  });
 });

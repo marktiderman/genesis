@@ -194,7 +194,7 @@ base), so a PR can't change its own gate, and a gate change takes effect only on
 <!-- genesis-features:start -->
 ## Features
 
-Every feature is in `features.ts`: 197 features (25 planned, 111 building, 22 beta, 27 live, 1 deprecated, 11 retired).
+Every feature is in `features.ts`: 198 features (25 planned, 111 building, 23 beta, 27 live, 1 deprecated, 11 retired).
 
 - Before adding UI, routes or flags, run `pnpm features find <term>` to see whether a feature already covers it.
 - New work starts as an entry in `features.ts`; then run `pnpm features build`. `pnpm features check` runs in CI.

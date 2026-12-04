@@ -333,9 +333,10 @@ export function initNative(options: InitNativeOptions): InitNativeResult {
   const lock: GenesisLock = { ...emptyLock(), substitutions };
   const cliVersion = pinnedVersion(target, CLI_PACKAGE)?.version;
   const templates = templatesDir();
-  // The default release lane (a new app's genesis.config.json has no `release` block), its CI
-  // installing with pnpm (the starter's package manager) from the new repository's root.
-  const release = { release: resolveRelease({}, "pnpm"), appFolder: null };
+  // The release lane the starter's genesis.config.json sets (`release.approveBuilds`: a new app asks
+  // before every store build), its CI installing with pnpm (the starter's package manager) from
+  // the new repository's root.
+  const release = { release: resolveRelease({ approveBuilds: starterApproveBuilds(files.get("genesis.config.json")) }, "pnpm"), appFolder: null };
   if (options.pin) lock.pin = checkPin(options.pin);
   for (const rel of walk(templates)) {
     if (shared && DATABASE_TEMPLATES.has(rel)) continue;
@@ -534,3 +535,14 @@ export function releasePinFor(target: string): ReleasePin | null {
 export const EAS_BUILD_PACKAGES_PATH = "scripts/eas-build-packages.mjs";
 /** The script itself (apps/native-workbench has the same file; a test keeps them equal). */
 export const EAS_BUILD_PACKAGES = "#!/usr/bin/env node\n// On EAS only: build the Genesis workspace packages this app depends on, right after the install.\n//\n// Written by `genesis init` for an app made inside the Genesis workspace (`apps/<name>`).\n// The app lives in the Genesis monorepo and links the packages (`workspace:^`). Their `dist/` is\n// git-ignored, but the app's config loads it (the genesis-cli Expo plugin, genesis-native's\n// rich-push plugin) and so does `genesis build-stamp`. Locally `pnpm build:packages` has made it; on\n// an EAS build or a workflow job (fingerprint, update) nothing has, so every one would fail.\n// `postinstall` runs after every install there: `eas/install_node_modules` in each custom job, and\n// the build's own install, before the config is read. EAS sets EAS_BUILD_ID on every job's machine\n// (docs.expo.dev/eas/environment-variables/usage, \"Built-in environment variables\").\nimport { spawnSync } from \"node:child_process\";\nimport { readFileSync } from \"node:fs\";\nimport { dirname, join } from \"node:path\";\nimport { fileURLToPath } from \"node:url\";\n\nif (!process.env.EAS_BUILD_ID && process.env.EAS_BUILD !== \"true\") process.exit(0);\n\nconst app = join(dirname(fileURLToPath(import.meta.url)), \"..\");\nconst { name } = JSON.parse(readFileSync(join(app, \"package.json\"), \"utf8\"));\nconsole.log(`[${name}] Building the workspace packages this app depends on (EAS)\u2026`);\n// `<app>^...`: every workspace package the app depends on, in dependency order, not the app itself.\nconst r = spawnSync(\"pnpm\", [\"--dir\", join(app, \"..\", \"..\"), \"--filter\", `${name}^...`, \"run\", \"build\"], { stdio: \"inherit\" });\nprocess.exit(r.status ?? 1);\n";
+
+/** The starter's `release.approveBuilds` (false when its genesis.config.json doesn't set it). */
+function starterApproveBuilds(config: string | undefined): boolean {
+  if (!config) return false;
+  try {
+    const release = (JSON.parse(config) as { release?: { approveBuilds?: unknown } }).release;
+    return release?.approveBuilds === true;
+  } catch {
+    return false;
+  }
+}

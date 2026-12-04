@@ -67,6 +67,20 @@ export {
   type NativeResourceSection,
   type NativeResourceSwipeAction,
 } from "./mapping";
+// Actions on the phone (ADR 0030, stage c): the system alert as the runner's confirm, and a view's actions as definitions.
+export {
+  nativeConfirm,
+  nativeResourceActions,
+  viewActionEntries,
+  rowActionsFromEntries,
+  type NativeConfirmOptions,
+  type NativeActionEntry,
+  type NativeActionRole,
+  type NativeDefaultWriters,
+  type NativeResourceActionsOptions,
+  type ViewActionsOptions,
+  type RowActionsFromEntriesOptions,
+} from "./actions";
 export { defaultNativeListMessages, defaultNativeResourceViewMessages, type NativeListMessages, type NativeResourceViewMessages } from "./messages";
 export {
   NativeRecordView,

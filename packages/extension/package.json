@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "Build Chrome extensions (Manifest V3) with Genesis: checked messaging, settings storage, the UI as a floating panel, a top bar or Chrome's side panel, an in-page bar, native-helper jobs, React pieces built on Genesis UI, and a Chrome fake for tests. Part of the Genesis framework.",
+  "description": "Build Chrome extensions (Manifest V3) with Genesis: checked messaging, settings storage, the UI as a floating panel, a top bar or Chrome's side panel, an in-page bar, the side panel on matching tabs, a Supabase session, native-helper jobs, React pieces built on Genesis UI, and a Chrome fake for tests. Part of the Genesis framework.",
   "keywords": [
     "genesis",
     "genesis-framework",
@@ -39,6 +39,14 @@
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"
     },
+    "./supabase": {
+      "types": "./dist/supabase/index.d.ts",
+      "import": "./dist/supabase/index.js"
+    },
+    "./supabase/react": {
+      "types": "./dist/supabase/react.d.ts",
+      "import": "./dist/supabase/react.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js"
@@ -56,10 +64,14 @@
   },
   "peerDependencies": {
     "@marktiderman/genesis-ui": "workspace:>=2.36.0 <4.0.0",
+    "@supabase/supabase-js": ">=2.81.0 <3",
     "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
     "@marktiderman/genesis-ui": {
+      "optional": true
+    },
+    "@supabase/supabase-js": {
       "optional": true
     },
     "react": {
@@ -68,6 +80,7 @@
   },
   "devDependencies": {
     "@marktiderman/genesis-ui": "workspace:^",
+    "@supabase/supabase-js": "^2.118.0",
     "@testing-library/react": "^16.3.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
