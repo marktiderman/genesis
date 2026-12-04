@@ -22,7 +22,7 @@ import type { RowSwipeAction } from "@marktiderman/genesis-core/row-actions";
 import { SF_SYMBOLS, isNativeIconName } from "../icon-names";
 import { useGenesisModules, type GenesisMenuAction, type GenesisMenuComponent } from "../native-modules";
 import { NativeContextMenu } from "./context-menu";
-import { NativeSwipeRow, rowAccessibilityActions } from "./swipe-row";
+import { NativeSwipeRow, closeOpenSwipeRow, rowAccessibilityActions } from "./swipe-row";
 
 /** What a row's swipe wrapper gets: NativeSwipeRow's props, the screen reader's actions already on the row. */
 export interface RowActionsSwipeProps {
@@ -99,8 +99,12 @@ export function toMenuAction(action: RowSwipeAction): GenesisMenuAction {
   };
 }
 
+/** The corner radius iOS gives a list cell lifted as a context menu's preview, in points. */
+export const ROW_PREVIEW_RADIUS = 12;
+
 /**
- * A row inside the system context menu (`GenesisModules.menu`). The menu's host sizes itself to
+ * A row inside the system context menu (`GenesisModules.menu`). The row stays square in the list;
+ * the menu is asked to lift it with rounded corners (`previewCornerRadius`), as iOS does. The menu's host sizes itself to
  * its content, which would shrink a row that only stretches: so the row is given its measured
  * width once it's known.
  */
@@ -126,6 +130,7 @@ export function NativeSystemMenuRow({
         {...(title ? { title } : {})}
         actions={actions.map(toMenuAction)}
         shouldOpenOnLongPress
+        previewCornerRadius={ROW_PREVIEW_RADIUS}
         style={width ? { width } : { alignSelf: "stretch" }}
         onPressAction={({ nativeEvent }) => actions.find((a) => a.id === nativeEvent.event)?.onPress()}
       >
@@ -159,6 +164,8 @@ export function useRowActions(actions: readonly RowSwipeAction[], options: UseRo
       : {
           ...a11y,
           onLongPress: () => {
+            // One row open at a time: a row's open swipe closes as another's menu opens.
+            closeOpenSwipeRow();
             setSheetShown(true);
             setOpen(true);
           },
@@ -166,6 +173,7 @@ export function useRowActions(actions: readonly RowSwipeAction[], options: UseRo
   }, [actions, has, Menu]);
   const openMenu = () => {
     if (!has) return;
+    closeOpenSwipeRow();
     setSheetShown(true);
     setOpen(true);
   };
@@ -189,7 +197,8 @@ export function useRowActions(actions: readonly RowSwipeAction[], options: UseRo
             open={open}
             onOpenChange={setOpen}
             {...(title ? { title } : {})}
-            {...(preview && open ? { preview: preview() } : {})}
+            // The peek stays while the sheet shows, closing included, so the panel doesn't shrink as it slides away.
+            {...(preview && sheetShown ? { preview: preview() } : {})}
             {...(cancelLabel ? { cancelLabel } : {})}
             actions={actions.map((a) => ({ id: a.id, label: a.label, onPress: a.onPress, ...(a.destructive ? { destructive: true } : {}) }))}
             testID={sheetTestID ?? `${testID}-sheet`}

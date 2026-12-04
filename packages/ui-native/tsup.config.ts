@@ -15,6 +15,8 @@ export default defineConfig({
     utils: "src/utils.ts",
     // Opt-in: the only file that imports lucide-react-native.
     "icons/lucide": "src/icons/lucide.ts",
+    // Opt-in: the only files that import @expo/ui (NativeSystemMenu, for GenesisModules.menu).
+    "menus/expo-ui": "src/menus/expo-ui.ts",
   },
   format: ["esm"],
   dts: true,
@@ -37,6 +39,7 @@ export default defineConfig({
     "tailwind-merge",
     "class-variance-authority",
     "lucide-react-native",
+    "@expo/ui",
     "@tanstack/react-query",
     "react-hook-form",
     "@hookform/resolvers",

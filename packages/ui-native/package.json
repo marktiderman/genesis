@@ -1,6 +1,6 @@
 {
   "name": "@marktiderman/genesis-ui-native",
-  "version": "3.18.1",
+  "version": "3.19.0",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -83,6 +83,12 @@
       "react-native": "./src/icons/lucide.ts",
       "import": "./dist/icons/lucide.js",
       "default": "./dist/icons/lucide.js"
+    },
+    "./menus/expo-ui": {
+      "types": "./dist/menus/expo-ui.d.ts",
+      "react-native": "./src/menus/expo-ui.ts",
+      "import": "./dist/menus/expo-ui.js",
+      "default": "./dist/menus/expo-ui.js"
     },
     "./package.json": "./package.json"
   },

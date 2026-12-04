@@ -21,9 +21,13 @@
  * rows on the page (`background`, the theme's background by default) with no rounded group, the
  * hairlines inset to the text as before.
  *
- * Rows: `avatar` puts a picture of who it is between the unread dot and the
- * text (an unread count shows at the end of the row, as in Mail); `leading`
- * replaces the dot.
+ * Rows: an unread row shows the unread dot, with or without a count (the count
+ * shows at the end of the row, as in Mail); `avatar` puts a picture of who it is
+ * between the dot and the text; `leading` replaces the dot.
+ *
+ * Grouped on iOS, the page draws the inset cell (margin, corner radius, clipping)
+ * around each row and its swipe, so a swipe's buttons stay inside the card as
+ * iOS draws them; a `row` slot of your own draws the cell's contents only.
  *
  * Slots: `row`, `swipeable`, `rowMenu` (a long-press menu of your own), `header` (above the group), `footer` (below it,
  * the paging spinner by default) and `empty`. `slots` swaps a part for your
@@ -44,8 +48,9 @@ import { NativeText } from "../components/text";
 import { NativeButton } from "../components/button";
 import { NativeBadge } from "../components/badge";
 import { NativeIcon } from "../components/icon";
+import { Chevron } from "../components/list-item";
 import { NativeRefreshControl } from "../components/refresh-control";
-import { NativeSwipeRow } from "../components/swipe-row";
+import { NativeSwipeRow, closeOpenSwipeRow } from "../components/swipe-row";
 import { useRowActions, type RowActionProps, type RowActionsMenuProps, type RowActionsSwipeProps } from "../components/use-row-actions";
 import { NativeLoadingState } from "../components/loading-state";
 import { composeHeaderOptions, type ScreenHeaderProps } from "./screen-container";
@@ -63,6 +68,10 @@ export type InboxPageSlotMap = {
    * `slotProps.row` is laid over these key by key: give `accessibilityActions` and
    * `onAccessibilityAction` together, listing the row's own actions to keep them, and an
    * `onLongPress` of your own replaces the one that opens the menu.
+   *
+   * A row of your own draws its whole cell: grouped on iOS, the page adds no inset (margin,
+   * corners, clipping) around it, as it does around the default row, so keep your own margin and
+   * corners, and clip the swipe to them with a view around it if you want iOS's inset swipe.
    */
   row: InboxItem & {
     testID: string;
@@ -117,7 +126,12 @@ export interface InboxPageProps extends ScreenHeaderProps {
   /** A button in the empty state ("Send feedback"). */
   emptyActionLabel?: string;
   onEmptyAction?: () => void;
-  /** How a row's time reads. Default: the time today, "Yesterday", the weekday this week, else the date. */
+  /**
+   * How a row's time reads. Default: the time today, "Yesterday", the weekday this week, else the
+   * date. A formatter of your own gets the exact clock on every render; the rows are built again only
+   * when a label reads differently, so a row's memo holds. Keep it stable (useCallback), as
+   * `slotProps`, `menuPreview` and `slots` (a new one redraws every row).
+   */
   formatTime?: (date: Date, now: Date) => string;
   /** The clock, for tests. */
   now?: () => Date;
@@ -200,25 +214,36 @@ export function InboxPage({
   const colors = useThemeRoles();
   const plain = variant === "plain";
   const page = background ?? (plain ? colors.background : colors.groupedBackground);
-  // Built again only when the items change, or the minute does (so "Yesterday" and the times turn
-  // over at midnight on a re-render): each row's props otherwise stay equal and its memo holds. The
-  // default formatter reads only minutes; a formatter of the app's own gets the exact clock, every render.
+  // Built again only when the items change, or what a row's time reads does (so "Yesterday" and the
+  // times turn over at midnight on a re-render): each row's props otherwise stay equal and its memo
+  // holds. The default formatter reads only minutes, so the minute stands for its labels. A formatter
+  // of the app's own gets the exact clock: its labels are read every render, and only a label that
+  // reads differently builds the rows again.
   const exactClock = formatTime !== formatInboxTime;
   const nowMs = now().getTime();
-  const tick = exactClock ? nowMs : Math.floor(nowMs / 60_000) * 60_000;
-  const rows: InboxPageSlotMap["row"][] = useMemo(() => {
-    const clock = new Date(tick);
-    return items.map((item, index) => ({
-      ...item,
-      testID: item.testID ?? `${testID}-row-${item.id}`,
-      isFirst: index === 0,
-      isLast: index === items.length - 1,
-      timeLabel: item.timestamp ? formatTime(typeof item.timestamp === "string" ? new Date(item.timestamp) : item.timestamp, clock) : null,
-      mutedLabel: item.muted ? mutedLabel : null,
-      pinnedLabel: item.pinned ? pinnedLabel : null,
-      ...(plain ? { variant: "plain" as const } : {}),
-    }));
-  }, [items, tick, formatTime, testID, mutedLabel, pinnedLabel, plain]);
+  const tick = exactClock ? 0 : Math.floor(nowMs / 60_000) * 60_000;
+  const timeLabelOf = (item: InboxItem, clock: Date) => (item.timestamp ? formatTime(typeof item.timestamp === "string" ? new Date(item.timestamp) : item.timestamp, clock) : null);
+  const ownLabels = exactClock ? items.map((item) => timeLabelOf(item, new Date(nowMs))) : null;
+  const ownLabelsKey = ownLabels ? JSON.stringify(ownLabels) : "";
+  const rows: InboxPageSlotMap["row"][] = useMemo(
+    () => {
+      const clock = new Date(tick);
+      return items.map((item, index) => ({
+        ...item,
+        testID: item.testID ?? `${testID}-row-${item.id}`,
+        isFirst: index === 0,
+        isLast: index === items.length - 1,
+        timeLabel: ownLabels ? (ownLabels[index] ?? null) : timeLabelOf(item, clock),
+        mutedLabel: item.muted ? mutedLabel : null,
+        pinnedLabel: item.pinned ? pinnedLabel : null,
+        ...(plain ? { variant: "plain" as const } : {}),
+      }));
+    },
+    // The labels by what they read (`ownLabelsKey`) and the default formatter by the minute (`tick`),
+    // not the formatter or the clock themselves, so a re-render whose labels read the same keeps the rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, tick, ownLabelsKey, testID, mutedLabel, pinnedLabel, plain],
+  );
   const rowSlot = slots.row;
   const swipeSlot = slots.swipeable;
   const rowProps = slotProps.row;
@@ -308,6 +333,8 @@ export function InboxPage({
         ListHeaderComponent={headerNode}
         ListFooterComponent={renderSlot(DefaultFooter, slots.footer, { loadingMore, testID: `${testID}-footer` }, slotProps.footer)}
         contentContainerStyle={{ paddingTop: plain ? 0 : 8, paddingBottom: 32 }}
+        // A row's open swipe closes as the list starts to scroll, as on iOS.
+        onScrollBeginDrag={closeOpenSwipeRow}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         {...(onStartReached ? { onStartReached, onStartReachedThreshold: 0.5, maintainVisibleContentPosition: { minIndexForVisible: 0 } } : {})}
@@ -411,7 +438,28 @@ const InboxRow = memo(function InboxRow({
     () => (actions.length ? { ...merged, actionProps: rowProps?.actionProps ? { ...actionProps, ...rowProps.actionProps } : actionProps } : merged),
     [merged, rowProps, actions.length, actionProps],
   );
-  return <>{wrap(renderSlot(DefaultRow, rowSlot, withActions))}</>;
+  const cell = wrap(renderSlot(DefaultRow, rowSlot, withActions));
+  // Grouped on iOS, the inset cell is around the swipe, not inside it: the row and its buttons
+  // are clipped to the card's margins and corners, as iOS draws an inset grouped cell's swipe.
+  // A row slot of the app's own draws its whole cell, margin and corners included, as it always
+  // has, so the page adds no inset around it.
+  if (Platform.OS !== "ios" || merged.variant === "plain" || rowSlot) return <>{cell}</>;
+  const radius = iosGroupRadius();
+  return (
+    <View
+      testID={`${merged.testID}-inset`}
+      style={{
+        marginHorizontal: IOS_GROUP_MARGIN,
+        borderTopLeftRadius: merged.isFirst ? radius : 0,
+        borderTopRightRadius: merged.isFirst ? radius : 0,
+        borderBottomLeftRadius: merged.isLast ? radius : 0,
+        borderBottomRightRadius: merged.isLast ? radius : 0,
+        overflow: "hidden",
+      }}
+    >
+      {cell}
+    </View>
+  );
 });
 const NO_SLOTS: Slots<InboxPageSlotMap> = Object.freeze({});
 const NO_SLOT_PROPS: SlotPropsFor<InboxPageSlotMap> = Object.freeze({});
@@ -420,9 +468,7 @@ const inboxRowKey = (row: InboxPageSlotMap["row"]) => row.id;
 /** A row redraws only when one of its own props changes (memo), not when the page does. */
 const DefaultRow = memo(function DefaultRow(row: InboxPageSlotMap["row"]) {
   const colors = useThemeRoles();
-  const ios = Platform.OS === "ios";
   const [pressed, setPressed] = useState(false);
-  const radius = iosGroupRadius();
   const unreadLabel = row.unreadCount && row.unreadCount > 0 ? `${row.unreadCount} unread` : row.unread ? "Unread" : null;
   const label = [unreadLabel, row.avatar ? row.avatarLabel : null, row.title, row.pinnedLabel, row.mutedLabel, row.timeLabel, row.preview, row.meta].filter(Boolean).join(", ");
   // The separator starts at the text: the row's padding, the dot's column, and the avatar when there is one.
@@ -432,20 +478,9 @@ const DefaultRow = memo(function DefaultRow(row: InboxPageSlotMap["row"]) {
   return (
     <View
       testID={`${row.testID}-cell`}
-      style={[
-        // A plain row is clear: the page shows through, and so does an open swipe's pill.
-        { backgroundColor: plain ? "transparent" : colors.surface },
-        ios && !plain
-          ? {
-              marginHorizontal: IOS_GROUP_MARGIN,
-              borderTopLeftRadius: row.isFirst ? radius : 0,
-              borderTopRightRadius: row.isFirst ? radius : 0,
-              borderBottomLeftRadius: row.isLast ? radius : 0,
-              borderBottomRightRadius: row.isLast ? radius : 0,
-              overflow: "hidden",
-            }
-          : null,
-      ]}
+      // A plain row is clear: the page shows through, and so does an open swipe's pill. A grouped
+      // row's inset, corners and clipping are on the page's cell around its swipe (InboxRow).
+      style={{ backgroundColor: plain ? "transparent" : colors.surface }}
     >
       <Pressable
         testID={row.testID}
@@ -459,7 +494,7 @@ const DefaultRow = memo(function DefaultRow(row: InboxPageSlotMap["row"]) {
         style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: ROW_PADDING, paddingVertical: 11, minHeight: 60, backgroundColor: (pressed && row.onPress) || row.selected ? colors.fill : undefined }}
       >
         <View style={{ width: LEADING_WIDTH, alignItems: "flex-start" }}>
-          {row.leading ?? (row.unreadCount && row.unreadCount > 0 ? null : <UnreadDot unread={!!row.unread} testID={`${row.testID}-unread`} color={row.muted ? colors.secondaryLabel : colors.tint} />)}
+          {row.leading ?? <UnreadDot unread={!!row.unread || (row.unreadCount ?? 0) > 0} testID={`${row.testID}-unread`} color={row.muted ? colors.secondaryLabel : colors.tint} />}
         </View>
         {row.avatar ? (
           <View
@@ -512,7 +547,7 @@ const DefaultRow = memo(function DefaultRow(row: InboxPageSlotMap["row"]) {
             <NativeBadge testID={`${row.testID}-count`} variant={row.muted ? "muted" : "default"}>{String(row.unreadCount)}</NativeBadge>
           </View>
         ) : null}
-        {row.trailing ? <View style={{ marginLeft: 8 }}>{row.trailing}</View> : row.onPress ? <Chevron color={colors.tertiaryLabel} /> : null}
+        {row.trailing ? <View style={{ marginLeft: 8 }}>{row.trailing}</View> : row.onPress ? <Chevron testID={`${row.testID}-chevron`} /> : null}
       </Pressable>
       {row.isLast ? null : (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", height: StyleSheet.hairlineWidth }}>
@@ -523,14 +558,6 @@ const DefaultRow = memo(function DefaultRow(row: InboxPageSlotMap["row"]) {
     </View>
   );
 });
-
-function Chevron({ color }: { color: unknown }) {
-  return (
-    <NativeText accessibilityElementsHidden importantForAccessibility="no" style={{ marginLeft: 8, color: color as string, fontSize: 20, lineHeight: 22 }}>
-      ›
-    </NativeText>
-  );
-}
 
 function UnreadDot({ unread, testID, color }: { unread: boolean; testID: string; color: unknown }) {
   if (!unread) return <View testID={testID} style={{ width: 10, height: 10 }} />;

@@ -158,8 +158,48 @@ describe("the switcher, the board and the calendar on the phone", () => {
     await within(todo).findByText("Write the plan");
     expect(store.forViewer!(null).readCurrent!("tasks")).toEqual({ type: "board" });
     fireEvent.contextMenu(screen.getByTestId("native-resource-view-board-card-a"));
-    pressAlert("Move to Done");
+    fireEvent.click(await screen.findByTestId("native-resource-view-board-moves-action-done"));
     await waitFor(() => expect(p.update).toHaveBeenCalledWith("tasks", expect.objectContaining({ id: "a", data: { status: "done" } })));
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it("offers a move to every other column, however many (Android's alert holds three buttons)", async () => {
+    const stages = ["new", "triage", "doing", "review", "done"] as const;
+    type Card = { id: string; title: string; stage: (typeof stages)[number] };
+    const cards = defineResource<Card>()({
+      name: "cards",
+      key: "id",
+      labelField: "title",
+      fields: [
+        { name: "id", type: "string", hasDefault: true },
+        { name: "title", type: "string" },
+        { name: "stage", type: "string", enumValues: [...stages] },
+      ],
+    });
+    const rows: Card[] = [{ id: "k", title: "Card", stage: "new" }];
+    const update = vi.fn(async (_r: string, { id, data }: { id: string; data: Partial<Card> }) => ({ data: { ...rows.find((r) => r.id === id)!, ...data } }));
+    const p = provider({
+      getList: vi.fn(async (_r: string, params: ListParams) => {
+        const data = rows.filter((row) => (params.filters ?? []).every((f) => f.operator !== "eq" || row[f.field as keyof Card] === f.value));
+        return { data, total: data.length };
+      }),
+      update,
+    } as Partial<DataProvider>);
+    render(<NativeResourceView view={defineView(cards, { types: ["board"], board: { field: "stage" } })} type="board" />, { wrapper: wrap(p) });
+    fireEvent.contextMenu(await screen.findByTestId("native-resource-view-board-card-k"));
+    await screen.findByTestId("native-resource-view-board-moves");
+    for (const to of ["triage", "doing", "review", "done"]) expect(screen.getByTestId(`native-resource-view-board-moves-action-${to}`)).toBeTruthy();
+    expect(screen.queryByTestId("native-resource-view-board-moves-action-new")).toBeNull();
+    fireEvent.click(screen.getByTestId("native-resource-view-board-moves-action-review"));
+    await waitFor(() => expect(update).toHaveBeenCalledWith("cards", expect.objectContaining({ id: "k", data: { stage: "review" } })));
+  });
+
+  it("puts the board in a vertical scroll view with the automatic inset, so nothing sits under a translucent header", async () => {
+    render(<NativeResourceView view={view} type="board" />, { wrapper: wrap(provider()) });
+    const column = await screen.findByTestId("native-resource-view-board-column-todo");
+    const scroll = screen.getByTestId("native-resource-view-board-scroll");
+    expect(scroll.getAttribute("contentInsetAdjustmentBehavior")).toBe("automatic");
+    expect(scroll.contains(column)).toBe(true);
   });
 
   it("draws the calendar's agenda and month from the view's calendar block", async () => {
@@ -168,9 +208,22 @@ describe("the switcher, the board and the calendar on the phone", () => {
     await screen.findByTestId("native-resource-view-calendar-event-a");
     expect(screen.getByTestId("native-resource-view-calendar-event-b")).toBeTruthy();
     fireEvent.click(screen.getByText("Month"));
-    await screen.findByTestId("native-resource-view-calendar-month");
+    expect((await screen.findByTestId("native-resource-view-calendar-month")).getAttribute("contentInsetAdjustmentBehavior")).toBe("automatic");
     fireEvent.click(screen.getByTestId(`native-resource-view-calendar-day-${today}`));
     await screen.findByTestId("native-resource-view-calendar-event-a");
+  });
+});
+
+describe("a list's rows on iOS", () => {
+  it("puts the inset group's margin, corners and clipping around the row and its swipe, so a swiped row stays inside the card", async () => {
+    const Swipe = ({ children, testID }: NativeResourceSwipeableProps) => <div data-testid={testID}>{children as ReactNode}</div>;
+    render(<NativeResourceView view={defineView(tasks, {})} swipeable={Swipe} />, { wrapper: wrap(provider()) });
+    const first = await screen.findByTestId("native-resource-view-row-a-inset");
+    expect(JSON.parse(first.dataset.style!)).toMatchObject({ marginHorizontal: 16, borderTopLeftRadius: expect.any(Number), borderBottomLeftRadius: 0, overflow: "hidden" });
+    // The swipe is inside the clipped cell; the cell's contents carry no inset of their own.
+    expect(first.querySelector('[data-testid$="-swipe"]')).toBeTruthy();
+    expect(JSON.parse(screen.getByTestId("native-resource-view-row-a-cell").dataset.style!).marginHorizontal).toBeUndefined();
+    expect(JSON.parse(screen.getByTestId("native-resource-view-row-c-inset").dataset.style!)).toMatchObject({ borderTopLeftRadius: 0, borderBottomLeftRadius: expect.any(Number) });
   });
 });
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01",
+  "generatedAt": "2026-12-02",
   "surfaces": {
     "web": {
       "package": "@marktiderman/genesis-ui",
@@ -2138,7 +2138,7 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/components/context-menu.tsx",
       "stability": "beta",
-      "summary": "NativeContextMenu — what a long press opens: a short list of actions in a\nsheet that fits them, with Cancel, instead of the system `Alert`. It's the\nsame on iOS and Android, a row of its own for each action (44pt, a destructive\none in the theme's `destructive`), and opening it taps `medium`.\n\nControlled, like `NativeSheet`: keep `open` in your screen and set it from\n`onLongPress`. Offer the same actions as accessibility actions on the\npressable too (`accessibilityActions`), since VoiceOver doesn't long press.\n\nAn action runs once, and once the sheet has gone: iOS won't present an alert\nor another modal over one that's still dismissing.",
+      "summary": "NativeContextMenu — what a long press opens: a short list of actions in a\nsheet that fits them, with Cancel, instead of the system `Alert`. It's the\nsame on iOS and Android, a row of its own for each action (44pt, a destructive\none in the theme's `destructive`), and opening it taps `medium`.\n\nControlled, like `NativeSheet`: keep `open` in your screen and set it from\n`onLongPress`. Offer the same actions as accessibility actions on the\npressable too (`accessibilityActions`), since VoiceOver doesn't long press.\n\nMany actions (a board's \"Move to\" for every column) scroll inside the sheet,\nwhich stops at 90% of the screen; Cancel stays under them, always in reach.\n\nAn action runs once, and once the sheet has gone: iOS won't present an alert\nor another modal over one that's still dismissing.",
       "primaryComponent": "NativeContextMenu",
       "components": [
         {
@@ -2205,12 +2205,12 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/tokens/contrast.ts",
       "stability": "beta",
-      "summary": "White or black, whichever reads better on `background`, else undefined. It reads hex (`#rgb`,\n`#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (alpha is ignored:\nthe color as if opaque); a PlatformColor or a named color gives undefined.",
+      "summary": "White or black, whichever reads better on `background`, else undefined. It reads hex (`#rgb`,\n`#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (a partial alpha is\nignored: the color as if opaque); a fully transparent color (alpha 0, as `\"transparent\"` is), a\nPlatformColor or a named color gives undefined.",
       "primaryComponent": "readableOn",
       "components": [
         {
           "name": "readableOn",
-          "summary": "White or black, whichever reads better on `background`, else undefined. It reads hex (`#rgb`,\n`#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (alpha is ignored:\nthe color as if opaque); a PlatformColor or a named color gives undefined.",
+          "summary": "White or black, whichever reads better on `background`, else undefined. It reads hex (`#rgb`,\n`#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (a partial alpha is\nignored: the color as if opaque); a fully transparent color (alpha 0, as `\"transparent\"` is), a\nPlatformColor or a named color gives undefined.",
           "props": []
         }
       ]
@@ -3720,7 +3720,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -3741,7 +3741,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -3841,7 +3841,7 @@
               "type": "((date: Date, now: Date) => string)",
               "required": false,
               "defaultValue": null,
-              "description": "How a row's time reads. Default: the time today, \"Yesterday\", the weekday this week, else the date."
+              "description": "How a row's time reads. Default: the time today, \"Yesterday\", the weekday this week, else the\ndate. A formatter of your own gets the exact clock on every render; the rows are built again only\nwhen a label reads differently, so a row's memo holds. Keep it stable (useCallback), as\n`slotProps`, `menuPreview` and `slots` (a new one redraws every row)."
             },
             {
               "name": "header",
@@ -3859,7 +3859,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -3880,7 +3880,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -5277,7 +5277,7 @@
         },
         {
           "name": "NativeResourceBoard",
-          "summary": "The view as a board on the phone: its columns side by side, scrolled across; a card opens on a\npress, and a long press offers its moves (\"Move to …\"), each through the view's guards and the\nresource's own update (core's useViewBoard, as the web's board).",
+          "summary": "The view as a board on the phone: its columns side by side, scrolled across; a card opens on a\npress, and a long press offers its moves (\"Move to …\", one for every other column, in\nNativeContextMenu's sheet), each through the view's guards and the resource's own update (core's\nuseViewBoard, as the web's board).",
           "props": [
             {
               "name": "filters",
@@ -6790,7 +6790,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -6811,7 +6811,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -7101,7 +7101,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -7122,7 +7122,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -8047,7 +8047,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -8068,7 +8068,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -9469,7 +9469,7 @@
         },
         {
           "name": "readableOn",
-          "summary": "White or black, whichever reads better on `background`, else undefined. It reads hex (`#rgb`,\n`#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (alpha is ignored:\nthe color as if opaque); a PlatformColor or a named color gives undefined.",
+          "summary": "White or black, whichever reads better on `background`, else undefined. It reads hex (`#rgb`,\n`#rrggbb`, with or without alpha), `rgb()`/`rgba()` and `hsl()`/`hsla()` (a partial alpha is\nignored: the color as if opaque); a fully transparent color (alpha 0, as `\"transparent\"` is), a\nPlatformColor or a named color gives undefined.",
           "props": []
         },
         {
@@ -9701,7 +9701,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -9722,7 +9722,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -10232,7 +10232,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -10253,7 +10253,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -10329,7 +10329,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -10350,7 +10350,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -10724,7 +10724,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -10745,7 +10745,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -11624,6 +11624,11 @@
           "props": []
         },
         {
+          "name": "mergeAccessibilityActions",
+          "summary": "A row's own accessibility actions with `mine` after them, each name once, and a handler that sends\neach to its owner: the one place they're merged (NativeSwipeRow, NativeRowActions). On a name\nboth have, the row's own wins and development warns once. Undefined when `mine` adds nothing.",
+          "props": []
+        },
+        {
           "name": "fullSwipeSide",
           "summary": "Whether a release runs a side's full-swipe action. `dx` is the row's offset as the release is\nreported (the latest UI-thread value, so the finger's position, not the furthest it went: a drag\nthat backs out, or crosses to the other side, doesn't run it). `direction` is where the row is\nopening, as gesture-handler 2.21 and later name it: `\"right\"` when the row moves right and\nuncovers the left-hand actions (2.20 and earlier named it the other way, so the peer range starts\nat 2.21). The offset must be on that side (a release flung across to the other side opens that\nside and runs nothing), and further than the side's open actions (`open`, their width) by\n`FULL_SWIPE_CLEARANCE`. The report comes a frame or so after the finger lifts, so a release right\nat the threshold can land either side of it.",
           "props": []
@@ -11672,7 +11677,7 @@
               "type": "boolean",
               "required": false,
               "defaultValue": "true",
-              "description": "Round buttons: the label under each circle. Default `true`; `false` draws the circles alone, as\nMessages does, and each button keeps its label as its accessibility label."
+              "description": "Round buttons: the label under each circle. Default `true`; `false` draws the circles alone, as\nMessages does, and each button keeps its label as its accessibility label. An action with no\nicon keeps its label either way, so its circle is never empty."
             },
             {
               "name": "testID",
@@ -12316,7 +12321,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -12337,7 +12342,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."
@@ -12476,7 +12481,7 @@
             },
             {
               "name": "headerLeftItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the left (`unstable_headerLeftItems`)."
@@ -12497,7 +12502,7 @@
             },
             {
               "name": "headerRightItems",
-              "type": "(() => readonly unknown[])",
+              "type": "((args: ScreenHeaderItemsArgs) => readonly unknown[])",
               "required": false,
               "defaultValue": null,
               "description": "Native header items on the right (react-native-screens' `unstable_headerRightItems`): bar\nbuttons and menus drawn by UIKit, with iOS 26's glass grouping. Prefer them to `headerRight`."

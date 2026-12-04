@@ -554,22 +554,6 @@
       "rule": "color-contrast",
       "page": "/dashboard",
       "viewports": [
-        "320",
-        "375",
-        "768",
-        "1024",
-        "1280",
-        "1440",
-        "zoom-200"
-      ],
-      "target": ".text-destructive",
-      "reason": "axe color-contrast: `.text-destructive` is below 4.5:1 on its surface. Design-system token follow-up."
-    },
-    {
-      "check": "axe",
-      "rule": "color-contrast",
-      "page": "/dashboard",
-      "viewports": [
         "768",
         "1024",
         "1280",
@@ -1727,66 +1711,6 @@
       ],
       "target": "nav > a[data-slot=\"shell-nav-item\"] \"Settings\"",
       "reason": "Under 44px on a coarse pointer (rule 3): \"Settings\" has no touch-target hit area. genesis-ui follow-up for Genesis parts; the sample refresh (slice 1) for the sample's own controls."
-    },
-    {
-      "check": "axe",
-      "rule": "color-contrast",
-      "page": "/design-system",
-      "viewports": [
-        "375",
-        "768",
-        "1024",
-        "1280",
-        "1440",
-        "zoom-200"
-      ],
-      "target": ".bg-destructive.h-16.rounded-lg > .text-primary-foreground.font-medium",
-      "reason": "axe color-contrast: `.bg-destructive.h-16.rounded-lg > .text-primary-foreground.font-medium` is below 4.5:1 on its surface. Design-system token follow-up."
-    },
-    {
-      "check": "axe",
-      "rule": "color-contrast",
-      "page": "/design-system",
-      "viewports": [
-        "375",
-        "768",
-        "1024",
-        "1280",
-        "1440",
-        "zoom-200"
-      ],
-      "target": ".bg-info > .text-primary-foreground.font-medium",
-      "reason": "axe color-contrast: `.bg-info > .text-primary-foreground.font-medium` is below 4.5:1 on its surface. Design-system token follow-up."
-    },
-    {
-      "check": "axe",
-      "rule": "color-contrast",
-      "page": "/design-system",
-      "viewports": [
-        "375",
-        "768",
-        "1024",
-        "1280",
-        "1440",
-        "zoom-200"
-      ],
-      "target": ".bg-success > .text-primary-foreground.font-medium",
-      "reason": "axe color-contrast: `.bg-success > .text-primary-foreground.font-medium` is below 4.5:1 on its surface. Design-system token follow-up."
-    },
-    {
-      "check": "axe",
-      "rule": "color-contrast",
-      "page": "/design-system",
-      "viewports": [
-        "375",
-        "768",
-        "1024",
-        "1280",
-        "1440",
-        "zoom-200"
-      ],
-      "target": ".bg-warning > .text-primary-foreground.font-medium",
-      "reason": "axe color-contrast: `.bg-warning > .text-primary-foreground.font-medium` is below 4.5:1 on its surface. Design-system token follow-up."
     },
     {
       "check": "axe",

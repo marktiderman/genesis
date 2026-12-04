@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { NativeEmptyState } from "@marktiderman/genesis-ui-native";
 import { ScreenContainer } from "@marktiderman/genesis-ui-native/layouts";
 import { workbenchScreen } from "./registry";
+import { WorkbenchEntryProvider } from "./try-line";
 
 const MISSING_HEADER = { headerTitle: "Not found", large: false };
 
@@ -17,5 +18,10 @@ export function WorkbenchScreenRoute() {
     );
   }
   const Screen = entry.screen;
-  return <Screen />;
+  // The screen's "what to try" line reads its entry from here (try-line.tsx).
+  return (
+    <WorkbenchEntryProvider entry={entry}>
+      <Screen />
+    </WorkbenchEntryProvider>
+  );
 }

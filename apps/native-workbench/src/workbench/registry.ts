@@ -8,11 +8,13 @@
  * (`pnpm workbench:prove`); the screen's testIDs are `workbench-<id>-…`.
  */
 import type { ComponentType } from "react";
+import { componentsBoard } from "./screens/board";
 import { componentsCards, componentsControls, componentsFeedback } from "./screens/components";
 import { headerDrilldown, headerLarge } from "./screens/header";
 import { layoutsDetailPage, layoutsSettingsPage } from "./screens/layouts";
 import { messagesBubbles, messagesChatDetails, messagesChatInbox, messagesInbox, messagesLook } from "./screens/messages";
 import { placeExit } from "./screens/place-exit";
+import { previewScreen } from "./screens/preview-screen";
 import { rowActionsItems, rowActionsList } from "./screens/row-actions";
 import { tabBarHidden } from "./screens/tab-bar";
 
@@ -22,7 +24,11 @@ export interface WorkbenchScreen {
   /** URL-safe, unique: the route is `/<section>/<id>` (section-index.tsx, SECTION_ROUTE). */
   id: string;
   title: string;
-  /** One sentence: what to look at, and what it should do. */
+  /**
+   * What to try, in one short plain line (under about 80 characters): "Swipe a row left or right;
+   * long-press for the menu". No component or prop names: those go in `covers`. It shows on the
+   * section index and at the top of the screen (`WorkbenchTry`, try-line.tsx).
+   */
   summary: string;
   section: WorkbenchSection;
   /** The Genesis package the screen exercises. */
@@ -40,9 +46,11 @@ export const workbenchScreens: readonly WorkbenchScreen[] = [
   headerDrilldown,
   tabBarHidden,
   placeExit,
+  previewScreen,
   componentsControls,
   componentsFeedback,
   componentsCards,
+  componentsBoard,
   layoutsSettingsPage,
   layoutsDetailPage,
   messagesInbox,

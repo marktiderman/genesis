@@ -1,9 +1,11 @@
 // @feat:native-layouts
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { GenesisModulesProvider } from "../../native-modules";
 import {
   ScreenContainer,
   composeHeaderOptions,
+  type ScreenHeaderItemsArgs,
 } from "../screen-container";
 
 describe("ScreenContainer", () => {
@@ -155,5 +157,39 @@ describe("ScreenContainer loading", () => {
     );
     expect(screen.getByTestId("child")).toBeTruthy();
     expect(screen.queryByTestId("screen-loading")).toBeNull();
+  });
+});
+
+describe("ScreenContainer header", () => {
+  it("takes header items that read what the stack passes them (its tint, whether it can go back)", () => {
+    // Typed: a callback that reads the stack's arguments compiles (tsc checks this file).
+    const right = ({ tintColor, canGoBack }: ScreenHeaderItemsArgs) => [{ type: "button", label: canGoBack ? "Done" : "Close", tintColor }];
+    const opts = composeHeaderOptions({ headerRightItems: right, headerLeftItems: () => [] });
+    expect(opts.unstable_headerRightItems).toBe(right);
+    expect((opts.unstable_headerRightItems as typeof right)({ tintColor: "#123456", canGoBack: true })).toEqual([{ type: "button", label: "Done", tintColor: "#123456" }]);
+  });
+
+  // Before the warning below, which is once per module.
+  it("doesn't warn with the router's StackScreen, or with no header", () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const StackScreen = vi.fn(() => null);
+    render(
+      <GenesisModulesProvider modules={{ router: { StackScreen } as never }}>
+        <ScreenContainer header={{ headerTitle: "Inbox" }}><i /></ScreenContainer>
+      </GenesisModulesProvider>,
+    );
+    render(<ScreenContainer><i /></ScreenContainer>);
+    expect(StackScreen).toHaveBeenCalled();
+    expect(warn.mock.calls.some(([m]) => String(m).includes("StackScreen"))).toBe(false);
+  });
+
+  it("warns once in development when it has a header but no router to set it", () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const noRouter = () => warn.mock.calls.filter(([m]) => String(m).includes("needs GenesisModules.router.StackScreen"));
+    render(<ScreenContainer header={{ headerTitle: "Inbox" }}><i /></ScreenContainer>);
+    render(<ScreenContainer header={{ headerTitle: "Sent" }}><i /></ScreenContainer>);
+    expect(noRouter()).toHaveLength(1);
   });
 });

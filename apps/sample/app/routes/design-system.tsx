@@ -207,9 +207,10 @@ export default function DesignSystem() {
             { name: "Info", bg: "bg-info", value: "--info" },
           ].map((c) => (
             <div key={c.name} className="space-y-1.5">
-              <div className={`h-16 rounded-lg ${c.bg} flex items-center justify-center`}>
-                <span className="text-xs font-medium text-primary-foreground">{c.name}</span>
-              </div>
+              {/* The status colours are too light for text on them (white reads under 4.5:1), so the
+                  name sits under the swatch, as the badges keep text off the solid colour. */}
+              <div aria-hidden="true" className={`h-16 rounded-lg ${c.bg}`} />
+              <p className="text-xs font-medium text-foreground">{c.name}</p>
               <p className="text-xs font-mono text-muted-foreground">{c.value}</p>
             </div>
           ))}
