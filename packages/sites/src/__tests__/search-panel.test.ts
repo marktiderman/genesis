@@ -1,5 +1,5 @@
 /**
- * @feat:sites-seo
+ * @feat:sites-editor
  * The Search and sharing settings: the form shows the site's settings, and
  * saving it gives them back with what the form doesn't show kept (the share
  * image, the organization's logo, the business's picture), or says what's wrong.
