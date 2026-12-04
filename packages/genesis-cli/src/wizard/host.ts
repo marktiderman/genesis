@@ -36,7 +36,7 @@ import { GenesisConfigError, loadConfig, readGenesisConfig } from "../doctor/con
 import { FigmaConfigError } from "../figma/routes.js";
 import { LocalPackagesError } from "../blocks/local.js";
 import { ALLOW_ADD_ID, ALLOW_REMOVE_ID, allowAddFix, allowRemoveFix, checkAllowEntry, CONFIG_SET_ID, configSetFix, configView, parseConfigPath } from "./config-view.js";
-import { appFile, DoctorViewError, exceptionsOf, openInEditor, readDismissed, rulesInfo, sameDismissal, setDismissed } from "./doctor-view.js";
+import { appFile, DoctorViewError, exceptionsOf, isDismissed, openInEditor, readDismissed, rulesInfo, setDismissed } from "./doctor-view.js";
 import type { AllowEntry } from "../doctor/types.js";
 import { discoverPackages } from "../doctor/package-rules.js";
 import { neededSecrets } from "../doctor/settings.js";
@@ -580,7 +580,7 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     }
     const settingsFindings = findingsOf(findings, cat, fixList).map((f, i) => {
       const src = findings[i]!;
-      return { ...f, ...(src.required ? { required: true } : {}), ...(src.level === "info" && dismissed.some((d) => sameDismissal(d, { rule: src.rule, file: src.file, ...(src.subject ? { subject: src.subject } : {}) })) ? { dismissed: true } : {}) };
+      return { ...f, ...(src.required ? { required: true } : {}), ...(src.level === "info" && isDismissed(dismissed, src) ? { dismissed: true } : {}) };
     });
     const name = appName(root);
     const up = await upgrades().catch(() => undefined);
@@ -594,9 +594,13 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
       capabilities: CLI_CAPABILITIES,
       ...(up ? { upgrades: up } : {}),
       audit: { entries: [] },
-      rules: await rulesInfo(
-        findings.map((f) => f.rule),
-        { root, ...(options.configPath ? { configPath: options.configPath } : {}), packages: discoverPackages(root), fixes: fixList },
+      rules: Object.fromEntries(
+        Object.entries(
+          await rulesInfo(
+            findings.map((f) => f.rule),
+            { root, ...(options.configPath ? { configPath: options.configPath } : {}), packages: discoverPackages(root), fixes: fixList },
+          ),
+        ).map(([rule, info]) => [rule, dismissed.some((d) => d.all && d.rule === rule) ? { ...info, dismissed: true } : info]),
       ),
       exceptions: exceptionsOf(allow, findings),
       doctor: { at: new Date().toISOString(), source: "live", ...(ran.error ? { error: ran.error } : {}), ...(options.watching ? { watching: true } : {}) },
@@ -692,7 +696,9 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
         const subject = opt("subject", 500);
         const reason = opt("reason", 300);
         const findings = body.undo === true ? [] : await doctor();
-        wrap(() => setDismissed(root, { rule, ...(file ? { file } : {}), ...(subject ? { subject } : {}), ...(reason ? { reason } : {}) }, findings, body.undo === true));
+        const all = body.all === true;
+        if (all && (file || subject)) throw new HostError("bad_request", "all dismisses every finding of the rule: send no file or subject with it", 400);
+        wrap(() => setDismissed(root, { rule, ...(all ? { all: true as const } : {}), ...(file ? { file } : {}), ...(subject ? { subject } : {}), ...(reason ? { reason } : {}) }, findings, body.undo === true));
         return { ok: true };
       }
       case "file.open": {

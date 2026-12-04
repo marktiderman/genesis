@@ -30,6 +30,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  Chip,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -73,6 +74,9 @@ import {
   settingWritability,
   SettingsProtocolError,
   type SettingsApplyResult,
+  type SettingsConfigEntry,
+  type SettingsConfigView,
+  type SettingsException,
   type SettingsAuditEntry,
   type SettingsCapabilities,
   type SettingsClient,
@@ -81,6 +85,7 @@ import {
   type SettingsFixRef,
   type SettingsPlan,
   type SettingsProposalEntry,
+  type SettingsRuleInfo,
   type SettingsSecretStatus,
   type SettingsState,
   type SettingsUpgrades,
@@ -90,7 +95,8 @@ import {
 } from "./settings-protocol";
 
 /** The screen's tabs. @stability Beta */
-export type GenesisSettingsTab = "values" | "health" | "secrets" | "upgrades" | "audit";
+/** `config` shows only where the host serves genesis.config.json (the CLI wizard). */
+export type GenesisSettingsTab = "values" | "health" | "config" | "secrets" | "upgrades" | "audit";
 
 /**
  * Every word the screen shows. Pass a partial `copy` to change any of them (a translation, the
@@ -214,6 +220,68 @@ export interface GenesisSettingsCopy {
   auditActions: Record<SettingsAuditEntry["action"], string>;
   /** How a time is shown. Default: the browser's locale. */
   formatTime: (iso: string) => string;
+  // The Doctor view (the Health tab, grouped by rule).
+  doctorCheckedAt: (when: string, watching: boolean) => string;
+  doctorRechecking: string;
+  doctorFailed: string;
+  openConfig: string;
+  filterAll: string;
+  filterDismissed: string;
+  attentionTitle: string;
+  recommendationsTitle: string;
+  recommendationsDescription: string;
+  requiredRule: string;
+  requiredRuleHint: string;
+  ruleUse: string;
+  ruleDocs: string;
+  showAll: (n: number) => string;
+  openFile: string;
+  openFileLabel: (where: string) => string;
+  acceptException: string;
+  acceptExceptionLabel: (rule: string) => string;
+  exceptionTitle: (rule: string) => string;
+  exceptionDescription: string;
+  exceptionFile: string;
+  exceptionFileHint: string;
+  exceptionMatch: string;
+  exceptionMatchHint: string;
+  exceptionReason: string;
+  exceptionReasonHint: string;
+  reviewChange: string;
+  exceptionsTitle: string;
+  exceptionsDescription: string;
+  exceptionStale: string;
+  removeException: string;
+  removeExceptionLabel: (rule: string) => string;
+  dismiss: string;
+  dismissLabel: (rule: string) => string;
+  restore: string;
+  restoreLabel: (rule: string) => string;
+  dismissedHint: string;
+  dismissAll: (n: number) => string;
+  restoreAll: string;
+  more: string;
+  exceptionPlanTitle: (rule: string) => string;
+  removeExceptionPlanTitle: (rule: string) => string;
+  // The Config view (genesis.config.json).
+  configDescription: (file: string) => string;
+  configMissing: string;
+  configProblem: string;
+  configGoTo: (path: string) => string;
+  configFilterLabel: string;
+  configFilterPlaceholder: string;
+  configGeneral: string;
+  configDefault: (value: string) => string;
+  configNotSet: string;
+  configEditLabel: (path: string) => string;
+  configRemove: string;
+  configRemoveLabel: (path: string) => string;
+  configListHint: string;
+  configJsonHint: string;
+  configOther: string;
+  configOtherDescription: string;
+  configPlanTitle: (path: string) => string;
+  configRemovePlanTitle: (path: string) => string;
 }
 
 /** The default copy. @stability Beta */
@@ -224,7 +292,7 @@ export const GENESIS_SETTINGS_COPY: GenesisSettingsCopy = {
   loading: "Loading settings…",
   loadFailed: "The settings couldn't be loaded.",
   retry: "Try again",
-  tabs: { values: "Values", health: "Health", secrets: "Secrets", upgrades: "Upgrades", audit: "Audit" },
+  tabs: { values: "Values", health: "Doctor", config: "Config", secrets: "Secrets", upgrades: "Upgrades", audit: "Audit" },
   layers: { default: "Default", preset: "Preset", file: "File", database: "Database", tenant: "Tenant", person: "Person" },
   filterLabel: "Filter settings",
   filterPlaceholder: "Filter by key or description",
@@ -328,6 +396,66 @@ export const GENESIS_SETTINGS_COPY: GenesisSettingsCopy = {
     const d = new Date(iso);
     return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
   },
+  doctorCheckedAt: (when, watching) => (watching ? `Checked ${when} · checks again when a file changes` : `Checked ${when}`),
+  doctorRechecking: "Checking again…",
+  doctorFailed: "The doctor couldn't run",
+  openConfig: "Open Config",
+  filterAll: "All",
+  filterDismissed: "Dismissed",
+  attentionTitle: "Needs attention",
+  recommendationsTitle: "Recommendations",
+  recommendationsDescription: "These never fail a run. Dismiss one that doesn't apply.",
+  requiredRule: "Required",
+  requiredRuleHint: "A required check: fix it, it takes no exception.",
+  ruleUse: "Use instead:",
+  ruleDocs: "Docs",
+  showAll: (n) => `Show all ${n}`,
+  openFile: "Open",
+  openFileLabel: (where) => `Open ${where} in your editor`,
+  acceptException: "Accept exception…",
+  acceptExceptionLabel: (rule) => `Accept an exception to ${rule}`,
+  exceptionTitle: (rule) => `Accept an exception to ${rule}`,
+  exceptionDescription: "It goes in doctor.allow in genesis.config.json, with your reason, and is reviewed like code. The doctor stops reporting what it matches.",
+  exceptionFile: "Files",
+  exceptionFileHint: "A path or a glob inside the app. Empty: everywhere.",
+  exceptionMatch: "Only findings that mention",
+  exceptionMatchHint: "Optional: text from the finding, to keep the exception narrow.",
+  exceptionReason: "Reason",
+  exceptionReasonHint: "Why this is right here, in at least 8 characters.",
+  reviewChange: "Review change…",
+  exceptionsTitle: "Exceptions",
+  exceptionsDescription: "Accepted in doctor.allow, each with its reason.",
+  exceptionStale: "Matches nothing",
+  removeException: "Remove…",
+  removeExceptionLabel: (rule) => `Remove the exception to ${rule}`,
+  dismiss: "Dismiss",
+  dismissLabel: (rule) => `Dismiss this ${rule} recommendation`,
+  restore: "Restore",
+  restoreLabel: (rule) => `Restore this ${rule} recommendation`,
+  dismissedHint: "Hidden on this computer only: the doctor still reports it.",
+  dismissAll: (n) => `Dismiss all ${n}`,
+  restoreAll: "Restore all",
+  more: "More",
+  exceptionPlanTitle: (rule) => `Exception to ${rule}`,
+  removeExceptionPlanTitle: (rule) => `Remove the exception to ${rule}`,
+  configDescription: (file) => `Every setting ${file} takes, with its value and what it does.`,
+  configMissing: "There's no genesis.config.json yet: the first change creates it.",
+  configProblem: "The doctor can't read genesis.config.json",
+  configGoTo: (path) => `Edit ${path}`,
+  configFilterLabel: "Filter config",
+  configFilterPlaceholder: "Filter by key or description",
+  configGeneral: "General",
+  configDefault: (value) => `Default: ${value}`,
+  configNotSet: "Not set",
+  configEditLabel: (path) => `Edit ${path}`,
+  configRemove: "Remove…",
+  configRemoveLabel: (path) => `Remove ${path}`,
+  configListHint: "One per line.",
+  configJsonHint: "JSON.",
+  configOther: "Other keys",
+  configOtherDescription: "Keys Genesis doesn't describe: the app's own, or a typo.",
+  configPlanTitle: (path) => `Change ${path}`,
+  configRemovePlanTitle: (path) => `Remove ${path}`,
 };
 
 /** @stability Beta */
@@ -444,10 +572,17 @@ export function GenesisSettings({
     void load();
   }, [load]);
 
+  // The host re-ran the doctor after a file changed: read the state again (the old one stays meanwhile).
+  useEffect(() => client.watch?.(() => void load()), [client, load]);
+
   const caps = useMemo(() => (state ? intersectCapabilities(state.capabilities, narrow) : null), [state, narrow]);
   // A tenant admin or a person sees their own slice: Values and Audit.
   const scoped = state?.viewer !== undefined && state.viewer.scope !== "platform";
-  const tabs: readonly GenesisSettingsTab[] = scoped ? ["values", "audit"] : ["values", "health", "secrets", "upgrades", "audit"];
+  const tabs: readonly GenesisSettingsTab[] = scoped
+    ? ["values", "audit"]
+    : state?.config
+      ? ["values", "health", "config", "secrets", "upgrades", "audit"]
+      : ["values", "health", "secrets", "upgrades", "audit"];
   const subtitle = state?.viewer?.scope === "tenant" ? copy.tenantSlice : state?.viewer?.scope === "person" ? copy.personSlice : copy.description;
 
   const refresh = (
@@ -509,8 +644,23 @@ export function GenesisSettings({
           {scoped ? null : (
             <>
               <TabsContent value="health" className="pt-4">
-                <HealthTab state={state} caps={caps} client={client} copy={copy} testID={testID} onChanged={load} onOpenStep={onOpenStep} />
+                <HealthTab
+                  state={state}
+                  caps={caps}
+                  client={client}
+                  copy={copy}
+                  testID={testID}
+                  onChanged={load}
+                  onOpenStep={onOpenStep}
+                  loading={loading}
+                  onOpenConfig={state.config ? () => setTab("config") : undefined}
+                />
               </TabsContent>
+              {state.config ? (
+                <TabsContent value="config" className="pt-4">
+                  <ConfigTab view={state.config} caps={caps} client={client} copy={copy} testID={testID} onChanged={load} />
+                </TabsContent>
+              ) : null}
               <TabsContent value="secrets" className="pt-4">
                 <SecretsTab secrets={state.secrets} caps={caps} client={client} copy={copy} testID={testID} onChanged={load} />
               </TabsContent>
@@ -1097,6 +1247,55 @@ function canAutoFix(caps: SettingsCapabilities, fix: SettingsFixRef): boolean {
   return caps.writeFiles || caps.runCli || (fix.databaseOnly === true && caps.writeDatabase);
 }
 
+type HealthFilter = "all" | SettingsFindingLevel | "dismissed";
+
+/** A rule's findings, the group the Doctor view draws: worst level first, then the biggest. */
+interface RuleGroup {
+  rule: string;
+  level: SettingsFindingLevel;
+  findings: SettingsFinding[];
+  info: SettingsRuleInfo | undefined;
+  required: boolean;
+}
+
+function groupByRule(findings: readonly SettingsFinding[], rules: SettingsState["rules"]): RuleGroup[] {
+  const byRule = new Map<string, SettingsFinding[]>();
+  for (const f of findings) {
+    const list = byRule.get(f.rule);
+    if (list) list.push(f);
+    else byRule.set(f.rule, [f]);
+  }
+  const level = (f: { level: SettingsFindingLevel }) => LEVEL_ORDER[f.level] ?? 3;
+  return [...byRule]
+    .map(([rule, list]) => {
+      const sorted = [...list].sort((a, b) => level(a) - level(b));
+      const info = rules?.[rule];
+      return { rule, level: sorted[0]!.level, findings: sorted, info, required: info?.required === true || sorted.some((f) => f.required) };
+    })
+    .sort((a, b) => level(a) - level(b) || b.findings.length - a.findings.length || a.rule.localeCompare(b.rule));
+}
+
+/** A finding's file the editor can open: a path, not a label such as "genesis config". */
+const openable = (file: string | undefined): file is string => !!file && /^[^\s:]+$/.test(file) && /[./]/.test(file);
+
+/** A rule's doc as text: its `code` spans drawn as code, its [links](…) as their words. */
+function InlineMarkdown({ text }: { text: string }) {
+  const plain = text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  return (
+    <>
+      {plain.split(/(`[^`]+`)/g).map((part, i) => (part.startsWith("`") && part.endsWith("`") && part.length > 2 ? <Code key={i}>{part.slice(1, -1)}</Code> : part))}
+    </>
+  );
+}
+
+/** Rows a group shows before "Show all". */
+const GROUP_LIMIT = 5;
+
+/**
+ * The doctor's result, grouped by rule: what each rule is for, every finding with its file and
+ * fix, and what the person can do about it here (apply the fix, open the file, accept an exception
+ * with a reason, dismiss a recommendation). Below them, the exceptions the app already holds.
+ */
 function HealthTab({
   state,
   caps,
@@ -1105,25 +1304,273 @@ function HealthTab({
   testID,
   onChanged,
   onOpenStep,
-}: TabProps & { state: SettingsState; onOpenStep: ((step: string) => void) | undefined }) {
-  const [fixing, setFixing] = useState<string | null>(null);
+  loading,
+  onOpenConfig,
+}: TabProps & { state: SettingsState; onOpenStep: ((step: string) => void) | undefined; loading: boolean; onOpenConfig: (() => void) | undefined }) {
+  const [target, setTarget] = useState<PlanTarget | null>(null);
+  const [excepting, setExcepting] = useState<SettingsFinding | null>(null);
+  const [filter, setFilter] = useState<HealthFilter>("all");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const { remember, returnFocus } = useReturnFocus();
-  const findings = useMemo(() => [...state.findings].sort((a, b) => (LEVEL_ORDER[a.level] ?? 3) - (LEVEL_ORDER[b.level] ?? 3)), [state.findings]);
-  if (!findings.length) return <EmptyState title={copy.healthEmpty} description={copy.healthEmptyDescription} />;
-  return (
-    <>
-      <div className="divide-y">
-        {findings.map((f) => (
-          <FindingRow key={f.id} finding={f} caps={caps} copy={copy} testID={testID} onFix={(id, opener) => {
-              remember(opener);
-              setFixing(id);
-            }}
-            onOpenStep={onOpenStep} />
-        ))}
-      </div>
-      <PlanSheet fixId={fixing} caps={caps} client={client} copy={copy} testID={testID} onClose={() => setFixing(null)} onChanged={onChanged} returnFocus={returnFocus} />
-    </>
+
+  const live = useMemo(() => state.findings.filter((f) => !f.dismissed), [state.findings]);
+  const dismissed = useMemo(() => state.findings.filter((f) => f.dismissed), [state.findings]);
+  const count = (level: SettingsFindingLevel) => live.filter((f) => f.level === level).length;
+  const shown = filter === "dismissed" ? dismissed : filter === "all" ? live : live.filter((f) => f.level === filter);
+  const attention = useMemo(() => groupByRule(shown.filter((f) => f.level !== "info"), state.rules), [shown, state.rules]);
+  const recommendations = useMemo(() => groupByRule(shown.filter((f) => f.level === "info"), state.rules), [shown, state.rules]);
+
+  const files = caps.writeFiles;
+  const canException = files && !!client.planException;
+  const canRemove = files && !!client.planRemoveException;
+  const canOpen = caps.openFiles === true && !!client.openFile;
+
+  const run = async (id: string, work: () => Promise<unknown>, reload: boolean) => {
+    setBusy(id);
+    setActionError(null);
+    try {
+      await work();
+      if (reload) await onChanged();
+    } catch (e) {
+      setActionError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const rowActions: FindingActions = {
+    onFix: (fixId, opener) => {
+      remember(opener);
+      setTarget(fixTarget(client, copy, fixId));
+    },
+    ...(canOpen ? { onOpen: (f: SettingsFinding) => void run(`open:${f.id}`, () => client.openFile!({ file: f.file!, ...(f.line ? { line: f.line } : {}) }), false) } : {}),
+    ...(canException
+      ? {
+          onException: (f: SettingsFinding, opener: HTMLElement) => {
+            remember(opener);
+            setExcepting(f);
+          },
+        }
+      : {}),
+    ...(client.dismiss
+      ? {
+          onDismiss: (f: SettingsFinding) =>
+            void run(`dismiss:${f.id}`, () => client.dismiss!({ rule: f.rule, ...(f.file ? { file: f.file } : {}), ...(f.subject ? { subject: f.subject } : {}), ...(f.dismissed ? { undo: true } : {}) }), true),
+        }
+      : {}),
+  };
+
+  const filters: Array<{ id: HealthFilter; label: string; n: number; tone: "muted" | "danger" | "warning" | "info" }> = [
+    { id: "all", label: copy.filterAll, n: live.length, tone: "muted" },
+    { id: "error", label: copy.levels.error, n: count("error"), tone: "danger" },
+    { id: "warn", label: copy.levels.warn, n: count("warn"), tone: "warning" },
+    { id: "info", label: copy.recommendationsTitle, n: count("info"), tone: "info" },
+    ...(dismissed.length ? [{ id: "dismissed" as const, label: copy.filterDismissed, n: dismissed.length, tone: "muted" as const }] : []),
+  ];
+
+  const group = (g: RuleGroup) => (
+    <RuleGroupView
+      key={g.rule}
+      group={g}
+      copy={copy}
+      testID={testID}
+      busy={busy === `rule:${g.rule}`}
+      onDismissAll={
+        client.dismiss && g.level === "info" && (filter === "dismissed" ? g.info?.dismissed : !g.info?.dismissed)
+          ? () => void run(`rule:${g.rule}`, () => client.dismiss!({ rule: g.rule, all: true, ...(g.info?.dismissed ? { undo: true } : {}) }), true)
+          : undefined
+      }
+    >
+      {(f) => (
+        <FindingRow
+          key={f.id}
+          finding={f}
+          caps={caps}
+          copy={copy}
+          testID={testID}
+          actions={rowActions}
+          busy={busy !== null && busy.endsWith(`:${f.id}`)}
+          required={g.required}
+          ruleDismissed={g.info?.dismissed === true}
+          onOpenStep={onOpenStep}
+        />
+      )}
+    </RuleGroupView>
   );
+
+  const doctor = state.doctor;
+  return (
+    <div className="flex flex-col gap-6" data-testid={tid(testID, "doctor")}>
+      {doctor?.error ? (
+        <InlineAlert
+          variant="destructive"
+          title={copy.doctorFailed}
+          description={doctor.error}
+          testID={tid(testID, "doctor-error")}
+          actions={
+            onOpenConfig ? (
+              <Button size="sm" variant="outline" onClick={onOpenConfig} testID={tid(testID, "doctor-open-config")}>
+                {copy.openConfig}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={copy.tabs.health}>
+          {filters.map((f) => (
+            <Chip key={f.id} tone={f.tone} selected={filter === f.id} onSelectedChange={() => setFilter(f.id)} testID={tid(testID, "filter", f.id)}>
+              {f.label} {f.n}
+            </Chip>
+          ))}
+        </div>
+        {doctor || loading ? (
+          <span className="text-xs text-muted-foreground" aria-live="polite" data-testid={tid(testID, "doctor-status")}>
+            {loading ? copy.doctorRechecking : doctor ? copy.doctorCheckedAt(copy.formatTime(doctor.at), doctor.watching === true) : null}
+          </span>
+        ) : null}
+      </div>
+      {actionError ? <InlineAlert variant="destructive" description={actionError} testID={tid(testID, "doctor-action-error")} /> : null}
+      {!attention.length && !recommendations.length && !doctor?.error ? <EmptyState title={copy.healthEmpty} description={copy.healthEmptyDescription} /> : null}
+      {attention.length ? (
+        <Section title={copy.attentionTitle} testID={tid(testID, "attention")}>
+          <div className="flex flex-col gap-4">{attention.map(group)}</div>
+        </Section>
+      ) : null}
+      {recommendations.length ? (
+        <Section title={copy.recommendationsTitle} description={filter === "dismissed" ? copy.dismissedHint : copy.recommendationsDescription} testID={tid(testID, "recommendations")}>
+          <div className="flex flex-col gap-4">{recommendations.map(group)}</div>
+        </Section>
+      ) : null}
+      {state.exceptions?.length ? (
+        <Section title={copy.exceptionsTitle} description={copy.exceptionsDescription} testID={tid(testID, "exceptions")}>
+          <div className="divide-y rounded-lg border px-4">
+            {state.exceptions.map((x) => (
+              <ExceptionRow
+                key={`${x.index}:${x.rule}`}
+                exception={x}
+                copy={copy}
+                testID={testID}
+                onRemove={
+                  canRemove
+                    ? (opener) => {
+                        remember(opener);
+                        setTarget({
+                          key: `allow-remove:${x.index}:${x.rule}:${x.file ?? ""}:${x.match ?? ""}`,
+                          title: copy.removeExceptionPlanTitle(x.rule),
+                          make: () => client.planRemoveException!({ index: x.index, rule: x.rule, ...(x.file ? { file: x.file } : {}), ...(x.match ? { match: x.match } : {}) }),
+                        });
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        </Section>
+      ) : null}
+      <ExceptionSheet
+        finding={excepting}
+        copy={copy}
+        testID={testID}
+        returnFocus={returnFocus}
+        onClose={() => setExcepting(null)}
+        onReview={(params) => {
+          setExcepting(null);
+          setTarget({ key: `allow:${JSON.stringify(params)}`, title: copy.exceptionPlanTitle(params.rule), make: () => client.planException!(params) });
+        }}
+      />
+      <PlanSheet target={target} caps={caps} client={client} copy={copy} testID={testID} onClose={() => setTarget(null)} onChanged={onChanged} returnFocus={returnFocus} />
+    </div>
+  );
+}
+
+function RuleGroupView({
+  group,
+  copy,
+  testID,
+  busy,
+  onDismissAll,
+  children,
+}: {
+  group: RuleGroup;
+  copy: Copy;
+  testID: string;
+  busy: boolean;
+  onDismissAll: (() => void) | undefined;
+  children: (f: SettingsFinding) => ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const [more, setMore] = useState(false);
+  const id = tid(testID, "rule", group.rule);
+  const docs = safeHref(group.info?.docs);
+  const rows = all ? group.findings : group.findings.slice(0, GROUP_LIMIT);
+  return (
+    <div className="overflow-hidden rounded-lg border" data-testid={id} data-rule={group.rule}>
+      <div className="flex flex-col gap-1 border-b bg-muted/40 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant={LEVEL_VARIANT[group.level] ?? "muted"}>{copy.levels[group.level] ?? group.level}</Badge>
+          <Code>{group.rule}</Code>
+          <span className="text-sm text-muted-foreground" data-testid={tid(id, "count")}>
+            {group.findings.length}
+          </span>
+          {group.info?.pack ? <Badge variant="muted">{group.info.pack}</Badge> : null}
+          {group.required ? (
+            <Badge variant="outline" title={copy.requiredRuleHint} data-testid={tid(id, "required")}>
+              {copy.requiredRule}
+            </Badge>
+          ) : null}
+          {onDismissAll ? (
+            <Button size="sm" variant="ghost" className="ml-auto" disabled={busy} onClick={onDismissAll} testID={tid(id, group.info?.dismissed ? "restore-all" : "dismiss-all")}>
+              {group.info?.dismissed ? copy.restoreAll : copy.dismissAll(group.findings.length)}
+            </Button>
+          ) : null}
+        </div>
+        {group.info?.why ? (
+          <div className="flex flex-col items-start gap-0.5">
+            <p className={`text-sm text-muted-foreground ${more ? "" : "line-clamp-2"}`} data-testid={tid(id, "why")}>
+              <InlineMarkdown text={group.info.why} />
+            </p>
+            {!more && group.info.why.length > 160 ? (
+              <Button variant="link" size="sm" className="h-auto px-0" onClick={() => setMore(true)} testID={tid(id, "more")}>
+                {copy.more}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {group.info?.use || docs ? (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {group.info?.use ? (
+              <span>
+                {copy.ruleUse} <Code>{group.info.use}</Code>
+              </span>
+            ) : null}
+            {docs ? (
+              <a href={docs} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
+                {copy.ruleDocs}
+              </a>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
+      <div className="divide-y px-4">{rows.map((f) => children(f))}</div>
+      {group.findings.length > rows.length ? (
+        <div className="border-t px-4 py-2">
+          <Button variant="link" size="sm" className="h-auto px-0" onClick={() => setAll(true)} testID={tid(id, "all")}>
+            {copy.showAll(group.findings.length)}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** What a finding's row can do here; each is there only when the host can. */
+interface FindingActions {
+  onFix: (fixId: string, opener: HTMLElement) => void;
+  onOpen?: (finding: SettingsFinding) => void;
+  onException?: (finding: SettingsFinding, opener: HTMLElement) => void;
+  onDismiss?: (finding: SettingsFinding) => void;
 }
 
 function FindingRow({
@@ -1131,20 +1578,28 @@ function FindingRow({
   caps,
   copy,
   testID,
-  onFix,
+  actions,
+  busy,
+  required,
+  ruleDismissed,
   onOpenStep,
 }: {
+  ruleDismissed: boolean;
   finding: SettingsFinding;
   caps: SettingsCapabilities;
   copy: Copy;
   testID: string;
-  onFix: (fixId: string, opener: HTMLElement) => void;
+  actions: FindingActions;
+  busy: boolean;
+  /** The rule is a required check: no exception. */
+  required: boolean;
   onOpenStep: ((step: string) => void) | undefined;
 }) {
   const fix = finding.fix;
   const href = safeHref(fix?.href);
   const rowId = tid(testID, "finding", finding.id);
   const where = finding.file ? `${finding.file}${finding.line ? `:${finding.line}` : ""}` : null;
+  const info = finding.level === "info";
   return (
     <SettingsRow
       testID={rowId}
@@ -1153,31 +1608,162 @@ function FindingRow({
         <span className="flex flex-col gap-1.5">
           <span className="flex flex-wrap items-center gap-1.5">
             <Badge variant={LEVEL_VARIANT[finding.level] ?? "muted"}>{copy.levels[finding.level] ?? finding.level}</Badge>
-            <Code>{finding.rule}</Code>
-            {where ? <span className="break-all">{where}</span> : null}
+            {where ? <span className="break-all font-mono text-xs">{where}</span> : null}
           </span>
           {fix ? <FixHint fix={fix} caps={caps} copy={copy} testID={rowId} onOpenStep={onOpenStep} /> : null}
         </span>
       }
     >
-      {fix?.kind === "auto" && canAutoFix(caps, fix) ? (
-        <Button size="sm" onClick={(e) => onFix(fix.id, e.currentTarget)} testID={tid(rowId, "fix")} aria-label={copy.fixLabel(finding.rule)}>
-          {copy.fix}
-        </Button>
-      ) : fix?.kind === "guided" && (href || (onOpenStep && fix.step)) ? (
-        href ? (
-          <Button size="sm" variant="outline" asChild>
-            <a href={href} data-testid={tid(rowId, "step")}>
+      <span className="flex flex-wrap justify-end gap-2">
+        {fix?.kind === "auto" && canAutoFix(caps, fix) ? (
+          <Button size="sm" onClick={(e) => actions.onFix(fix.id, e.currentTarget)} testID={tid(rowId, "fix")} aria-label={copy.fixLabel(finding.rule)}>
+            {copy.fix}
+          </Button>
+        ) : fix?.kind === "guided" && (href || (onOpenStep && fix.step)) ? (
+          href ? (
+            <Button size="sm" variant="outline" asChild>
+              <a href={href} data-testid={tid(rowId, "step")}>
+                {copy.openStep}
+              </a>
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => onOpenStep?.(fix.step!)} testID={tid(rowId, "step")}>
               {copy.openStep}
-            </a>
+            </Button>
+          )
+        ) : null}
+        {actions.onOpen && openable(finding.file) ? (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => actions.onOpen!(finding)} testID={tid(rowId, "open")} aria-label={copy.openFileLabel(where!)}>
+            {copy.openFile}
           </Button>
-        ) : (
-          <Button size="sm" variant="outline" onClick={() => onOpenStep?.(fix.step!)} testID={tid(rowId, "step")}>
-            {copy.openStep}
+        ) : null}
+        {actions.onException && !info && !required && !finding.required ? (
+          <Button size="sm" variant="outline" onClick={(e) => actions.onException!(finding, e.currentTarget)} testID={tid(rowId, "exception")} aria-label={copy.acceptExceptionLabel(finding.rule)}>
+            {copy.acceptException}
           </Button>
-        )
+        ) : null}
+        {actions.onDismiss && info && !(finding.dismissed && ruleDismissed) ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => actions.onDismiss!(finding)}
+            testID={tid(rowId, finding.dismissed ? "restore" : "dismiss")}
+            aria-label={finding.dismissed ? copy.restoreLabel(finding.rule) : copy.dismissLabel(finding.rule)}
+          >
+            {finding.dismissed ? copy.restore : copy.dismiss}
+          </Button>
+        ) : null}
+      </span>
+    </SettingsRow>
+  );
+}
+
+function ExceptionRow({ exception: x, copy, testID, onRemove }: { exception: SettingsException; copy: Copy; testID: string; onRemove: ((opener: HTMLElement) => void) | undefined }) {
+  const id = tid(testID, "exception", String(x.index));
+  return (
+    <SettingsRow
+      testID={id}
+      label={
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Code>{x.rule}</Code>
+          {x.file ? <span className="break-all font-mono text-xs">{x.file}</span> : null}
+          {x.match ? <span className="text-xs text-muted-foreground">“{x.match}”</span> : null}
+          {x.stale ? (
+            <Badge variant="warning" data-testid={tid(id, "stale")}>
+              {copy.exceptionStale}
+            </Badge>
+          ) : null}
+        </span>
+      }
+      description={<span className="whitespace-normal">{x.reason}</span>}
+    >
+      {onRemove ? (
+        <Button size="sm" variant="outline" onClick={(e) => onRemove(e.currentTarget)} testID={tid(id, "remove")} aria-label={copy.removeExceptionLabel(x.rule)}>
+          {copy.removeException}
+        </Button>
       ) : null}
     </SettingsRow>
+  );
+}
+
+type ExceptionParams = { rule: string; file?: string; match?: string; reason: string };
+
+/** Accept an exception: the rule, where, optionally which message, and the reason. Review plans it as a change to doctor.allow. */
+function ExceptionSheet({
+  finding,
+  copy,
+  testID,
+  returnFocus,
+  onClose,
+  onReview,
+}: {
+  finding: SettingsFinding | null;
+  copy: Copy;
+  testID: string;
+  returnFocus: (event: Event) => void;
+  onClose: () => void;
+  onReview: (params: ExceptionParams) => void;
+}) {
+  const sheetId = tid(testID, "exception-sheet");
+  return (
+    <Sheet open={finding !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+      <SheetContent data-testid={sheetId} className="flex flex-col gap-4 sm:max-w-lg" onCloseAutoFocus={returnFocus}>
+        {finding ? <ExceptionForm key={finding.id} finding={finding} copy={copy} sheetId={sheetId} onClose={onClose} onReview={onReview} /> : null}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function ExceptionForm({ finding, copy, sheetId, onClose, onReview }: { finding: SettingsFinding; copy: Copy; sheetId: string; onClose: () => void; onReview: (params: ExceptionParams) => void }) {
+  const baseId = useId();
+  const [file, setFile] = useState(openable(finding.file) ? finding.file : "");
+  const [match, setMatch] = useState("");
+  const [reason, setReason] = useState("");
+  const params: ExceptionParams = { rule: finding.rule, ...(file.trim() ? { file: file.trim() } : {}), ...(match.trim() ? { match: match.trim() } : {}), reason: reason.trim() };
+  const ready = params.reason.length >= 8;
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle>{copy.exceptionTitle(finding.rule)}</SheetTitle>
+        <SheetDescription>{copy.exceptionDescription}</SheetDescription>
+      </SheetHeader>
+      <div className="flex min-h-0 flex-col gap-4 px-4">
+        <p className="text-sm">{finding.message}</p>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${baseId}-file`}>{copy.exceptionFile}</Label>
+          <Input id={`${baseId}-file`} value={file} onChange={(e) => setFile(e.target.value)} className="font-mono text-sm" aria-describedby={`${baseId}-file-hint`} data-testid={tid(sheetId, "file")} />
+          <span id={`${baseId}-file-hint`} className="text-xs text-muted-foreground">
+            {copy.exceptionFileHint}
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${baseId}-match`}>{copy.exceptionMatch}</Label>
+          <Input id={`${baseId}-match`} value={match} maxLength={200} onChange={(e) => setMatch(e.target.value)} aria-describedby={`${baseId}-match-hint`} data-testid={tid(sheetId, "match")} />
+          <span id={`${baseId}-match-hint`} className="text-xs text-muted-foreground">
+            {copy.exceptionMatchHint}
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${baseId}-reason`}>{copy.exceptionReason}</Label>
+          <Textarea id={`${baseId}-reason`} value={reason} maxLength={500} rows={3} onChange={(e) => setReason(e.target.value)} aria-describedby={`${baseId}-reason-hint`} data-testid={tid(sheetId, "reason")} />
+          <span id={`${baseId}-reason-hint`} className="text-xs text-muted-foreground">
+            {copy.exceptionReasonHint}
+          </span>
+        </div>
+        <pre className="overflow-auto rounded-md bg-muted p-3 font-mono text-xs" data-testid={tid(sheetId, "preview")}>
+          {JSON.stringify(params, null, 2)}
+        </pre>
+      </div>
+      <SheetFooter className="mt-auto flex-col gap-2 sm:flex-row sm:justify-end">
+        <Button variant="outline" onClick={onClose} testID={tid(sheetId, "cancel")}>
+          {copy.cancel}
+        </Button>
+        <Button disabled={!ready} onClick={() => onReview(params)} testID={tid(sheetId, "review")}>
+          {copy.reviewChange}
+        </Button>
+      </SheetFooter>
+    </>
   );
 }
 
@@ -1247,7 +1833,17 @@ function missingFor(plan: SettingsPlan, caps: SettingsCapabilities): string[] {
  * Plan → review → confirm → apply. The plan's hash goes back with `apply`, so the host refuses a
  * plan that went stale while the person read it.
  */
-function PlanSheet({ fixId, caps, client, copy, testID, onClose, onChanged, returnFocus }: TabProps & { fixId: string | null; onClose: () => void }) {
+/** What a plan sheet plans: a fix by id, or a change the screen asked the host to plan (an exception, a config value). */
+interface PlanTarget {
+  /** Changes when the target does: a new key plans again. */
+  key: string;
+  title: string;
+  make: () => Promise<SettingsPlan>;
+}
+
+const fixTarget = (client: SettingsClient, copy: Copy, fixId: string): PlanTarget => ({ key: `fix:${fixId}`, title: copy.planTitle(fixId), make: () => client.plan(fixId) });
+
+function PlanSheet({ target, caps, client, copy, testID, onClose, onChanged, returnFocus }: TabProps & { target: PlanTarget | null; onClose: () => void }) {
   const [plan, setPlan] = useState<SettingsPlan | null>(null);
   const [error, setError] = useState<{ message: string; stale: boolean } | null>(null);
   const [result, setResult] = useState<SettingsApplyResult | null>(null);
@@ -1258,7 +1854,7 @@ function PlanSheet({ fixId, caps, client, copy, testID, onClose, onChanged, retu
   // number is current, so a late plan for fix A never shows, or applies, in fix B's sheet.
   const request = useRef(0);
 
-  const makePlan = useCallback(async (id: string) => {
+  const makePlan = useCallback(async (t: PlanTarget) => {
     const mine = ++request.current;
     setBusy(true);
     setPlan(null);
@@ -1266,17 +1862,21 @@ function PlanSheet({ fixId, caps, client, copy, testID, onClose, onChanged, retu
     setResult(null);
     setConfirming(false);
     try {
-      const next = await client.plan(id);
+      const next = await t.make();
       if (mine === request.current) setPlan(next);
     } catch (e) {
       if (mine === request.current) setError({ message: errorMessage(e), stale: false });
     } finally {
       if (mine === request.current) setBusy(false);
     }
-  }, [client]);
+  }, []);
 
+  // A target is made fresh on each render: plan again only when it is a different one.
+  const current = useRef(target);
+  current.current = target;
+  const key = target?.key ?? null;
   useEffect(() => {
-    if (fixId) void makePlan(fixId);
+    if (key && current.current) void makePlan(current.current);
     else {
       request.current++;
       setPlan(null);
@@ -1285,7 +1885,7 @@ function PlanSheet({ fixId, caps, client, copy, testID, onClose, onChanged, retu
       setConfirming(false);
       setBusy(false);
     }
-  }, [fixId, makePlan]);
+  }, [key, makePlan]);
 
   const apply = async () => {
     if (!plan) return;
@@ -1307,10 +1907,10 @@ function PlanSheet({ fixId, caps, client, copy, testID, onClose, onChanged, retu
 
   const missing = plan ? missingFor(plan, caps) : [];
   return (
-    <Sheet open={fixId !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Sheet open={target !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <SheetContent data-testid={sheetId} className="flex flex-col gap-4 sm:max-w-2xl" onCloseAutoFocus={returnFocus}>
         <SheetHeader>
-          <SheetTitle>{copy.planTitle(fixId ?? "")}</SheetTitle>
+          <SheetTitle>{target?.title ?? ""}</SheetTitle>
           <SheetDescription>{plan ? plan.summary : copy.planLoading}</SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-col gap-4 px-4">
@@ -1381,8 +1981,8 @@ function PlanSheet({ fixId, caps, client, copy, testID, onClose, onChanged, retu
               description={error.message}
               testID={tid(sheetId, "error")}
               actions={
-                error.stale && fixId ? (
-                  <Button size="sm" variant="outline" onClick={() => void makePlan(fixId)} testID={tid(sheetId, "replan")}>
+                error.stale && target ? (
+                  <Button size="sm" variant="outline" onClick={() => void makePlan(target)} testID={tid(sheetId, "replan")}>
                     {copy.planAgain}
                   </Button>
                 ) : undefined
@@ -1416,6 +2016,293 @@ function PlanSheet({ fixId, caps, client, copy, testID, onClose, onChanged, retu
         </AlertDialogContent>
       </AlertDialog>
     </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Config (genesis.config.json)
+// ---------------------------------------------------------------------------
+
+/** A config value as its editor holds it. */
+function configDraft(entry: SettingsConfigEntry): string {
+  const v = entry.value;
+  switch (entry.editor) {
+    case "boolean":
+      return v === true ? "true" : "false";
+    case "choice":
+    case "text":
+      return typeof v === "string" ? v : "";
+    case "list":
+      return Array.isArray(v) ? v.map(String).join("\n") : "";
+    default:
+      return entry.set ? JSON.stringify(v, null, 2) : "";
+  }
+}
+
+function configValue(entry: SettingsConfigEntry, draft: string, copy: Copy): { value: unknown } | { problem: string } {
+  switch (entry.editor) {
+    case "boolean":
+      return { value: draft === "true" };
+    case "choice":
+    case "text":
+      return { value: draft };
+    case "list":
+      return {
+        value: draft
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean),
+      };
+    default:
+      try {
+        return { value: JSON.parse(draft) as unknown };
+      } catch {
+        return { problem: copy.invalidJson };
+      }
+  }
+}
+
+/** Every setting of genesis.config.json, by block, each changed as a plan the person reviews. */
+function ConfigTab({ view, caps, client, copy, testID, onChanged }: TabProps & { view: SettingsConfigView }) {
+  const filterId = useId();
+  const [filter, setFilter] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [target, setTarget] = useState<PlanTarget | null>(null);
+  const { remember, returnFocus } = useReturnFocus();
+  const canEdit = caps.writeFiles && !!client.planConfig;
+
+  const groups = useMemo(() => {
+    const blocks = new Set(view.entries.filter((e) => e.path.includes(".")).map((e) => e.path.split(".")[0]!));
+    const needle = filter.trim().toLowerCase();
+    const out = new Map<string, { head: SettingsConfigEntry | undefined; rows: SettingsConfigEntry[] }>();
+    for (const e of view.entries) {
+      const top = e.path.split(".")[0]!;
+      const name = blocks.has(top) ? top : "";
+      const g = out.get(name) ?? { head: undefined, rows: [] };
+      out.set(name, g);
+      if (name && e.path === top) {
+        g.head = e;
+        continue;
+      }
+      if (needle && !`${e.path} ${e.description}`.toLowerCase().includes(needle)) continue;
+      g.rows.push(e);
+    }
+    return [...out].filter(([, g]) => g.rows.length).sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)));
+  }, [view.entries, filter]);
+
+  const plan = (entry: { path: string }, change: { value: unknown } | { remove: true }, opener: HTMLElement | null) => {
+    remember(opener);
+    const remove = "remove" in change;
+    setTarget({
+      key: `config:${entry.path}:${remove ? "-" : JSON.stringify(change.value)}`,
+      title: remove ? copy.configRemovePlanTitle(entry.path) : copy.configPlanTitle(entry.path),
+      make: () => client.planConfig!({ path: entry.path, ...change }),
+    });
+  };
+
+  const problemPath = view.problem?.path;
+  return (
+    <div className="flex flex-col gap-6" data-testid={tid(testID, "config")}>
+      <p className="text-sm text-muted-foreground">{copy.configDescription(view.file)}</p>
+      {view.problem ? (
+        <InlineAlert
+          variant="destructive"
+          title={copy.configProblem}
+          description={view.problem.message}
+          testID={tid(testID, "config-problem")}
+          actions={
+            problemPath && canEdit ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setFilter(problemPath);
+                  setEditing(problemPath);
+                }}
+                testID={tid(testID, "config-problem-go")}
+              >
+                {copy.configGoTo(problemPath)}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+      {!view.exists ? <InlineAlert variant="info" description={copy.configMissing} testID={tid(testID, "config-missing")} /> : null}
+      <div className="flex max-w-md flex-col gap-1.5">
+        <Label htmlFor={filterId}>{copy.configFilterLabel}</Label>
+        <Input id={filterId} value={filter} placeholder={copy.configFilterPlaceholder} onChange={(e) => setFilter(e.target.value)} data-testid={tid(testID, "config-filter")} />
+      </div>
+      {groups.length ? null : <p className="text-sm text-muted-foreground">{copy.noMatches}</p>}
+      {groups.map(([name, g]) => (
+        <Section key={name || "general"} title={name ? <Code>{name}</Code> : copy.configGeneral} description={g.head?.description} testID={tid(testID, "config-block", name || "general")}>
+          <div className="divide-y rounded-lg border px-4">
+            {g.rows.map((e) => (
+              <ConfigRow
+                key={e.path}
+                entry={e}
+                copy={copy}
+                testID={testID}
+                canEdit={canEdit}
+                problem={problemPath !== undefined && (problemPath === e.path || problemPath.startsWith(`${e.path}.`))}
+                editing={editing === e.path}
+                onEdit={(on) => setEditing(on ? e.path : null)}
+                onPlan={(change, opener) => {
+                  setEditing(null);
+                  plan(e, change, opener);
+                }}
+              />
+            ))}
+          </div>
+        </Section>
+      ))}
+      {view.other.length ? (
+        <Section title={copy.configOther} description={copy.configOtherDescription} testID={tid(testID, "config-other")}>
+          <div className="divide-y rounded-lg border px-4">
+            {view.other.map((o) => (
+              <SettingsRow
+                key={o.path}
+                testID={tid(testID, "config-other", o.path)}
+                label={<Code>{o.path}</Code>}
+                description={<span className="break-all font-mono text-xs">{JSON.stringify(o.value)}</span>}
+              >
+                {canEdit ? (
+                  <Button size="sm" variant="ghost" onClick={(ev) => plan(o, { remove: true }, ev.currentTarget)} testID={tid(testID, "config-other", o.path, "remove")} aria-label={copy.configRemoveLabel(o.path)}>
+                    {copy.configRemove}
+                  </Button>
+                ) : null}
+              </SettingsRow>
+            ))}
+          </div>
+        </Section>
+      ) : null}
+      <PlanSheet target={target} caps={caps} client={client} copy={copy} testID={testID} onClose={() => setTarget(null)} onChanged={onChanged} returnFocus={returnFocus} />
+    </div>
+  );
+}
+
+function ConfigRow({
+  entry,
+  copy,
+  testID,
+  canEdit,
+  problem,
+  editing,
+  onEdit,
+  onPlan,
+}: {
+  entry: SettingsConfigEntry;
+  copy: Copy;
+  testID: string;
+  canEdit: boolean;
+  /** The doctor's config problem names this setting. */
+  problem: boolean;
+  editing: boolean;
+  onEdit: (on: boolean) => void;
+  onPlan: (change: { value: unknown } | { remove: true }, opener: HTMLElement | null) => void;
+}) {
+  const rowId = tid(testID, "config-row", entry.path);
+  const inputId = useId();
+  const [draft, setDraft] = useState(() => configDraft(entry));
+  useEffect(() => {
+    if (editing) setDraft(configDraft(entry));
+    // Reset the draft each time the editor opens, from the value as it is now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+  const parsed = configValue(entry, draft, copy);
+  const shown = entry.set ? formatValue(entry.value, copy) : entry.default ? copy.configDefault(entry.default) : copy.configNotSet;
+  return (
+    <div data-testid={rowId} data-set={entry.set ? "true" : "false"} className={problem ? "-mx-4 border-l-4 border-l-destructive px-3" : undefined}>
+      <SettingsRow
+        label={<Code>{entry.path}</Code>}
+        description={
+          <span className="flex flex-col gap-1">
+            {entry.description ? <span className="whitespace-normal">{entry.description}</span> : null}
+            <span className="font-mono text-xs text-muted-foreground">{entry.type}</span>
+          </span>
+        }
+      >
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          <span className={`max-w-[16rem] truncate text-sm ${entry.set ? "text-foreground" : "text-muted-foreground"}`} title={shown} data-testid={tid(rowId, "value")}>
+            {shown}
+          </span>
+          {canEdit && !editing ? (
+            <Button size="sm" variant="outline" onClick={() => onEdit(true)} testID={tid(rowId, "edit")} aria-label={copy.configEditLabel(entry.path)}>
+              {copy.edit}
+            </Button>
+          ) : null}
+        </span>
+      </SettingsRow>
+      {editing ? (
+        <div className="flex flex-col gap-3 pb-4" data-testid={tid(rowId, "editor")}>
+          <ConfigInput entry={entry} draft={draft} onDraft={setDraft} id={inputId} copy={copy} testID={rowId} problem={"problem" in parsed ? parsed.problem : undefined} />
+          {"problem" in parsed ? (
+            <span className="text-sm text-destructive" id={`${inputId}-problem`} data-testid={tid(rowId, "problem")}>
+              {parsed.problem}
+            </span>
+          ) : null}
+          <span className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={"problem" in parsed} onClick={(e) => "value" in parsed && onPlan({ value: parsed.value }, e.currentTarget)} testID={tid(rowId, "review")}>
+              {copy.reviewChange}
+            </Button>
+            {entry.set ? (
+              <Button size="sm" variant="ghost" onClick={(e) => onPlan({ remove: true }, e.currentTarget)} testID={tid(rowId, "remove")} aria-label={copy.configRemoveLabel(entry.path)}>
+                {copy.configRemove}
+              </Button>
+            ) : null}
+            <Button size="sm" variant="ghost" onClick={() => onEdit(false)} testID={tid(rowId, "cancel")}>
+              {copy.cancel}
+            </Button>
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ConfigInput({ entry, draft, onDraft, id, copy, testID, problem }: { entry: SettingsConfigEntry; draft: string; onDraft: (next: string) => void; id: string; copy: Copy; testID: string; problem: string | undefined }) {
+  const a11y = problem ? { "aria-invalid": true as const, "aria-describedby": `${id}-problem` } : {};
+  const label = <Label htmlFor={id} className="sr-only">{entry.path}</Label>;
+  if (entry.editor === "boolean") {
+    return (
+      <div className="flex items-center gap-3">
+        <Switch id={id} checked={draft === "true"} onCheckedChange={(on) => onDraft(on ? "true" : "false")} data-testid={tid(testID, "input")} aria-label={entry.path} />
+        <span className="text-sm">{draft === "true" ? copy.on : copy.off}</span>
+      </div>
+    );
+  }
+  if (entry.editor === "choice" && entry.options?.length) {
+    return (
+      <>
+        {label}
+        <Select value={draft} onValueChange={onDraft}>
+          <SelectTrigger id={id} className="max-w-xs" data-testid={tid(testID, "input")} {...a11y}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {entry.options.map((o) => (
+              <SelectItem key={o} value={o}>
+                {o}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </>
+    );
+  }
+  if (entry.editor === "list" || entry.editor === "json") {
+    return (
+      <>
+        {label}
+        <Textarea id={id} value={draft} onChange={(e) => onDraft(e.target.value)} rows={entry.editor === "json" ? 6 : 4} className="font-mono text-sm" data-testid={tid(testID, "input")} {...a11y} />
+        <span className="text-xs text-muted-foreground">{entry.editor === "list" ? copy.configListHint : copy.configJsonHint}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      {label}
+      <Input id={id} value={draft} onChange={(e) => onDraft(e.target.value)} className="max-w-md font-mono text-sm" data-testid={tid(testID, "input")} {...a11y} />
+    </>
   );
 }
 
@@ -1668,7 +2555,7 @@ function UpgradesTab({ initial, caps, client, copy, testID, onChanged }: TabProp
           })}
         </div>
       )}
-      <PlanSheet fixId={fixing} caps={caps} client={client} copy={copy} testID={testID} onClose={() => setFixing(null)} onChanged={onChanged} returnFocus={returnFocus} />
+      <PlanSheet target={fixing ? fixTarget(client, copy, fixing) : null} caps={caps} client={client} copy={copy} testID={testID} onClose={() => setFixing(null)} onChanged={onChanged} returnFocus={returnFocus} />
     </div>
   );
 }

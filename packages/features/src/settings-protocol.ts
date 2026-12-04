@@ -197,6 +197,8 @@ export interface SettingsRuleInfo {
   pack?: string;
   /** A required guard: no exception, no lower level. */
   required?: boolean;
+  /** Every finding of the rule is dismissed (a recommendation rule, on this computer). */
+  dismissed?: boolean;
   /** Why it matters. */
   why?: string;
   /** What to use instead. */
@@ -598,7 +600,7 @@ export interface SettingsClient {
   /** Plan setting (or, with `remove`, taking out) one genesis.config.json setting. Optional: the CLI host. */
   planConfig?(params: { path: string; value?: unknown; remove?: boolean }): Promise<SettingsPlan>;
   /** Dismiss a recommendation, or bring it back (`undo`). Only on this computer: what the doctor reports doesn't change. Optional. */
-  dismiss?(params: { rule: string; file?: string; subject?: string; reason?: string; undo?: boolean }): Promise<void>;
+  dismiss?(params: { rule: string; file?: string; subject?: string; reason?: string; undo?: boolean; all?: boolean }): Promise<void>;
   /** Open a file at a line in the person's editor (`capabilities.openFiles`). Optional. */
   openFile?(params: { file: string; line?: number }): Promise<void>;
   /** Call `onChange` when the host's state changed under the screen (the doctor re-ran after a file changed). Returns a stop function. Optional. */

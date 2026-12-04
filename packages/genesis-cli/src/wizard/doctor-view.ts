@@ -20,6 +20,8 @@ import type { Fix } from "../fix/types.js";
 /** What the view says about a rule: why it matters, what to use instead, its pack, whether it takes exceptions. */
 export interface RuleInfo {
   rule: string;
+  /** Every finding of the rule is dismissed (on this computer). */
+  dismissed?: boolean;
   pack?: string;
   /** A required guard: no exception, no lower level. */
   required?: boolean;
@@ -64,6 +66,8 @@ export function exceptionsOf(allow: readonly AllowEntry[] | undefined, findings:
 /** One dismissed recommendation. */
 export interface Dismissal {
   rule: string;
+  /** Every finding of the rule (a recommendation rule only), not one. */
+  all?: true;
   file?: string;
   subject?: string;
   reason?: string;
@@ -87,10 +91,22 @@ export function readDismissed(root: string): Dismissal[] {
 
 export const sameDismissal = (a: Pick<Dismissal, "rule" | "file" | "subject">, b: Pick<Dismissal, "rule" | "file" | "subject">) => a.rule === b.rule && (a.file ?? "") === (b.file ?? "") && (a.subject ?? "") === (b.subject ?? "");
 
-/** Dismiss a recommendation, or (`undo`) bring it back. Only an `info` finding can be dismissed. */
-export function setDismissed(root: string, target: Pick<Dismissal, "rule" | "file" | "subject" | "reason">, findings: readonly Finding[], undo = false): Dismissal[] {
-  const list = readDismissed(root).filter((d) => !sameDismissal(d, target));
-  if (!undo) {
+/** Whether a finding is dismissed: on its own, or with every finding of its rule. */
+export const isDismissed = (list: readonly Dismissal[], f: Pick<Finding, "rule" | "file" | "subject">) =>
+  list.some((d) => d.rule === f.rule && (d.all === true || (!d.all && sameDismissal(d, { rule: f.rule, file: f.file, ...(f.subject ? { subject: f.subject } : {}) }))));
+
+/**
+ * Dismiss a recommendation, or (`undo`) bring it back. Only an `info` finding can be dismissed;
+ * with `all`, every finding of the rule, and only when every one of them is a recommendation.
+ */
+export function setDismissed(root: string, target: Pick<Dismissal, "rule" | "file" | "subject" | "reason" | "all">, findings: readonly Finding[], undo = false): Dismissal[] {
+  const list = readDismissed(root).filter((d) => (target.all ? !(d.all && d.rule === target.rule) : d.all === true || !sameDismissal(d, target)));
+  if (!undo && target.all) {
+    const ofRule = findings.filter((f) => f.rule === target.rule);
+    if (!ofRule.length) throw new DoctorViewError("That rule has no findings in the doctor's result any more: reload.");
+    if (ofRule.some((f) => f.level !== "info")) throw new DoctorViewError("Only a rule whose findings are all recommendations (info) can be dismissed whole.");
+    list.push({ rule: target.rule, all: true, ...(target.reason ? { reason: target.reason.slice(0, 300) } : {}), at: new Date().toISOString() });
+  } else if (!undo) {
     const finding = findings.find((f) => sameDismissal({ rule: f.rule, file: f.file, ...(f.subject ? { subject: f.subject } : {}) }, target));
     if (!finding) throw new DoctorViewError("That finding isn't in the doctor's result any more: reload.");
     if (finding.level !== "info") throw new DoctorViewError("Only a recommendation (info) can be dismissed: an error or warning is fixed, or accepted as an exception with a reason.");

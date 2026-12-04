@@ -523,7 +523,7 @@ function SetupScreen({ info, step, approvals, reload }: { info: Info; step?: str
     <Tabs value={tab} onValueChange={showTab} defaultValue="health">
       <TabsList>
         <TabsTrigger value="health" data-testid="wizard-tab-health">
-          Health and settings
+          Doctor and config
         </TabsTrigger>
         <TabsTrigger value="steps" data-testid="wizard-tab-steps">
           Guided steps {steps.length ? <Badge variant={steps.some((s) => !s.done) ? "muted" : "success"} className="ml-1.5">{steps.filter((s) => s.done).length}/{steps.length}</Badge> : null}
