@@ -1,5 +1,5 @@
 /**
- * @feat:sites-themes
+ * @feat:genesis-sites
  * A brand colour too light to read as text (a sky blue meant for shapes and big type) still
  * fills buttons as itself; text gets a tone of it that reads at 4.5:1 on the page and on a muted
  * band, and a heading's highlight keeps the colour itself wherever it reaches 3:1.
