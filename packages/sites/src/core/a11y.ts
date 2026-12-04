@@ -24,6 +24,7 @@
  * or the store's asset origin is a warning, or an error on a site that
  * serves only its own (`images: "own"`).
  */
+import { pageWindowProblems } from "./schedule";
 import { migrateNode } from "./migrate";
 import { getSection, type AnySectionDefinition } from "./registry";
 import { PostDoc, PostSlug } from "./posts";
@@ -177,6 +178,10 @@ export function checkPage(page: ReleasePage, lookup: Lookup = getSection, reserv
   const issues: SiteIssue[] = [];
   const base = { pageId: page.id, path: page.path };
   for (const problem of pagePathProblems(page.path, reserved)) issues.push({ ...base, severity: "error", code: "path", message: `${page.path}: ${problem}` });
+  for (const problem of pageWindowProblems(page.doc, page.path)) issues.push({ ...base, severity: "error", code: "show-dates", message: `${page.path}: ${problem}` });
+  if (page.kind === "post" && (page.doc.root.props.showFrom || page.doc.root.props.showUntil)) {
+    issues.push({ ...base, severity: "error", code: "show-dates", message: `${page.path}: the blog's post page is always shown; it can't have show dates.` });
+  }
   const visible = page.doc.content.filter((n) => !n.hidden);
   const counts = new Map<string, number>();
   let h1 = 0;

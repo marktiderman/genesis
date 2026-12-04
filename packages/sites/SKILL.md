@@ -54,4 +54,7 @@ Then, as `genesis add` prints:
   picker lists the site's pages and landing pages and what the host passes as `SiteEditor`'s
   `destinations` (forms, offers, anything the app serves on the site's address), with no chains.
 
+- A page that must disappear (or appear) at a set time gets Show dates in its Publish tab
+  (`showFrom`/`showUntil`); never a scheduled publish or a purge job: its cache ends at the boundary.
+
 Details: the package README and [docs/SITES.md](https://github.com/marktiderman/genesis/blob/main/docs/SITES.md).

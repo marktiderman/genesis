@@ -1,0 +1,74 @@
+/** Pages' show dates: hidden outside their window, cached no longer than its next boundary. */
+import { describe, expect, it } from "vitest";
+import { handleSiteRequest } from "../web/index";
+import { exampleBrands, isPageShown, nextPageBoundary, pageWindowProblems } from "../index";
+import { checkPage } from "../core/a11y";
+import { seededStore } from "./fixtures";
+
+const ORIGIN = "https://riverside.example";
+const get = (path: string) => new Request(`${ORIGIN}${path}`);
+const FROM = "2026-11-27T00:00:00-05:00";
+const UNTIL = "2026-12-01T23:59:00-05:00";
+const doc = (props: Record<string, unknown>) => ({ root: { props: { title: "Sale", ...props } } }) as never;
+
+describe("a page's window", () => {
+  it("is shown inside it only, and knows its next boundary", () => {
+    const d = doc({ showFrom: FROM, showUntil: UNTIL });
+    expect(isPageShown(d, new Date("2026-11-26T12:00:00Z"))).toBe(false);
+    expect(isPageShown(d, new Date(FROM))).toBe(true);
+    expect(isPageShown(d, new Date(UNTIL))).toBe(false);
+    expect(nextPageBoundary(d, new Date("2026-11-26T12:00:00Z"))).toBe(Date.parse(FROM));
+    expect(nextPageBoundary(d, new Date("2026-11-28T12:00:00Z"))).toBe(Date.parse(UNTIL));
+    expect(nextPageBoundary(d, new Date("2026-12-05T00:00:00Z"))).toBeNull();
+    expect(isPageShown(doc({}), new Date())).toBe(true);
+  });
+
+  it("refuses an end before its start, and dates on the home page and the 404 page", () => {
+    expect(pageWindowProblems(doc({ showFrom: UNTIL, showUntil: FROM }), "/sale").join(" ")).toMatch(/end after its start/);
+    expect(pageWindowProblems(doc({ showUntil: UNTIL }), "/")).toHaveLength(1);
+    expect(pageWindowProblems(doc({ showUntil: UNTIL }), "/404")).toHaveLength(1);
+    expect(pageWindowProblems(doc({ showFrom: FROM, showUntil: UNTIL }), "/sale")).toEqual([]);
+  });
+});
+
+describe("serving a page with show dates", () => {
+  async function site() {
+    const store = await seededStore();
+    const about = (await store.listPages("starter")).find((p) => p.path === "/about")!;
+    const draft = (await store.getPageDraft(about.id))!;
+    await store.savePageDraft(about.id, draft.rev, { ...draft.doc, root: { props: { ...draft.doc.root.props, showFrom: FROM, showUntil: UNTIL } } });
+    await store.publish("starter", { brand: exampleBrands.hilltop });
+    return store;
+  }
+  const at = async (store: Awaited<ReturnType<typeof site>>, path: string, when: string, mode: "live" | "preview" = "live") =>
+    (await handleSiteRequest(get(path), { store: store as never, brand: { getBrand: () => exampleBrands.hilltop }, siteId: "starter", unknownPath: "not-found", now: () => new Date(when), mode, viewer: "user-1" }))!;
+
+  it("is as if the page weren't there before and after, cached until it switches", async () => {
+    const store = await site();
+    const before = await at(store, "/about", "2026-11-26T23:00:00-05:00");
+    expect(before.status).toBe(404);
+    expect(before.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=300");
+    const during = await at(store, "/about", "2026-12-01T23:00:00-05:00");
+    expect(during.status).toBe(200);
+    expect(during.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=3540");
+    const after = await at(store, "/about", "2026-12-02T00:00:00-05:00");
+    expect(after.status).toBe(404);
+    expect(after.headers.get("cache-control")).toContain("stale-while-revalidate");
+  });
+
+  it("leaves it out of the sitemap outside its window, and shows it in the editor's preview", async () => {
+    const store = await site();
+    const sitemap = await at(store, "/sitemap.xml", "2026-12-03T00:00:00Z");
+    expect(await sitemap.text()).not.toContain("/about");
+    const inside = await at(store, "/sitemap.xml", "2026-11-30T00:00:00Z");
+    expect(await inside.text()).toContain("/about");
+    expect(inside.headers.get("cache-control")).toMatch(/^public, max-age=0, s-maxage=\d+$/);
+    expect((await at(store, "/about", "2026-12-03T00:00:00Z", "preview")).status).toBe(200);
+  });
+
+  it("refuses an end before its start at publish", () => {
+    const sale = { id: "b", path: "/sale", kind: "landing", doc: { schemaVersion: 1, root: { props: { title: "Sale", showFrom: UNTIL, showUntil: FROM } }, content: [] } };
+    expect(checkPage(sale as never).some((i) => i.code === "show-dates")).toBe(true);
+    expect(checkPage({ ...sale, doc: { ...sale.doc, root: { props: { title: "Sale", showFrom: FROM, showUntil: UNTIL } } } } as never).some((i) => i.code === "show-dates")).toBe(false);
+  });
+});

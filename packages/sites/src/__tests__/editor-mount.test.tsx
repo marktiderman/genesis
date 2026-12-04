@@ -378,3 +378,30 @@ describe("SiteEditor redirects", () => {
   });
 });
 
+
+describe("SiteEditor show dates", () => {
+  it("sets a page's show dates from its Publish tab, never the home page's", async () => {
+    const { store, siteId } = await publishableSite();
+    const sale = await store.createPage(siteId, { path: "/lp/sale", kind: "landing", doc: { schemaVersion: 1, root: { props: { title: "Sale" } }, content: [] } });
+    const home = await mount({ siteId, store });
+    await openTab(home, "Publish");
+    expect(home.querySelector("[data-gs-show-dates]")).toBeNull();
+    await act(async () => mounted!.root.unmount());
+    mounted!.el.remove();
+    mounted = null;
+
+    const el = await mount({ siteId, store, autosaveDelay: 0, initialPageId: sale.id });
+    await openTab(el, "Publish");
+    const section = await waitFor(() => el.querySelector<HTMLElement>("[data-gs-show-dates]"), "the Show dates section");
+    await type(field(section, "Show from"), "2026-12-01T09:00");
+    await type(field(section, "Show until"), "2026-11-30T09:00");
+    expect(section.textContent).toContain("set its end after its start");
+    await type(field(section, "Show until"), "2026-12-02T00:00");
+    expect(section.textContent).not.toContain("set its end after its start");
+    // The draft is read from the store until the autosave lands.
+    for (let i = 0; i < 100 && (await store.getPageDraft(sale.id))!.doc.root.props.showUntil === undefined; i++) await settle(10);
+    const saved = (await store.getPageDraft(sale.id))!.doc.root.props;
+    expect(saved.showFrom).toBe(new Date("2026-12-01T09:00").toISOString());
+    expect(saved.showUntil).toBe(new Date("2026-12-02T00:00").toISOString());
+  });
+});
