@@ -1,5 +1,12 @@
 # @marktiderman/genesis-mcp
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [fd2f186]
+  - @marktiderman/genesis-config@0.14.0
+
 ## 0.1.1
 
 ### Patch Changes

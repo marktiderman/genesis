@@ -1,5 +1,12 @@
 # @marktiderman/genesis-features
 
+## 0.10.3
+
+### Patch Changes
+
+- Updated dependencies [fd2f186]
+  - @marktiderman/genesis-config@0.14.0
+
 ## 0.10.2
 
 ### Patch Changes

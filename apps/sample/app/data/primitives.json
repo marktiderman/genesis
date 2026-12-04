@@ -7,7 +7,7 @@
         "@marktiderman/genesis-ui",
         "@marktiderman/genesis-ui/data"
       ],
-      "count": 200
+      "count": 202
     },
     "native": {
       "package": "@marktiderman/genesis-ui-native",
@@ -15,7 +15,7 @@
         "@marktiderman/genesis-ui-native",
         "@marktiderman/genesis-ui-native/data"
       ],
-      "count": 125
+      "count": 126
     }
   },
   "primitives": [
@@ -143,6 +143,43 @@
               "description": ""
             }
           ]
+        }
+      ]
+    },
+    {
+      "slug": "actions",
+      "aliases": [],
+      "surface": "native",
+      "subpath": "@marktiderman/genesis-ui-native/data",
+      "filePath": "packages/ui-native/src/data/resource-view/actions.ts",
+      "stability": "beta",
+      "summary": "The runner's confirm on the phone (ADR 0030, point 3): the system alert, Cancel and the action's\nbutton (red for a destructive action). Answers `true` only when the person presses the action;\nCancel, or dismissing the alert (Android's back or a tap outside), answers `false`.\n\n```ts\nconst runner = createActionRunner({ provider, confirm: nativeConfirm });\nconst remove = useAction(removeMembers, { confirm: (spec, a) => nativeConfirm(spec, a, { cancelLabel: \"Cancel\" }) });\n```",
+      "primaryComponent": "nativeConfirm",
+      "components": [
+        {
+          "name": "nativeConfirm",
+          "summary": "The runner's confirm on the phone (ADR 0030, point 3): the system alert, Cancel and the action's\nbutton (red for a destructive action). Answers `true` only when the person presses the action;\nCancel, or dismissing the alert (Android's back or a tap outside), answers `false`.\n\n```ts\nconst runner = createActionRunner({ provider, confirm: nativeConfirm });\nconst remove = useAction(removeMembers, { confirm: (spec, a) => nativeConfirm(spec, a, { cancelLabel: \"Cancel\" }) });\n```",
+          "props": []
+        },
+        {
+          "name": "viewActionEntries",
+          "summary": "The view's own actions as definitions (core's `actionsOfView`, its one-row forms), each beside\nthe view action it came from. With `onAction`, each runs through it.",
+          "props": []
+        },
+        {
+          "name": "nativeResourceActions",
+          "summary": "A native list's actions (ADR 0030, stage c): the view's defaults (`resourceActions`: create,\nupdate, delete) with the phone's words and writers, the view's own (`actionsOfView`), and the\napp's own merged over them (`withActions`). In the order a row shows them: create, Edit, the\nview's, the app's, Delete.",
+          "props": []
+        },
+        {
+          "name": "rowActionsFromEntries",
+          "summary": "A row's actions from the definitions: the one-row ones, in order, each hidden or refused with its\nreason as `available` says (a screen reader hears the reason). Edit and Delete swipe trailing (never\non a full swipe), a view action where the view says (ADR 0028), the app's own trailing. The ids\nare the row's names for them: `edit`, `delete`, the view action's name, else the action's id.",
+          "props": []
+        },
+        {
+          "name": "entryOf",
+          "summary": "The entry a role plays, when there is one.",
+          "props": []
         }
       ]
     },
@@ -5983,6 +6020,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own actions (ADR 0030, `defineAction`), merged over the view's defaults (create,\nupdate, delete) and its own actions (`withActions`): one with a default's or a view action's id\nreplaces it in its place, a new id is added. Every one runs through core's runner: its\n`available` hides it or refuses it with the reason (read to screen readers), its `confirm` asks\nwith the system alert (`nativeConfirm`), and it runs once at a time. A `one` action shows on\neach row (the swipe, the long-press menu and the screen reader's actions), a `none` action in\nthe header. A `many` action waits on a selection bar the phone doesn't draw yet. Pass a stable\nlist (defined once, or `useMemo`): a new one rebuilds every row's actions."
+            },
+            {
               "name": "can",
               "type": "NativeResourceScreenCan<T>",
               "required": false,
@@ -6044,6 +6088,20 @@
               "required": false,
               "defaultValue": null,
               "description": "Pages kept loaded when the provider pages by cursor (and serves `prevCursor`): scrolling far\ndrops pages from the front, and scrolling back to the top loads them again (`loadPrevious` on\nthe list's `onStartReached`, with `maintainVisibleContentPosition` so the rows on screen stay\nput). Offset paging never drops pages. Default 10."
+            },
+            {
+              "name": "onAction",
+              "type": "((name: string, row: T) => void | Promise<void>)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Runs one of the view's actions on a row (a swipe or the long-press menu), after its `confirm`.\nDefault: the provider's `runAction`. Prefer an action of your own with the same id (`actions`)."
+            },
+            {
+              "name": "onActionEvent",
+              "type": "((event: ActionEvent) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Each action's start, success and error, for the app's analytics (ADR 0030, point 3)."
             },
             {
               "name": "perPage",
@@ -6847,6 +6905,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own actions (ADR 0030, `defineAction`): one with a header action's id\n(`<resource>.<name>`) replaces how it runs, keeping its place; a new `one` action (run on this\nrecord) or `none` action is added to the menu. Each is offered as its `available` says (hidden,\nor refused with the reason) and runs through core's runner, its `confirm` asked with the\nsystem alert."
+            },
+            {
               "name": "can",
               "type": "((action: string, row: T) => false | Allowed)",
               "required": false,
@@ -6865,7 +6930,14 @@
               "type": "((name: string, row: T) => unknown)",
               "required": false,
               "defaultValue": null,
-              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`."
+              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`. Prefer an action of your own with the same id (`actions`)."
+            },
+            {
+              "name": "onActionEvent",
+              "type": "((event: ActionEvent) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Each action's start, success and error, for the app's analytics (ADR 0030, point 3)."
             },
             {
               "name": "testID",
@@ -6893,6 +6965,13 @@
               "required": true,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own actions (ADR 0030, `defineAction`): one with a header action's id\n(`<resource>.<name>`) replaces how it runs, keeping its place; a new `one` action (run on this\nrecord) or `none` action is added to the menu. Each is offered as its `available` says (hidden,\nor refused with the reason) and runs through core's runner, its `confirm` asked with the\nsystem alert."
             },
             {
               "name": "can",
@@ -6955,7 +7034,14 @@
               "type": "((name: string, row: T) => unknown)",
               "required": false,
               "defaultValue": null,
-              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`."
+              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`. Prefer an action of your own with the same id (`actions`)."
+            },
+            {
+              "name": "onActionEvent",
+              "type": "((event: ActionEvent) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Each action's start, success and error, for the app's analytics (ADR 0030, point 3)."
             },
             {
               "name": "scrollEdgeBehavior",
@@ -7158,6 +7244,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own actions (ADR 0030, `defineAction`): one with a header action's id\n(`<resource>.<name>`) replaces how it runs, keeping its place; a new `one` action (run on this\nrecord) or `none` action is added to the menu. Each is offered as its `available` says (hidden,\nor refused with the reason) and runs through core's runner, its `confirm` asked with the\nsystem alert."
+            },
+            {
               "name": "can",
               "type": "((action: string, row: T) => false | Allowed)",
               "required": false,
@@ -7176,7 +7269,14 @@
               "type": "((name: string, row: T) => unknown)",
               "required": false,
               "defaultValue": null,
-              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`."
+              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`. Prefer an action of your own with the same id (`actions`)."
+            },
+            {
+              "name": "onActionEvent",
+              "type": "((event: ActionEvent) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Each action's start, success and error, for the app's analytics (ADR 0030, point 3)."
             },
             {
               "name": "testID",
@@ -7204,6 +7304,13 @@
               "required": true,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own actions (ADR 0030, `defineAction`): one with a header action's id\n(`<resource>.<name>`) replaces how it runs, keeping its place; a new `one` action (run on this\nrecord) or `none` action is added to the menu. Each is offered as its `available` says (hidden,\nor refused with the reason) and runs through core's runner, its `confirm` asked with the\nsystem alert."
             },
             {
               "name": "can",
@@ -7266,7 +7373,14 @@
               "type": "((name: string, row: T) => unknown)",
               "required": false,
               "defaultValue": null,
-              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`."
+              "description": "Runs an allowed (and confirmed) action. Default: the provider's `runAction`. Prefer an action of your own with the same id (`actions`)."
+            },
+            {
+              "name": "onActionEvent",
+              "type": "((event: ActionEvent) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Each action's start, success and error, for the app's analytics (ADR 0030, point 3)."
             },
             {
               "name": "scrollEdgeBehavior",
@@ -7677,6 +7791,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own actions (ADR 0030, `defineAction`), merged over the view's defaults (create,\nupdate, delete) and its own actions (`withActions`): one with a default's or a view action's id\nreplaces it in its place, a new id is added. Every one runs through core's runner: its\n`available` hides it or refuses it with the reason (read to screen readers), its `confirm` asks\nwith the system alert (`nativeConfirm`), and it runs once at a time. A `one` action shows on\neach row (the swipe, the long-press menu and the screen reader's actions), a `none` action in\nthe header. A `many` action waits on a selection bar the phone doesn't draw yet. Pass a stable\nlist (defined once, or `useMemo`): a new one rebuilds every row's actions."
+            },
+            {
               "name": "can",
               "type": "NativeResourceScreenCan<T>",
               "required": false,
@@ -7765,7 +7886,14 @@
               "type": "((name: string, row: T) => void | Promise<void>)",
               "required": false,
               "defaultValue": null,
-              "description": "Runs one of the view's actions on a row (a swipe or the long-press menu). Default: the\nprovider's `runAction`, after the action's `confirm`."
+              "description": "Runs one of the view's actions on a row (a swipe or the long-press menu), after its `confirm`.\nDefault: the provider's `runAction`. Prefer an action of your own with the same id (`actions`)."
+            },
+            {
+              "name": "onActionEvent",
+              "type": "((event: ActionEvent) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Each action's start, success and error, for the app's analytics (ADR 0030, point 3)."
             },
             {
               "name": "onRowPress",
@@ -14355,6 +14483,340 @@
       ]
     },
     {
+      "slug": "action-commands",
+      "aliases": [],
+      "surface": "web",
+      "subpath": "@marktiderman/genesis-ui",
+      "filePath": "packages/ui/src/components/ui/action-commands.tsx",
+      "stability": "beta",
+      "summary": "Where the palette finds the actions the screens on show offer: mount it once, around the app\nshell and its CommandPalette. ResourceView and RecordView register their actions inside it with\nno screen code; `useRegisterActions` does the same for a screen of your own.",
+      "primaryComponent": "ActionsProvider",
+      "components": [
+        {
+          "name": "ActionsProvider",
+          "summary": "Where the palette finds the actions the screens on show offer: mount it once, around the app\nshell and its CommandPalette. ResourceView and RecordView register their actions inside it with\nno screen code; `useRegisterActions` does the same for a screen of your own.",
+          "props": [
+            {
+              "name": "registry",
+              "type": "ActionRegistry",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            }
+          ]
+        },
+        {
+          "name": "useActionRegistry",
+          "summary": "The registry of the actions on show, by id (`get(\"tasks.archive\")`), for a keyboard shortcut. Null outside an ActionsProvider.",
+          "props": []
+        },
+        {
+          "name": "useRegisterActions",
+          "summary": "Offer actions to the palette while this component is mounted. Pass a memoised list: the source\nis registered again when `actions` or the target's item changes, and `run` and `availability`\nare read when the palette asks. Does nothing outside an ActionsProvider.",
+          "props": [
+            {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "availability",
+              "type": "(action: Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>, target?: unknown) => ResolvedAvailability",
+              "required": true,
+              "defaultValue": null,
+              "description": "Whether an action is offered for the target: the screen's runner's answer."
+            },
+            {
+              "name": "run",
+              "type": "(action: Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>, target?: unknown) => unknown",
+              "required": true,
+              "defaultValue": null,
+              "description": "Runs it the screen's way: input, confirm, run once, refresh, report."
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "The palette group. Default \"Actions\"."
+            },
+            {
+              "name": "target",
+              "type": "{ readonly item: unknown; }",
+              "required": false,
+              "defaultValue": null,
+              "description": "The record the screen shows, for its `one` actions. Without it, only `none` actions are offered."
+            }
+          ]
+        },
+        {
+          "name": "useActionCommands",
+          "summary": "The actions on show as palette commands: `none` actions always, `one` actions on the record a\nscreen shows; hidden ones left out, refused ones disabled with their reason. CommandPalette adds\nthem itself; use this for a palette of your own.",
+          "props": []
+        }
+      ]
+    },
+    {
+      "slug": "action-surface",
+      "aliases": [],
+      "surface": "web",
+      "subpath": "@marktiderman/genesis-ui/data",
+      "filePath": "packages/ui/src/components/data/action-surface.tsx",
+      "stability": "beta",
+      "summary": "Whether a surface can offer this action: one that takes input needs a way to ask for it, its\nown `form`. An `input` schema without a form is run from code (`useAction`), not offered on a\nbutton: the generated dialog is planned (ADR 0030, stage b).",
+      "primaryComponent": "canOfferAction",
+      "components": [
+        {
+          "name": "canOfferAction",
+          "summary": "Whether a surface can offer this action: one that takes input needs a way to ask for it, its\nown `form`. An `input` schema without a form is run from code (`useAction`), not offered on a\nbutton: the generated dialog is planned (ADR 0030, stage b).",
+          "props": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true,
+              "defaultValue": null,
+              "description": "Stable, `<resource or area>.<verb>` in camelCase segments: the mutation key, the audit label, the analytics name."
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "run",
+              "type": "(args: ActionRunArgs<any, any>) => Promise<any>",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "target",
+              "type": "enum",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "available",
+              "type": "((target: any, viewer: Viewer) => ActionAvailability)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Whether it's offered for a target: sync and cheap. Default offered."
+            },
+            {
+              "name": "confirm",
+              "type": "ConfirmSpec | ((target: any) => ConfirmSpec)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Ask before running: words, or words for this target (undefined: don't ask this time)."
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "emits",
+              "type": "readonly EventDefinition<unknown>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The facts its database function records with the write."
+            },
+            {
+              "name": "form",
+              "type": "unknown",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own dialog for its input, when a generated one won't do. Always allowed."
+            },
+            {
+              "name": "icon",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "A Genesis icon name."
+            },
+            {
+              "name": "input",
+              "type": "StandardSchemaLike<any>",
+              "required": false,
+              "defaultValue": null,
+              "description": "A Standard Schema for its input. The runner validates the input against it before `run` (a\nrefused input fails with the schema's first message, and nothing runs) and passes `run` the\nschema's output. The generated dialog is ADR 0030 stage b."
+            },
+            {
+              "name": "invalidates",
+              "type": "readonly InvalidationKey[] | ((result: any, target: any) => readonly InvalidationKey[])",
+              "required": false,
+              "defaultValue": null,
+              "description": "Made stale once it succeeds (by prefix). Default the resource's keys."
+            },
+            {
+              "name": "outcome",
+              "type": "((result: any, target: any) => ItemOutcome[])",
+              "required": false,
+              "defaultValue": null,
+              "description": "For a bulk run: what happened to each item."
+            },
+            {
+              "name": "resource",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "The resource it acts on, when it has one: its keys are invalidated by default."
+            },
+            {
+              "name": "shortcut",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "A keyboard shortcut for the palette (`mod+shift+r`)."
+            },
+            {
+              "name": "success",
+              "type": "string | ((result: any, target: any) => string)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Said once it succeeds. Default nothing (a surface may say the label)."
+            },
+            {
+              "name": "targetKey",
+              "type": "((item: any) => unknown)",
+              "required": false,
+              "defaultValue": null,
+              "description": "How one target item is known for run once: the provider's id for a row. Two runs on items\nwith one key and the same input are one run. Default the item's whole contents. The default\nand view actions use the resource's declared key."
+            },
+            {
+              "name": "tone",
+              "type": "enum",
+              "required": false,
+              "defaultValue": null,
+              "description": "Default `\"default\"`; `\"destructive\"` draws it red and asks with a destructive confirm."
+            },
+            {
+              "name": "writes",
+              "type": "((result: any, target: any) => readonly WriteEvent[])",
+              "required": false,
+              "defaultValue": null,
+              "description": "The rows it wrote, once it succeeds, so the provider's own keys for each write\n(`DataProvider.invalidates`, as the write hooks use) are made stale too. The default and view\nactions say theirs."
+            }
+          ]
+        },
+        {
+          "name": "useSurfaceRunner",
+          "summary": "A runner for one surface: the app's provider, viewer and query client, with the confirm the\nsurface gives (read when a run asks, so the runner and its run-once guard live as long as the\nsurface).",
+          "props": []
+        },
+        {
+          "name": "OutcomeDialog",
+          "summary": "A bulk run's outcome, shown item by item.",
+          "props": [
+            {
+              "name": "onClose",
+              "type": "() => void",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "outcome",
+              "type": "{ label: string; items: readonly ItemOutcome[]; } | null",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": "action-outcome",
+              "description": ""
+            }
+          ]
+        },
+        {
+          "name": "useActionSurface",
+          "summary": "Declared actions on a surface of your own (ADR 0030): a toolbar, a drawer, a page header.\nResourceView and RecordView use it for their `actions`; the runner is core's\n`createActionRunner`, so it behaves as `useAction` does, with genesis-ui's confirm, an action's\n`form` for input, and per-item outcomes.\n\n```tsx\nconst surface = useActionSurface();\n<>\n  <Button onClick={() => surface.run(closeQuarter)}>{closeQuarter.label}</Button>\n  {surface.dialogs}\n</>\n```",
+          "props": [
+            {
+              "name": "messageOf",
+              "type": "((error: unknown) => string)",
+              "required": false,
+              "defaultValue": null,
+              "description": "The words for a failure. Default the error's own message."
+            },
+            {
+              "name": "onActionEvent",
+              "type": "((event: ActionEvent) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Each run's steps, for the app's analytics."
+            },
+            {
+              "name": "onFailed",
+              "type": "((result: { readonly status: \"failed\"; readonly error: unknown; readonly message: string; }, action: Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { ...; }>) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": "Show a failure the surface's own way (inline, say) in place of the error toast."
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "Names the dialogs' parts: `<testID>-confirm`, `-input-dialog`, `-outcome`. Default `action`."
+            }
+          ]
+        },
+        {
+          "name": "ActionButton",
+          "summary": "One declared action as a button: hidden when it isn't offered, disabled with its reason when it's\nrefused (the reason is its title and its accessible description, so screen readers hear it), and\nbusy while it runs.",
+          "props": [
+            {
+              "name": "action",
+              "type": "Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "surface",
+              "type": "Pick<ActionSurface, \"run\" | \"availability\" | \"pending\">",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "target",
+              "type": "unknown",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "variant",
+              "type": "enum",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "alert",
       "aliases": [],
       "surface": "web",
@@ -18448,12 +18910,12 @@
       "subpath": "@marktiderman/genesis-ui",
       "filePath": "packages/ui/src/components/ui/command-palette.tsx",
       "stability": "stable",
-      "summary": "Thin action registry over `CommandDialog` / cmdk.\nConsumers register flat commands; optional `group` buckets them.",
+      "summary": "Thin action registry over `CommandDialog` / cmdk.\nConsumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it\nalso lists the declared actions the screens on show offer (`actions`), run through their runner.",
       "primaryComponent": "CommandPalette",
       "components": [
         {
           "name": "CommandPalette",
-          "summary": "Thin action registry over `CommandDialog` / cmdk.\nConsumers register flat commands; optional `group` buckets them.",
+          "summary": "Thin action registry over `CommandDialog` / cmdk.\nConsumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it\nalso lists the declared actions the screens on show offer (`actions`), run through their runner.",
           "props": [
             {
               "name": "commands",
@@ -18475,6 +18937,13 @@
               "required": true,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "actions",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "true",
+              "description": "List the actions the screens on show offer (ADR 0030) after `commands`: inside an\n`ActionsProvider`, `none` actions always and `one` actions on the record a screen shows.\nDefault true; nothing changes outside an ActionsProvider."
             },
             {
               "name": "emptyMessage",
@@ -18826,8 +19295,16 @@
         },
         {
           "name": "useConfirm",
-          "summary": "Ask a question as a promise, outside a view (a view action carries its own `confirm`): render\n`dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false`\nwhen the person cancelled. A second ask while one is open answers the first `false`; unmounting\nwith one open answers it `false`, so every await settles.\n\n```tsx\nconst { confirm, dialog } = useConfirm();\nconst remove = async () => {\n  if (await confirm({ title: `Remove ${name}?`, description: \"Their account stays.\", confirmLabel: \"Remove\", onConfirm: () => removeMember(id) })) toast(\"Removed\");\n};\nreturn <>{dialog}<Button onClick={remove}>Remove</Button></>;\n```",
-          "props": []
+          "summary": "Ask a question as a promise, outside a view (a view action carries its own `confirm`): render\n`dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false`\nwhen the person cancelled (`testID` names the dialog's parts, as ConfirmDialog's does). A second ask while one is open answers the first `false`; unmounting\nwith one open answers it `false`, so every await settles.\n\n```tsx\nconst { confirm, dialog } = useConfirm();\nconst remove = async () => {\n  if (await confirm({ title: `Remove ${name}?`, description: \"Their account stays.\", confirmLabel: \"Remove\", onConfirm: () => removeMember(id) })) toast(\"Removed\");\n};\nreturn <>{dialog}<Button onClick={remove}>Remove</Button></>;\n```",
+          "props": [
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            }
+          ]
         }
       ]
     },
@@ -24546,7 +25023,7 @@
         },
         {
           "name": "useListActions",
-          "summary": "The view's actions for a list: a row menu (edit, the actions, delete; refusals with their\nreasons) and the bulk bar's actions, each run through the provider (or the action's own `run`).",
+          "summary": "The view's actions for a list: a row menu (edit, the actions, delete; refusals with their\nreasons) and the bulk bar's actions. Each runs as a definition (`actionsOfView`, ADR 0030)\nthrough one runner (`createActionRunner`): the provider's `runAction` at the row's version, or\nthe screen's `onRun`; asked first in `confirming`; once per row and selection while it runs.",
           "props": []
         },
         {
@@ -24850,6 +25327,13 @@
           "summary": "The catalogue with overrides merged over the English.",
           "props": [
             {
+              "name": "actions",
+              "type": "DeepPartial<{ doneVerb: string; }>",
+              "required": false,
+              "defaultValue": null,
+              "description": "Declared actions (ADR 0030) on ResourceView, RecordView and the palette."
+            },
+            {
               "name": "auth",
               "type": "DeepPartial<{ titles: { \"sign-in\": string; \"sign-up\": string; \"forgot-password\": string; \"new-password\": string; }; email: string; emailPlaceholder: string; password: string; newPassword: string; confirmPassword: string; ... 43 more ...; errors: { ...; }; }>",
               "required": false,
@@ -25032,7 +25516,7 @@
           "props": [
             {
               "name": "messages",
-              "type": "DeepPartial<{ common: { empty: string; hiddenLink: string; untitled: string; yes: string; no: string; cancel: string; save: string; close: string; edit: string; delete: string; clear: string; open: string; openItem: string; loading: string; saving: string; }; ... 23 more ...; shell: { ...; }; }>",
+              "type": "DeepPartial<{ common: { empty: string; hiddenLink: string; untitled: string; yes: string; no: string; cancel: string; save: string; close: string; edit: string; delete: string; clear: string; open: string; openItem: string; loading: string; saving: string; }; ... 24 more ...; shell: { ...; }; }>",
               "required": true,
               "defaultValue": null,
               "description": ""
@@ -25067,6 +25551,11 @@
         {
           "name": "outcome",
           "summary": "`OutcomeList`: what a bulk action did, item by item. `{verb}` is past tense (\"moved\").",
+          "props": []
+        },
+        {
+          "name": "actions",
+          "summary": "Declared actions (ADR 0030) on ResourceView, RecordView and the palette.",
           "props": []
         },
         {
@@ -25139,6 +25628,11 @@
         {
           "name": "outcome",
           "summary": "`OutcomeList`: what a bulk action did, item by item. `{verb}` is past tense (\"moved\").",
+          "props": []
+        },
+        {
+          "name": "actions",
+          "summary": "Declared actions (ADR 0030) on ResourceView, RecordView and the palette.",
           "props": []
         },
         {
@@ -26909,6 +27403,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`. With no other code, a\n`one` or `none` action is a header button (and a palette entry on this record, inside an\n`ActionsProvider`), run through the header's runner: its `available` (hidden, or disabled with\nits reason), its `form` for input, its confirm, run once, refresh. One with a view action's id\nruns in that button's place; `<resource>.delete` in Delete's, and `<resource>.update` (with its\n`form`) in Edit's. An action with an `input` schema shows only with its `form`."
+            },
+            {
               "name": "can",
               "type": "((action: string, row: T) => false | Allowed)",
               "required": false,
@@ -27178,6 +27679,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`. With no other code, a\n`one` or `none` action is a header button (and a palette entry on this record, inside an\n`ActionsProvider`), run through the header's runner: its `available` (hidden, or disabled with\nits reason), its `form` for input, its confirm, run once, refresh. One with a view action's id\nruns in that button's place; `<resource>.delete` in Delete's, and `<resource>.update` (with its\n`form`) in Edit's. An action with an `input` schema shows only with its `form`."
+            },
+            {
               "name": "can",
               "type": "((action: string, row: T) => false | Allowed)",
               "required": false,
@@ -27308,6 +27816,13 @@
               "required": true,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`. With no other code, a\n`one` or `none` action is a header button (and a palette entry on this record, inside an\n`ActionsProvider`), run through the header's runner: its `available` (hidden, or disabled with\nits reason), its `form` for input, its confirm, run once, refresh. One with a view action's id\nruns in that button's place; `<resource>.delete` in Delete's, and `<resource>.update` (with its\n`form`) in Edit's. An action with an `input` schema shows only with its `form`."
             },
             {
               "name": "can",
@@ -28790,6 +29305,13 @@
               "required": true,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`, so one with a default's\nor a view action's id takes its place and a new id adds one. With no other code, a `one` action\nshows in the row menu, a `many` action in the bulk bar and a `none` action in the toolbar (and\nin the palette, inside an `ActionsProvider`), each run through core's runner: its\n`available` (hidden, or disabled with its reason), its `form` for input, its confirm, run once,\nrefresh, and a bulk run's outcome item by item. An action with an `input` schema shows only\nwith its `form`; `<resource>.create` and `<resource>.update` keep the page's own form."
             },
             {
               "name": "allowCreate",
@@ -30588,6 +31110,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`, so one with a default's\nor a view action's id takes its place and a new id adds one. With no other code, a `one` action\nshows in the row menu, a `many` action in the bulk bar and a `none` action in the toolbar (and\nin the palette, inside an `ActionsProvider`), each run through core's runner: its\n`available` (hidden, or disabled with its reason), its `form` for input, its confirm, run once,\nrefresh, and a bulk run's outcome item by item. An action with an `input` schema shows only\nwith its `form`; `<resource>.create` and `<resource>.update` keep the page's own form."
+            },
+            {
               "name": "allowCreate",
               "type": "boolean",
               "required": false,
@@ -31523,6 +32052,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`, so one with a default's\nor a view action's id takes its place and a new id adds one. With no other code, a `one` action\nshows in the row menu, a `many` action in the bulk bar and a `none` action in the toolbar (and\nin the palette, inside an `ActionsProvider`), each run through core's runner: its\n`available` (hidden, or disabled with its reason), its `form` for input, its confirm, run once,\nrefresh, and a bulk run's outcome item by item. An action with an `input` schema shows only\nwith its `form`; `<resource>.create` and `<resource>.update` keep the page's own form."
+            },
+            {
               "name": "allowCreate",
               "type": "boolean",
               "required": false,
@@ -32446,6 +32982,13 @@
               "description": ""
             },
             {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`, so one with a default's\nor a view action's id takes its place and a new id adds one. With no other code, a `one` action\nshows in the row menu, a `many` action in the bulk bar and a `none` action in the toolbar (and\nin the palette, inside an `ActionsProvider`), each run through core's runner: its\n`available` (hidden, or disabled with its reason), its `form` for input, its confirm, run once,\nrefresh, and a bulk run's outcome item by item. An action with an `input` schema shows only\nwith its `form`; `<resource>.create` and `<resource>.update` keep the page's own form."
+            },
+            {
               "name": "allowCreate",
               "type": "boolean",
               "required": false,
@@ -33367,6 +33910,13 @@
               "required": true,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "actions",
+              "type": "readonly Readonly<ActionDefinitionInput<ActionTargetKind, any, any, any> & { tone: \"default\" | \"destructive\"; }>[]",
+              "required": false,
+              "defaultValue": null,
+              "description": "The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by\n`withActions(resourceActions(view) + actionsOfView(view), actions)`, so one with a default's\nor a view action's id takes its place and a new id adds one. With no other code, a `one` action\nshows in the row menu, a `many` action in the bulk bar and a `none` action in the toolbar (and\nin the palette, inside an `ActionsProvider`), each run through core's runner: its\n`available` (hidden, or disabled with its reason), its `form` for input, its confirm, run once,\nrefresh, and a bulk run's outcome item by item. An action with an `input` schema shows only\nwith its `form`; `<resource>.create` and `<resource>.update` keep the page's own form."
             },
             {
               "name": "allowCreate",

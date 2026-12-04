@@ -1,5 +1,24 @@
 # @marktiderman/genesis-cli
 
+## 2.1.0
+
+### Minor Changes
+
+- 52fb80d: `genesis inventory` (`cli-inventory`): the app's resources and actions mapped from its code, with no registry file. Every resource (a migration's table, a contract, a view, a provider resource) and every action (`defineAction`, the `resourceActions` defaults, a view's named actions) gets a status: `declared`, `written-around` (a screen writes the table or calls `.rpc` itself), `no-access-rule-test` (a declared function no `accessRules` spec names), `undeclared`, and with `--check --provider <module>`, `not-served` from the provider's `describe()`. Markdown by default, `--json` in a stable schema (the `Inventory` type and `buildInventory(root)` from the new `@marktiderman/genesis-cli/inventory` entry), and the MCP tool `inventory`. A report, not a gate: it exits 0 whatever it finds (docs/INVENTORY.md).
+
+  The doctor gains three recommendations read from the same scan, always at `info`, so they never fail a run, `--strict` included (`doctor.rules` can switch one off, never raise it): `actions/decouple` (a screen writes a table or calls an rpc itself: declare an action), `actions/combine` (two or more resources repeat create, update and delete by hand: use `resourceActions`) and `actions/package-verbs` (the app calls a Genesis package client's write method that the package ships as an action, declared in its package.json `genesis.actions`). The text report gives one count per rule under "Opportunities" ("run genesis inventory for the list") and lists each finding only with `--verbose`; `genesis guards` lists them as recommendations.
+
+- 855f4ce: `release.approveBuilds`: ask before every store build. With `"approveBuilds": true` in genesis.config.json `release`, `deploy-production.yml` gets an `approve_<platform>_build` job (EAS `require-approval`) per platform with the build job's own `needs` and `if`, and `build_<platform>` waits on it: a merge that changed native code builds and submits only once someone approves it on expo.dev (within 30 days of the run being created, queued time included; rejecting builds nothing). A merge that publishes an update never waits. Both release triggers get it, since the build job is in `deploy-production.yml` either way. While a build waits, later release runs wait behind it (one release at a time), so approve or reject promptly. The default stays `false`, so an existing app's lane doesn't change on upgrade; `genesis init --template native` writes `true` for a new app, and `genesis guards` lists the gate when it is on. To turn it on in an app, add `"approveBuilds": true` to `release` and run `genesis add template release` (docs/NATIVE-RELEASE.md, "Approving a build").
+
+  Beside each approval, an `ask_<platform>_build` job (EAS `email`) sends "Approve the <platform> build?" with the commit and the run's link to the new `release.approvalUsernames` (Expo account usernames) and `release.approvalEmails` (addresses), rendered as literal lists; with both empty there is no email job, and `genesis add template release` warns (never blocks). With approvals on, `release_failed` reports only when a job it waits on failed (`contains(toJSON(after), '"failure"')`) instead of on `failure()`, so a rejection posts and emails nothing; Expo still marks the run failed. A failure report in a run with a build waiting goes out only once that build is approved or rejected. With approvals on, the rendered file carries no comment lines (the new `#@no-comments` template directive) to stay under EAS's 16 KiB; with approvals off it renders byte for byte as before.
+
+- fd2f186: `genesis setup` gets a Doctor view and a Config view. The Doctor view groups every finding by rule and says what each rule is for. From a finding you can apply its fix, open its file in your editor, or accept an exception with a reason, which is planned as a change to `doctor.allow`. You can dismiss a recommendation, or every finding of its rule; that is kept on this computer only and never changes what the doctor reports. The app's exceptions are listed with stale ones flagged and can be removed. The view checks again when a file changes. The Config view lists every `genesis.config.json` setting with its value, default and description, read from the config types' doc comments; you edit a setting inline as a plan you review. When the doctor can't read the config, the view names the setting to fix. The settings protocol gains optional fields and client methods for these (`rules`, `exceptions`, `doctor`, `config`; `planException`, `planRemoveException`, `planConfig`, `dismiss`, `openFile`, `watch`), and `<GenesisSettings>` draws them where the host serves them.
+
+### Patch Changes
+
+- Updated dependencies [fd2f186]
+  - @marktiderman/genesis-config@0.14.0
+
 ## 2.0.1
 
 ### Patch Changes
