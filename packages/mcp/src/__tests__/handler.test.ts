@@ -207,9 +207,23 @@ describe("createMcpHandler", () => {
     expect(onToolCall).toHaveBeenCalledWith(expect.objectContaining({ tool: "refuses", ok: false }));
   });
 
-  it("stops a tool that runs past its timeout with a tool error", async () => {
+  it("answers a tool that runs past its timeout with a tool error saying the outcome is unknown", async () => {
     const res = await (await handler({ toolTimeoutMs: 20 })(call("slow"))).json();
     expect(res.result).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/too long/) }] });
+    expect(res.result.content[0].text).toMatch(/outcome is unknown/);
+    expect(res.result.content[0].text).not.toMatch(/stopped/);
+  });
+
+  it("returns a tool's result even when the onToolCall hook throws, and reports the hook's error", async () => {
+    const onError = vi.fn();
+    const onToolCall = vi.fn(() => {
+      throw new Error("log down");
+    });
+    const res = await (await handler({ onError, onToolCall })(call("hello"))).json();
+    expect(res.result).toMatchObject({ content: [{ text: "hello u1" }] });
+    expect(res.result.isError).toBeUndefined();
+    expect(onToolCall).toHaveBeenCalledWith(expect.objectContaining({ tool: "hello", ok: true }));
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "log down" }), "hook");
   });
 
   it("accepts several resources and advertises the first", async () => {

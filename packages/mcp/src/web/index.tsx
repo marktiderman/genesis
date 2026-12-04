@@ -61,6 +61,8 @@ type View =
   | { kind: "refused"; host: string }
   | {
       kind: "confirm";
+      /** The request this confirmation is for: Allow answers only this one. */
+      authorizationId: string;
       client: string;
       host: string;
       redirect: "listed" | "loopback";
@@ -123,6 +125,9 @@ export function OAuthConsentPage(props: OAuthConsentPageProps) {
   leaveRef.current = leave;
   const signedOutRef = useRef(onSignedOut);
   signedOutRef.current = onSignedOut;
+  // The request on screen now: a decision that finishes after it changed is dropped.
+  const currentId = useRef(authorizationId);
+  currentId.current = authorizationId;
 
   useEffect(() => {
     if (!authorizationId) {
@@ -133,6 +138,8 @@ export function OAuthConsentPage(props: OAuthConsentPageProps) {
       setView({ kind: "framed" });
       return;
     }
+    // A new request never shows the last one's confirmation while its own details load.
+    setView({ kind: "loading" });
     let live = true;
     void (async () => {
       const { data } = await client.auth.getUser();
@@ -157,7 +164,16 @@ export function OAuthConsentPage(props: OAuthConsentPageProps) {
           setView({ kind: "going" });
           leaveRef.current(url);
         } else if (url && kind !== "refused") {
-          setView({ kind: "confirm", client: "An app you connected before", host: hostOf(url), redirect: kind, busy: false, approvedUrl: url, ...user });
+          setView({
+            kind: "confirm",
+            authorizationId,
+            client: "An app you connected before",
+            host: hostOf(url),
+            redirect: kind,
+            busy: false,
+            approvedUrl: url,
+            ...user,
+          });
         } else {
           setView({ kind: "refused", host: hostOf(url) });
         }
@@ -174,8 +190,11 @@ export function OAuthConsentPage(props: OAuthConsentPageProps) {
         return;
       }
       const name = typeof found.client.name === "string" && found.client.name.trim() ? found.client.name : "An app";
-      setView({ kind: "confirm", client: name, host: hostOf(redirectUri), redirect: kind, busy: false, ...user });
-    })();
+      setView({ kind: "confirm", authorizationId, client: name, host: hostOf(redirectUri), redirect: kind, busy: false, ...user });
+    })().catch(() => {
+      // A client set to throw on Auth errors rejects instead of returning one.
+      if (live) setView({ kind: "failed", message: "This request couldn't be read. Connect again from the app you started in." });
+    });
     return () => {
       live = false;
     };
@@ -187,26 +206,40 @@ export function OAuthConsentPage(props: OAuthConsentPageProps) {
   }, [view.kind]);
 
   async function decide(allow: boolean) {
-    if (view.kind !== "confirm" || view.busy || !authorizationId || isFramed()) return;
+    if (view.kind !== "confirm" || view.busy || isFramed()) return;
+    // Only the request whose details are on screen.
+    const id = view.authorizationId;
+    if (id !== currentId.current) return;
     setView({ ...view, busy: true });
-    // Only for the account this page showed.
-    const { data } = await client.auth.getUser();
-    if (data.user?.id !== view.userId) {
-      setView({ kind: "failed", message: "You're now signed in as someone else. Connect again from the app you started in." });
-      return;
-    }
-    if (view.approvedUrl) {
-      if (!allow) {
-        setView({ kind: "failed", message: "Not connected. You can close this page." });
+    let result: { data: unknown; error: OAuthErrorLike | null };
+    try {
+      // Only for the account this page showed. Supabase Auth also ties the request to the account
+      // that read its details, and refuses another's answer.
+      const { data } = await client.auth.getUser();
+      if (currentId.current !== id) return;
+      if (data.user?.id !== view.userId) {
+        setView({ kind: "failed", message: "You're now signed in as someone else. Connect again from the app you started in." });
         return;
       }
-      setView({ kind: "going" });
-      leave(view.approvedUrl);
+      if (view.approvedUrl) {
+        if (!allow) {
+          setView({ kind: "failed", message: "Not connected. You can close this page." });
+          return;
+        }
+        setView({ kind: "going" });
+        leave(view.approvedUrl);
+        return;
+      }
+      result = allow
+        ? await client.auth.oauth.approveAuthorization(id, { skipBrowserRedirect: true })
+        : await client.auth.oauth.denyAuthorization(id, { skipBrowserRedirect: true });
+    } catch {
+      // Never sent again on its own: the answer may have gone through.
+      if (currentId.current === id)
+        setView({ kind: "failed", message: "That didn't work. Check the app you started in before connecting again." });
       return;
     }
-    const result = allow
-      ? await client.auth.oauth.approveAuthorization(authorizationId, { skipBrowserRedirect: true })
-      : await client.auth.oauth.denyAuthorization(authorizationId, { skipBrowserRedirect: true });
+    if (currentId.current !== id) return;
     const url = redirectUrlOf(result.data);
     if (result.error || !url || !isRedirectPermitted(url, policy)) {
       setView({ kind: "failed", message: "That didn't work. Connect again from the app you started in." });
@@ -289,9 +322,18 @@ export interface OAuthGrant {
   readonly granted_at: string;
 }
 
-/** What the connected-apps list uses of a Supabase client. The app's `SupabaseClient` fits. @stability Experimental */
+/**
+ * What the connected-apps list uses of a Supabase client: who is signed in (`getSession`,
+ * `onAuthStateChange`) and two of `auth.oauth`'s methods. The app's `SupabaseClient` fits.
+ *
+ * @stability Experimental
+ */
 export interface GrantsAuthClient {
   readonly auth: {
+    getSession(): Promise<{ data: { session: { user: { id: string } } | null } }>;
+    onAuthStateChange(callback: (event: string, session: { user: { id: string } } | null) => void): {
+      data: { subscription: { unsubscribe(): void } };
+    };
     readonly oauth: {
       listGrants(): Promise<{ data: readonly OAuthGrant[] | null; error: OAuthErrorLike | null }>;
       revokeGrant(options: { clientId: string }): Promise<{ error: OAuthErrorLike | null }>;
@@ -299,18 +341,58 @@ export interface GrantsAuthClient {
   };
 }
 
-const GRANTS_KEY = ["genesis-mcp", "oauth-grants"] as const;
+// One id per client object: a client is one Auth project, so two projects never share a cache entry.
+const clientIds = new WeakMap<object, number>();
+let nextClientId = 0;
+function clientKey(client: object): number {
+  let id = clientIds.get(client);
+  if (id === undefined) clientIds.set(client, (id = ++nextClientId));
+  return id;
+}
+
+/** The signed-in person's id on `client`, kept current as they sign in and out; `undefined` until read. */
+function useSignedInUserId(client: GrantsAuthClient): string | null | undefined {
+  const [userId, setUserId] = useState<{ client: GrantsAuthClient; id: string | null } | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    const { data } = client.auth.onAuthStateChange((_event, session) => {
+      if (live) setUserId({ client, id: session?.user.id ?? null });
+    });
+    void client.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        if (live) setUserId((now) => (now?.client === client ? now : { client, id: session?.user.id ?? null }));
+      })
+      .catch(() => {
+        if (live) setUserId({ client, id: null });
+      });
+    return () => {
+      live = false;
+      data.subscription.unsubscribe();
+    };
+  }, [client]);
+  return userId?.client === client ? userId.id : undefined;
+}
+
+/** This client's grants, for one account (or, without one, every account's: to invalidate them). */
+function grantsKey(client: GrantsAuthClient, userId?: string | null): readonly unknown[] {
+  const base = ["genesis-mcp", "oauth-grants", clientKey(client)];
+  return userId === undefined ? base : [...base, userId];
+}
 
 /**
- * The apps the signed-in person connected (Supabase Auth's OAuth grants). Needs a
- * `QueryClientProvider`.
+ * The apps the signed-in person connected (Supabase Auth's OAuth grants). Cached per Auth client
+ * and per account, so one person's list is never shown to another. Needs a `QueryClientProvider`.
  *
  * @stability Experimental
  */
 export function useOAuthGrants(client: GrantsAuthClient): UseQueryResult<readonly OAuthGrant[]> {
+  const userId = useSignedInUserId(client);
   return useQuery({
-    queryKey: GRANTS_KEY,
+    queryKey: grantsKey(client, userId),
+    enabled: userId !== undefined,
     queryFn: async () => {
+      if (!userId) return [];
       const { data, error } = await client.auth.oauth.listGrants();
       if (error) throw new Error(error.message);
       return data ?? [];
@@ -358,7 +440,7 @@ export function ConnectedAppsPanel(props: ConnectedAppsPanelProps) {
       }
     } finally {
       setBusy(null);
-      void qc.invalidateQueries({ queryKey: GRANTS_KEY });
+      void qc.invalidateQueries({ queryKey: grantsKey(props.client) });
     }
   }
 

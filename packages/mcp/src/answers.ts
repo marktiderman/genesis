@@ -81,13 +81,14 @@ export function toListAnswer<T extends Record<string, unknown>>(options: {
 }): string {
   const more = options.rows.length > options.limit;
   const shown = options.rows.slice(0, options.limit);
-  if (shown.length === 0 && options.offset === 0) return `## ${options.title}\n\n${options.empty}`;
+  // Empty on any page (rows can go between one page and the next): the empty message, not "Showing 0–25".
+  if (shown.length === 0) return `## ${options.title}\n\n${options.empty}`;
   const parts = [`## ${options.title}`, toMarkdownTable(shown, options.columns)];
   if (options.note) parts.push(options.note);
   parts.push(
     more
       ? `Showing ${options.offset + 1}–${options.offset + shown.length}. More: pass next_cursor \`${toNextCursor(options.offset, options.limit)}\`, or narrow the filters.`
-      : `Showing ${shown.length === 0 ? 0 : options.offset + 1}–${options.offset + shown.length}; that's all.`,
+      : `Showing ${options.offset + 1}–${options.offset + shown.length}; that's all.`,
   );
   return parts.filter(Boolean).join("\n\n");
 }

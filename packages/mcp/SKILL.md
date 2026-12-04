@@ -11,6 +11,11 @@ level security. The full guide, with examples, is the package's `README.md`.
 
 ## Install
 
+First apply genesis-supabase's settings migrations, `0020_genesis_settings` to
+`0025_genesis_settings_pattern`. Until they are applied the access
+token hook stamps no audience, so the server rejects every token, while sign-in to the app still
+works.
+
 ```bash
 genesis add mcp-server   # the access token hook migration and its test, the routes, the steps
 ```

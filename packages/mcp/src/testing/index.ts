@@ -47,6 +47,11 @@ export interface OAuthTestHarness {
   call(client: Client, name: string, args?: Record<string, unknown>): Promise<{ text: string; isError: boolean }>;
 }
 
+function redirectUrlOf(data: unknown): string | null {
+  const url = (data as { redirect_url?: unknown } | null)?.redirect_url;
+  return typeof url === "string" ? url : null;
+}
+
 function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -103,12 +108,20 @@ export function createOAuthTestHarness(options: OAuthTestHarnessOptions): OAuthT
     if (!authorizationId) throw new Error(`authorize: ${start.status} ${consent ?? (await start.text())}`);
 
     // As the consent page: read the request (that ties it to the signed-in person), then approve it.
+    // A client this person already approved gets its callback, code included, with the details:
+    // that request is no longer pending, so there is nothing to approve.
     const details = await session.auth.oauth.getAuthorizationDetails(authorizationId);
     if (details.error) throw new Error(`details: ${details.error.message}`);
-    const approved = await session.auth.oauth.approveAuthorization(authorizationId, { skipBrowserRedirect: true });
-    const back = approved.data && "redirect_url" in approved.data ? approved.data.redirect_url : null;
+    const already = redirectUrlOf(details.data);
+    let back: string | null;
+    if (already) back = already;
+    else {
+      const approved = await session.auth.oauth.approveAuthorization(authorizationId, { skipBrowserRedirect: true });
+      if (approved.error) throw new Error(`approve: ${approved.error.message}`);
+      back = redirectUrlOf(approved.data);
+    }
     const code = back ? new URL(back).searchParams.get("code") : null;
-    if (approved.error || !code) throw new Error(`approve: ${approved.error?.message ?? back}`);
+    if (!code) throw new Error(`approve: no code in ${back}`);
 
     const res = await fetch(`${auth}/oauth/token`, {
       method: "POST",

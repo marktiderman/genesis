@@ -1,7 +1,7 @@
 // @feat:mcp-server
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { RedirectPolicy } from "../index";
 import { ConnectedAppsPanel, OAuthConsentPage, type ConsentAuthClient, type GrantsAuthClient } from "../web/index";
@@ -138,6 +138,53 @@ describe("OAuthConsentPage", () => {
     expect(c.oauth.approveAuthorization).not.toHaveBeenCalled();
   });
 
+  it("drops the last request's confirmation when the request changes, and answers only the one on screen", async () => {
+    const onLeave = vi.fn();
+    const props = { client: c.client, appName: "Acme", redirects: policy, onLeave, onSignedOut: vi.fn() };
+    const { rerender } = render(<OAuthConsentPage {...props} authorizationId="abc" />);
+    expect(await screen.findByText("Connect Assistant to Acme?")).toBeTruthy();
+    let release: (v: { data: unknown; error: null }) => void = () => {};
+    c.oauth.getAuthorizationDetails.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    rerender(<OAuthConsentPage {...props} authorizationId="def" />);
+    // B's details haven't arrived: A's confirmation (and its Allow) is gone.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Allow" })).toBeNull());
+    expect(screen.queryByText("Connect Assistant to Acme?")).toBeNull();
+    release({ data: { authorization_id: "def", client: { name: "Other" }, redirect_uri: CALLBACK }, error: null });
+    fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(onLeave).toHaveBeenCalled());
+    expect(c.oauth.approveAuthorization).toHaveBeenCalledTimes(1);
+    expect(c.oauth.approveAuthorization).toHaveBeenCalledWith("def", { skipBrowserRedirect: true });
+  });
+
+  it("ignores an answer that arrives after the request changed", async () => {
+    const onLeave = vi.fn();
+    const props = { client: c.client, appName: "Acme", redirects: policy, onLeave, onSignedOut: vi.fn() };
+    const { rerender } = render(<OAuthConsentPage {...props} authorizationId="abc" />);
+    let finish: (v: { data: unknown; error: null }) => void = () => {};
+    c.oauth.approveAuthorization.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(c.oauth.approveAuthorization).toHaveBeenCalledWith("abc", { skipBrowserRedirect: true }));
+    rerender(<OAuthConsentPage {...props} authorizationId="def" />);
+    finish({ data: { redirect_url: `${CALLBACK}?code=a` }, error: null });
+    expect(await screen.findByText("Connect Assistant to Acme?")).toBeTruthy();
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it("shows a failure, not a spinner, when reading the request rejects", async () => {
+    c.oauth.getAuthorizationDetails.mockRejectedValue(new Error("expired"));
+    page(c);
+    expect(await screen.findByText(/couldn't be read/)).toBeTruthy();
+  });
+
+  it("shows a failure when approving rejects, and doesn't send it again", async () => {
+    c.oauth.approveAuthorization.mockRejectedValue(new Error("network"));
+    const { onLeave } = page(c);
+    fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    expect(await screen.findByText(/Check the app you started in/)).toBeTruthy();
+    expect(c.oauth.approveAuthorization).toHaveBeenCalledTimes(1);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
   it("sends a signed-out person to sign in and back", async () => {
     c.getUser.mockResolvedValue({ data: { user: null } });
     const { onSignedOut } = page(c);
@@ -176,8 +223,23 @@ describe("ConnectedAppsPanel", () => {
       listGrants: vi.fn(async () => ({ data: grants, error: null as { message: string } | null })),
       revokeGrant: vi.fn(async (_: { clientId: string }) => ({ error: null as { message: string } | null })),
     };
-    const client: GrantsAuthClient = { auth: { oauth } };
-    return { client, oauth };
+    let listener: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
+    const signedIn = { current: { user: { id: "u1" } } as { user: { id: string } } | null };
+    const client: GrantsAuthClient = {
+      auth: {
+        getSession: async () => ({ data: { session: signedIn.current } }),
+        onAuthStateChange: (cb) => {
+          listener = cb;
+          return { data: { subscription: { unsubscribe: () => (listener = undefined) } } };
+        },
+        oauth,
+      },
+    };
+    const signIn = (id: string | null) => {
+      signedIn.current = id ? { user: { id } } : null;
+      listener?.("SIGNED_IN", signedIn.current);
+    };
+    return { client, oauth, signIn };
   }
   const wrap = (ui: React.ReactNode) =>
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -199,6 +261,33 @@ describe("ConnectedAppsPanel", () => {
     await waitFor(() => expect(g.oauth.revokeGrant).toHaveBeenCalledWith({ clientId: "c1" }));
     await waitFor(() => expect(onRevoked).toHaveBeenCalledWith("c1"));
     await waitFor(() => expect(g.oauth.listGrants).toHaveBeenCalledTimes(2));
+  });
+
+  it("never shows one account's apps to another, on the same client or another", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const g = grantsClient();
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <ConnectedAppsPanel client={g.client} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Assistant")).toBeTruthy();
+    // Another account signs in on the same client.
+    g.oauth.listGrants.mockResolvedValue({ data: [], error: null });
+    act(() => g.signIn("u2"));
+    expect(await screen.findByText("No apps are connected.")).toBeTruthy();
+    expect(screen.queryByText("Assistant")).toBeNull();
+    // Another client (another Auth project) under the same QueryClientProvider, A's list still fresh.
+    const other = grantsClient();
+    other.oauth.listGrants.mockResolvedValue({ data: [], error: null });
+    rerender(
+      <QueryClientProvider client={qc}>
+        <ConnectedAppsPanel client={other.client} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("No apps are connected.")).toBeTruthy();
+    expect(screen.queryByText("Assistant")).toBeNull();
+    expect(other.oauth.listGrants).toHaveBeenCalled();
   });
 
   it("says when nothing is connected, and when the list can't be read", async () => {

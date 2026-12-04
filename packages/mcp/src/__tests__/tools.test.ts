@@ -98,6 +98,12 @@ describe("answers", () => {
     expect(toListAnswer({ title: "P", rows: rows.slice(0, 1), columns: [["name", "Name"]], offset: 0, limit: 2, empty: "" })).toContain("that's all");
   });
 
+  it("says what's empty on a later page too, not \"Showing 0–25\"", () => {
+    expect(toListAnswer({ title: "People", rows: [], columns: [["name", "Name"]], offset: 25, limit: 25, empty: "No more people." })).toBe(
+      "## People\n\nNo more people.",
+    );
+  });
+
   it("writes cells on one line, without table pipes", () => {
     expect(toMarkdownCell("a|b\nc")).toBe("a\\|b c");
     expect(toMarkdownCell(null)).toBe("—");

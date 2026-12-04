@@ -95,6 +95,19 @@ describe("createSupabaseTokenVerifier", () => {
     expect(url).toBe("https://db.acme.example/auth/v1/oauth/userinfo");
     expect(init.headers).toMatchObject({ apikey: "pk" });
   });
+
+  it("answers 503, not 401, when Auth's answer body fails to arrive or parse", async () => {
+    const broken = new Response(new ReadableStream({ pull: (c) => c.error(new Error("reset")) }), { status: 200 });
+    const v = createSupabaseTokenVerifier({ url: "https://db.acme.example", publishableKey: "pk", resource: RESOURCE, fetch: (async () => broken) as unknown as typeof fetch });
+    expect(await v(req(jwt(oauthClaims)))).toMatchObject({ ok: false, status: 503 });
+    const garbled = createSupabaseTokenVerifier({
+      url: "https://db.acme.example",
+      publishableKey: "pk",
+      resource: RESOURCE,
+      fetch: (async () => new Response("<html>", { status: 200 })) as unknown as typeof fetch,
+    });
+    expect(await garbled(req(jwt(oauthClaims)))).toMatchObject({ ok: false, status: 503 });
+  });
 });
 
 describe("claims helpers", () => {

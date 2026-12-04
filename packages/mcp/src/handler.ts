@@ -56,12 +56,18 @@ export interface McpHandlerOptions<Ctx, Rule = unknown> {
   readonly allowedOrigins?: readonly string[];
   /** The largest request body read, in bytes. Default 1 MiB; larger is answered 413. */
   readonly maxBodyBytes?: number;
-  /** How long one tool may run, in milliseconds. Default 25 000; then it answers a tool error. */
+  /**
+   * How long the server waits for one tool, in milliseconds. Default 25 000; then it answers a tool
+   * error saying the outcome is unknown. The tool itself isn't cancelled and may still finish.
+   */
   readonly toolTimeoutMs?: number;
-  /** One event per tool call, for the app's log. */
+  /**
+   * One event per tool call, for the app's log. If it throws, the error goes to `onError` (as
+   * `"hook"`) and the tool's result is still returned.
+   */
   readonly onToolCall?: (event: McpToolCallEvent) => void;
   /** An unexpected error. Default: `reportError` from genesis-core. */
-  readonly onError?: (error: unknown, where: "verify" | "session" | "tool") => void;
+  readonly onError?: (error: unknown, where: "verify" | "session" | "tool" | "hook") => void;
 }
 
 const JSON_TYPE = { "content-type": "application/json" };
@@ -201,7 +207,16 @@ export function createMcpHandler<Ctx, Rule = unknown>(options: McpHandlerOptions
       async (args) => {
         const started = Date.now();
         const result = await answer(tool, () => withTimeout(tool.run(ctx, (args ?? {}) as Record<string, unknown>), toolTimeout));
-        options.onToolCall?.({ tool: tool.name, userId: auth.userId, clientId: auth.clientId, ms: Date.now() - started, ok: !result.isError });
+        // The log hook never changes the answer: a write that went through must not read as failed.
+        try {
+          options.onToolCall?.({ tool: tool.name, userId: auth.userId, clientId: auth.clientId, ms: Date.now() - started, ok: !result.isError });
+        } catch (error) {
+          try {
+            onError(error, "hook");
+          } catch {
+            // Reporting failed too; the tool's result still goes back.
+          }
+        }
         return result;
       },
     );
@@ -220,7 +235,7 @@ export function createMcpHandler<Ctx, Rule = unknown>(options: McpHandlerOptions
       onError(error, "tool");
       const text =
         error instanceof ToolTimeout
-          ? "That took too long and was stopped. Try a smaller request, or do it in the app."
+          ? "That took too long to answer, so its outcome is unknown: it may still finish. Check whether it took effect before trying again, or do it in the app."
           : "Something went wrong on the server. Try again, or do it in the app.";
       return { isError: true, content: [{ type: "text", text }] };
     }

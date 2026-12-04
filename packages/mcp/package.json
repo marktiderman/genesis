@@ -147,6 +147,7 @@
           }
         ],
         "steps": [
+          "First apply genesis-supabase's settings migrations, 0020_genesis_settings to 0025_genesis_settings_pattern. Until they are applied the access-token hook stamps no audience and the server rejects every token (sign-in to the app still works).",
           "Supabase dashboard, Authentication → OAuth Server: turn the server on, set the authorization path to your consent route (/oauth/consent) and the Site URL. Turn on dynamic client registration only once the hook and the consent page are live.",
           "Authentication → Hooks → Customize Access Token: choose private.genesis_mcp_access_token_hook, or call private.genesis_mcp_claims(claims) from your own hook. Check that signing in to the app still works right after.",
           "Settings: set mcp.resources to the endpoint's URL (production first) and mcp.enabled to true; mcp.httpsRedirects to your MCP clients' exact https callbacks; mcp.allowedOrigins if a browser client calls.",

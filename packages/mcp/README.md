@@ -6,7 +6,8 @@ served statelessly over MCP's streamable HTTP transport by `createMcpHandler`, a
 the app's own Supabase Auth acting as the OAuth 2.1 server. Every tool runs as the caller, under
 row level security: the connector sees exactly what the person sees in the app, never more.
 
-It runs anywhere that has `Request` and `Response`: Node, edge functions, Deno, Workers.
+It runs anywhere that has `Request` and `Response`: Node, edge functions, Deno, Workers. Why it
+is shaped this way: [ADR 0031](../../docs/adr/0031-remote-mcp-server.md).
 
 ## Entry points
 
@@ -167,7 +168,7 @@ export function ConnectedApps() {
 
 ## Settings
 
-Declared as the `mcp` namespace (`mcpSettings`, from `@marktiderman/genesis-config/settings`).
+Declared as the `mcp` namespace (`mcpSettings`, from `@marktiderman/genesis-mcp`, made with genesis-config's `defineSettings`).
 `toMcpSettings(resolved)` reads them with their defaults.
 
 | Key | Default | What |

@@ -2,7 +2,7 @@
 -- pgTAP test for 0001_genesis_mcp.sql (with genesis-supabase 0020 to 0025, the settings).
 -- Copy into your app's `supabase/tests/database/` and run `supabase test db`. It writes only its own
 -- manifest and setting rows, and rolls everything back. In an app whose settings catalogue is
--- synced, it replaces the manifest row inside this transaction only.
+-- synced, or that has saved mcp.* settings, it replaces those rows inside this transaction only.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(17);
@@ -32,7 +32,12 @@ select ok(not has_function_privilege('anon', 'private.genesis_mcp_access_token_h
 
 -- 2. Fails closed without settings ------------------------------------------------------------------
 
+-- An app that already saved MCP settings (as a live app has): they would decide the results below
+-- and collide with the inserts, so the test clears them inside this transaction.
+insert into public.genesis_settings (key, value) values ('mcp.enabled', 'true'), ('mcp.resources', '["https://saved.example/mcp"]')
+  on conflict (key) do nothing;
 delete from public.genesis_app_manifest;
+delete from public.genesis_settings where key like 'mcp.%';
 select is(pg_temp.hook(pg_temp.oauth_claims()) ->> 'aud', 'authenticated', 'with no settings catalogue, nothing is stamped: the server accepts no token');
 
 insert into public.genesis_app_manifest (app_id, preset, catalogue) values ('mcp-test', 'max', '{

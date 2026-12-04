@@ -88,7 +88,8 @@ const defaultIdentity =
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return { status: res.status };
-    const body = (await res.json().catch(() => null)) as { sub?: unknown; id?: unknown } | null;
+    // A body that fails to arrive or parse rejects, and the verifier answers 503 (retry), not 401.
+    const body = (await res.json()) as { sub?: unknown; id?: unknown } | null;
     const sub = typeof body?.sub === "string" ? body.sub : typeof body?.id === "string" ? body.id : undefined;
     return { status: res.status, ...(sub ? { sub } : {}) };
   };
