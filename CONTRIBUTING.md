@@ -53,7 +53,7 @@ pnpm exec changeset   # pick the changed packages + bump level
 ## Before you push
 
 ```bash
-pnpm lint:genesis   # legacy-imports + token-usage + forbidden-imports + peer-deps + testid-coverage
+pnpm lint:genesis   # single-query-core + error-reporting + package-layers + code-connect
 pnpm typecheck
 pnpm build:packages
 pnpm test
@@ -64,7 +64,6 @@ pnpm test
 | Gate | What it checks |
 | --- | --- |
 | **CI** | `pnpm build:packages && pnpm typecheck && pnpm test && pnpm lint`, on every push/PR. |
-| **Genesis Lint** | The `pnpm lint:genesis` checks above, run as separate jobs so one failure doesn't hide the rest, plus a per-package exports-resolve check (part of each package's own `build`). Also usable as a reusable workflow (`uses: marktiderman/genesis/.github/workflows/genesis-lint.yml@main`) if you're building on Genesis in your own repo and want the same gates. |
 | **Tarball Integrity** | Builds every publishable package and asserts its `npm pack --dry-run` tarball actually contains `dist/` + a `.d.ts` — a package that publishes empty or unbuilt fails loud here instead of shipping silently. |
 
 ## Publishing

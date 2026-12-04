@@ -55,7 +55,8 @@ function imageUrl(image: Image | undefined, origin: string, basePath: string): s
 /**
  * The page's title with the site's template (`%s · Riverside Works`), so every
  * tab and search result names the site. An SEO title written for the page
- * (`seo.title`) is used as it is.
+ * (`seo.title`) is used as it is, and a page titled with the site's name
+ * isn't given it twice.
  */
 export function pageTitle(site: SiteDoc, doc: PageDoc, _path: string): string {
   const own = doc.seo?.title?.trim();
@@ -63,7 +64,21 @@ export function pageTitle(site: SiteDoc, doc: PageDoc, _path: string): string {
   const title = doc.root.props.title;
   const template = site.seo.titleTemplate;
   if (!template || !template.includes("%s")) return title;
+  // A page titled with the site's own name (often the home page) gets it once, not "Name · Name".
+  const rest = trimSeparators(template.replace("%s", ""));
+  if (rest && rest.toLowerCase() === title.trim().toLowerCase()) return title;
   return template.replace("%s", title);
+}
+
+const SEPARATOR = /[\s·|•—–:-]/;
+
+/** Trims spaces and title separators from both ends, in one pass (no backtracking regex). */
+function trimSeparators(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && SEPARATOR.test(text[start]!)) start++;
+  while (end > start && SEPARATOR.test(text[end - 1]!)) end--;
+  return text.slice(start, end);
 }
 
 /** Every meta value a page prints in its `<head>`. */

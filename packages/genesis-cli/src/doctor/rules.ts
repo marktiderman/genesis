@@ -19,7 +19,6 @@ export const BUILTIN_RULES = [
   "local-primitives",
   // figma (figma/routes.ts; runs when genesis.config.json has a figma block)
   "figma-routes",
-  "starter-leftover",
   "forbidden-import",
   "raw-tag",
   "palette-color",
@@ -33,7 +32,6 @@ export const BUILTIN_RULES = [
   // structure
   "hand-rolled-sub-nav",
   "local-genesis-copy",
-  "resource-workspace",
   "page-layout",
   // dates
   "iso-date-slice",
@@ -41,10 +39,8 @@ export const BUILTIN_RULES = [
   "resource-view-tree",
   "studio-server-auth-import",
   "removed-scope-name",
-  "scope-practice-id",
   // export maturity (stability.ts)
   "deprecated-import",
-  "beta-import",
   // native pack
   "native-raw-primitive",
   "native-literal-color",
@@ -55,7 +51,6 @@ export const BUILTIN_RULES = [
   "fingerprint-plugin-files",
   "release-lane-twice",
   "release-lane-live",
-  "release-trigger-github",
   "preview-environment",
   "eas-workflow-size",
   "expo-native-deps",
@@ -67,27 +62,24 @@ export const BUILTIN_RULES = [
   "migration-testing-kit",
   "migration-view-rls",
   "exposed-schema-created-later",
+  // security pack (supabase.ts)
+  "data-api-schemas",
+  "security-skipped",
   // packages pack
   "package-app-import",
   "package-undeclared-dependency",
   "package-migration-test",
   "package-migration-number",
   "package-migration-edited",
-  "package-unregistered",
-  "package-unversioned-change",
   "package-export-missing",
   "package-block-invalid",
-  "package-untagged-tests",
   "package-doctor-declaration",
   // overlays (overlays.ts)
   "overlay-unmarked",
   "overlay-invalid",
-  "overlay-age",
-  "overlay-version",
   "overlay-behind",
   // package rules (package-rules.ts): the rules themselves are namespaced, e.g. ui/lists-use-resource-view
   "package-rules-invalid",
-  "package-rule-override",
   // ratchet (ratchet.ts)
   "ratchet-skipped",
   "allow-grew",
@@ -95,6 +87,8 @@ export const BUILTIN_RULES = [
   "extension-added",
   // declared extensions (extensions.ts)
   "stale-extension",
+  // an allow entry that no longer matches anything (index.ts applyConfig)
+  "stale-exception",
   "extension-invalid",
   // agent guide (primitives.ts)
   "agent-guide-stale",
@@ -107,19 +101,16 @@ export const BUILTIN_RULES = [
   // settings (settings.ts)
   "invalid-setting",
   "setting-requires",
+  // info only, never fails: the setup wizard lists dormant features and their guided steps from it
   "setup-incomplete",
   "secret-missing",
   "platform-admin-missing",
   "genesis-config-unknown-key",
-  // the app's eslint config loads Genesis's lint rules (eslint-config.ts)
-  "genesis-eslint-config",
   // the blocks' package migrations against the app's copies (migration-drift.ts)
   "migration-pending",
   "migration-drift",
   // the installed Genesis release against the latest, and advisories (behind.ts)
   "genesis-behind",
-  // the app's GitHub repository against the branch-protection standard (repo-protection.ts)
-  "repo-protection",
   // custom views and app parts (custom-views.ts)
   "app-part-colors",
   "app-part-name",
@@ -133,7 +124,6 @@ export const BUILTIN_RULES = [
 ] as const;
 
 export const DEFAULT_LOCAL_PRIMITIVE_DIRS = ["src/components/ui"];
-const STARTER_LEFTOVERS = ["components.json", "src/lib/utils.ts"];
 const DEFAULT_IGNORE_TOKEN_PREFIXES = ["--tw-", "--radix-"];
 
 const JSX_EXTS = new Set([".tsx", ".jsx"]);
@@ -158,17 +148,6 @@ export function checkProjectLayout(ctx: DoctorContext): void {
         file: dir,
         subject: dir,
         message: `is a local design-system primitive folder; use ${ctx.genesis.uiPackage} for those, and keep the app's own components in another folder`,
-      });
-    }
-  }
-  for (const file of STARTER_LEFTOVERS) {
-    if (existsSync(path.join(ctx.root, file))) {
-      ctx.report({
-        rule: "starter-leftover",
-        level: "warn",
-        file,
-        subject: file,
-        message: `is a starter leftover; Genesis ships cn and owns the components`,
       });
     }
   }

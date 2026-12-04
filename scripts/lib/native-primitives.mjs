@@ -1,8 +1,7 @@
 /**
- * native-primitives.mjs — the React Native primitives Genesis wraps, shared by
- * scripts/check-forbidden-imports.mjs and `genesis doctor`'s native pack
- * (packages/genesis-cli, which bundles this file at build time). One list, so
- * the repo gate and the doctor can't drift.
+ * native-primitives.mjs — the React Native primitives Genesis wraps, read by
+ * `genesis doctor`'s native pack (packages/genesis-cli bundles this file at
+ * build time).
  *
  * Importing the raw primitive skips Genesis theming and a11y defaults. Keep the
  * list small and intentional: `View`, `Text`, `Pressable`, `ScrollView`,

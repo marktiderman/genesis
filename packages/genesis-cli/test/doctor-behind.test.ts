@@ -227,11 +227,12 @@ describe("genesis-behind", () => {
     expect((await behind(app(), { ...quiet.deps, ci: true })).found.map((f) => f.level)).toEqual(["warn"]);
   });
 
-  it("switched off (rules), or doctor.network: false, makes no call", async () => {
-    const { deps, calls } = net({ latest: "3.0.0" });
+  it("switched off in rules, hides the distance but still checks advisories; doctor.network: false makes no call", async () => {
+    const { deps } = net({ latest: "3.0.0" });
     const off = await runDoctor({ root: app(), config: { rules: { "genesis-behind": "off" } }, network: true, registry: deps });
     expect(off.findings.filter((f) => f.rule === "genesis-behind")).toEqual([]);
-    await runDoctor({ root: app(), config: { network: false }, network: true, registry: deps });
+    const { deps: quiet, calls } = net({ latest: "3.0.0" });
+    await runDoctor({ root: app(), config: { network: false }, network: true, registry: quiet });
     expect(calls).toMatchObject({ latest: 0, fetch: 0, gh: 0 });
   });
 

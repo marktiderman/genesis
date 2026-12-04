@@ -80,7 +80,7 @@ describe("packs config", () => {
   });
 
   it("pack rule ids are built-in, so rules and allow work and patterns can't take them", async () => {
-    for (const id of ["native-raw-primitive", "native-literal-color", "native-custom-header", "native-screen-layout", "store-readiness", "eas-placeholder", "fingerprint-plugin-files", "release-lane-twice", "release-lane-live", "release-trigger-github", "preview-environment", "eas-workflow-size", "expo-native-deps"]) {
+    for (const id of ["native-raw-primitive", "native-literal-color", "native-custom-header", "native-screen-layout", "store-readiness", "eas-placeholder", "fingerprint-plugin-files", "release-lane-twice", "release-lane-live", "preview-environment", "eas-workflow-size", "expo-native-deps"]) {
       expect(BUILTIN_RULES).toContain(id);
     }
     for (const id of ["migration-grants", "migration-rls", "migration-definer-search-path", "migration-edited", "migration-testing-kit", "migration-view-rls"]) expect(BUILTIN_RULES).toContain(id);
@@ -348,12 +348,10 @@ describe("native pack", () => {
     const drift = await nativeApp({ ...dispatchOnly, ...githubLane, "genesis.config.json": JSON.stringify({ release: { trigger: "eas" } }) });
     expect(levels(drift.findings, "release-lane-live")).toEqual(["warn"]);
     expect(drift.findings.find((f) => f.rule === "release-lane-live")!.message).toContain('release.trigger is "eas", but releases still start from GitHub Actions');
-    // On GitHub's trigger (set, or read from the lane in place): a warning of its own names the move.
+    // On GitHub's trigger (set, or read from the lane in place): quiet.
     for (const config of [{}, { "genesis.config.json": JSON.stringify({ release: { trigger: "github" } }) }]) {
       const onGithub = await nativeApp({ ...dispatchOnly, ...githubLane, ...config });
       expect(brief(onGithub.findings, "release-lane-live")).toEqual([]);
-      expect(levels(onGithub.findings, "release-trigger-github")).toEqual(["warn"]);
-      expect(onGithub.findings.find((f) => f.rule === "release-trigger-github")!.message).toContain("genesis add template release --trigger eas");
     }
     const back = await nativeApp({ ...pushEas, "genesis.config.json": JSON.stringify({ release: { trigger: "github" } }) });
     expect(levels(back.findings, "release-lane-live")).toEqual(["warn"]);
@@ -784,6 +782,176 @@ describe("supabase pack", () => {
       expect(r.findings.find((f) => f.rule === "migration-edited")!.message).toContain("origin/main isn't available");
       expect(levels(r.findings, "migration-edited")).toEqual(["warn"]);
       expect(brief(r.findings, "migration-grants")).toEqual(["migration-grants supabase/migrations:0"]);
+    });
+  });
+});
+
+describe("security pack: data-api-schemas", () => {
+  const RULE = "data-api-schemas";
+  const TOML = { "supabase/config.toml": '[api]\nschemas = ["public", "API"]\n' };
+  const SQL = [
+    "create schema api;",
+    "create table public.a (id int);",
+    "create table api.b (id int);",
+    "create view api.v as select 1;",
+    "create schema private;",
+    "create function private.f() returns int language sql as $$ select 1 $$;",
+    "grant execute on function private.f() to anon;",
+    "create function api.g() returns int language sql as $$ select 1 $$;",
+    "grant execute on function api.g() to anon;",
+  ].join("\n");
+  const SECURITY: DoctorConfig = { packs: ["supabase", "security"], supabase: { since: "0" } };
+  // A finding folded into another on the same line (a required migration-* one, say) still counts: `rules` lists both.
+  const subjects = (findings: Finding[], rule = RULE) => findings.filter((f) => (f.rules ?? [f.rule]).includes(rule)).map((f) => f.subject);
+
+  it("validates the pack and its setting", () => {
+    expect(validateConfig({ packs: ["security"], security: { allMigrations: true } }).security).toEqual({ allMigrations: true });
+    expect(() => validateConfig({ security: { allMigrations: true } })).toThrow(/security pack is not in "packs"/);
+    expect(() => validateConfig({ packs: ["security"], security: { allMigrations: "yes" } })).toThrow(/security.allMigrations must be true or false/);
+    expect(() => validateConfig({ packs: ["security"], security: { oldMigrations: true } })).toThrow(/security: unknown setting "oldMigrations"/);
+    // It reads the supabase pack's settings, so listing it allows them.
+    expect(validateConfig({ packs: ["security"], supabase: { base: "main" } }).supabase).toEqual({ base: "main" });
+    expect(() => validateConfig({ supabase: { base: "main" } })).toThrow(/neither the supabase nor the security pack is in "packs"/);
+    expect(BUILTIN_RULES).toContain(RULE);
+  });
+
+  it("without the pack, nothing changes: config.toml's schemas aren't read", async () => {
+    const r = await run(null, SUPABASE, { ...TOML, [M]: SQL });
+    expect(subjects(r.findings)).toEqual([]);
+    expect(subjects(r.findings, "migration-rls")).toEqual(["public.a"]);
+    expect(subjects(r.findings, "migration-view-rls")).toEqual([]);
+    // The supabase pack's output is the same with or without the security pack beside it.
+    const supabaseRules = (findings: Finding[]) => findings.filter((f) => f.rule !== RULE).map((f) => `${f.level} ${f.rule} ${f.file}:${f.line} ${f.subject} ${f.message}`);
+    const both = await run(null, SECURITY, { ...TOML, [M]: SQL });
+    expect(supabaseRules(both.findings)).toEqual(supabaseRules(r.findings));
+  });
+
+  it("with the supabase pack, checks the served schemas it doesn't: RLS and views", async () => {
+    const r = await run(null, SECURITY, { ...TOML, [M]: SQL });
+    expect(subjects(r.findings)).toEqual(["api.b", "api.v"]);
+    expect(levels(r.findings, RULE)).toEqual(["error", "error"]);
+    expect(r.findings.find((f) => f.subject === "api.b")!.message).toMatch(/without enabling row level security.*supabase\/config.toml \[api\] schemas serves/);
+    // The supabase pack's own findings are as before.
+    expect(subjects(r.findings, "migration-rls")).toEqual(["public.a"]);
+  });
+
+  it("on its own, checks every served schema, grants included", async () => {
+    const r = await run(null, { packs: ["security"], security: { allMigrations: true } }, { ...TOML, [M]: SQL });
+    // private.f isn't served, so granting it to anon is flagged; api.g is served, so it isn't.
+    expect(subjects(r.findings)).toEqual(["public.a", "api.b", "api.v", "private.f"]);
+    // migration-rls is required in an app with migrations, so it reports public.a too, folded into the same finding.
+    expect(subjects(r.findings, "migration-rls")).toEqual(["public.a"]);
+  });
+
+  it("is quiet when exposedSchemas is set, the API is off, there's no config.toml or no migrations folder", async () => {
+    const set = await run(null, { ...SECURITY, supabase: { since: "0", exposedSchemas: ["public"] } }, { ...TOML, [M]: SQL });
+    expect(subjects(set.findings)).toEqual([]);
+    const off = await run(null, SECURITY, { "supabase/config.toml": '[api]\nenabled = false\nschemas = ["api"]\n', [M]: SQL });
+    expect(subjects(off.findings)).toEqual([]);
+    const none = await run(null, SECURITY, { [M]: SQL });
+    expect(subjects(none.findings)).toEqual([]);
+    const folder = await run("clean", { packs: ["security"] }, TOML);
+    expect(subjects(folder.findings)).toEqual([]);
+  });
+
+  it("an allow entry silences one finding", async () => {
+    const r = await run(null, { ...SECURITY, allow: [{ rule: RULE, match: "api.v", reason: "a view that filters its own rows" }] }, { ...TOML, [M]: SQL });
+    expect(subjects(r.findings)).toEqual(["api.b"]);
+  });
+
+  it("only RLS and view findings name the served schema", async () => {
+    const r = await run(null, { packs: ["security"], security: { allMigrations: true } }, { ...TOML, [M]: SQL });
+    const message = (subject: string) => r.findings.find((f) => f.rule === RULE && f.subject === subject)!.message;
+    expect(message("api.b")).toContain("[api] schemas serves");
+    expect(message("private.f")).not.toContain("[api] schemas serves");
+  });
+
+  it("rules sets its level, or turns it off", async () => {
+    const warn = await run(null, { ...SECURITY, rules: { [RULE]: "warn" } }, { ...TOML, [M]: SQL });
+    expect(levels(warn.findings, RULE)).toEqual(["warn", "warn"]);
+    const off = await run(null, { ...SECURITY, rules: { [RULE]: "off" } }, { ...TOML, [M]: SQL });
+    expect(subjects(off.findings)).toEqual([]);
+  });
+
+  it("skips with a warning when it can't tell new migrations from applied ones, whatever level the rule has", async () => {
+    const r = await run(null, { packs: ["security"], rules: { [RULE]: "error" } }, { ...TOML, [M]: SQL });
+    expect(subjects(r.findings)).toEqual([]);
+    expect(brief(r.findings, "security-skipped")).toEqual(["security-skipped supabase/migrations:0"]);
+    expect(levels(r.findings, "security-skipped")).toEqual(["warn"]);
+    expect(r.findings.find((f) => f.rule === "security-skipped")!.message).toContain("doctor.supabase.since");
+    // since, set beside the security pack alone, says which migrations are new.
+    const since = await run(null, { packs: ["security"], supabase: { since: "0" } }, { ...TOML, [M]: SQL });
+    expect(subjects(since.findings)).toEqual(["public.a", "api.b", "api.v", "private.f"]);
+  });
+
+  describe("with git", () => {
+    const git = (root: string, ...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=Doctor Test", "-c", "user.email=doctor@example.test", "-c", "commit.gpgsign=false", "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false", ...args],
+        { cwd: root, stdio: "pipe" },
+      );
+
+    /** An app whose base branch `main` holds `files`; the feature branch is checked out. */
+    const repo = (files: Record<string, string>) => {
+      const root = makeApp(null, { ".gitignore": "node_modules\n", ...files });
+      git(root, "init", "-q", "-b", "main");
+      git(root, "add", "-A");
+      git(root, "commit", "-q", "-m", "applied");
+      git(root, "switch", "-q", "-c", "feature");
+      return root;
+    };
+    const OLD = "supabase/migrations/20260101000000_old.sql";
+    const NEW = "supabase/migrations/20260102000000_new.sql";
+    const BOTH: DoctorConfig = { packs: ["supabase", "security"], supabase: { base: "main" } };
+
+    it("reports only new or changed migrations, unless allMigrations is set", async () => {
+      const root = repo({ ...TOML, [OLD]: "create schema api;\ncreate table api.old (id int);\n" });
+      writeFileSync(path.join(root, NEW), "create table api.new (id int);\n");
+      const fresh = await runDoctor({ root, config: BOTH });
+      expect(subjects(fresh.findings)).toEqual(["api.new"]);
+      const all = await runDoctor({ root, config: { ...BOTH, security: { allMigrations: true } } });
+      expect(subjects(all.findings)).toEqual(["api.old", "api.new"]);
+    });
+
+    it("a new migration that opens up an applied table or view is reported", async () => {
+      const root = repo({
+        ...TOML,
+        [OLD]: [
+          "create schema api;",
+          "create schema private;",
+          "create table api.t (id int);",
+          "alter table api.t enable row level security;",
+          "create table private.moved (id int);",
+          "create view api.v with (security_invoker = true) as select 1;",
+          "create view api.w as select 1;",
+        ].join("\n"),
+      });
+      writeFileSync(
+        path.join(root, NEW),
+        ["alter table api.t disable row level security;", "alter table private.moved set schema api;", "alter view api.v set (security_invoker = false);"].join("\n"),
+      );
+      const r = await runDoctor({ root, config: BOTH });
+      // api.w is an applied view nothing on this branch touched.
+      // Findings stay where the object was created (so allow entries keep matching); the disable is where RLS went off.
+      expect(subjects(r.findings)).toEqual(["api.moved", "api.v", "api.t"]);
+      // The ratchet doesn't lower them to info, though api.moved and api.v sit in an untouched migration.
+      const ratcheted = await runDoctor({ root, config: { ...BOTH, ratchet: true }, base: "main" });
+      expect(levels(ratcheted.findings, RULE)).toEqual(["error", "error", "error"]);
+    });
+
+    it("a schema this branch's config.toml starts serving is checked in every migration", async () => {
+      const root = repo({ "supabase/config.toml": '[api]\nschemas = ["public", "api"]\n', [OLD]: "create schema api;\ncreate schema extra;\ncreate table api.t (id int);\ncreate table extra.t (id int);\n" });
+      writeFileSync(path.join(root, "supabase/config.toml"), '[api]\nschemas = ["public", "api", "extra"]\n');
+      const r = await runDoctor({ root, config: BOTH });
+      expect(subjects(r.findings)).toEqual(["extra.t"]);
+    });
+
+    it("on its own, with git: new migrations only, grants included", async () => {
+      const root = repo({ ...TOML, [OLD]: "create table public.old (id int);\n" });
+      writeFileSync(path.join(root, NEW), "create schema private;\ncreate function private.f() returns int language sql as $$ select 1 $$;\ngrant execute on function private.f() to anon;\ncreate table public.new (id int);\n");
+      const r = await runDoctor({ root, config: { packs: ["security"], supabase: { base: "main" } } });
+      expect(subjects(r.findings)).toEqual(["private.f", "public.new"]);
     });
   });
 });

@@ -57,6 +57,10 @@
       "types": "./dist/web.d.ts",
       "import": "./dist/web.js"
     },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "import": "./dist/analytics.js"
+    },
     "./supabase": {
       "types": "./dist/supabase.d.ts",
       "import": "./dist/supabase.js"

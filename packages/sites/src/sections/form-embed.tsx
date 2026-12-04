@@ -7,7 +7,7 @@ import { mailtoHref, type ResolvedForm } from "../core/forms";
 import { defineSection, type RenderContext } from "../core/registry";
 import { Copy, Line, Surface } from "../core/schemas";
 import { safeJsonForHtml } from "../core/seo";
-import { isSafeHref } from "../core/urls";
+import { isLocalDevUrl, isSafeHref } from "../core/urls";
 import { siteFormSlots } from "./form-header";
 import { LightForm, isLightForm } from "./light-form";
 import { Anchor, ButtonLink, SectionBand, SectionTitle, onAccent, titleId } from "./shared";
@@ -16,7 +16,10 @@ const schema = z.object({
   heading: Line(90),
   body: Copy(400).optional(),
   /** The form's slug, which the host's forms resolver knows. */
-  form: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/, "A form slug is lowercase letters, digits and hyphens."),
+  form: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{0,79}$/, "A form slug is lowercase letters, digits and hyphens.")
+    .meta({ "x-genesis-kind": "form" }),
   surface: Surface.default("base"),
   anchor: Anchor.default("contact"),
 });
@@ -61,8 +64,8 @@ function EmbeddedForm({ slug, heading, ctx }: { slug: string; heading: string; c
     );
   }
   if (resolved.kind === "embed") {
-    if (!isSafeHref(resolved.url) || !resolved.url.startsWith("https://")) {
-      console.error(`[genesis-sites] refused the form embed URL for "${slug}": it must be https.`);
+    if (!(isSafeHref(resolved.url) && resolved.url.startsWith("https://")) && !isLocalDevUrl(resolved.url)) {
+      console.error(`[genesis-sites] refused the form embed URL for "${slug}": it must be https (or http on localhost).`);
       return null;
     }
     return (

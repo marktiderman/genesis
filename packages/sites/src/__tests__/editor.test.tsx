@@ -234,7 +234,7 @@ describe("createEditorConfig", () => {
     const render = config.components.hero!.render as (p: Record<string, unknown>) => React.ReactElement;
     const html = renderToStaticMarkup(render({ ...sectionProps.hero, id: "h1", _variant: "centered", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(html).toContain("<h1");
-    expect(html).toContain("Make things with people who <span data-gs-text=\"accent\" class=\"text-primary\">know your name</span>");
+    expect(html).toContain("Make things with people who <span data-gs-text=\"accent\" class=\"text-[hsl(var(--primary-display,var(--primary-text)))]\">know your name</span>");
     const second = renderToStaticMarkup(render({ ...sectionProps.hero, id: "other", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(second).toContain("<h2");
   });
@@ -734,7 +734,7 @@ describe("pages", () => {
 
   it("offers blank, landing and starter pages that parse and use the title", async () => {
     const templates = pageTemplates();
-    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "not-found", "starter-about", "starter-contact"]));
+    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "not-found", "blog", "starter-about", "starter-contact"]));
     const store = createMemorySiteStore();
     const { siteId } = await store.createSite({ site: { schemaVersion: 1, name: "S" }, pages: [] });
     for (const t of templates) {

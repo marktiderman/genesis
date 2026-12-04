@@ -35,6 +35,15 @@ export interface SectionPreset<P = Record<string, unknown>> {
   name: string;
   variant: string;
   props: P;
+  /**
+   * The props are made-up content its owner must replace: names, prices,
+   * times, quotes, an address, or copy that says what to write ("Say what you
+   * do, for whom"). A section added from it is marked `placeholder`, so the
+   * publish check holds it until it is edited or hidden, and the editor shows
+   * its text as hints. Leave it off for a preset that is ready to publish as
+   * it is (a header, a footer, a post list).
+   */
+  sample?: boolean;
 }
 
 /** What a section's renderer is told about the page it is on. */
@@ -348,11 +357,11 @@ export function newSectionId(prefix = "s"): string {
   return `${prefix}${Date.now().toString(36)}${counter.toString(36)}${random}`.slice(0, 64);
 }
 
-/** A section node from a preset: the editor's Add, and templates. */
+/** A section node from a preset: the editor's Add, and templates. A `sample` preset's node is a `placeholder`. */
 export function nodeFromPreset(type: string, presetName?: string, id = newSectionId(type.replace(/-/g, "").slice(0, 6))): SectionNode {
   const def = registry.get(type);
   if (!def) throw new Error(`nodeFromPreset: no section "${type}" is registered.`);
   const preset = presetName ? def.presets.find((p) => p.name === presetName) : def.presets[0];
   if (!preset) throw new Error(`nodeFromPreset: "${type}" has no preset "${presetName}".`);
-  return { id, type, v: def.version, variant: preset.variant, props: structuredClone(preset.props) as Record<string, unknown> };
+  return { id, type, v: def.version, variant: preset.variant, ...(preset.sample ? { placeholder: true } : {}), props: structuredClone(preset.props) as Record<string, unknown> };
 }

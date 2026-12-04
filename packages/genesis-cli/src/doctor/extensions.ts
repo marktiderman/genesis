@@ -161,8 +161,10 @@ export function dedupeFindings(findings: readonly Finding[]): Finding[] {
   }
   return order.map((group) => {
     if (group.length === 1) return group[0]!;
-    const primary = group.reduce((a, b) => (RANK[b.level] > RANK[a.level] ? b : a));
+    // The higher level wins; at the same level a required finding does, and the merged finding stays required if any part was.
+    const primary = group.reduce((a, b) => (RANK[b.level] > RANK[a.level] || (RANK[b.level] === RANK[a.level] && b.required && !a.required) ? b : a));
     const rules = [primary.rule, ...group.filter((g) => g !== primary).map((g) => g.rule)];
-    return { ...primary, rules, message: `${primary.message} (also ${rules.slice(1).join(", ")})` };
+    const required = group.some((g) => g.required);
+    return { ...primary, rules, message: `${primary.message} (also ${rules.slice(1).join(", ")})`, ...(required ? { required: true as const } : {}) };
   });
 }

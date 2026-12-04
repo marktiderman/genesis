@@ -66,6 +66,7 @@ export {
   landingSlugProblems,
 } from "./core/landing";
 export { NOT_FOUND_PATH, isNotFoundPage, notFoundPageDoc } from "./core/not-found";
+export { isPageShown, nextPageBoundary, pageWindow, pageWindowProblems } from "./core/schedule";
 export {
   redirectDestinations,
   redirectFromProblems,
@@ -133,7 +134,7 @@ export {
   type RssInput,
   type SitemapInput,
 } from "./core/seo";
-export { checkAssetHosts, checkBlog, checkContrast, checkHtmlOutline, checkPage, checkPost, checkRelease, checkSiteDoc, isOwnUrl, isPublishable, type AssetHostOptions, type CheckReleaseOptions, type SiteIssue } from "./core/a11y";
+export { applyCheckLevels, checkAssetHosts, checkBlog, checkContrast, checkHtmlOutline, checkPage, checkPost, checkRelease, checkSiteDoc, isOwnUrl, isPublishable, type AssetHostOptions, type CheckLevel, type CheckReleaseOptions, type SiteCheckLevels, type SiteIssue } from "./core/a11y";
 export {
   MAX_IMPORT_POSTS,
   MAX_LIVE_POSTS,

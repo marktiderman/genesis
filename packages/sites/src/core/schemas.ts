@@ -185,6 +185,10 @@ export const PageDoc = z.object({
       title: z.string().trim().min(1).max(120),
       /** Leave out the site's header and footer (a focused landing page). */
       hideSiteChrome: z.boolean().optional(),
+      /** Shown from this time (ISO, with an offset); before it, as if the page weren't there. */
+      showFrom: z.iso.datetime({ offset: true }).optional(),
+      /** Shown until this time (ISO, with an offset); from it, as if the page weren't there. */
+      showUntil: z.iso.datetime({ offset: true }).optional(),
     }),
   }),
   content: z.array(SectionNode).max(60),
@@ -345,6 +349,13 @@ export const ReleaseSnapshot = z.object({
   schemaVersion: z.literal(1),
   site: SiteDoc,
   pages: z.array(ReleasePage).max(500),
+  /**
+   * The brand the release was published with (a `BrandInput`). The live site
+   * renders with it, so a brand edit goes live with the next publish and a
+   * rollback brings back the look it had. Releases from before it have none:
+   * they render with the host's current brand.
+   */
+  brand: z.record(z.string(), z.unknown()).optional(),
 });
 export type ReleaseSnapshot = z.infer<typeof ReleaseSnapshot>;
 
@@ -371,7 +382,8 @@ export function parseSnapshot(value: unknown, report: (message: string) => void 
     if (parsed.success) pages.push(parsed.data);
     else report(`the page ${JSON.stringify((page as { path?: unknown })?.path ?? "?")} doesn't parse and is left out: ${parsed.error.message}`);
   }
-  return { schemaVersion: 1, site: site.data, pages };
+  const brand = raw && typeof (raw as { brand?: unknown }).brand === "object" && (raw as { brand?: unknown }).brand !== null && !Array.isArray((raw as { brand?: unknown }).brand) ? ((raw as { brand: Record<string, unknown> }).brand) : undefined;
+  return { schemaVersion: 1, site: site.data, pages, ...(brand ? { brand } : {}) };
 }
 
 export interface ReleaseMeta {

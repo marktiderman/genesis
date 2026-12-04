@@ -92,6 +92,8 @@ describe("swapping the design system", () => {
   async function render(designSystem?: string) {
     const store = await seededStore();
     const b: SiteBrand = designSystem ? { ...brand, designSystem: { id: designSystem } } : brand;
+    // A release renders with the brand it was published with.
+    await store.publish("landing", { brand: b });
     const res = (await handleSiteRequest(new Request(`${ORIGIN}/`), { store, brand: { getBrand: () => b }, siteId: "landing", forms: formsResolver, origin: ORIGIN }))!;
     expect(res.status).toBe(200);
     return res.text();

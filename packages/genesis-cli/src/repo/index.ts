@@ -2,7 +2,7 @@
  * `genesis repo protect` and `genesis repo prune-staging`: the app's repository on Genesis's
  * branch-protection standard (./spec.ts), with the required checks read from its own CI
  * (./checks.ts) or named in genesis.config.json's `repo` block. The wizard's
- * `github.branch-protection` step and the doctor's `repo-protection` rule use the same plan.
+ * `github.branch-protection` step uses the same plan.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";

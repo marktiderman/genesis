@@ -8,7 +8,7 @@
  * with a reason. The allow-list only shrinks: an entry whose component now
  * has a demo fails too, so it gets removed.
  *
- *   pnpm --filter sample coverage:check            check (CI: genesis-lint.yml, with docs:check)
+ *   pnpm --filter sample coverage:check            check
  *   pnpm --filter sample coverage:check --list     print each component's demo
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";

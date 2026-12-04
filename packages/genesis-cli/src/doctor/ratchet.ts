@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import * as path from "node:path";
 import { doctorBlock, isPackageDeclaration, META_RULES } from "./config.js";
 import { withText } from "./scan.js";
+import { requiredRule } from "./guards.js";
 import type { SourceFile } from "./types.js";
 import type { AllowEntry, DoctorConfig, ExtensionEntry, FindingInput, Finding, PackageRuleSetting, RuleSetting } from "./types.js";
 
@@ -204,8 +205,11 @@ export function touched(file: string, changed: ReadonlySet<string>): boolean {
  */
 const NEVER_RATCHETED = new Set([
   ...META_RULES,
+  // The ratchet's own rules (the process pack): about the config, never lowered by it.
+  "allow-grew",
+  "rules-weakened",
+  "ratchet-skipped",
   "stale-exception",
-  "package-rule-override",
   "package-rules-invalid",
   "package-doctor-declaration",
   "plugin-error",
@@ -213,12 +217,15 @@ const NEVER_RATCHETED = new Set([
   "agent-guide-stale",
   "contracts-stale",
   "stale-extension",
+  // Already scoped to what the branch changed; its findings sit where the object was opened, often an untouched migration.
+  "data-api-schemas",
+  "security-skipped",
   "extension-added",
 ]);
 
 /** Whether a rule ratchets: declared `newOnly`, or listed in `doctor.ratchet`, and not a rule about the config. */
 export function isRatcheted(rule: string, config: DoctorConfig, newOnly: ReadonlySet<string>): boolean {
-  return !NEVER_RATCHETED.has(rule) && (config.ratchet === true || newOnly.has(rule) || (Array.isArray(config.ratchet) && config.ratchet.includes(rule)));
+  return !NEVER_RATCHETED.has(rule) && !requiredRule(rule) && (config.ratchet === true || newOnly.has(rule) || (Array.isArray(config.ratchet) && config.ratchet.includes(rule)));
 }
 
 /** The key `baseCounts` is keyed by: a file and a rule. */

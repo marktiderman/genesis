@@ -175,7 +175,8 @@ export function onePageSite(input: OnePageSiteInput): TemplateResult & { brand: 
     site: {
       schemaVersion: 1,
       name: input.name,
-      header: [node("nav", "nav", "minimal", { cta })],
+      // The header with a menu: it shows the button alone until the site has pages to list, then their links.
+      header: [node("nav", "nav", "simple", { cta })],
       nav: [],
       footer: [footerNode(input.name, input.contact)],
       seo: seo(input.name, input.message),

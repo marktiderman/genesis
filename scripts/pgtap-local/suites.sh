@@ -1,9 +1,12 @@
 #!/bin/bash
 # The pgTAP beside every package's migrations (packages/*/migrations/tests) and genesis-supabase's
 # testing helpers (packages/supabase/sql/testing/tests), each suite on a fresh
-# database with its migrations in the order an app applies them. Exits non-zero when a suite can't
-# be set up, a test fails, a suite name is unknown, or a package's test or migration is in no suite
-# (a new one has to be added here, so it can't go unrun without anyone noticing).
+# database with its migrations in the order an app applies them. Test files are found by glob: one
+# that no suite below lists runs in an automatic suite of its own package, over that package's
+# migrations in file-name order (list it in a suite when it needs another package's migrations or
+# a particular order). A migration no suite lists is added to its package's suites the same way.
+# Exits non-zero when a suite can't be set up, a test fails, or a suite name is
+# unknown.
 #   PGHOST=… scripts/pgtap-local/suites.sh [suite …]     (no names: all of them)
 # In CI, and on a machine without Postgres: scripts/pgtap-local/docker.sh
 set -u
@@ -30,19 +33,45 @@ SUITES=(
   "ai|packages/ai/migrations/0001_genesis_ai.sql|packages/ai/migrations/tests/*.test.sql"
   "collab|packages/collab/migrations/0001_genesis_collab.sql|packages/collab/migrations/tests/*.test.sql"
   "media|packages/media/migrations/0001_genesis_media.sql packages/media/migrations/0002_genesis_media_targets_key_grants.sql|packages/media/migrations/tests/*.test.sql"
+  "mcp|$sb/0020_genesis_settings.sql $sb/0021_genesis_settings_integer.sql $sb/0022_genesis_platform_admins.sql $sb/0023_genesis_settings_tenant_person.sql $sb/0024_genesis_settings_host.sql $sb/0025_genesis_settings_pattern.sql packages/mcp/migrations/0001_genesis_mcp.sql|packages/mcp/migrations/tests/*.test.sql"
   "notifications|packages/notifications/migrations/0001_genesis_notifications.sql|packages/notifications/migrations/tests/*.test.sql"
   "sites|packages/sites/migrations/0001_genesis_sites.sql packages/sites/migrations/0002_genesis_sites_posts.sql packages/sites/migrations/0003_genesis_sites_post_dates.sql|packages/sites/migrations/tests/*.test.sql"
 )
 
-# Every test file is in a suite.
-listed=" $(for s in "${SUITES[@]}"; do IFS='|' read -r _ _ tests <<<"$s"; eval "echo $tests"; done | tr '\n' ' ') "
+# Every migration is applied: one no suite lists joins its package's own suite (the suite named for
+# the package), or else every suite that applies that package's migrations, upgrade suites aside
+# (they replay a release as it shipped).
 applied=" $(for s in "${SUITES[@]}"; do IFS='|' read -r _ migrations _ <<<"$s"; echo "$migrations"; done | tr '\n' ' ') "
-failed=0
-for t in packages/*/migrations/tests/*.test.sql packages/supabase/sql/testing/tests/*.test.sql; do
-  case "$listed" in *" $t "*) ;; *) echo "NOT IN A SUITE: $t (add it to scripts/pgtap-local/suites.sh)"; failed=1 ;; esac
-done
 for m in packages/*/migrations/*.sql; do
-  case "$applied" in *" $m "*) ;; *) echo "NOT IN A SUITE: $m (add it to scripts/pgtap-local/suites.sh)"; failed=1 ;; esac
+  [ -e "$m" ] || continue
+  case "$applied" in *" $m "*) continue ;; esac
+  p=${m#packages/}; pkg=${p%%/*}
+  own=""
+  for i in "${!SUITES[@]}"; do case "${SUITES[$i]}" in "$pkg|"*) own=$i ;; esac; done
+  for i in "${!SUITES[@]}"; do
+    IFS='|' read -r name migrations tests <<<"${SUITES[$i]}"
+    if [ -n "$own" ]; then [ "$i" = "$own" ] || continue
+    else case "$name" in *upgrade*) continue ;; esac; case " $migrations " in *" packages/$pkg/migrations/"*) ;; *) continue ;; esac
+    fi
+    echo "Not in a suite, so applied in $name: $m"
+    SUITES[$i]="$name|$migrations $m|$tests"
+  done
+done
+
+# Every test file runs: one no suite lists gets an automatic suite of its own package.
+listed=" $(for s in "${SUITES[@]}"; do IFS='|' read -r _ _ tests <<<"$s"; eval "echo $tests"; done | tr '\n' ' ') "
+failed=0
+unlisted=""
+for t in packages/*/migrations/tests/*.test.sql packages/supabase/sql/testing/tests/*.test.sql; do
+  [ -e "$t" ] || continue
+  case "$listed" in *" $t "*) ;; *) unlisted="$unlisted $t" ;; esac
+done
+for pkg in $(for t in $unlisted; do p=${t#packages/}; echo "${p%%/*}"; done | sort -u); do
+  tests=$(for t in $unlisted; do case $t in packages/"$pkg"/*) printf '%s ' "$t" ;; esac; done)
+  echo "Not in a suite, so run over $pkg's own migrations: $tests"
+  migrations=""
+  for m in packages/"$pkg"/migrations/*.sql; do [ -e "$m" ] && migrations="$migrations $m"; done
+  SUITES+=("$pkg-auto|${migrations# }|${tests% }")
 done
 for want in "$@"; do
   case " ${SUITES[*]%%|*} " in *" $want "*) ;; *) echo "NO SUCH SUITE: $want"; failed=1 ;; esac

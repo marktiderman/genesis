@@ -48,6 +48,11 @@ export interface Finding {
   rules?: string[];
   /** How to fix it (runDoctor attaches one to every finding). */
   fix?: FixRef;
+  /**
+   * A required guard or config validation (guards.ts): config can't lower or switch it off, and
+   * the Vite plugin fails a build on it. Absent for the opt-in rules.
+   */
+  required?: true;
 }
 
 /** What a rule or plugin passes to `report`. `level` defaults to `"error"`. */
@@ -138,12 +143,21 @@ export interface ContractsConfig {
 export type PluginSpec = string | [string, unknown];
 
 /** An opt-in rule pack. */
-export type DoctorPack = "native" | "supabase" | "packages";
+export type DoctorPack = "native" | "supabase" | "packages" | "security" | "recommended" | "design" | "process";
 
 /** Settings for the `packages` pack (the app's local packages). */
 export interface PackagesPackConfig {
   /** The git ref the change gate compares against when `--base` isn't given. No default: without one the gate is skipped (info). */
   base?: string;
+}
+
+/** Settings for the `security` pack (opt-in security rules). */
+export interface SecurityPackConfig {
+  /**
+   * `data-api-schemas` checks every migration, not only the new or changed ones. Default false:
+   * an app adopting the pack isn't failed on migrations it has already applied.
+   */
+  allMigrations?: boolean;
 }
 
 /** Settings for the `native` pack. */
@@ -176,11 +190,17 @@ export interface SupabasePackConfig {
 
 /** The `doctor` block of genesis.config.json (or package.json `genesis.doctor`). */
 export interface DoctorConfig {
-  /** Opt-in rule packs: `native` (Expo apps) and `supabase` (migrations). Default none. */
+  /**
+   * Opt-in rule packs. Policy packs: `recommended` (correctness), `design` (how screens are built),
+   * `process` (housekeeping and the ratchet), `security`. Surface packs: `native` (Expo apps),
+   * `supabase` (migrations), `packages` (local packages). Default none: only the required guards
+   * (guards.ts) run, plus the app's own patterns and plugins.
+   */
   packs?: DoctorPack[];
   native?: NativePackConfig;
   supabase?: SupabasePackConfig;
   packages?: PackagesPackConfig;
+  security?: SecurityPackConfig;
   /** Folders to scan, relative to the app root. Default `["src"]` (`["app", "src", "components"]` with the native pack). */
   src?: string[];
   /** File extensions to scan. Default `.ts .tsx .js .jsx .mts .cts .css`. */
@@ -248,7 +268,7 @@ export interface DoctorConfig {
   plugins?: PluginSpec[];
   /**
    * The web app's file-based routes folder, read by the structure rules
-   * (`hand-rolled-sub-nav`, `resource-workspace`, `page-layout`). Default: the
+   * (`hand-rolled-sub-nav`, `page-layout`). Default: the
    * first of `src/routes`, `src/app`, `app`, `src/pages`, `pages` that exists.
    */
   routesDir?: string;

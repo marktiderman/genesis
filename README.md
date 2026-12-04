@@ -135,10 +135,17 @@ npx @marktiderman/genesis-cli doctor            # in CI: exit 1 on errors
 ```
 
 ```ts
-// vite.config.ts: fail production builds, show the overlay in dev
+// vite.config.ts: fail production builds on a required guard, show the overlay in dev
 import { genesisDoctor } from "@marktiderman/genesis-cli/vite";
 export default defineConfig({ plugins: [genesisDoctor()] });
 ```
+
+An install is a recipe. Genesis requires a short list of guards of every app, each against a
+concrete harm (an open table, a server module in the browser bundle, a duplicate Genesis copy);
+everything else, the design and process rules included, is off until the app lists its pack
+(`recommended`, `design`, `process`, `security`, `supabase`, `native`, `packages`).
+`genesis guards` lists every guard in the app and its repository, where each is set and how to
+change it.
 
 Details, config and the plugin API: [`packages/genesis-cli`](./packages/genesis-cli#genesis-doctor).
 
@@ -158,7 +165,7 @@ primitives; level 2 is the modules built from them. Each package's `genesis.laye
 | Foundation | Core | [`genesis-core`](./packages/core) (data contract, providers, hooks, views, workspaces) · [`genesis-ui`](./packages/ui) (web components, layouts, `ResourceView`, `RecordView`, `AppShell`) · [`genesis-ui-native`](./packages/ui-native) (React Native components, `NativeResourceView`) · [`genesis-design-system`](./packages/design-system) (tokens, brand schema, themes) · [`genesis-config`](./packages/features) (feature registry, flags, the gate, blocks; formerly `genesis-features`). All five are essential: every app starts with them. |
 | Primitives | Core | [`genesis`](./packages/genesis), the umbrella: one version coordinate for the foundation, the native shell, switchboard and forms. It holds no code of its own, and bundles primitives, never modules. |
 | | Data | [`genesis-supabase`](./packages/supabase) · [`genesis-switchboard`](./packages/switchboard) · [`genesis-data`](./packages/data) and [`data-server`](./packages/data-server) (Genesis Data) · [`genesis-connect`](./packages/connect) · [`genesis-calendar`](./packages/calendar) (Google Calendar and iCal feeds, merged) |
-| | AI | [`genesis-ai`](./packages/ai) |
+| | AI | [`genesis-ai`](./packages/ai) · [`genesis-mcp`](./packages/mcp) (a remote MCP server, experimental) |
 | | Forms | [`genesis-forms`](./packages/forms) with [`forms-react`](./packages/forms-react), [`forms-web`](./packages/forms-web), [`forms-native`](./packages/forms-native), [`forms-builder`](./packages/forms-builder), [`forms-studio`](./packages/forms-studio), [`forms-devtools`](./packages/forms-devtools) |
 | | Collaboration | [`genesis-chat`](./packages/chat) · [`genesis-notifications`](./packages/notifications) · [`genesis-collab`](./packages/collab) |
 | | Shells | [`genesis-native`](./packages/native) (the Expo app shell) · [`genesis-extension`](./packages/extension) (Chrome extensions) |

@@ -56,7 +56,7 @@ export interface SiteBrand {
 /** What a `BrandSource` may return: the minimal brand, or a full design-system brand (with an optional logo). */
 export type BrandInput = SiteBrand | (CanonicalBrand & { logo?: { src: string; alt?: string }; displayName?: string });
 
-/** The host's brand, read at render time. */
+/** The host's brand: the editor and preview use it as it is now; a publish stores it in the release. */
 export interface BrandSource {
   getBrand(siteId: string): Promise<BrandInput | null> | BrandInput | null;
 }
@@ -207,6 +207,8 @@ interface ModeColours {
   primary: string;
   primaryForeground: string;
   primaryText: string;
+  /** The primary as large display text (a heading's highlight): the primary itself wherever it reads at 3:1. */
+  primaryDisplay: string;
   ring: string;
   border: string;
 }
@@ -229,15 +231,23 @@ function modeColours(brand: CanonicalBrand, mode: "light" | "dark"): ModeColours
   if (contrastRatio(primary, primaryForeground) < 4.5) primaryForeground = readableOn(primary, "#ffffff", "#000000");
   if (own?.primaryForeground) primaryForeground = own.primaryForeground;
   const ring = contrastRatio(primary, background) >= 3 ? primary : foreground;
-  // The primary as text on the page (links, an active tab): the brand's own, else the primary where it
-  // reads at 4.5:1, else the primary mixed toward black (white in dark mode) until it does.
+  // The primary as text (links, an active tab, a heading's highlight), on the page and on a muted band: the
+  // brand's own, else the primary where it reads at 4.5:1 on both, else the primary mixed toward black (white
+  // in dark mode) until it does. The primary itself stays for fills, rings and markers.
   const ownText = light ? brand.primaryText : own?.primaryText;
   let primaryText = ownText && HEX.test(ownText) ? ownText : primary;
   if (primaryText === primary) {
-    for (let t = 0.02; contrastRatio(primaryText, background) < 4.5 && t <= 1; t += 0.02) primaryText = mix(primary, light ? -t : t);
-    if (contrastRatio(primaryText, background) < 4.5) primaryText = foreground;
+    const reads = (c: string) => contrastRatio(c, background) >= 4.5 && contrastRatio(c, muted) >= 4.5;
+    for (let t = 0.02; !reads(primaryText) && t <= 1; t += 0.02) primaryText = mix(primary, light ? -t : t);
+    if (!reads(primaryText)) primaryText = foreground;
   }
-  return { background, foreground, muted, mutedForeground, primary, primaryForeground, primaryText, ring, border };
+  // Large display text (WCAG's 3:1 for large text) keeps the true primary when it gets there, so a brand
+  // whose colour is meant for display type shows it; one too light even for that is darkened as text is.
+  const displays = (c: string) => contrastRatio(c, background) >= 3 && contrastRatio(c, muted) >= 3;
+  let primaryDisplay = primary;
+  for (let t = 0.02; !displays(primaryDisplay) && t <= 1; t += 0.02) primaryDisplay = mix(primary, light ? -t : t);
+  if (!displays(primaryDisplay)) primaryDisplay = primaryText;
+  return { background, foreground, muted, mutedForeground, primary, primaryForeground, primaryText, primaryDisplay, ring, border };
 }
 
 function roleVars(c: ModeColours): Record<string, string> {
@@ -252,6 +262,7 @@ function roleVars(c: ModeColours): Record<string, string> {
     "--primary": hsl(c.primary),
     "--primary-foreground": hsl(c.primaryForeground),
     "--primary-text": hsl(c.primaryText),
+    "--primary-display": hsl(c.primaryDisplay),
     "--secondary": hsl(c.muted),
     "--secondary-foreground": hsl(c.foreground),
     "--muted": hsl(c.muted),

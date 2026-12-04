@@ -10,16 +10,12 @@
  * - package-migration-test: a block migration with no pgTAP test beside it.
  * - package-migration-number: two migrations in one package share a number.
  * - package-migration-edited: a package migration that exists on the base ref changed.
- * - package-unregistered: no feature in features.json lists the package in `links.code`.
  * - package-doctor-declaration: a published Genesis package without a `genesis.doctor`
  *   declaration (or `{ "enforce": false, "reason": "…" }`), or with one that doesn't validate.
- * - package-unversioned-change: files in the package changed since the base ref, but
- *   neither its version nor a new changeset naming it did. Not for a marked overlay
- *   (overlays.ts), which never releases.
  *
- * The change rules (package-migration-edited, package-unversioned-change) run only
- * with a base ref: `--base <ref>`, or `doctor.packages.base`. Without one, or when git
- * can't compare, they report one info finding and nothing else. Like every rule,
+ * The change rule (package-migration-edited) runs only with a base ref: `--base <ref>`,
+ * or `doctor.packages.base`. Without one, or when git can't compare, it reports one
+ * info finding and nothing else. Not for a marked overlay (overlays.ts). Like every rule,
  * anything the pack can't be sure of (a file whose literals it can't parse) is
  * left alone rather than guessed at.
  */
@@ -29,7 +25,6 @@ import { builtinModules } from "node:module";
 import * as path from "node:path";
 import { localPackages, type LocalPackage } from "../blocks/local.js";
 import { MIGRATION_FILE, ManifestError, parseManifest, rawBlocksOf } from "../blocks/manifest.js";
-import { compareVersions, parseVersion } from "./semver.js";
 import { stripForImports } from "./trail.js";
 import { validateDeclaration } from "./package-rules.js";
 import { findPackageDir } from "./genesis.js";
@@ -255,50 +250,6 @@ function checkBlocks(ctx: DoctorContext, pkg: LocalPackage, json: PackageJson): 
   }
 }
 
-/** Its tests carry the feature they cover (`@feat:<id>`), so the registry's check can find them. */
-function checkTaggedTests(ctx: DoctorContext, pkg: LocalPackage): void {
-  const tests = sourceFiles(pkg.dir).filter((f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f));
-  if (!tests.length) return;
-  const tagged = tests.some((f) => /@feat:[a-z]/.test(readFileSync(path.join(pkg.dir, f), "utf8")));
-  if (!tagged) ctx.report({ rule: "package-untagged-tests", level: "warn", file: pkg.rel, message: `${pkg.name}'s tests name no feature; tag them with // @feat:<feature id>` });
-}
-
-function checkRegistered(ctx: DoctorContext, pkg: LocalPackage): void {
-  const file = path.join(ctx.root, "features.json");
-  if (!existsSync(file)) return;
-  let doc: { features?: Array<{ links?: { code?: string[] } }> };
-  try {
-    doc = JSON.parse(readFileSync(file, "utf8")) as typeof doc;
-  } catch {
-    return;
-  }
-  // links.code paths are relative to the repository root (or, outside git, the app).
-  const top = git(ctx.root, ["rev-parse", "--show-toplevel"])?.trim();
-  const forms = new Set([pkg.rel]);
-  if (top) forms.add(path.relative(top, realpathSync(pkg.dir)).split(path.sep).join("/"));
-  const covered = (doc.features ?? []).some((f) =>
-    (f.links?.code ?? []).some((c) => {
-      const norm = c.replace(/^\.\//, "").replace(/\/+$/, "");
-      return [...forms].some((rel) => norm === rel || norm.startsWith(`${rel}/`) || rel.startsWith(`${norm}/`));
-    }),
-  );
-  if (!covered) {
-    ctx.report({ rule: "package-unregistered", level: "warn", file: pkg.rel, message: `no feature in features.ts lists ${pkg.rel} in links.code; add the package to the feature it implements` });
-  }
-}
-
-/** The packages a changeset's front matter releases: `"name": bump`, `'name': bump` or `name: bump` lines between the `---` fences. */
-export function changesetNames(text: string): Set<string> {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  const names = new Set<string>();
-  if (!m) return names;
-  for (const line of m[1]!.split(/\r?\n/)) {
-    const entry = /^\s*(?:"([^"]+)"|'([^']+)'|([^\s:'"]+))\s*:\s*(major|minor|patch)\s*$/.exec(line);
-    if (entry) names.add((entry[1] ?? entry[2] ?? entry[3])!);
-  }
-  return names;
-}
-
 /** The merge base with `base`, or why the change gate can't run. */
 function mergeBaseOf(root: string, base: string): { sha: string } | { reason: string } {
   if (git(root, ["rev-parse", "--is-inside-work-tree"])?.trim() !== "true") return { reason: "not a git repository" };
@@ -307,80 +258,20 @@ function mergeBaseOf(root: string, base: string): { sha: string } | { reason: st
   return sha ? { sha } : { reason: `HEAD has no merge base with ${base} (fetch with depth 0)` };
 }
 
-/** Version bump or changeset, against the merge base; edited migrations too. */
-function checkChanges(ctx: DoctorContext, pkg: LocalPackage, json: PackageJson, base: string, mergeBase: string): void {
+/** Edited migrations, against the merge base. */
+function checkChanges(ctx: DoctorContext, pkg: LocalPackage, base: string, mergeBase: string): void {
   // From the repository root, so a package above the app (`../../packages/os`) is seen too
   // (`--relative` drops paths outside the app's folder); paths are then made app-relative.
   const top = git(ctx.root, ["rev-parse", "--show-toplevel"])?.trim();
   if (!top) return;
   const appRelative = (fromTop: string) => path.relative(realpathSync(ctx.root), path.join(top, fromTop)).split(path.sep).join("/");
   const inRepo = path.relative(top, realpathSync(pkg.dir)).split(path.sep).join("/");
-  const diff = (git(top, ["diff", "--name-status", "-M", mergeBase, "--", inRepo]) ?? "")
-    .split("\n")
-    .filter(Boolean)
-    .map((row) => row.split("\t").map((cell, i) => (i === 0 ? cell : appRelative(cell))).join("\t"))
-    .join("\n");
-  const untracked = (git(top, ["ls-files", "--others", "--exclude-standard", "--", inRepo]) ?? "").split("\n").filter(Boolean).map(appRelative);
-  const changed = [...diff.split("\n").filter(Boolean).map((row) => row.split("\t").at(-1)!), ...untracked].filter(
-    (f) => !/(^|\/)(CHANGELOG\.md|node_modules\/)/.test(f),
-  );
-  for (const row of diff.split("\n").filter(Boolean)) {
-    const [status, a] = row.split("\t");
+  const rows = (git(top, ["diff", "--name-status", "-M", mergeBase, "--", inRepo]) ?? "").split("\n").filter(Boolean);
+  for (const row of rows) {
+    const [status, a] = row.split("\t").map((cell, i) => (i === 0 ? cell : appRelative(cell)));
     if (a && /\/migrations\/\d{4}_[a-z0-9_]+\.sql$/.test(a) && /^[MDRT]/.test(status!)) {
       ctx.report({ rule: "package-migration-edited", level: "warn", file: a, message: `${a} existed on ${base} and was ${status!.startsWith("D") ? "deleted" : "changed"}; once a migration may have been applied, add a new one instead` });
     }
-  }
-  if (!changed.length) return;
-  // `./` makes git read the path from the app's folder, not the repository root (gitrevisions(7)).
-  const before = git(ctx.root, ["show", `${mergeBase}:./${pkg.rel}/package.json`]);
-  let versionBefore: string | undefined;
-  try {
-    versionBefore = before ? (JSON.parse(before) as { version?: string }).version : undefined;
-  } catch {
-    versionBefore = undefined;
-  }
-  // A new package counts as versioned; otherwise the version must go up (semver), not just change.
-  const now = typeof json.version === "string" ? parseVersion(json.version) : null;
-  const was = typeof versionBefore === "string" ? parseVersion(versionBefore) : null;
-  const bumped = before === null || (now !== null && was !== null && compareVersions(now, was) > 0);
-  // Changesets live at the repository root, wherever the app is inside it.
-  const changesets = top
-    ? (git(top, ["diff", "--name-only", "--diff-filter=A", mergeBase, "--", ".changeset"]) ?? "")
-        .split("\n")
-        .concat((git(top, ["ls-files", "--others", "--exclude-standard", "--", ".changeset"]) ?? "").split("\n"))
-        .filter((f) => f.endsWith(".md"))
-        .map((f) => path.join(top, f))
-    : [];
-  const naming = changesets.filter((p) => existsSync(p) && changesetNames(readFileSync(p, "utf8")).has(json.name));
-  const named = naming.length > 0;
-  if (named && !naming.some((p) => /^Features:\s*\S/m.test(readFileSync(p, "utf8")))) {
-    ctx.report({ rule: "package-unversioned-change", level: "warn", file: path.relative(realpathSync(ctx.root), naming[0]!), message: `the changeset for ${pkg.name} has no "Features:" line; name the features it changes` });
-  }
-  // Blocks or exports changed: the registry (features.ts) should say so too.
-  let jsonBefore: { genesis?: unknown; exports?: unknown } | null = null;
-  try {
-    jsonBefore = before ? (JSON.parse(before) as { genesis?: unknown; exports?: unknown }) : null;
-  } catch {
-    jsonBefore = null;
-  }
-  const raw = json as unknown as { genesis?: unknown; exports?: unknown };
-  if (jsonBefore && (JSON.stringify(jsonBefore.genesis) !== JSON.stringify(raw.genesis) || JSON.stringify(jsonBefore.exports) !== JSON.stringify(raw.exports))) {
-    // The registry may sit in the app or at the repository root (a nested app sharing the root's): diff from the root.
-    const appInRepo = path.relative(top, realpathSync(ctx.root)).split(path.sep).join("/");
-    const candidates = [...new Set(["features.ts", "src/features.ts", ...(appInRepo ? [`${appInRepo}/features.ts`, `${appInRepo}/src/features.ts`] : [])])];
-    const registry = (git(top, ["diff", "--name-only", mergeBase, "--", ...candidates]) ?? "").trim();
-    if (!registry) ctx.report({ rule: "package-unversioned-change", level: "warn", file: `${pkg.rel}/package.json`, message: `${pkg.name}'s blocks or exports changed but features.ts didn't; update the features they belong to` });
-  }
-  if (bumped && !named && before !== null) {
-    ctx.report({ rule: "package-unversioned-change", level: "warn", file: `${pkg.rel}/package.json`, message: `${pkg.name}'s version went up without a changeset; add one with a "Features:" line so the change is recorded` });
-  }
-  if (!bumped && !named) {
-    ctx.report({
-      rule: "package-unversioned-change",
-      level: "warn",
-      file: `${pkg.rel}/package.json`,
-      message: `${pkg.name} changed since ${base} (${changed.length} file${changed.length === 1 ? "" : "s"}) but neither its version nor a new changeset naming it did; add a changeset (or bump "version") saying what changed`,
-    });
   }
 }
 
@@ -425,7 +316,7 @@ export function checkPackagesPack(ctx: DoctorContext): void {
   if ("reason" in merge) {
     // Asked for a base that can't be compared: a warning (it fails --strict), since the gate the
     // run was asked to apply didn't run. Not asked at all: info.
-    ctx.report({ rule: "package-unversioned-change", level: base ? "warn" : "info", file: "genesis.config.json", message: `change gate skipped: ${merge.reason}` });
+    ctx.report({ rule: "package-migration-edited", level: base ? "warn" : "info", file: "genesis.config.json", message: `edited-migration check skipped: ${merge.reason}` });
   }
   for (const pkg of packages) {
     const json = JSON.parse(readFileSync(path.join(pkg.dir, "package.json"), "utf8")) as PackageJson;
@@ -433,13 +324,10 @@ export function checkPackagesPack(ctx: DoctorContext): void {
     checkExports(ctx, pkg, json);
     checkBlocks(ctx, pkg, json);
     checkMigrations(ctx, pkg, json, packages);
-    checkTaggedTests(ctx, pkg);
-    checkRegistered(ctx, pkg);
     checkDoctorDeclaration(ctx, pkg, json);
-    // A marked overlay is the app's copy of a released package, versioned <upstream>+local.N: it never
-    // releases, so it needs no changeset or bump (overlay-version checks its version instead).
+    // A marked overlay is the app's copy of a released package: it never releases, so it is left alone.
     const overlay =
       GENESIS_NAME.test(json.name) && overlayState(json.name, json).kind === "marked" && overlaySetupProblems(ctx.root, ctx.config, pkg.dir, json.name, json as { private?: unknown }).length === 0;
-    if (base && "sha" in merge && !overlay) checkChanges(ctx, pkg, json, base, merge.sha);
+    if (base && "sha" in merge && !overlay) checkChanges(ctx, pkg, base, merge.sha);
   }
 }

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { Slot as SlotPrimitive } from "radix-ui";
 import { cn } from "../../utils";
 
 const Breadcrumb = React.forwardRef<
@@ -42,9 +43,11 @@ const BreadcrumbLink = React.forwardRef<
   React.ComponentPropsWithoutRef<"a"> & {
     asChild?: boolean;
   }
->(({ asChild: _asChild, className, ...props }, ref) => {
+>(({ asChild, className, ...props }, ref) => {
+  // asChild: the child (a router's Link) is the link, with these props, so there's no <a> inside an <a>.
+  const Comp = asChild ? SlotPrimitive.Root : "a";
   return (
-    <a
+    <Comp
       ref={ref}
       className={cn("transition-colors hover:text-foreground", className)}
       {...props}

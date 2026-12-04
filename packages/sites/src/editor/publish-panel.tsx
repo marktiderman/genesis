@@ -25,7 +25,9 @@ import { Separator } from "@marktiderman/genesis-ui/separator";
 import { Switch } from "@marktiderman/genesis-ui/switch";
 import { Textarea } from "@marktiderman/genesis-ui/textarea";
 import type { SiteIssue } from "../core/a11y";
-import type { ReleaseMeta, Seo } from "../core/schemas";
+import type { PageKind, ReleaseMeta, Seo } from "../core/schemas";
+import { NOT_FOUND_PATH } from "../core/not-found";
+import { pageWindowProblems } from "../core/schedule";
 import { isSafeImageSrc } from "../core/urls";
 import type { EditorRootProps } from "./data";
 import { useEditorServices } from "./services";
@@ -34,6 +36,8 @@ const usePuck = createUsePuck();
 
 export interface PublishPanelProps {
   pagePath: string;
+  /** The open page's kind: the blog's post page is always shown, so it has no show dates. */
+  pageKind?: PageKind;
   pageTitle: string;
   siteName: string;
   issues: SiteIssue[] | null;
@@ -43,12 +47,15 @@ export interface PublishPanelProps {
   blockedReason: string | null;
   releases: readonly ReleaseMeta[];
   liveReleaseId: string | null;
+  /** The look the canvas shows now (`siteTheme(brand, site.theme).brandHash`): differing from the live release's, it needs a publish. */
+  brandHash?: string | undefined;
   previewUrl?: ((path: string) => string) | undefined;
   onCheck(): void;
   onPublish(note: string): Promise<boolean>;
   onRollback(releaseId: string): Promise<void>;
   onPreview(mode: "preview" | "live"): void;
-  onOpenPage(pageId: string): void;
+  /** Open a page; `sectionId`: a check's "Show" also selects this section once the page is open. */
+  onOpenPage(pageId: string, sectionId?: string): void;
   /** A check's "Show" selected this section: open its fields and scroll to it. */
   onShowSection(sectionId: string): void;
   currentPageId: string | null;
@@ -127,11 +134,56 @@ function SeoFields({ siteName, pagePath, pageTitle, readOnly }: { siteName: stri
   );
 }
 
-function IssueList({ issues, currentPageId, onOpenPage, onShown }: { issues: SiteIssue[]; currentPageId: string | null; onOpenPage(id: string): void; onShown(sectionId: string): void }) {
+/** An ISO time as a datetime-local value, in the editor's time zone. */
+function toLocalInput(iso: unknown): string {
+  if (typeof iso !== "string") return "";
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "";
+  const local = new Date(t.getTime() - t.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+/** This page's show dates: before the first and from the second, it's as if the page weren't there. */
+function ShowDates({ pagePath, readOnly }: { pagePath: string; readOnly: boolean }) {
+  const root = usePuck((s) => s.appState.data.root);
+  const dispatch = usePuck((s) => s.dispatch);
+  const id = React.useId();
+  const props = (root.props ?? {}) as Record<string, unknown>;
+  const set = (key: "showFrom" | "showUntil", value: string) => {
+    const next = { ...props };
+    const t = value ? new Date(value) : null;
+    if (t && !Number.isNaN(t.getTime())) next[key] = t.toISOString();
+    else delete next[key];
+    dispatch({ type: "replaceRoot", root: { ...root, props: next as never } });
+  };
+  const problems = pageWindowProblems({ root: { props: props as never } }, pagePath);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (
+    <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3" data-gs-show-dates="">
+      <h3 id={`${id}-h`} className="text-sm font-semibold">
+        Show dates for {pagePath}
+      </h3>
+      <p className="text-sm text-muted-foreground">Before the start and from the end, visitors get the page-not-found page and the page leaves the sitemap. It switches on time, with no publish. Times are in {zone}.</p>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-from`}>Show from</Label>
+        <Input id={`${id}-from`} type="datetime-local" value={toLocalInput(props.showFrom)} disabled={readOnly} onChange={(e) => set("showFrom", e.currentTarget.value)} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-until`}>Show until</Label>
+        <Input id={`${id}-until`} type="datetime-local" value={toLocalInput(props.showUntil)} disabled={readOnly} aria-describedby={`${id}-until-hint`} onChange={(e) => set("showUntil", e.currentTarget.value)} />
+        <p id={`${id}-until-hint`} className={problems.length ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+          {problems.length ? problems.join(" ") : "Leave either empty: no start, or no end."}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function IssueList({ issues, currentPageId, onOpenPage, onShown }: { issues: SiteIssue[]; currentPageId: string | null; onOpenPage(id: string, sectionId?: string): void; onShown(sectionId: string): void }) {
   const getSelectorForId = usePuck((s) => s.getSelectorForId);
   const dispatch = usePuck((s) => s.dispatch);
   const show = (issue: SiteIssue) => {
-    if (issue.pageId && issue.pageId !== currentPageId) return onOpenPage(issue.pageId);
+    if (issue.pageId && issue.pageId !== currentPageId) return onOpenPage(issue.pageId, issue.sectionId);
     if (!issue.sectionId) return;
     const selector = getSelectorForId(issue.sectionId);
     if (!selector) return;
@@ -162,6 +214,8 @@ export function PublishPanel(props: PublishPanelProps) {
   const errors = props.issues?.filter((i) => i.severity === "error") ?? [];
   const warnings = props.issues?.filter((i) => i.severity === "warning") ?? [];
   const live = props.releases.find((r) => r.id === props.liveReleaseId);
+  // The live site keeps the look it was published with: a brand or theme edit waits for a publish.
+  const lookChanged = Boolean(live?.brandHash && props.brandHash && live.brandHash !== props.brandHash);
   const canPublish = props.issues !== null && errors.length === 0 && !props.blockedReason && !props.checking;
   return (
     <div className="flex flex-col gap-4 p-3">
@@ -169,6 +223,11 @@ export function PublishPanel(props: PublishPanelProps) {
         <h2 className="text-sm font-semibold">Publish</h2>
         {live ? <Badge variant="success">Live: release {live.number}</Badge> : <Badge variant="muted">Not published</Badge>}
       </div>
+      {lookChanged ? (
+        <p className="text-xs text-muted-foreground" data-gs-look-changed="">
+          The brand or the site&apos;s look changed since release {live!.number}. Publish to put the new look live.
+        </p>
+      ) : null}
 
       <section aria-labelledby={`${id}-checks`} aria-busy={props.checking} className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
@@ -237,6 +296,7 @@ export function PublishPanel(props: PublishPanelProps) {
 
       <Separator />
       <SeoFields siteName={props.siteName} pagePath={props.pagePath} pageTitle={props.pageTitle} readOnly={props.readOnly === true || props.publishing} />
+      {props.pagePath !== "/" && props.pagePath !== NOT_FOUND_PATH && props.pageKind !== "post" ? <ShowDates pagePath={props.pagePath} readOnly={props.readOnly === true || props.publishing} /> : null}
 
       <Separator />
       <section aria-labelledby={`${id}-history`} className="flex flex-col gap-2">

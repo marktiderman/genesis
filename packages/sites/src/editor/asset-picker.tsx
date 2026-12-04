@@ -123,9 +123,19 @@ export function AssetPicker({ open, siteId, store, assets, current, altElsewhere
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Choose an image</DialogTitle>
-          <DialogDescription>Upload one, pick one the site has, or link one. Every image needs alt text unless it's decorative.</DialogDescription>
+          <DialogDescription>
+            {altElsewhere ? "Upload one, pick one the site has, or link one. You describe it in its Alt text field after." : "Upload one, pick one the site has, or link one, and describe it for people who can't see it."}
+          </DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="upload" value={tab} onValueChange={setTab}>
+        <Tabs
+          defaultValue="upload"
+          value={tab}
+          onValueChange={(t) => {
+            // A problem belongs to the way it came from: switching clears it.
+            setError(null);
+            setTab(t);
+          }}
+        >
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="upload" disabled={!canUpload}>
               Upload
@@ -135,7 +145,11 @@ export function AssetPicker({ open, siteId, store, assets, current, altElsewhere
           </TabsList>
           <TabsContent value="upload" className="flex flex-col gap-2 pt-2">
             <Label htmlFor={`${id}-file`}>Image file</Label>
-            <Input id={`${id}-file`} type="file" accept={IMAGE_TYPES.join(",")} onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
+            <Input id={`${id}-file`} type="file" accept={IMAGE_TYPES.join(",")} onChange={(e) => {
+                setError(null);
+                setFile(e.currentTarget.files?.[0] ?? null);
+              }}
+            />
             {!canUpload ? <p className="text-sm text-muted-foreground">This site's store doesn't take uploads; link an image instead.</p> : null}
           </TabsContent>
           <TabsContent value="library" className="pt-2">
@@ -150,12 +164,13 @@ export function AssetPicker({ open, siteId, store, assets, current, altElsewhere
                     aria-pressed={chosen?.id === a.id}
                     aria-label={a.alt?.trim() || a.path.split("/").pop() || "Image"}
                     onClick={() => {
+                      setError(null);
                       setChosen(a);
                       if (a.alt && !alt) setAlt(a.alt);
                     }}
                     className={cn("overflow-hidden rounded-md border-2 focus-visible:outline-2 focus-visible:outline-ring", chosen?.id === a.id ? "border-primary" : "border-transparent")}
                   >
-                    {isSafeImageSrc(a.url) ? <img src={a.url} alt={a.alt ?? ""} className="h-20 w-full object-cover" /> : <span className="p-2 text-xs">{a.path}</span>}
+                    {isSafeImageSrc(a.url) ? <img src={a.url} alt={a.alt ?? ""} className="h-20 w-full object-cover" /> : <span className="flex h-20 items-center justify-center break-all p-2 text-xs text-muted-foreground">{a.path.split("/").pop()}</span>}
                   </button>
                 ))}
               </div>
@@ -163,7 +178,11 @@ export function AssetPicker({ open, siteId, store, assets, current, altElsewhere
           </TabsContent>
           <TabsContent value="link" className="flex flex-col gap-2 pt-2">
             <Label htmlFor={`${id}-url`}>Image address</Label>
-            <Input id={`${id}-url`} value={url} placeholder="https://… or /images/photo.jpg" onChange={(e) => setUrl(e.currentTarget.value)} />
+            <Input id={`${id}-url`} value={url} placeholder="https://… or /images/photo.jpg" onChange={(e) => {
+                setError(null);
+                setUrl(e.currentTarget.value);
+              }}
+            />
           </TabsContent>
         </Tabs>
         {altElsewhere ? (

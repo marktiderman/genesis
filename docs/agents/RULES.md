@@ -127,8 +127,6 @@ alone and exits 1 on a break; Genesis's CI runs it.
 - **first-version**: a public package that has never been released (no CHANGELOG.md) is at its
   hand-set first version, `0.1.0`, and its changesets are patches, so the owner's hand publish
   and `npm trust` come before the version pull request.
-- **batch-ci**: a workflow that runs on pull requests into main also runs on pull requests into
-  the staging batches (`--batch`, default `staging/**`).
 
 ## Proposed checks (not rules)
 

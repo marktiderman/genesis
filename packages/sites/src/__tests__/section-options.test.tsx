@@ -51,7 +51,7 @@ describe("eyebrows", () => {
 describe("a highlighted phrase in a heading", () => {
   it("sets the first match (any case) in the accent colour, and changes nothing when the heading lacks it", () => {
     const html = (n: ReactNode) => renderToStaticMarkup(<>{n}</>);
-    expect(html(withAccent("Strong Together, together", "together"))).toBe('Strong <span data-gs-text="accent" class="text-primary">Together</span>, together');
+    expect(html(withAccent("Strong Together, together", "together"))).toBe('Strong <span data-gs-text="accent" class="text-[hsl(var(--primary-display,var(--primary-text)))]">Together</span>, together');
     expect(html(withAccent("Strong together", "apart"))).toBe("Strong together");
     expect(html(withAccent("Strong together", "  "))).toBe("Strong together");
   });

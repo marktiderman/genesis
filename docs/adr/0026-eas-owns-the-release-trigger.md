@@ -54,7 +54,7 @@ optional, for starting a workflow with `eas workflow:run` from an event EAS does
    trigger into its copy (G1, G2).
 3. **Moving is the app's choice, checked, and atomic.**
    - An upgrade never moves an app: it writes `"trigger": "github"` for an app on GitHub's lane
-     that names none, and the doctor (`release-trigger-github`) names the move.
+     that names none, and the doctor (`release-trigger-github`, since removed) named the move.
    - The move is `genesis add template release --trigger eas`, or `genesis upgrade` once the app
      sets `"eas"` itself. In one change it gives `deploy-production.yml` its push trigger and
      removes an unedited `native-release.yml`, or does neither. The upgrade's pull request stages
