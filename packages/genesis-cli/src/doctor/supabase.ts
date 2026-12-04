@@ -258,7 +258,11 @@ export function checkSupabasePack(ctx: DoctorContext): void {
     .filter((n) => n.endsWith(".sql"))
     .sort()
     .map((n) => ({ file: `${dir}/${n}`, statements: sqlStatements(readFileSync(path.join(abs, n), "utf8")) }));
-  const exposed = new Set((settings.exposedSchemas ?? DEFAULT_EXPOSED).map((s) => s.toLowerCase()));
+  // What the Data API serves: exposedSchemas when set, else config.toml's `[api] schemas` beside
+  // the migrations folder (when the API is on and lists any), else public.
+  const api = readApiSchemas(ctx.root, dir);
+  const fromToml = api?.enabled && api.schemas.length ? api.schemas : undefined;
+  const exposed = new Set((settings.exposedSchemas ?? fromToml ?? DEFAULT_EXPOSED).map((s) => s.toLowerCase()));
 
   const base = settings.base ?? DEFAULT_BASE;
   const view = gitView(ctx.root, dir, base);
@@ -336,6 +340,15 @@ export function apiSchemas(toml: string): { enabled: boolean; schemas: string[];
   return { enabled, schemas, line: start + at + 2 };
 }
 
+/** The supabase/config.toml beside the migrations folder, relative to the app. */
+const apiConfigFile = (dir: string) => path.posix.join(path.posix.dirname(dir), "config.toml");
+
+/** The `[api]` table of the config.toml beside the migrations folder, or null when there's none. */
+function readApiSchemas(root: string, dir: string): ReturnType<typeof apiSchemas> {
+  const abs = path.join(root, apiConfigFile(dir));
+  return existsSync(abs) ? apiSchemas(readFileSync(abs, "utf8")) : null;
+}
+
 /**
  * `exposed-schema-created-later`: every schema the Data API serves exists before the API starts.
  * A Supabase branch applies config.toml's `[api]` section (its Configure step) before it runs the
@@ -352,9 +365,8 @@ function checkExposedSchemasCreatedLater(ctx: DoctorContext, dir: string, migrat
       if (m && m[1] !== "authorization" && !created.has(m[1])) created.set(m[1], { file, line });
     }
   }
-  const tomlFile = path.posix.join(path.posix.dirname(dir), "config.toml");
-  const tomlText = existsSync(path.join(ctx.root, tomlFile)) ? readFileSync(path.join(ctx.root, tomlFile), "utf8") : null;
-  const api = tomlText === null ? null : apiSchemas(tomlText);
+  const tomlFile = apiConfigFile(dir);
+  const api = readApiSchemas(ctx.root, dir);
   const sources: Array<{ schema: string; file: string; line?: number; where: string }> = [];
   if (api?.enabled) for (const schema of api.schemas) sources.push({ schema, file: tomlFile, line: api.line, where: `${tomlFile} [api] schemas` });
   // The Data API is off: nothing is served, whatever exposedSchemas says.

@@ -1225,6 +1225,9 @@ result on its own):
 Pack rule ids are built-in ids, so `rules` and `allow` work on them as on any other rule.
 Folder settings (`routerRoot`, `migrations`) are app-relative: `./app/` is read as `app`, and
 an absolute path or one leaving the app is a config error. `exposedSchemas` compares lowercased.
+Unset, it's `supabase/config.toml`'s `[api] schemas` (beside the migrations folder, when the
+Data API is on and lists any), else `public`, so the RLS, grants and view rules check what the
+Data API actually serves without repeating the list.
 `automaticBranching` (true or false; unset counts as true) says whether Supabase makes a branch
 per pull request; `exposed-schema-created-later` reads it.
 

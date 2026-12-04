@@ -712,6 +712,17 @@ describe("supabase pack", () => {
     expect(brief(r.findings, "migration-rls").map((s) => s.split(" ").pop())).toEqual(["public.todos", "private.secrets"]);
   });
 
+  it("without exposedSchemas, the RLS check reads config.toml's [api] schemas", async () => {
+    const sql = "create table public.a (id int);\ncreate table api.b (id int);\n";
+    const toml = await run(null, SUPABASE, { "supabase/config.toml": '[api]\nschemas = ["public", "API"]\n', [M]: `create schema api;\n${sql}` });
+    expect(brief(toml.findings, "migration-rls").map((s) => s.split(" ").pop())).toEqual(["public.a", "api.b"]);
+    // exposedSchemas, when set, is the list; an API that's off, or lists nothing, leaves public.
+    const configured = await run(null, { ...SUPABASE, supabase: { since: "0", exposedSchemas: ["public"] } }, { "supabase/config.toml": '[api]\nschemas = ["api"]\n', [M]: `create schema api;\n${sql}` });
+    expect(brief(configured.findings, "migration-rls").map((s) => s.split(" ").pop())).toEqual(["public.a"]);
+    const off = await run(null, SUPABASE, { "supabase/config.toml": '[api]\nenabled = false\nschemas = ["api"]\n', [M]: `create schema api;\n${sql}` });
+    expect(brief(off.findings, "migration-rls").map((s) => s.split(" ").pop())).toEqual(["public.a"]);
+  });
+
   it("migration-definer-search-path: overloads are separate; alter function can add definer or the search_path", async () => {
     const r = await migration(
       [
