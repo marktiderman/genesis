@@ -126,6 +126,8 @@ describe("NativeRecordView", () => {
     });
     fireEvent.click(screen.getByTestId("menu2"));
     sheet.mock.calls.at(-1)![1](0);
+    // The runner asks on its next tick, with the system alert.
+    await waitFor(() => expect(alert).toHaveBeenCalled());
     const [title, , confirm] = alert.mock.calls[0]!;
     expect(title).toBe("Archive this brand?");
     expect(confirm!.length).toBe(2);

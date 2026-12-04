@@ -186,7 +186,10 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    `useActionSurface`, an action's `form` as its input dialog; the dialog generated from an
    `input` schema, the board, calendar, inbox and sheet types, and create and edit running as the
    default actions remain);
-   (c) genesis-ui-native: NativeResourceView on the runner; (d) genesis-supabase: the events table
+   (c) genesis-ui-native: NativeResourceView on the runner (**done**: NativeResourceView and the
+   record header's menu run every action through `createActionRunner`, take the app's own as
+   `actions`, and confirm with the system alert, `nativeConfirm`; a `many` action waits on a
+   phone selection bar); (d) genesis-supabase: the events table
    and `audit-log`; (e) genesis-cli: `inventory` and the `client init` template. Each stage ships
    with its tests; an app adopts stage by stage.
 

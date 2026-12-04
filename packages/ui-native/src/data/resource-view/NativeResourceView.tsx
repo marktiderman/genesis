@@ -20,9 +20,9 @@ import { Alert, Platform, Pressable, SectionList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { BaseRecord, DataRow } from "@marktiderman/genesis-core";
 import { personTimeZone } from "@marktiderman/genesis-core/dates";
-import { resourceKeys, useDataProvider, useViewer } from "@marktiderman/genesis-core";
-import { scopeClock, useCapabilities, useListState, useOne, useOptionalViewerScope } from "@marktiderman/genesis-core/hooks";
-import { useQueryClient } from "@tanstack/react-query";
+import { useViewer } from "@marktiderman/genesis-core";
+import { scopeClock, useListState, useOne, useOptionalViewerScope } from "@marktiderman/genesis-core/hooks";
+import { defineAction, type ActionEvent } from "@marktiderman/genesis-core/actions";
 import type { GalleryItem } from "@marktiderman/genesis-core/gallery";
 import { rowActionPlaced } from "@marktiderman/genesis-core/row-actions";
 import type { RowPicture, SavedViewStore, ViewGallery } from "@marktiderman/genesis-core/resource-view";
@@ -55,6 +55,7 @@ import {
 } from "./display";
 import type { AnyResourceView, NativeResourceRowItem, NativeResourceSection, NativeResourceSwipeAction } from "./mapping";
 import { fill } from "./messages";
+import { entryOf } from "./actions";
 import { NativeResourceFormSheet } from "./NativeResourceFormSheet";
 import { NativeListControls, NativeResourceBoard, NativeResourceCalendar, nativeSwitchableTypes } from "./list-controls";
 import {
@@ -160,11 +161,6 @@ export interface NativeResourceViewProps<T extends Row = Row> extends NativeReso
   savedViews?: SavedViewStore;
   /** The segment the list opens on. Default the view's first. */
   defaultSegment?: string;
-  /**
-   * Runs one of the view's actions on a row (a swipe or the long-press menu). Default: the
-   * provider's `runAction`, after the action's `confirm`.
-   */
-  onAction?: (name: string, row: T) => void | Promise<void>;
   /** Columns in grid mode (React Native's FlatList name). Default 2. */
   numColumns?: number;
   /**
@@ -542,7 +538,6 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
     switcher,
     savedViews,
     defaultSegment,
-    onAction,
     ...options
   } = props;
   const Swipeable = swipeableProp === null ? undefined : (swipeableProp ?? DefaultSwipeable);
@@ -574,44 +569,17 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
   }
   void _zone;
   // The board and the calendar read their own rows; the list waits for them, and for the screen.
-  const state = useNativeResourceView<T>(view, { ...options, listFilters: list.filters, enabled: options.enabled !== false && !board && !calendar });
-  // The view's own actions, run through the provider (or the screen's `onAction`) after their confirm.
-  const provider = useDataProvider();
-  const queryClient = useQueryClient();
+  const [peekId, setPeekId] = useState<{ row: T } | null>(null);
+  // A delete closes the peek as it starts (once confirmed); the app's own analytics hear every step.
+  const deleteId = useRef<string | undefined>(undefined);
+  const appEvents = useRef(options.onActionEvent);
+  appEvents.current = options.onActionEvent;
+  const onActionEvent = useCallback((event: ActionEvent) => {
+    if (event.phase === "start" && event.id === deleteId.current) setPeekId(null);
+    appEvents.current?.(event);
+  }, []);
+  const state = useNativeResourceView<T>(view, { ...options, onActionEvent, listFilters: list.filters, enabled: options.enabled !== false && !board && !calendar });
   const viewer = useViewer();
-  // The provider runs this view's actions when it has a runner and doesn't say it serves none for
-  // this resource (`capabilities().actions === false`).
-  const askCaps = !onAction && !!provider.runAction && !!provider.capabilities;
-  const actionCaps = useCapabilities(view.resource, { enabled: askCaps });
-  const runAction = useCallback(
-    async (name: string, row: T) => {
-      if (onAction) await onAction(name, row);
-      else if (provider.runAction) {
-        // At the version the row was read at, so a row changed since is a conflict.
-        const field = actionCaps.data?.version?.field;
-        const value = field ? (row as Record<string, unknown>)[field] : undefined;
-        await provider.runAction(view.resource, {
-          id: recordKey(view as AnyResourceView<Row>, row),
-          action: name,
-          ...(value == null ? {} : { expectedVersion: String(value) }),
-        });
-      }
-      await queryClient.invalidateQueries({ queryKey: resourceKeys(view.resource).all });
-    },
-    [onAction, provider, view, queryClient, actionCaps.data],
-  );
-  // Not on until the provider has said (an action shown before then could run without its version).
-  const actionsOn = !!onAction || (!!provider.runAction && (!askCaps || actionCaps.isSuccess) && actionCaps.data?.actions !== false);
-  const cancelWord = useNativeResourceViewMessages().common.cancel;
-  const confirmAction = useCallback(
-    (name: string, row: T) => {
-      const action = view.actions().find((a) => a.name === name);
-      const run = () => void runAction(name, row).catch((error: unknown) => Alert.alert(action?.label ?? name, error instanceof Error ? error.message : String(error)));
-      if (action?.confirm) Alert.alert(action.confirm, undefined, [{ text: cancelWord, style: "cancel" }, { text: action.label, style: action.destructive ? "destructive" : "default", onPress: run }]);
-      else run();
-    },
-    [view, runAction, cancelWord],
-  );
   // Opening an unread inbox row runs the view's markRead action, when it declares one and allows it.
   const markRead = view.inboxActions().markRead;
   const keyExtractor = useCallback((row: T) => recordKey(view as AnyResourceView<Row>, row), [view]);
@@ -619,37 +587,27 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
   const colors = useThemeRoles();
   const cell = useDisplayCell();
 
-  const [peekId, setPeekId] = useState<{ row: T } | null>(null);
   const [sheet, setSheet] = useState<{ mode: "create" | "edit"; row?: T } | null>(null);
 
   const refused = useCallback((label: string, reason: string) => Alert.alert(label, reason), []);
-  const { remove, softDelete, item: itemFor, actions: actionsFor } = state;
-  const confirmDelete = useCallback(
-    (row: T) => {
-      const name = itemFor(row).title;
-      const words = softDelete ? messages.bin : messages.delete;
-      Alert.alert(fill(words.confirmTitle, { name }), words.confirmBody, [
-        { text: messages.common.cancel, style: "cancel" },
-        {
-          text: words.action,
-          style: "destructive",
-          onPress: () => {
-            setPeekId(null);
-            remove(row);
-          },
-        },
-      ]);
-    },
-    [itemFor, softDelete, messages, remove],
+  const { item: itemFor, actions: actionsFor, actionEntries, runAction } = state;
+  // Delete and every other action run through the hook's runner (ADR 0030): availability, the
+  // system alert's confirm, once at a time, then the refresh.
+  const deleteAction = entryOf(actionEntries, "delete")?.action;
+  deleteId.current = deleteAction?.id;
+  // Opening an unread inbox row runs the view's markRead action, when it declares one and allows
+  // it: without asking (opening the row is the person's word), through the same runner.
+  const markReadEntry = markRead ? actionEntries.find((e) => e.role === "view" && e.viewAction?.name === markRead) : undefined;
+  const markReadAction = useMemo(
+    () => (markReadEntry ? defineAction({ ...markReadEntry.action, confirm: undefined } as never) : undefined),
+    [markReadEntry],
   );
+  const confirmDelete = useCallback((row: T) => (deleteAction ? void runAction(deleteAction, row) : undefined), [deleteAction, runAction]);
   const edit = useCallback((row: T) => {
     setPeekId(null);
     setSheet({ mode: "edit", row });
   }, []);
-  const handlers = useMemo(
-    () => ({ onEdit: edit, onDelete: confirmDelete, onRefused: refused, ...(actionsOn ? { onAction: confirmAction } : {}) }),
-    [edit, confirmDelete, refused, actionsOn, confirmAction],
-  );
+  const handlers = useMemo(() => ({ onEdit: edit, onDelete: confirmDelete, onRefused: refused }), [edit, confirmDelete, refused]);
 
   // The screen's handler through a ref, so an inline `onRowPress` doesn't redraw every row.
   const rowPress = useRef(onRowPress);
@@ -738,6 +696,14 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
     else if (typeof state.canCreate === "string") refused(fill(messages.common.create, { noun: view.noun }), state.canCreate);
   };
 
+  // The app's own actions on nothing (`target: "none"`, ADR 0030) sit in the header beside create:
+  // hidden as `available` says, or refused with its reason (pressing says why; screen readers hear it).
+  const headerActions = actionEntries.flatMap((entry) => {
+    if (entry.role !== "own" || entry.action.target !== "none") return [];
+    const offered = state.availability(entry.action);
+    return offered.state === "hidden" ? [] : [{ action: entry.action, reason: offered.state === "disabled" ? offered.reason : undefined }];
+  });
+
   // A board and a calendar read the segment and filters, not the search box.
   const showSearch = !board && !calendar && (searchable ?? !!(options.searchFields?.length || view.labelField));
   const heading = title === false ? null : (title ?? view.title);
@@ -745,7 +711,7 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
 
   const listHeader = (
     <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, gap: 12 }}>
-      {heading || state.canCreate !== false ? (
+      {heading || state.canCreate !== false || headerActions.length ? (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ flex: 1 }}>
             {heading ? (
@@ -759,10 +725,28 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
               </NativeText>
             ) : null}
           </View>
-          {state.canCreate !== false ? (
-            <NativeButton size="sm" testID={`${testID}-create`} onPress={create}>
-              {view.definition.copy?.create ?? fill(messages.common.create, { noun: view.noun })}
-            </NativeButton>
+          {headerActions.length || state.canCreate !== false ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              {headerActions.map(({ action, reason }) => (
+                <NativeButton
+                  key={action.id}
+                  size="sm"
+                  variant={action.tone === "destructive" ? "destructive" : "outline"}
+                  testID={`${testID}-action-${action.id}`}
+                  // A refused action stays, dimmed, and pressing it says why.
+                  className={reason ? "opacity-50" : undefined}
+                  accessibilityLabel={reason ? `${action.label}: ${reason}` : action.label}
+                  onPress={() => (reason ? refused(action.label, reason) : void runAction(action))}
+                >
+                  {action.label}
+                </NativeButton>
+              ))}
+              {state.canCreate !== false ? (
+                <NativeButton size="sm" testID={`${testID}-create`} onPress={create}>
+                  {view.definition.copy?.create ?? fill(messages.common.create, { noun: view.noun })}
+                </NativeButton>
+              ) : null}
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -900,7 +884,7 @@ function Screen<T extends Row = Row>(props: NativeResourceViewProps<T>) {
               ...(r.time ? { timestamp: r.time } : {}),
               ...(r.from || r.badge ? { meta: [r.from, r.badge?.label].filter(Boolean).join(" · ") } : {}),
               onPress: () => {
-                if (r.unread && markRead && actionsOn && view.canAction(markRead, row as never, viewer) === true) void runAction(markRead, row).catch(() => undefined);
+                if (r.unread && markReadAction && view.canAction(markRead!, row as never, viewer) === true) void state.runner.run(markReadAction, row as never);
                 press(row);
               },
               // The view's swipe actions (edit, delete, its own), as the list's rows have them.

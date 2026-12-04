@@ -1409,6 +1409,13 @@ shares them, so a custom view asks for exactly what the table, board and calenda
   declared filters a Filters sheet, and its `types` a segmented switcher (the choice kept in
   `savedViews`, the same `SavedViewStore`). Each row's swipe and long-press menu has edit, the
   view's own actions and delete, a refused one with its reason.
+- **Actions (ADR 0030):** every action runs through core's `createActionRunner`: the defaults
+  (create, update, delete), the view's own and the app's (`actions`, merged by id with
+  `withActions`). A `one` action is on each row's swipe, long-press menu and screen-reader
+  actions, a `none` action in the header; `available` hides it or refuses it with the reason, and
+  `confirm` asks with the system alert (`nativeConfirm`). The form sheet's save runs the update or
+  create action; `onActionEvent` hears each run. The record header's menu takes `actions` too.
+  See the genesis-ui-native README, "Actions".
 - **Board and calendar:** `type="board"` draws the view's columns side by side, a long press
   moving a card through the resource's update (core's `useViewBoard`, as on the web);
   `type="calendar"` draws an agenda or a month from core's `useViewCalendarRange`,

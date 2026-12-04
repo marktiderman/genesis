@@ -170,6 +170,48 @@ swipe off). A destructive action on a full swipe must have a `confirm` (`defineV
 otherwise). Without `GenesisModules.router`, `useHideTabBar` never hides the bar: a tab keeps its
 stack mounted, and the bar would stay hidden after a jump to another tab.
 
+## Actions: one definition, run by core's runner (ADR 0030)
+
+<!-- api: NativeResourceViewProps<any>, NativeRecordViewHeaderProps<any>, NativeConfirmOptions -->
+
+`NativeResourceView` and the record header (`NativeRecordViewMenu`, `getNativeRecordViewStackOptions`)
+run every action through genesis-core's `createActionRunner`: the view's defaults (create, update,
+delete, from `resourceActions`), the view's own (`actionsOfView`) and the app's own, passed as
+`actions` and merged over them (`withActions`: one with a default's or a view action's id replaces
+it in its place, `tasks.delete` or `tasks.archive`; a new id is added).
+
+```tsx
+import { defineAction } from "@marktiderman/genesis-core/actions";
+
+const complete = defineAction({
+  id: "tasks.complete",
+  target: "one",
+  resource: "tasks",
+  label: "Complete",
+  available: (task: Task) => (task.done ? "It's already done." : true),
+  confirm: (task: Task) => ({ title: `Complete “${task.title}”?`, confirmLabel: "Complete" }),
+  run: ({ target, provider }) => provider!.runAction!("tasks", { id: target.id, action: "complete" }),
+});
+
+<NativeResourceView view={tasksView} actions={[complete]} onActionEvent={track} />;
+```
+
+- A `one` action is on each row: the swipe (trailing; a view action where its `swipe` says), the
+  long-press menu and the screen reader's actions. A `none` action is a button in the list's
+  header, beside create. A `many` action waits on a selection bar the phone doesn't draw yet.
+- `available` hides it (`{ hidden: true }`) or refuses it with the reason: the reason is read to
+  screen readers, and pressing it says why.
+- `confirm` asks with the system alert, `nativeConfirm(spec, action, { cancelLabel })`, which you
+  can pass to your own runner or `useAction` too. It answers `false` for Cancel or a dismissal.
+- Edit opens the form sheet, and the sheet's save runs the update action (the app's own of its id,
+  when there is one) with the changes; the create button and its sheet run the create action the
+  same way. Delete runs the delete action, still optimistic: the row leaves at once and comes back,
+  with the refusal inline, if the server refuses.
+- A failure is said in an alert, a success's `success` words read to screen readers, and
+  `onActionEvent` hears each start, success and error for the app's analytics.
+- `onAction` (a screen's own runner for the view's actions) still works; prefer an action of your
+  own with the view action's id.
+
 ## Loading screens: `NativeLoadingState` and `ScreenContainer loading`
 
 For a screen that is waiting (a redirect while the session loads, a first fetch), don't hand-roll
