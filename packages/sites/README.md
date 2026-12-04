@@ -444,6 +444,21 @@ host says how to fix it: upload it again, or copy the old site's files with
 the same `{ images, assetOrigins }` as its third argument; the stores pass the
 site's setting when they publish a post.
 
+## Show dates
+
+A page can be shown only between two times: `showFrom` and `showUntil` on its
+root props (ISO times with an offset), set in the editor's Publish tab under
+"Show dates" (in the editor's time zone). Before the start and from the end,
+the published page is as if it weren't there: an unknown path (its 404 page
+with `unknownPath: "not-found"`), and out of the sitemap. The editor's preview
+always shows it. A sale's landing page that ends at midnight needs no publish
+and no purge job: the page, its 404 answer and the sitemap are cached no longer
+than the next boundary (`s-maxage` up to it, and no `stale-while-revalidate`),
+so the CDN asks again then. `handleSiteRequest`'s `now` sets the clock for
+tests. A publish refuses an end before its start, and dates on the home page,
+the 404 page or the blog's post page. `isPageShown`, `nextPageBoundary`,
+`pageWindow` and `pageWindowProblems` are exported.
+
 ## SEO
 
 Each page gets a title from the site's template (`%s · Riverside Works`), a
