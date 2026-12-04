@@ -4,7 +4,7 @@
 
 > **Source:** [`scripts/gen-component-reference.mjs`](../scripts/gen-component-reference.mjs). Reads every entry point in each published package's `exports`, follows it to its source barrel, and reads the adjacent JSDoc and `<Name>Props` types with a lightweight regex parser.
 
-**Totals:** 931 components · 5430 other exports · 4618 standalone types across 234 entry points in 33 packages.
+**Totals:** 933 components · 5505 other exports · 4663 standalone types across 240 entry points in 34 packages.
 
 **Cross-link:** [`docs/README.md`](./README.md) — canonical Genesis docs entry point.
 
@@ -8832,7 +8832,7 @@ export type { ScaffoldResult };
 
 **Barrel:** [`packages/genesis-cli/src/doctor/index.ts`](../packages/genesis-cli/src/doctor/index.ts)
 
-### Other exports (75)
+### Other exports (84)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -8856,31 +8856,37 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | `CLAUDE_IMPORT` | value | — | _(no summary)_ |
 | `clearPackageRulesCache` | value | — | _(no summary)_ |
 | `dedupeFindings` | value | — | _(no summary)_ |
+| `DEFAULT_PACKS` | value | — | _(no summary)_ |
 | `defineDoctorPlugin` | value | — | _(no summary)_ |
 | `defineFix` | value | — | _(no summary)_ |
 | `DENY_RULES` | value | — | _(no summary)_ |
+| `detectSurfaces` | value | — | _(no summary)_ |
 | `discoverPackages` | value | — | _(no summary)_ |
 | `DoctorConfigError` | value | — | _(no summary)_ |
 | `extensionProblem` | value | — | _(no summary)_ |
 | `FileConflictError` | value | — | _(no summary)_ |
 | `findPackageDir` | value | — | _(no summary)_ |
 | `FixError` | value | — | _(no summary)_ |
+| `formatGuards` | value | — | _(no summary)_ |
 | `formatPrimitives` | value | — | _(no summary)_ |
 | [`formatReport`](../packages/genesis-cli/src/doctor/index.ts) | function | — | The human-readable report. `verbose` lists the components no file imports; otherwise only their count. |
 | `GenesisConfigError` | value | — | _(no summary)_ |
 | `genesisInstalls` | value | — | _(no summary)_ |
 | [`genesisSummary`](../packages/genesis-cli/src/doctor/index.ts) | function | — | What `--print-genesis` shows: the facts every rule is derived from. |
 | `globToRegExp` | value | — | _(no summary)_ |
+| `guardsReport` | value | — | _(no summary)_ |
 | `loadConfig` | value | — | _(no summary)_ |
 | `loadFixes` | value | — | _(no summary)_ |
 | `loadGenesis` | value | — | _(no summary)_ |
 | `mergeAgentHooks` | value | — | _(no summary)_ |
 | `nativeLayouts` | value | — | _(no summary)_ |
+| `NOTICE_RULES` | value | — | _(no summary)_ |
 | `PackageDeclarationError` | value | — | _(no summary)_ |
 | `packageGuides` | value | — | _(no summary)_ |
 | `parseExportNames` | value | — | _(no summary)_ |
 | `parseRulesMarkdown` | value | — | _(no summary)_ |
 | `planFix` | value | — | _(no summary)_ |
+| `POLICY_PACKS` | value | — | _(no summary)_ |
 | `postgresContract` | value | — | _(no summary)_ |
 | `postgresSource` | value | — | _(no summary)_ |
 | `preferRules` | value | — | _(no summary)_ |
@@ -8892,7 +8898,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | `readUpgradeStatus` | value | — | _(no summary)_ |
 | `renderAgentsBlock` | value | — | _(no summary)_ |
 | `renderSkill` | value | — | _(no summary)_ |
+| `REQUIRED_GUARDS` | value | — | _(no summary)_ |
 | `routesDir` | value | — | _(no summary)_ |
+| `RULE_PACKS` | value | — | _(no summary)_ |
 | `ruleNamespace` | value | — | _(no summary)_ |
 | [`runDoctor`](../packages/genesis-cli/src/doctor/index.ts) | function | — | _(no summary)_ |
 | `satisfies` | value | — | _(no summary)_ |
@@ -8910,11 +8918,12 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | `validateDeclaration` | value | — | _(no summary)_ |
 | `validateLinks` | value | — | _(no summary)_ |
 | `validateRepo` | value | — | _(no summary)_ |
+| `VALIDATION_RULES` | value | — | _(no summary)_ |
 | `webRoutes` | value | — | _(no summary)_ |
 | `writeAgentGuide` | value | — | _(no summary)_ |
 | `writeAgentHooks` | value | — | _(no summary)_ |
 
-### Types (26)
+### Types (31)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -8931,6 +8940,10 @@ export type { GenesisInstall };
 export type { GenesisLinks };
 export type { GenesisRepo };
 export type { GenesisSupabase };
+export type { GuardEnforcer };
+export type { GuardSurface };
+export type { GuardsDeps };
+export type { GuardsReport };
 export type { PackageDeclaration };
 export type { PackageGuide };
 export type { PlannedCommand };
@@ -8940,6 +8953,7 @@ export type { PrimitiveEntry };
 export type { PrimitiveRow };
 export type { RegistryDeps };
 export type { ReleaseManifest };
+export type { RequiredGuard };
 export type { ResolvedPreferRule };
 export type { RouteFile };
 export type { RunDoctorOptions };
@@ -9103,6 +9117,170 @@ export type { GenesisLintConfig };
 export type { GenesisLintOptions };
 export type { GenesisPlatform };
 ```
+
+---
+
+## @marktiderman/genesis-mcp
+
+A remote MCP server for a Genesis app: tools declared once (defineTool: kind, annotations, zod input and output), served statelessly over streamable HTTP as the signed-in person (createMcpHandler: Origin check, a pluggable token verifier returning the MCP SDK's AuthInfo, a body limit, tool timeouts, JSON-RPC errors), the OAuth protected resource metadata (RFC 9728), and paging and Markdown answers. /supabase verifies Supabase Auth OAuth 2.1 tokens (audience, client_id, live check) and makes a client acting as the caller under row security; /web is the consent page (a redirect allowlist, loopback warning, no framing) and the connected-apps list on genesis-ui; /testing runs a real OAuth flow and MCP client against a local stack. Ships the access-token hook as a migration with its pgTAP test. Part of the Genesis framework.
+
+**Barrel:** [`packages/mcp/src/index.ts`](../packages/mcp/src/index.ts)
+
+### Other exports (28)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`createMcpHandler`](../packages/mcp/src/handler.ts) | function | Experimental | An MCP endpoint: POST (JSON-RPC), OPTIONS (a browser's preflight), 405 for anything else. |
+| [`createResourceMetadataHandler`](../packages/mcp/src/metadata.ts) | function | Experimental | Serves the metadata at its well-known paths: GET and HEAD with the document, OPTIONS for a browser's preflight (the document is public, so any origin may read it), 404 for any other path, 405 for any other method. |
+| [`DEFAULT_LIMIT`](../packages/mcp/src/answers.ts) | const | Experimental | _(no summary)_ |
+| [`DEFAULT_REDIRECT_POLICY`](../packages/mcp/src/redirects.ts) | const | Experimental | Listed callbacks: none. Loopback: any port. @stability Experimental |
+| [`DEFAULT_SCOPES_SUPPORTED`](../packages/mcp/src/metadata.ts) | const | Experimental | The default `scopes_supported`: OpenID Connect's, without `offline_access`. @stability Experimental |
+| [`defineTool`](../packages/mcp/src/tools.ts) | function | Experimental | Declares a tool, with its argument types checked against its input shape. Throws a {@link ToolDefinitionError} for a name that isn't snake_case of at most 64 characters, an unknown kind, an empty title or description, or a missing `run`.... |
+| [`isAutoForwardPermitted`](../packages/mcp/src/redirects.ts) | function | Experimental | Whether an already-approved request may go straight back to the app, with nothing asked: only a listed https callback. A loopback one is asked again (any program on the computer can claim a loopback port), as RFC 8252 §8.6 advises for a ... |
+| [`isRedirectPermitted`](../packages/mcp/src/redirects.ts) | function | Experimental | Whether the browser may be sent to the callback at all. @stability Experimental |
+| [`matchWellKnownRequest`](../packages/mcp/src/metadata.ts) | function | Experimental | Which resource a request for metadata is about: the one whose metadata path is the request's path, or the first, for the bare well-known path. Null when it's neither. |
+| [`MAX_LIMIT`](../packages/mcp/src/answers.ts) | const | Experimental | _(no summary)_ |
+| [`MCP_SETTING_SPECS`](../packages/mcp/src/settings.ts) | const | Experimental | `mcp.*`, as declared (and as package.json `genesis.settings` repeats it). @stability Experimental |
+| [`mcpSettings`](../packages/mcp/src/settings.ts) | const | Experimental | The `mcp` settings declaration. @stability Experimental |
+| [`pageInput`](../packages/mcp/src/answers.ts) | const | Experimental | The input every list takes: `limit` and `cursor`. Spread it into a tool's `input`. @stability Experimental |
+| [`parsePage`](../packages/mcp/src/answers.ts) | function | Experimental | A page's bounds from its input. Throws a {@link ToolError} for a cursor this package didn't make. |
+| [`readBearerToken`](../packages/mcp/src/verify.ts) | function | Experimental | The request's Bearer token, or null. @stability Experimental |
+| [`resolveTools`](../packages/mcp/src/tools.ts) | function | Experimental | The tools one caller gets: those whose `rule` the app's `can` allows (a tool with no rule is everyone's), in the toolsets asked for (all, when `toolsets` is left out). Throws a {@link ToolDefinitionError} when two tools share a name. |
+| [`toListAnswer`](../packages/mcp/src/answers.ts) | function | Experimental | A list's answer: a heading, the table (or what's empty), and how to get more. Fetch `limit + 1` rows and pass them all: the extra row says there is a further page, without a count. |
+| [`toMarkdownCell`](../packages/mcp/src/answers.ts) | function | Experimental | A value as one line of Markdown text (no line breaks, no table pipes; empty is "—"). @stability Experimental |
+| [`toMarkdownTable`](../packages/mcp/src/answers.ts) | function | Experimental | Rows as a Markdown table of the given columns (empty text for no rows). @stability Experimental |
+| [`toMcpSettings`](../packages/mcp/src/settings.ts) | function | Experimental | The `mcp.*` values from what `resolveSettings` returned (or the values alone, by full key), typed. A value that is missing or doesn't fit its key is replaced by the key's default. |
+| [`toNextCursor`](../packages/mcp/src/answers.ts) | function | Experimental | The cursor for the page after this one. @stability Experimental |
+| [`ToolDefinitionError`](../packages/mcp/src/tools.ts) | class | Experimental | A tool declaration that can't be used. @stability Experimental |
+| [`ToolError`](../packages/mcp/src/tools.ts) | class | Experimental | A failure to tell the model in these words (a refusal, a missing record, a bad input). @stability Experimental |
+| [`toRecordAnswer`](../packages/mcp/src/answers.ts) | function | Experimental | One record as Markdown: a heading and its fields as a list (empty ones left out). @stability Experimental |
+| [`toRedirectKind`](../packages/mcp/src/redirects.ts) | function | Experimental | A callback's kind under the policy. @stability Experimental |
+| [`toResourceMetadata`](../packages/mcp/src/metadata.ts) | function | Experimental | The metadata document for one resource. @stability Experimental |
+| [`toResourceMetadataUrl`](../packages/mcp/src/metadata.ts) | function | Experimental | Where a resource's metadata is: the origin, the well-known path, then the resource's path (`https://acme.example/api/mcp` → `https://acme.example/.well-known/oauth-protected-resource/api/mcp`). |
+| [`toToolAnnotations`](../packages/mcp/src/tools.ts) | function | Experimental | The MCP annotations for a tool (the specification's hints; a client uses them to decide when to ask the person first). |
+
+### Types (16)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { AuthInfo };
+export type { MarkdownColumns };
+export type { McpAuthInfo };
+export type { McpHandlerOptions };
+export type { McpServerInfo };
+export type { McpSettings };
+export type { McpToolCallEvent };
+export type { OAuthProtectedResourceMetadata };
+export type { RedirectKind };
+export type { RedirectPolicy };
+export type { ResourceMetadataOptions };
+export type { TokenVerifier };
+export type { ToolAnswer };
+export type { ToolDef };
+export type { ToolKind };
+export type { VerifyResult };
+```
+
+---
+
+## @marktiderman/genesis-mcp/supabase
+
+**Barrel:** [`packages/mcp/src/supabase/index.ts`](../packages/mcp/src/supabase/index.ts)
+
+### Other exports (6)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`createCallerClient`](../packages/mcp/src/supabase/index.ts) | function | Experimental | A Supabase client acting as the caller, under row security: the publishable key and the caller's token, no saved session. Pass the app's own `fetch` (a retry wrapper, say). |
+| [`createSupabaseTokenVerifier`](../packages/mcp/src/supabase/index.ts) | function | Experimental | A verifier for `createMcpHandler` on Supabase Auth's OAuth 2.1 server. It refuses, with 401, a missing token, a token without a `client_id` (unless `acceptAppSessions`), a token for another audience, the service key in either form, an ex... |
+| [`hasAudience`](../packages/mcp/src/supabase/index.ts) | function | Experimental | Whether a token names one of the resources as (one of) its audiences. @stability Experimental |
+| [`isOAuthClientToken`](../packages/mcp/src/supabase/index.ts) | function | Experimental | Whether a token was issued to an OAuth client (it has a `client_id`). An app's own server routes that act with the service key must refuse such a token: it works at the Data API under row security, and nowhere else. |
+| [`readClaims`](../packages/mcp/src/supabase/index.ts) | function | Experimental | A JWT's payload, unverified: only for routing a request (the verifier then has Supabase Auth check the token itself). Null when it isn't a JWT. |
+| [`toSupabaseResourceMetadata`](../packages/mcp/src/supabase/index.ts) | function | Experimental | The protected resource metadata with Supabase Auth (`<url>/auth/v1`) as the authorization server. @stability Experimental |
+
+### Types (2)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { SupabaseVerifierOptions };
+export type { TokenIdentity };
+```
+
+---
+
+## @marktiderman/genesis-mcp/web
+
+**Barrel:** [`packages/mcp/src/web/index.tsx`](../packages/mcp/src/web/index.tsx)
+
+### Components (2)
+
+| Name | Props | Stability | Summary |
+| --- | --- | --- | --- |
+| [`ConnectedAppsPanel`](../packages/mcp/src/web/index.tsx) | `ConnectedAppsPanelProps` | Experimental | The apps the person connected through the consent page, each with Disconnect, which revokes the grant: its sessions end, and the MCP server refuses its token on the next call. Reconnecting undoes it, so there is no confirm step. Needs a ... |
+| [`OAuthConsentPage`](../packages/mcp/src/web/index.tsx) | `OAuthConsentPageProps` | Experimental | The page Supabase Auth's OAuth server sends a person to (its authorization path) when an MCP client asks to connect. Nothing is granted until they press Allow for the account it shows. |
+
+### Other exports (1)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`useOAuthGrants`](../packages/mcp/src/web/index.tsx) | function | Experimental | The apps the signed-in person connected (Supabase Auth's OAuth grants). Cached per Auth client and per account, so one person's list is never shown to another. Needs a `QueryClientProvider`. |
+
+### Types (4)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { ConsentAuthClient };
+export type { GrantsAuthClient };
+export type { OAuthErrorLike };
+export type { OAuthGrant };
+```
+
+---
+
+## @marktiderman/genesis-mcp/testing
+
+**Barrel:** [`packages/mcp/src/testing/index.ts`](../packages/mcp/src/testing/index.ts)
+
+### Other exports (1)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`createOAuthTestHarness`](../packages/mcp/src/testing/index.ts) | function | Experimental | The harness. Refuses a stack that isn't on this computer, so it can't run against a hosted project by mistake. |
+
+### Types (3)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { OAuthTestConnection };
+export type { OAuthTestHarness };
+export type { OAuthTestHarnessOptions };
+```
+
+---
+
+## @marktiderman/genesis-mcp/blocks
+
+**Barrel:** [`packages/mcp/src/blocks.ts`](../packages/mcp/src/blocks.ts)
+
+### Other exports (1)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`mcpServerBlock`](../packages/mcp/src/blocks.ts) | const | Experimental | A remote MCP server: an app's tools, as the signed-in person, for MCP clients that sign in through Supabase Auth's OAuth 2.1 server. |
 
 ---
 
@@ -10471,13 +10649,14 @@ Sites and landing pages for Genesis apps: a section registry with zod 4 schemas,
 
 **Barrel:** [`packages/sites/src/index.ts`](../packages/sites/src/index.ts)
 
-### Other exports (144)
+### Other exports (149)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
 | Name | Kind | Stability | Summary |
 | --- | --- | --- | --- |
 | [`absoluteUrl`](../packages/sites/src/core/seo.ts) | function | — | The absolute URL of a site path. |
+| [`applyCheckLevels`](../packages/sites/src/core/a11y.ts) | function | Beta | The issues as the app's check levels have them: a chosen check's issue is an error when it blocks, a warning when it warns (the default), and dropped when it's off. Every other issue is left as it is. |
 | [`articleJsonLd`](../packages/sites/src/core/seo.ts) | function | — | `Article` JSON-LD for a blog post. |
 | [`ASSET_TYPES`](../packages/sites/src/core/store.ts) | const | — | The file types a site asset may be, as the database checks them: images and PDF. Never SVG or HTML, which a browser runs as a page. |
 | [`assetPath`](../packages/sites/src/core/store.ts) | function | — | The storage key for an upload: `sites/<siteId>/<id>-<name>` for an image, `sites/<siteId>/files/<id>-<name>` for a file to download (a PDF), so storage policies scope by site with `can_edit`. |
@@ -10516,11 +10695,12 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`isLandingPage`](../packages/sites/src/core/landing.ts) | function | — | Is this one of the site's landing pages? A page of kind `landing`, except the home page: a one-click landing site's `/` is the site's home page, and stays among the pages. |
 | [`isNotFoundPage`](../packages/sites/src/core/not-found.ts) | function | — | Is this the site's 404 page (the page at `/404`)? |
 | [`isOwnUrl`](../packages/sites/src/core/a11y.ts) | function | Beta | Is this URL the site's own: a site path (`/photo.jpg`), or a URL on one of `origins` (the store's asset origin)? |
+| [`isPageShown`](../packages/sites/src/core/schedule.ts) | function | — | Is the page shown at `at`? A page with no window always is. |
 | [`isPlainEmail`](../packages/sites/src/core/forms.ts) | function | — | A plain email address (no display name, no `%` escapes, no header injection): what a `mailto` form may write to. |
 | [`isPublishable`](../packages/sites/src/core/a11y.ts) | const | — | _(no summary)_ |
 | [`isReservedPath`](../packages/sites/src/core/urls.ts) | function | — | Is `path` reserved: equal to a reserved prefix, or under it (`/api`, `/api/x`, not `/apiary`)? |
 | [`isSafeHref`](../packages/sites/src/core/urls.ts) | function | — | Is this a link a site may render: a site path, a fragment, or an http(s), mailto or tel URL? |
-| [`isSafeImageSrc`](../packages/sites/src/core/urls.ts) | function | — | Is this a URL an image may load from: a site path or an `https:` URL? |
+| [`isSafeImageSrc`](../packages/sites/src/core/urls.ts) | function | — | Is this a URL an image may load from: a site path, an `https:` URL, or http on this computer (`isLocalDevUrl`)? |
 | [`isSiteBrand`](../packages/sites/src/core/theme.ts) | function | — | _(no summary)_ |
 | [`isUnderPrefix`](../packages/sites/src/core/seo.ts) | function | — | Is `path` under the prefix redirect's `from` (`/people/ana` under `/people`)? |
 | [`LANDING_SLUG`](../packages/sites/src/core/landing.ts) | const | — | A landing page's slug: one path segment of lowercase letters, digits and single hyphens. |
@@ -10553,7 +10733,8 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`migrateSite`](../packages/sites/src/core/migrate.ts) | function | — | _(no summary)_ |
 | [`mix`](../packages/sites/src/core/theme.ts) | function | — | Mix a colour toward white (`amount` > 0) or black (< 0), 0–1. |
 | [`newSectionId`](../packages/sites/src/core/registry.ts) | function | — | A new section id: short, alphanumeric, unique enough within a page. |
-| [`nodeFromPreset`](../packages/sites/src/core/registry.ts) | function | — | A section node from a preset: the editor's Add, and templates. |
+| [`nextPageBoundary`](../packages/sites/src/core/schedule.ts) | function | — | The page's next boundary after `at` (when it appears or disappears), or null. |
+| [`nodeFromPreset`](../packages/sites/src/core/registry.ts) | function | — | A section node from a preset: the editor's Add, and templates. A `sample` preset's node is a `placeholder`. |
 | [`normalizeRequestPath`](../packages/sites/src/core/urls.ts) | function | — | The page path a request path asks for: decoded, lowercase, without a trailing slash. Returns null for a path that can't name a page (so the caller falls through to the host app). |
 | [`NOT_FOUND_PATH`](../packages/sites/src/core/not-found.ts) | const | — | Where a site's 404 page lives. |
 | [`notFoundPageDoc`](../packages/sites/src/core/not-found.ts) | function | — | A starting 404 page: a heading, a line of copy and a button home. |
@@ -10566,7 +10747,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`pageMeta`](../packages/sites/src/core/seo.ts) | function | — | Every meta value a page prints in its `<head>`. |
 | [`PagePath`](../packages/sites/src/core/schemas.ts) | const | — | _(no summary)_ |
 | [`pagePathProblems`](../packages/sites/src/core/urls.ts) | function | — | Problems with a page path, empty when it is fine. |
-| [`pageTitle`](../packages/sites/src/core/seo.ts) | function | — | The page's title with the site's template (`%s · Riverside Works`), so every tab and search result names the site. An SEO title written for the page (`seo.title`) is used as it is. |
+| [`pageTitle`](../packages/sites/src/core/seo.ts) | function | — | The page's title with the site's template (`%s · Riverside Works`), so every tab and search result names the site. An SEO title written for the page (`seo.title`) is used as it is, and a page titled with the site's name isn't given it tw... |
+| [`pageWindow`](../packages/sites/src/core/schedule.ts) | function | — | The page's window, as epoch milliseconds (null where open). |
+| [`pageWindowProblems`](../packages/sites/src/core/schedule.ts) | function | — | Why a page can't have this window (empty when it can). |
 | [`parseHex`](../packages/sites/src/core/theme.ts) | function | — | `#abc` / `#aabbcc` → [r, g, b] (0–255). Throws on anything else. |
 | [`parseSnapshot`](../packages/sites/src/core/schemas.ts) | function | — | Read a stored snapshot page by page: a page that no longer parses (a schema this release tightened, a document written past the checks) is left out and reported, so one bad page doesn't take the whole site down. Null only when the site d... |
 | [`PostAuthor`](../packages/sites/src/core/posts.ts) | const | — | _(no summary)_ |
@@ -10622,7 +10805,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`websiteJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`withCacheInvalidation`](../packages/sites/src/core/store.ts) | function | Beta | A store that purges the site's cached pages after every publish and rollback: `invalidate` gets `["site:<id>"]` and what happened. |
 
-### Types (70)
+### Types (72)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -10634,6 +10817,7 @@ export type { AssetMeta };
 export type { BrandInput };
 export type { BrandSource };
 export type { BuiltInSectionType };
+export type { CheckLevel };
 export type { CheckReleaseOptions };
 export type { FontInfo };
 export type { FormsResolver };
@@ -10686,6 +10870,7 @@ export type { SectionVariant };
 export type { SelfHostedFont };
 export type { SeoPageMeta };
 export type { SiteBrand };
+export type { SiteCheckLevels };
 export type { SiteDocInput };
 export type { SiteDraft };
 export type { SiteIssue };
@@ -10705,13 +10890,14 @@ export type { ThemePair };
 
 **Barrel:** [`packages/sites/src/index.ts`](../packages/sites/src/index.ts)
 
-### Other exports (144)
+### Other exports (149)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
 | Name | Kind | Stability | Summary |
 | --- | --- | --- | --- |
 | [`absoluteUrl`](../packages/sites/src/core/seo.ts) | function | — | The absolute URL of a site path. |
+| [`applyCheckLevels`](../packages/sites/src/core/a11y.ts) | function | Beta | The issues as the app's check levels have them: a chosen check's issue is an error when it blocks, a warning when it warns (the default), and dropped when it's off. Every other issue is left as it is. |
 | [`articleJsonLd`](../packages/sites/src/core/seo.ts) | function | — | `Article` JSON-LD for a blog post. |
 | [`ASSET_TYPES`](../packages/sites/src/core/store.ts) | const | — | The file types a site asset may be, as the database checks them: images and PDF. Never SVG or HTML, which a browser runs as a page. |
 | [`assetPath`](../packages/sites/src/core/store.ts) | function | — | The storage key for an upload: `sites/<siteId>/<id>-<name>` for an image, `sites/<siteId>/files/<id>-<name>` for a file to download (a PDF), so storage policies scope by site with `can_edit`. |
@@ -10750,11 +10936,12 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`isLandingPage`](../packages/sites/src/core/landing.ts) | function | — | Is this one of the site's landing pages? A page of kind `landing`, except the home page: a one-click landing site's `/` is the site's home page, and stays among the pages. |
 | [`isNotFoundPage`](../packages/sites/src/core/not-found.ts) | function | — | Is this the site's 404 page (the page at `/404`)? |
 | [`isOwnUrl`](../packages/sites/src/core/a11y.ts) | function | Beta | Is this URL the site's own: a site path (`/photo.jpg`), or a URL on one of `origins` (the store's asset origin)? |
+| [`isPageShown`](../packages/sites/src/core/schedule.ts) | function | — | Is the page shown at `at`? A page with no window always is. |
 | [`isPlainEmail`](../packages/sites/src/core/forms.ts) | function | — | A plain email address (no display name, no `%` escapes, no header injection): what a `mailto` form may write to. |
 | [`isPublishable`](../packages/sites/src/core/a11y.ts) | const | — | _(no summary)_ |
 | [`isReservedPath`](../packages/sites/src/core/urls.ts) | function | — | Is `path` reserved: equal to a reserved prefix, or under it (`/api`, `/api/x`, not `/apiary`)? |
 | [`isSafeHref`](../packages/sites/src/core/urls.ts) | function | — | Is this a link a site may render: a site path, a fragment, or an http(s), mailto or tel URL? |
-| [`isSafeImageSrc`](../packages/sites/src/core/urls.ts) | function | — | Is this a URL an image may load from: a site path or an `https:` URL? |
+| [`isSafeImageSrc`](../packages/sites/src/core/urls.ts) | function | — | Is this a URL an image may load from: a site path, an `https:` URL, or http on this computer (`isLocalDevUrl`)? |
 | [`isSiteBrand`](../packages/sites/src/core/theme.ts) | function | — | _(no summary)_ |
 | [`isUnderPrefix`](../packages/sites/src/core/seo.ts) | function | — | Is `path` under the prefix redirect's `from` (`/people/ana` under `/people`)? |
 | [`LANDING_SLUG`](../packages/sites/src/core/landing.ts) | const | — | A landing page's slug: one path segment of lowercase letters, digits and single hyphens. |
@@ -10787,7 +10974,8 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`migrateSite`](../packages/sites/src/core/migrate.ts) | function | — | _(no summary)_ |
 | [`mix`](../packages/sites/src/core/theme.ts) | function | — | Mix a colour toward white (`amount` > 0) or black (< 0), 0–1. |
 | [`newSectionId`](../packages/sites/src/core/registry.ts) | function | — | A new section id: short, alphanumeric, unique enough within a page. |
-| [`nodeFromPreset`](../packages/sites/src/core/registry.ts) | function | — | A section node from a preset: the editor's Add, and templates. |
+| [`nextPageBoundary`](../packages/sites/src/core/schedule.ts) | function | — | The page's next boundary after `at` (when it appears or disappears), or null. |
+| [`nodeFromPreset`](../packages/sites/src/core/registry.ts) | function | — | A section node from a preset: the editor's Add, and templates. A `sample` preset's node is a `placeholder`. |
 | [`normalizeRequestPath`](../packages/sites/src/core/urls.ts) | function | — | The page path a request path asks for: decoded, lowercase, without a trailing slash. Returns null for a path that can't name a page (so the caller falls through to the host app). |
 | [`NOT_FOUND_PATH`](../packages/sites/src/core/not-found.ts) | const | — | Where a site's 404 page lives. |
 | [`notFoundPageDoc`](../packages/sites/src/core/not-found.ts) | function | — | A starting 404 page: a heading, a line of copy and a button home. |
@@ -10800,7 +10988,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`pageMeta`](../packages/sites/src/core/seo.ts) | function | — | Every meta value a page prints in its `<head>`. |
 | [`PagePath`](../packages/sites/src/core/schemas.ts) | const | — | _(no summary)_ |
 | [`pagePathProblems`](../packages/sites/src/core/urls.ts) | function | — | Problems with a page path, empty when it is fine. |
-| [`pageTitle`](../packages/sites/src/core/seo.ts) | function | — | The page's title with the site's template (`%s · Riverside Works`), so every tab and search result names the site. An SEO title written for the page (`seo.title`) is used as it is. |
+| [`pageTitle`](../packages/sites/src/core/seo.ts) | function | — | The page's title with the site's template (`%s · Riverside Works`), so every tab and search result names the site. An SEO title written for the page (`seo.title`) is used as it is, and a page titled with the site's name isn't given it tw... |
+| [`pageWindow`](../packages/sites/src/core/schedule.ts) | function | — | The page's window, as epoch milliseconds (null where open). |
+| [`pageWindowProblems`](../packages/sites/src/core/schedule.ts) | function | — | Why a page can't have this window (empty when it can). |
 | [`parseHex`](../packages/sites/src/core/theme.ts) | function | — | `#abc` / `#aabbcc` → [r, g, b] (0–255). Throws on anything else. |
 | [`parseSnapshot`](../packages/sites/src/core/schemas.ts) | function | — | Read a stored snapshot page by page: a page that no longer parses (a schema this release tightened, a document written past the checks) is left out and reported, so one bad page doesn't take the whole site down. Null only when the site d... |
 | [`PostAuthor`](../packages/sites/src/core/posts.ts) | const | — | _(no summary)_ |
@@ -10856,7 +11046,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`websiteJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`withCacheInvalidation`](../packages/sites/src/core/store.ts) | function | Beta | A store that purges the site's cached pages after every publish and rollback: `invalidate` gets `["site:<id>"]` and what happened. |
 
-### Types (70)
+### Types (72)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -10868,6 +11058,7 @@ export type { AssetMeta };
 export type { BrandInput };
 export type { BrandSource };
 export type { BuiltInSectionType };
+export type { CheckLevel };
 export type { CheckReleaseOptions };
 export type { FontInfo };
 export type { FormsResolver };
@@ -10920,6 +11111,7 @@ export type { SectionVariant };
 export type { SelfHostedFont };
 export type { SeoPageMeta };
 export type { SiteBrand };
+export type { SiteCheckLevels };
 export type { SiteDocInput };
 export type { SiteDraft };
 export type { SiteIssue };
@@ -11012,13 +11204,60 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`pageStyleText`](../packages/sites/src/web/document.tsx) | function | — | The page's one inline `<style>`: its font faces, then the theme's variables. The Content-Security-Policy pins its hash. |
 | [`renderSitePageToString`](../packages/sites/src/web/handler.ts) | function | Beta | One page as an HTML string (tests, static export, the editor's preview frame). |
 
-### Types (2)
+### Types (3)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { SiteAnalytics };
 export type { SiteAssets };
 export type { SiteRequestOptions };
+```
+
+---
+
+## @marktiderman/genesis-sites/analytics
+
+**Barrel:** [`packages/sites/src/analytics/index.ts`](../packages/sites/src/analytics/index.ts)
+
+### Other exports (18)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`BEACON_EVENTS`](../packages/sites/src/analytics/index.ts) | const | — | The page's events, sent by the islands loader. |
+| [`BEACON_MAX_BYTES`](../packages/sites/src/analytics/index.ts) | const | — | The most a beacon's body may be. |
+| [`BEACON_PATH`](../packages/sites/src/analytics/index.ts) | const | — | The path a site page sends its beacon to, under the site's base path. |
+| [`beaconEvent`](../packages/sites/src/analytics/index.ts) | function | — | An event from a page's beacon: the page address on the site's origin (the beacon's path already starts with the site's base path, as the browser shows it), with only its campaign query; the referrer and the link's address without their q... |
+| [`CAMPAIGN_QUERY_KEY`](../packages/sites/src/analytics/index.ts) | const | — | The query keys a page address keeps for analytics: campaign tags and ad click ids, nothing else. |
+| [`campaignPath`](../packages/sites/src/analytics/index.ts) | function | — | A page path with only its campaign query (utm_*, gclid, gbraid, wbraid): a query can carry a prefilled email or a token, which must not reach an analytics provider. The fragment goes too. |
+| [`CONVERSION_EVENTS`](../packages/sites/src/analytics/index.ts) | const | — | The events the host's server records where they happen. |
+| [`forwardEvent`](../packages/sites/src/analytics/index.ts) | function | — | Sends an event to the site's destinations, both at once, with a time limit. Never throws: a destination that fails is reported, not retried. |
+| [`GA4_MEASUREMENT_ID`](../packages/sites/src/analytics/index.ts) | const | — | _(no summary)_ |
+| [`ga4Request`](../packages/sites/src/analytics/index.ts) | function | — | The Measurement Protocol request for an event. |
+| [`hashEmail`](../packages/sites/src/analytics/index.ts) | function | — | The normalised, hashed email (lowercase, trimmed), as Meta takes it. |
+| [`hashPhone`](../packages/sites/src/analytics/index.ts) | function | — | The normalised, hashed phone: digits only, with the country code, as Meta takes it. |
+| [`META_PIXEL_ID`](../packages/sites/src/analytics/index.ts) | const | — | _(no summary)_ |
+| [`metaRequest`](../packages/sites/src/analytics/index.ts) | function | — | The Conversions API request for an event, or null when Meta mustn't have it. |
+| [`readBeacon`](../packages/sites/src/analytics/index.ts) | function | — | Reads a beacon's body: the event, or null when it isn't one (over `BEACON_MAX_BYTES` bytes, not JSON, unknown fields' values out of range). The page sends it as text/plain, which needs no preflight. The page's path comes as sent, query i... |
+| [`sendsGpc`](../packages/sites/src/analytics/index.ts) | const | — | Whether the browser sent Global Privacy Control. |
+| [`SiteBeacon`](../packages/sites/src/analytics/index.ts) | const | — | What the islands loader sends: short keys, no personal data. |
+| [`visitorId`](../packages/sites/src/analytics/index.ts) | function | — | The visitor's id for a day: a hash of the salt, the site, the day, the IP address and the browser. The salt is the host's secret; a new day gives a new id, so visitors can't be followed across days. |
+
+### Types (8)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { AnalyticsDestinations };
+export type { BeaconEventName };
+export type { ConversionEventName };
+export type { DestinationRequest };
+export type { ForwardResult };
+export type { SiteEvent };
+export type { SiteEventName };
+export type { SiteEventUser };
 ```
 
 ---
@@ -11072,7 +11311,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`AssetPicker`](../packages/sites/src/editor/asset-picker.tsx) | `AssetPickerProps` | — | _(no summary)_ |
 | [`SiteEditor`](../packages/sites/src/editor/site-editor.tsx) | `SiteEditorProps` | Beta | The visual editor. |
 
-### Other exports (34)
+### Other exports (35)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -11080,7 +11319,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | --- | --- | --- | --- |
 | [`AutosaveBlockedError`](../packages/sites/src/editor/autosave.ts) | class | — | Thrown by `flush` when the document can't be saved yet (a conflict, or a failed save). |
 | [`Autosaver`](../packages/sites/src/editor/autosave.ts) | class | Beta | One document's autosave. |
-| [`checkSite`](../packages/sites/src/editor/site-actions.ts) | function | Beta | Run the publish checks on the drafts as they are now (accessibility, contrast, placeholders, paths), without publishing: what the Publish panel lists, errors first. |
+| [`checkSite`](../packages/sites/src/editor/site-actions.ts) | function | — | _(no summary)_ |
 | [`countTypes`](../packages/sites/src/editor/data.ts) | function | — | How many sections of each type the page holds, in every zone (for the Add picker's limits). |
 | [`createEditorConfig`](../packages/sites/src/editor/config.tsx) | function | Beta | The Puck config for one page kind, from the registry. |
 | [`createLandingPage`](../packages/sites/src/editor/site-actions.ts) | function | Beta | Make a landing page: the brand's landing page template (kind `landing`) at `<directory>/<slug>`, under the site's landing directory. It isn't added to the menu. Refuses a slug, reserved path or taken address before asking the store. |
@@ -11090,13 +11329,14 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`h1SectionId`](../packages/sites/src/editor/data.ts) | function | — | The id of the section that gets the page's `h1`: the first visible one that provides it. |
 | [`humanize`](../packages/sites/src/editor/fields.ts) | function | — | `primaryCta` → "Primary CTA"; `hideOn` → "Hide on". |
 | [`IMAGE_TYPES`](../packages/sites/src/editor/asset-picker.tsx) | const | — | Raster images only: the database refuses SVG (it can carry script). |
+| [`isUneditedSample`](../packages/sites/src/editor/data.ts) | function | — | Is this Puck item a placeholder nobody has edited yet (sample content, as it came from its template or preset)? Its text fields then show their values as hints, so typing replaces the sample rather than adding to it. |
 | [`itemToNode`](../packages/sites/src/editor/data.ts) | function | — | A Puck item as a node. |
 | [`LandingDirectoryError`](../packages/sites/src/editor/site-actions.ts) | class | Beta | `setLandingDirectory` stopped after moving some landing pages: `moved` lists them (their old addresses already redirect), and `cause` is what stopped it. Running the same change again finishes it. |
 | [`moveLandingPage`](../packages/sites/src/editor/site-actions.ts) | function | Beta | Give a landing page a new slug under the site's landing directory (a page outside the directory moves into it). The old address redirects (301), as for any page move. |
 | [`movePageInList`](../packages/sites/src/editor/site-actions.ts) | function | — | Move one page up or down the list (through `reorderPages`, when the store has it). `within` limits the list being reordered (the Pages panel's own pages, not the landing pages): the page swaps with the next one that passes it. |
 | [`NODE_KEYS`](../packages/sites/src/editor/data.ts) | const | — | Keys a section schema may not use: they carry the node's own fields. |
 | [`nodeToItem`](../packages/sites/src/editor/data.ts) | function | — | A node as a Puck item, at its section's current version. Unknown types keep their props, so nothing is lost. |
-| [`pageTemplates`](../packages/sites/src/editor/site-actions.ts) | function | Beta | The page templates: a blank page, the one-click landing page from the brand, the 404 page, and each page of the starter site (about, contact) after its home page. The Add page dialog offers all but the landing page (made under Landing pa... |
+| [`pageTemplates`](../packages/sites/src/editor/site-actions.ts) | function | Beta | The page templates: a blank page, the one-click landing page from the brand, the 404 page, the blog (the post page), and each page of the starter site (about, contact) after its home page. The Add page dialog offers all but the landing p... |
 | [`pathProblems`](../packages/sites/src/editor/site-actions.ts) | function | — | Why a path can't be a page's here (empty when it can): the pattern, reserved paths, and pages already there. |
 | [`placeholderSnapshot`](../packages/sites/src/editor/data.ts) | function | — | A hash of every placeholder node's props, to tell later whether it was edited. |
 | [`presetComponentName`](../packages/sites/src/editor/data.ts) | const | — | The Puck component name of a section's preset: `hero` for the first, `hero__1` for the second (`_` never appears in a section type, and Puck builds ids from the name, so it must be id-safe). |
@@ -11113,7 +11353,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`uploadProblem`](../packages/sites/src/editor/asset-picker.tsx) | function | — | Why an upload can't be used (or null). |
 | `usePuck` | value | — | _(no summary)_ |
 
-### Types (23)
+### Types (25)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -11129,6 +11369,7 @@ export type { EditorConfigOptions };
 export type { EditorData };
 export type { EditorRootProps };
 export type { EditorSiteStore };
+export type { FormOption };
 export type { FromEditorResult };
 export type { PageTemplate };
 export type { PickedImage };
@@ -11141,6 +11382,7 @@ export type { PuckOverrides };
 export type { RedirectDestination };
 export type { SectionFields };
 export type { SiteCheck };
+export type { SiteFormsOptions };
 ```
 
 ---

@@ -1,5 +1,39 @@
 # @marktiderman/genesis-cli
 
+## 2.0.0
+
+### Major Changes
+
+- ac7e01b: The doctor is a recipe now: Genesis requires a short list of guards of every app, and everything else is the app's choice.
+
+  - **Required** (`REQUIRED_GUARDS` in `src/doctor/guards.ts`, each with the harm it prevents): `duplicate-genesis-package` (now an error when a second copy ships), `resource-view-tree`, `studio-server-auth-import`, `removed-scope-name`, `migration-pending` (now an error), `genesis-behind`'s high or critical advisories, and the server-only package rules (`ai/ai-server-on-server`, `data-server/handler-on-server`, `studio-server/handler-on-server`, now errors). With a database (a `supabase/migrations` folder, or the supabase pack): `migration-grants`, `migration-rls`, `migration-view-rls`, `migration-definer-search-path`, `migration-testing-kit`, `migration-edited`, which now run without listing the pack. In a native app (the native pack, or `eas.json` with genesis-ui-native): `release-lane-twice`, `release-lane-live`'s errors, `preview-environment`, `eas-workflow-size`, `expo-native-deps`'s errors. A `rules` or `packageRules` entry that would lower one is refused; except one finding with an `allow` entry and its reason.
+  - **Everything else is opt-in by pack**: `recommended`, `design`, `process` and `security`, beside `supabase`, `native` and `packages`. With `doctor.packs` left out, none runs. To keep today's checks, list the packs: `"packs": ["recommended", "design", "process", "security"]` (plus your surface packs). `doctor.rules` turns one rule on without its pack.
+  - `allow-grew`, `rules-weakened` and `ratchet-skipped` are the `process` pack's, and `rules` can set them. `extension-invalid` stays config validation. A declared extension's reason no longer needs 6 words and 40 characters.
+  - `genesisDoctor()` fails `vite build` only on a required guard or a config it can't read; the rest print as warnings (`strict: true` fails on all, as before).
+  - New: `genesis guards` lists every guard in the app and its repository (the required set by surface, each pack's rules and where they are set, exceptions, rulesets, workflow jobs, Claude Code hooks, git hooks, the Vite plugin, Vercel's commands). `--json` for agents.
+  - The generated agent guide says the doctor enforces the required guards and the packs the app turned on.
+  - Removed: the reusable workflow `.github/workflows/genesis-lint.yml` (`uses: marktiderman/genesis/.github/workflows/genesis-lint.yml@main`). A repo that calls it should drop that job: `genesis doctor` in the app's CI (the `app-ci` template) runs the required guards and the packs the app lists, which cover what it checked (raw colors, tokens, design-system coverage are the `design` and `recommended` packs).
+
+### Minor Changes
+
+- b75ecd0: The doctor drops rules that policed process rather than the app's behaviour. These ids no longer exist, so a `rules`, `packageRules` or `allow` entry naming one is now stale; delete it:
+
+  - `starter-leftover`, `resource-workspace`, `scope-practice-id`, `beta-import`, `genesis-eslint-config`, `repo-protection`
+  - `overlay-age`, `overlay-version`, `package-rule-override`, `release-trigger-github`
+  - the packages pack's `package-unregistered`, `package-unversioned-change` and `package-untagged-tests`
+
+  What stays: `genesis repo protect` (and the `repo.protect` fix and setup step) still converges branch protection; the `genesis-cli-eslint-config` upgrade codemod still adds the lint pieces; `deprecated-import` still reports deprecated imports; the packages pack keeps `package-migration-edited`, whose "skipped" notice without a base ref is now reported under that id. `setup-incomplete` stays as an info finding the setup wizard reads its dormant-feature checklist from. `genesis agents check` keeps `first-version` and drops `batch-ci` (and its `--batch` option).
+
+- 39bfac9: The doctor has an opt-in `security` pack. Its first rule, `data-api-schemas`, works when `doctor.supabase.exposedSchemas` isn't set:
+
+  - It reads `[api] schemas` from `supabase/config.toml`.
+  - It applies the row level security and view checks to the served schemas the supabase pack doesn't already check. Without the supabase pack, it checks every served schema and runs the grant check too.
+  - By default it reports only what new or changed migrations, or a newly served schema, bring in. With `doctor.security.allMigrations: true`, it reports every migration.
+
+  When it can't tell new migrations from applied ones, it skips and reports a `security-skipped` warning instead. Listing either pack allows the `supabase` settings.
+
+  Apps that don't list `security` in `packs` see no change.
+
 ## 1.38.1
 
 ### Patch Changes
