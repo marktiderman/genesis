@@ -4,18 +4,26 @@
 // actions and form fields resolved once.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { encodeRecordKey, type BaseRecord, type DataRow, type FilterParam } from "@marktiderman/genesis-core";
+import { AccessibilityInfo, Alert } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { encodeRecordKey, useDataProvider, type BaseRecord, type DataRow, type FilterParam } from "@marktiderman/genesis-core";
 import { useCapabilities, useInfiniteResource, useResource, useViewer } from "@marktiderman/genesis-core/hooks";
+import {
+  createActionRunner,
+  type ActionEvent,
+  type ActionResult,
+  type ActionRunner,
+  type AnyActionDefinition,
+  type ResolvedAvailability,
+} from "@marktiderman/genesis-core/actions";
 import { filterParams as toFilters, type Allowed } from "@marktiderman/genesis-core/resource-view";
 import { useNativeResourceViewMessages } from "./display";
 import {
-  allowed,
   formFieldsFor,
   refusalFields,
   refusalMessage,
   rowItem,
   sectionsFor,
-  swipeActionsFor,
   validateValues,
   writableValues,
   type AnyResourceView,
@@ -26,6 +34,7 @@ import {
   type NativeResourceSwipeAction,
 } from "./mapping";
 import { fill } from "./messages";
+import { entryOf, nativeConfirm, nativeResourceActions, rowActionsFromEntries, type NativeActionEntry } from "./actions";
 
 type Row = Record<string, unknown>;
 
@@ -71,6 +80,24 @@ export interface NativeResourceViewOptions<T extends Row = Row> {
   listFilters?: readonly FilterParam[];
   /** False while another type (a board, a calendar) draws the rows: the list reads nothing. Default true. */
   enabled?: boolean;
+  /**
+   * The app's own actions (ADR 0030, `defineAction`), merged over the view's defaults (create,
+   * update, delete) and its own actions (`withActions`): one with a default's or a view action's id
+   * replaces it in its place, a new id is added. Every one runs through core's runner: its
+   * `available` hides it or refuses it with the reason (read to screen readers), its `confirm` asks
+   * with the system alert (`nativeConfirm`), and it runs once at a time. A `one` action shows on
+   * each row (the swipe, the long-press menu and the screen reader's actions), a `none` action in
+   * the header. A `many` action waits on a selection bar the phone doesn't draw yet. Pass a stable
+   * list (defined once, or `useMemo`): a new one rebuilds every row's actions.
+   */
+  actions?: readonly AnyActionDefinition[];
+  /**
+   * Runs one of the view's actions on a row (a swipe or the long-press menu), after its `confirm`.
+   * Default: the provider's `runAction`. Prefer an action of your own with the same id (`actions`).
+   */
+  onAction?: ((name: string, row: T) => void | Promise<void>) | undefined;
+  /** Each action's start, success and error, for the app's analytics (ADR 0030, point 3). */
+  onActionEvent?: ((event: ActionEvent) => void) | undefined;
 }
 
 export type SaveResult = { ok: true } | { ok: false; message?: string; fields: Record<string, string> };
@@ -125,6 +152,20 @@ export interface UseNativeResourceViewReturn<T extends Row = Row> {
   softDelete: boolean;
   /** The screen's and the tab's filters, before the list state's: what segment counts start from. */
   baseFilters: FilterParam[];
+  /**
+   * Every action the screen offers (ADR 0030): the defaults with the phone's words and writers,
+   * the view's own and the app's (`actions`), each with the part it plays.
+   */
+  actionEntries: readonly NativeActionEntry[];
+  /** The runner they all go through (core's `createActionRunner`), with the system alert as its confirm. */
+  runner: ActionRunner;
+  /**
+   * Runs one action as a press does: through the runner, a failure said in an alert (a delete's
+   * inline), a success's words read to screen readers. Never throws.
+   */
+  runAction: (action: AnyActionDefinition, target?: unknown, input?: unknown) => Promise<ActionResult>;
+  /** Whether an action is offered for a target: enabled, disabled with its reason, or hidden. */
+  availability: (action: AnyActionDefinition, target?: unknown) => ResolvedAvailability;
 }
 
 function filterParams(filter: Filter | undefined): FilterParam[] {
@@ -182,7 +223,7 @@ export function useNativeResourceView<T extends Row = Row>(
   view: AnyResourceView<T>,
   options: NativeResourceViewOptions<T> = {},
 ): UseNativeResourceViewReturn<T> {
-  const { preset, filter, perPage, maxPages = DEFAULT_MAX_PAGES, searchFields: searchOption, can, live, listFilters, enabled = true } = options;
+  const { preset, filter, perPage, maxPages = DEFAULT_MAX_PAGES, searchFields: searchOption, can, live, listFilters, enabled = true, actions: ownActions, onAction, onActionEvent } = options;
   const messages = useNativeResourceViewMessages();
   const tab = preset ? view.definition.presets?.[preset] : undefined;
   if (preset && !tab) throw new Error(`NativeResourceView(${view.resource}): no preset "${preset}"`);
@@ -259,13 +300,97 @@ export function useNativeResourceView<T extends Row = Row>(
   const editable = useMemo(() => formFieldsFor(view, "edit").some((f) => !f.readOnly), [view]);
   // Guards read the viewer (ViewerScope's id, scope and roles): a change asks them again.
   const viewer = useViewer();
-  const canCreate = useMemo(
-    () => (formFieldsFor(view, "create").length ? allowed(view, "create", undefined, can, viewer) : false),
-    [view, can, viewer],
-  );
 
+  // useResource's writers change identity every render; refs keep the actions (and so every row's
+  // actions) stable, so typing in the search doesn't redraw the rows.
   const writers = useRef(pessimistic);
   writers.current = pessimistic;
+  const removeRow = useRef(optimistic.remove);
+  removeRow.current = optimistic.remove;
+
+  // ── Actions (ADR 0030): the defaults, the view's own and the app's, through one runner ──
+  const provider = useDataProvider();
+  const queryClient = useQueryClient();
+  // The provider runs this view's actions when it has a runner and doesn't say it serves none for
+  // this resource (`capabilities().actions === false`).
+  const askCaps = !onAction && !!provider.runAction && !!provider.capabilities;
+  const actionCaps = useCapabilities(view.resource, { enabled: askCaps });
+  // Not on until the provider has said (an action shown before then could run without its version).
+  const viewActionsOn = !!onAction || (!!provider.runAction && (!askCaps || actionCaps.isSuccess) && actionCaps.data?.actions !== false);
+  const versionField = actionCaps.data?.version?.field;
+  // The screen's handler through a ref, so an inline `onAction` doesn't rebuild every row's actions.
+  const screenAction = useRef(onAction);
+  screenAction.current = onAction;
+  const hasScreenAction = !!onAction;
+  const creatable = useMemo(() => formFieldsFor(view, "create").length > 0, [view]);
+  const actionEntries = useMemo(
+    () =>
+      nativeResourceActions<T>(view, {
+        messages,
+        softDelete,
+        titleOf: (row) => rowItem(view, row).title,
+        screen: can,
+        creatable,
+        editable,
+        writers: {
+          create: (data) => writers.current.create(data as Partial<T & BaseRecord>),
+          update: (row, data) => writers.current.update(row.id as string, data as Partial<T & BaseRecord>),
+          remove: (row) => removeRow.current(row.id as string),
+        },
+        viewActions: viewActionsOn
+          ? {
+              // At the version the row was read at, so a row changed since is a conflict.
+              ...(versionField ? { versionOf: (row: T) => (row[versionField] == null ? undefined : String(row[versionField])) } : {}),
+              ...(hasScreenAction ? { onAction: (name: string, row: T) => screenAction.current?.(name, row) } : {}),
+            }
+          : false,
+        own: ownActions,
+      }),
+    [view, messages, softDelete, can, creatable, editable, viewActionsOn, versionField, hasScreenAction, ownActions],
+  );
+  const events = useRef(onActionEvent);
+  events.current = onActionEvent;
+  const cancelWord = messages.common.cancel;
+  const runner = useMemo(
+    () =>
+      createActionRunner({
+        provider,
+        viewer,
+        confirm: (spec, action) => nativeConfirm(spec, action, { cancelLabel: cancelWord }),
+        invalidate: (key) => queryClient.invalidateQueries({ queryKey: [...key] }),
+        onActionEvent: (event) => events.current?.(event),
+      }),
+    [provider, viewer, cancelWord, queryClient],
+  );
+  const deleteId = entryOf(actionEntries, "delete")?.action.id;
+  const runAction = useCallback(
+    async (action: AnyActionDefinition, target?: unknown, input?: unknown): Promise<ActionResult> => {
+      const isDelete = action.id === deleteId;
+      if (isDelete) setRefusal(null);
+      const result = await runner.run(action, target as never, input as never);
+      if (result.status === "failed") {
+        // A delete's refusal shows inline (the row is already back); anything else in an alert.
+        if (isDelete) setRefusal(refusalMessage(result.error, deleteFailed));
+        else Alert.alert(action.label, result.message);
+      } else if (result.status === "unavailable" && result.reason) {
+        Alert.alert(action.label, result.reason);
+      } else if (result.status === "done" && result.message) {
+        AccessibilityInfo.announceForAccessibility?.(result.message);
+      }
+      return result;
+    },
+    [runner, deleteId, deleteFailed],
+  );
+  const availability = useCallback((action: AnyActionDefinition, target?: unknown) => runner.availability(action, target as never), [runner]);
+  // The create action's availability: the screen's rule, then the view's guard (the viewer's).
+  // False when there's no create (no form, or the screen turns it off).
+  const createAction = entryOf(actionEntries, "create")?.action;
+  const canCreate = useMemo((): Allowed | false => {
+    if (!createAction) return false;
+    const offered = runner.availability(createAction);
+    return offered.state === "enabled" ? true : offered.state === "disabled" ? offered.reason : false;
+  }, [createAction, runner]);
+
   const save = useCallback(
     async (mode: "create" | "edit", values: Readonly<Record<string, unknown>>, row?: T, dirty?: ReadonlySet<string>): Promise<SaveResult> => {
       const fields = formFields(mode);
@@ -282,25 +407,28 @@ export function useNativeResourceView<T extends Row = Row>(
       setRefusal(null);
       // Nothing changed: nothing to send.
       if (mode === "edit" && Object.keys(data).length === 0) return { ok: true };
+      const saveFailed = fill(messages.form.saveFailed, { noun: view.noun });
+      const failure = (error: unknown): SaveResult => ({ ok: false, message: refusalMessage(error, saveFailed), fields: refusalFields(error) });
+      // The default create or update (or the app's own of its id), through the runner.
+      const entry = entryOf(actionEntries, mode === "create" ? "create" : "update");
+      if (entry) {
+        const result = await runner.run(entry.action, (mode === "create" ? undefined : row) as never, data as never);
+        if (result.status === "done") return { ok: true };
+        if (result.status === "failed") return failure(result.error);
+        if (result.status === "unavailable") return { ok: false, ...(result.reason ? { message: result.reason } : {}), fields: {} };
+        return { ok: false, fields: {} };
+      }
       try {
         if (mode === "create") await writers.current.create(data);
         else await writers.current.update(row!.id as string, data);
         return { ok: true };
       } catch (error) {
-        return {
-          ok: false,
-          message: refusalMessage(error, fill(messages.form.saveFailed, { noun: view.noun })),
-          fields: refusalFields(error),
-        };
+        return failure(error);
       }
     },
-    [view, messages, createDefaults, formFields],
+    [view, messages, createDefaults, formFields, actionEntries, runner],
   );
 
-  // useResource's writers change identity every render; a ref keeps `remove` (and so every row's
-  // actions) stable, so typing in the search doesn't redraw the rows.
-  const removeRow = useRef(optimistic.remove);
-  removeRow.current = optimistic.remove;
   const remove = useCallback((row: T) => {
     setRefusal(null);
     // Optimistic: resolves at once; a refusal arrives through onError after the rollback.
@@ -309,8 +437,19 @@ export function useNativeResourceView<T extends Row = Row>(
 
   const item = useCallback((row: T) => rowItem(view, row), [view]);
   const actions = useCallback<UseNativeResourceViewReturn<T>["actions"]>(
-    (row, handlers) => swipeActionsFor(view, row, { messages, softDelete, editable, screen: can, viewer, ...handlers }),
-    [view, messages, softDelete, editable, can, viewer],
+    (row, handlers) =>
+      rowActionsFromEntries(actionEntries, row, {
+        availability: (action, target) => runner.availability(action, target as never),
+        onEdit: handlers.onEdit,
+        onDelete: handlers.onDelete,
+        onRefused: handlers.onRefused,
+        // A view action goes to the screen's `onAction` handler when it passes one here; anything else runs through the runner.
+        onRun: (entry, target) => {
+          if (entry.role === "view" && entry.viewAction && handlers.onAction) handlers.onAction(entry.viewAction.name, target);
+          else void runAction(entry.action, target);
+        },
+      }),
+    [actionEntries, runner, runAction],
   );
 
   const sections = useMemo(() => sectionsFor(view, pages.rows, messages), [view, pages.rows, messages]);
@@ -382,6 +521,10 @@ export function useNativeResourceView<T extends Row = Row>(
     remove,
     softDelete,
     baseFilters: defaultFilters,
+    actionEntries,
+    runner,
+    runAction,
+    availability,
   };
 }
 

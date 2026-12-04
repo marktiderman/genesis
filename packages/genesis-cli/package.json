@@ -49,6 +49,10 @@
       "types": "./dist/doctor.d.ts",
       "import": "./dist/doctor.js"
     },
+    "./inventory": {
+      "types": "./dist/inventory.d.ts",
+      "import": "./dist/inventory.js"
+    },
     "./verify": {
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"

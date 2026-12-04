@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-01
-- Features: `view-actions`, `row-actions`, `command-registry`, `audit-log`
+- Features: `view-actions`, `cli-inventory`, `row-actions`, `command-registry`, `audit-log`
 - Related: ADR 0009 (one resource contract), ADR 0010 (product events), ADR 0013 (the customization
   layer), ADR 0017 (lists: bulk actions), ADR 0020 (the app client layer), ADR 0021 (view types and
   record pages), ADR 0028 (row actions), docs/PACKAGE-STRATEGY.md (M1, M3), docs/FRAMEWORK.md (G1–G6)
@@ -119,15 +119,17 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    picks no vendor. It is pessimistic: the outcome is the server's. Hooks: `useAction(def)` gives
    `{ run(target, input?), pending, availability(target) }` for a drawer, a wizard or a button;
    `ActionRegistry` finds one by id for the palette and keyboard, which run it through the runner.
-   **Planned** (`view-actions`, stages b and c): genesis-ui and genesis-ui-native only draw it: the
-   web's `useListActions` and `NativeResourceView`'s runner are replaced by it, and the create, edit
-   and delete callbacks (ResourcePage, `use-native-resource-view`) become the default actions.
+   genesis-ui and genesis-ui-native only draw it: the web's `useListActions` runs on it (stage b);
+   on the phone (stage c, done) `NativeResourceView` runs every action through it, its form sheet
+   saves through the default create and update actions (or the app's own of those ids), and
+   Delete runs the delete action. On the web, ResourcePage's create, edit and delete callbacks
+   becoming the default actions remains (point 9).
    - The confirm is `ConfirmDialog` / `useConfirm` on the web and the system alert on the phone,
      behind one `confirm(spec) => Promise<boolean>` the runner takes.
    - A bulk run reports per item (`ItemOutcome`: ok, committed with a note, failed with why), and
      the surface shows them in `OutcomeList`, not two toasts that hide which items failed.
 
-4. **Planned** (`view-actions`, stages b and c): **surfaces render definitions.** ResourceView's row menu and bulk bar, RecordView's header,
+4. **Surfaces render definitions** (the web in stage b, the phone in stage c). ResourceView's row menu and bulk bar, RecordView's header,
    NativeResourceView's swipe, long-press menu and screen-reader actions (ADR 0028's
    `useRowActions`) and `CommandPalette` all take the same list. `available` decides hidden, or
    disabled with its reason (ADR 0028's `reason`, which screen readers hear). The palette reads the
@@ -164,15 +166,29 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    `"update"`, which is what the row underwent, so an `invalidates(event)` written against it keeps
    working; `onWrite` and `invalidates` can now tell which action committed.
 
-7. **Planned** (`view-actions`, stage e): **`genesis inventory`**, the app's own map, generated from code with no registry file: resources
-   → views and record views → actions (defaults and named, with their executor) → events → screens
-   (web and native) that render them. It reuses the doctor's scan, writes `--json` and an HTML
-   page, is an MCP tool (`inventory`), and with `--check` asks the provider's `describe()` whether
-   the server serves each declared action. `genesis client init` writes `actions.ts` (the derived
-   defaults, overrides as comments) beside `view.ts`.
+7. **`genesis inventory`** (`cli-inventory`, stage e), the app's own map, generated from code with no
+   registry file: resources (a migration's table, a contract, a view, a provider resource) → their
+   views → actions (`defineAction`, `resourceActions` defaults, a view's named actions, with their
+   executor and the database functions they reach) → the events they emit, and the places app code
+   writes around them. Each resource, action and declared function has a status: `declared`,
+   `written-around`, `no-access-rule-test`, `undeclared`, and with `--check` (a provider's
+   `describe()`) `not-served`. It reuses the doctor's scan, writes Markdown and `--json` (a stable
+   schema, exported from `@marktiderman/genesis-cli/inventory` with `buildInventory(root)` for the
+   setup wizard's tab), is an MCP tool (`inventory`), and never fails for what it finds
+   ([docs/INVENTORY.md](../INVENTORY.md)). **Planned**: the screens that render each view, an HTML
+   page, and `genesis client init` writing `actions.ts` (the derived defaults, overrides as
+   comments) beside `view.ts`.
 
-8. **Planned** (`view-actions`, with the doctor): **doctor rules, proposed here and built only once the maintainer
-   approves them.**
+8. **Doctor recommendations, shipped at `info`** (`cli-inventory`, with the doctor), read from the
+   inventory's scan. Always on and always `info`: they never fail a run, `--strict` included, and
+   `doctor.rules` can switch one off but can't raise it. Not guards: they block nothing.
+   - `actions/decouple`: a screen writes a table or calls `.rpc(fn)` itself; declare an action.
+   - `actions/combine`: two or more resources each repeat create, update and delete by hand with
+     no `resourceActions`; use the defaults.
+   - `actions/package-verbs`: the app calls a Genesis package client's write method the package
+     ships as an action (declared in its package.json `genesis.actions`); run that action.
+
+   **Planned**, proposed here and built only once the maintainer approves them (they would warn):
    - `actions/declared` (warn, `newOnly`): a screen that renders a view while running
      `useMutation`, a literal `bulkActions` array or a local confirm hook.
    - `actions/one-runner`: a screen that calls `provider.runAction` itself.
@@ -180,10 +196,36 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
 
 9. **Staged, beta**: (a) core: `defineAction`, `defineEvent`, `resourceActions`, `actionsOfView`,
    the runner, `useAction` and the `WriteEvent` fix (this change); (b) genesis-ui: ResourceView,
-   RecordView and CommandPalette on the runner, `useListActions` replaced, the input dialog;
-   (c) genesis-ui-native: NativeResourceView on the runner; (d) genesis-supabase: the events table
-   and `audit-log`; (e) genesis-cli: `inventory` and the `client init` template. Each stage ships
-   with its tests; an app adopts stage by stage.
+   RecordView and CommandPalette on the runner, `useListActions` replaced, the input dialog
+   (**done**: `actions` on ResourceView and RecordView, `ActionsProvider` for the palette,
+   `useActionSurface`, an action's `form` as its input dialog; the dialog generated from an
+   `input` schema, the board, calendar, inbox and sheet types, and create and edit running as the
+   default actions remain);
+   (c) genesis-ui-native: NativeResourceView on the runner (**done**: NativeResourceView and the
+   record header's menu run every action through `createActionRunner`, take the app's own as
+   `actions`, and confirm with the system alert, `nativeConfirm`; a `many` action waits on a
+   phone selection bar); genesis-chat's verbs ship as actions too, from
+   `@marktiderman/genesis-chat/actions`, and its screens run them through the runner;
+   (d) genesis-supabase: the events table and `audit-log`; (e) genesis-cli: `inventory` and the
+   `client init` template (**done**: `genesis inventory` and the doctor's recommendations, point
+   8; the `client init` template remains). Each stage ships with its tests; an app adopts stage by
+   stage.
+
+## Proposals
+
+Not decisions: directions written down for apps to try, adopted into Genesis's packages only by a
+later ADR.
+
+- **Commands: one declaration per verb, in the app.** An app may declare each verb once as a
+  command: the typed database function that does it, the input schema, and the capability a row
+  must hold for a person to run it (one of the row's capabilities as the data source returns them,
+  the same facts a view's `can` guards read). From that one declaration the app derives the Genesis
+  action (`defineAction`: its target, its `input`, `available` from that capability, `run` calling
+  the function), the view's row actions, the provider's create and update rules (`writes`) and its
+  MCP tools, so a verb is written once and every surface offers the same thing. Genesis's actions
+  stay the runtime every surface runs: a command only produces action definitions and adds no
+  second runner, registry or confirm. Nothing in Genesis's packages ships or requires it; it moves
+  into a package only once an app has shown the shape holds.
 
 ## Glossary
 

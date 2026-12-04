@@ -65,15 +65,24 @@ export interface ChatInboxActions {
   deleteForMe: (item: ChatInboxItem) => Promise<unknown>;
 }
 
+/** What `useInboxActions` returns: the actions, and whether Delete for me asks first itself. */
+export interface ChatInboxActionsAsking extends ChatInboxActions {
+  /**
+   * `deleteForMe` asks first itself (`useInboxActions({ confirm })`: `chat.deleteForMe` through
+   * the runner's confirm), so `inboxRowActions` doesn't ask again.
+   */
+  confirmsDelete: boolean;
+}
+
 export interface InboxRowActionsOptions {
-  /** Asks before Delete for me. */
+  /** Asks before Delete for me, unless the actions ask themselves (`confirmsDelete`). */
   confirm: ChatConfirm;
   /** A failed action: say so (an alert, a toast). Default: nothing. */
   onError?: (error: unknown) => void;
 }
 
 /** One inbox row's actions: Messages' set, in its order and colors. */
-export function inboxRowActions(item: ChatInboxItem, act: ChatInboxActions, labels: ChatInboxActionLabels, options: InboxRowActionsOptions): RowSwipeAction[] {
+export function inboxRowActions(item: ChatInboxItem, act: ChatInboxActions & { confirmsDelete?: boolean }, labels: ChatInboxActionLabels, options: InboxRowActionsOptions): RowSwipeAction[] {
   const run = (call: Promise<unknown>) => {
     call.catch((error: unknown) => options.onError?.(error));
   };
@@ -113,7 +122,9 @@ export function inboxRowActions(item: ChatInboxItem, act: ChatInboxActions, labe
       confirms: true,
       onPress: () =>
         run(
-          options.confirm(labels.deleteConversationTitle, labels.deleteConversationBody, labels.deleteConversation).then((ok) => (ok ? act.deleteForMe(item) : undefined)),
+          act.confirmsDelete
+            ? act.deleteForMe(item)
+            : options.confirm(labels.deleteConversationTitle, labels.deleteConversationBody, labels.deleteConversation).then((ok) => (ok ? act.deleteForMe(item) : undefined)),
         ),
     },
     ...(item.archived ? [] : [{ id: "archive", label: labels.archive, icon: "archive", swipe: false as const, onPress: () => run(act.setArchived(item, true)) }]),

@@ -32,6 +32,8 @@ export {
   type CommandPaletteProps,
   type CommandPaletteItem,
 } from "./components/ui/command-palette";
+// Declared actions in the palette (ADR 0030): the screens on show register them, CommandPalette lists them.
+export { ActionsProvider, useActionCommands, useActionRegistry, useRegisterActions, type ActionSource } from "./components/ui/action-commands";
 export { EmptyState, NoFeaturesFound, NoFeedbackFound, NoSearchResults, type EmptyStateProps } from "./components/patterns/empty-state";
 export { Label } from "./components/ui/label";
 export { Textarea } from "./components/ui/textarea";

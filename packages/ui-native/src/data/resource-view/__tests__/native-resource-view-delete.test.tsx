@@ -144,7 +144,8 @@ describe("NativeResourceView delete on the phone (real core hooks)", () => {
     render(<NativeResourceView view={favoritesView} swipeable={TestSwipe} />, { wrapper: wrap(p) });
     const press = await screen.findByTestId("native-resource-view-row-f2-swipe-delete");
     fireEvent.click(press);
-    expect(alert.mock.calls.at(-1)?.[0]).toBe("Delete “Where would you go tomorrow?”?");
+    // The runner asks on its next tick (availability first, then the system alert).
+    await waitFor(() => expect(alert.mock.calls.at(-1)?.[0]).toBe("Delete “Where would you go tomorrow?”?"));
     pressAlert("Delete");
 
     await waitFor(() => expect(deleted).toEqual(["f2"]));
@@ -160,6 +161,7 @@ describe("NativeResourceView delete on the phone (real core hooks)", () => {
     fireEvent.click(await screen.findByTestId("native-resource-view-row-f1"));
     const button = await screen.findByTestId("native-resource-view-peek-delete");
     fireEvent.click(button);
+    await waitFor(() => expect(alert).toHaveBeenCalled());
     pressAlert("Delete");
 
     await waitFor(() => expect(deleted).toEqual(["f1"]));

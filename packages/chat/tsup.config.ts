@@ -3,6 +3,7 @@ import { defineConfig } from "tsup";
 export default defineConfig({
   entry: {
     index: "src/index.ts",
+    actions: "src/core/actions.ts",
     react: "src/react/index.tsx",
     web: "src/web/index.ts",
     native: "src/native/index.ts",

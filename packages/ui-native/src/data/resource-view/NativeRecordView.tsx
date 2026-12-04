@@ -10,9 +10,9 @@
 // A section with neither list nor settings is the screen's own, through `slots[id]`.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, View } from "react-native";
+import { AccessibilityInfo, ActionSheetIOS, Alert, Platform, Pressable, ScrollView, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DataWriteError, isDataWriteError, NO_ROWS_MATCHED, resourceKeys, useCapabilities, useDataProvider, useResource, useViewer, writeConflict, type BaseRecord, type DataRow, type ResourceContract, type WriteConflict } from "@marktiderman/genesis-core";
+import { isDataWriteError, NO_ROWS_MATCHED, resourceKeys, useCapabilities, useDataProvider, useResource, useViewer, writeConflict, type BaseRecord, type DataRow, type ResourceContract, type WriteConflict } from "@marktiderman/genesis-core";
 import { readinessChip, type ReadinessLabels } from "@marktiderman/genesis-core/resource";
 import { sameFormValue, type Allowed, type RecordView as RecordViewDef, type RecordViewHeaderAction } from "@marktiderman/genesis-core/resource-view";
 import { NativeBadge } from "../../components/badge";
@@ -30,7 +30,9 @@ import { NativeText } from "../../components/text";
 import { NativeTextarea } from "../../components/textarea";
 import { useThemeRoles } from "../../hooks/use-theme-roles";
 import { composeHeaderOptions, type ScreenHeaderProps } from "../../layouts/screen-container";
+import { createActionRunner, type ActionEvent, type AnyActionDefinition } from "@marktiderman/genesis-core/actions";
 import { badgeVariant } from "./display";
+import { nativeConfirm, viewActionEntries } from "./actions";
 import { formFieldsFor, refusalMessage, type NativeFormField } from "./mapping";
 import { fill } from "./messages";
 import { NativeResourceView, type NativeResourceViewProps } from "./NativeResourceView";
@@ -91,15 +93,31 @@ export const SEGMENTED_SECTIONS_MAX = 4;
 export interface NativeRecordViewHeaderProps<T extends Row = Row> {
   view: AnyRecordView<T>;
   row: T;
-  /** Runs an allowed (and confirmed) action. Default: the provider's `runAction`. */
+  /** Runs an allowed (and confirmed) action. Default: the provider's `runAction`. Prefer an action of your own with the same id (`actions`). */
   onAction?: (name: string, row: T) => unknown;
   /** The screen's own rule: `false` hides an action, a sentence refuses it. Only narrows. */
   can?: (action: string, row: T) => Allowed | boolean;
   messages?: Partial<NativeRecordViewMessages>;
+  /**
+   * The app's own actions (ADR 0030, `defineAction`): one with a header action's id
+   * (`<resource>.<name>`) replaces how it runs, keeping its place; a new `one` action (run on this
+   * record) or `none` action is added to the menu. Each is offered as its `available` says (hidden,
+   * or refused with the reason) and runs through core's runner, its `confirm` asked with the
+   * system alert.
+   */
+  actions?: readonly AnyActionDefinition[];
+  /** Each action's start, success and error, for the app's analytics (ADR 0030, point 3). */
+  onActionEvent?: (event: ActionEvent) => void;
 }
 
-/** Runs header actions: guards explain, confirms ask, one at a time, failures in an alert. */
-function useHeaderActions<T extends Row>({ view: recordView, row, onAction, can, messages }: NativeRecordViewHeaderProps<T>) {
+/** One entry of the header menu: the header action's words, and the definition the runner runs. */
+type HeaderItem = RecordViewHeaderAction & { readonly action: AnyActionDefinition; readonly target: unknown };
+
+/**
+ * Runs header actions through core's runner (ADR 0030): guards explain, confirms ask (the system
+ * alert), one at a time, failures in an alert.
+ */
+function useHeaderActions<T extends Row>({ view: recordView, row, onAction, can, messages, actions: own, onActionEvent }: NativeRecordViewHeaderProps<T>) {
   const words = { ...defaultNativeRecordViewMessages, ...messages };
   const provider = useDataProvider();
   const queryClient = useQueryClient();
@@ -114,7 +132,7 @@ function useHeaderActions<T extends Row>({ view: recordView, row, onAction, can,
   });
   // The view's action guards read the viewer (ViewerScope's id, scope and roles).
   const viewer = useViewer();
-  const actions = recordView.headerFor(row as T & DataRow, {
+  const header = recordView.headerFor(row as T & DataRow, {
     viewer,
     // Not runnable until the provider has answered (an action run before then, or after a failed
     // answer, would go without its version).
@@ -124,45 +142,81 @@ function useHeaderActions<T extends Row>({ view: recordView, row, onAction, can,
     ...(!onAction && described.data?.actions ? { served: described.data.actions.map((a) => a.name) } : {}),
     ...(can ? { can: (name: string) => can(name, row) } : {}),
   }).actions;
+  // The screen's handler through a ref: the definitions are built once per view and version.
+  const screenAction = useRef(onAction);
+  screenAction.current = onAction;
+  const hasScreenAction = Boolean(onAction);
+  const versionField = capabilities.data?.version?.field;
+  const entries = useMemo(
+    () =>
+      viewActionEntries(view as never, {
+        confirmBody: true,
+        // At the version the record was read at, so a record changed since is a conflict.
+        ...(versionField ? { versionOf: (r: Row) => (r[versionField] == null ? undefined : String(r[versionField])) } : {}),
+        ...(hasScreenAction ? { onAction: (name: string, r: Row) => screenAction.current?.(name, r as T) } : {}),
+      }),
+    [view, versionField, hasScreenAction],
+  );
+  const events = useRef(onActionEvent);
+  events.current = onActionEvent;
+  const runner = useMemo(
+    () =>
+      createActionRunner({
+        provider,
+        viewer,
+        confirm: (spec, action) => nativeConfirm(spec, action, { cancelLabel: words.cancel }),
+        invalidate: (key) => queryClient.invalidateQueries({ queryKey: [...key] }),
+        onActionEvent: (event) => events.current?.(event),
+      }),
+    [provider, viewer, words.cancel, queryClient],
+  );
+  const ownById = new Map((own ?? []).map((a) => [a.id, a]));
+  const byName = new Map(entries.map((e) => [e.viewAction!.name, e.action]));
+  const items: HeaderItem[] = [];
+  for (const a of header) {
+    const base = byName.get(a.name);
+    if (!base) continue;
+    items.push({ ...a, action: ownById.get(base.id) ?? base, target: row });
+  }
+  const taken = new Set(entries.map((e) => e.action.id));
+  for (const action of own ?? []) {
+    if (taken.has(action.id) || action.target === "many") continue;
+    const target = action.target === "one" ? row : undefined;
+    const offered = runner.availability(action, target);
+    if (offered.state === "hidden") continue;
+    items.push({
+      name: action.id,
+      label: action.label,
+      ...(action.description ? { description: action.description } : {}),
+      ...(action.tone === "destructive" ? { destructive: true } : {}),
+      allowed: offered.state === "disabled" ? offered.reason : true,
+      action,
+      target,
+    });
+  }
   // One action at a time: a second press while one runs does nothing.
   const running = useRef(false);
   const [pending, setPending] = useState(false);
-  const run = async (a: RecordViewHeaderAction) => {
+  const run = async (a: HeaderItem) => {
     if (running.current) return;
     running.current = true;
     setPending(true);
     try {
-      if (onAction) await onAction(a.name, row);
-      else if (provider.runAction) {
-        // At the version the record was read at, so a record changed since is a conflict.
-        const field = capabilities.data?.version?.field;
-        const value = field ? (row as Record<string, unknown>)[field] : undefined;
-        await provider.runAction(view.resource, {
-          id: recordView.recordId(row as T & DataRow),
-          action: a.name,
-          ...(value == null ? {} : { expectedVersion: String(value) }),
-        });
-      }
-      else throw new DataWriteError("error", fill(words.noRunner, { name: a.label }));
-      await queryClient.invalidateQueries({ queryKey: [...resourceKeys(view.resource).all] });
-    } catch (error) {
-      Alert.alert(a.label, refusalMessage(error, words.failed));
+      const result = await runner.run(a.action, a.target as never);
+      if (result.status === "failed") Alert.alert(a.label, refusalMessage(result.error, words.failed));
+      else if (result.status === "unavailable" && result.reason) Alert.alert(a.label, result.reason);
+      else if (result.status === "done" && result.message) AccessibilityInfo.announceForAccessibility?.(result.message);
     } finally {
       running.current = false;
       setPending(false);
     }
   };
-  const press = (a: RecordViewHeaderAction) => {
+  const press = (a: HeaderItem) => {
     if (running.current) return;
     if (a.allowed !== true) return Alert.alert(a.label, a.allowed);
-    if (!a.confirm) return void run(a);
-    // Two buttons: within Android's three (React Native docs, Alert).
-    Alert.alert(a.confirm, a.description, [
-      { text: words.cancel, style: "cancel" },
-      { text: a.label, style: a.destructive ? "destructive" : "default", onPress: () => void run(a) },
-    ]);
+    void run(a);
   };
-  return { actions, press, pending, words };
+  return { actions: items, press, pending, words };
 }
 
 /** Prefixes accessibility action names, so an action named "activate" never replaces the button's own. */
@@ -181,7 +235,7 @@ export function NativeRecordViewMenu<T extends Row = Row>(props: NativeRecordVie
   const { actions, press, pending, words } = useHeaderActions(props);
   const [open, setOpen] = useState(false);
   if (actions.length === 0) return null;
-  const labelOf = (a: RecordViewHeaderAction) => (a.allowed === true ? a.label : `${a.label} (${a.allowed})`);
+  const labelOf = (a: HeaderItem) => (a.allowed === true ? a.label : `${a.label} (${a.allowed})`);
   const show = () => {
     if (Platform.OS === "ios") {
       const destructive = actions.flatMap((a, i) => (a.destructive ? [i] : []));
@@ -267,12 +321,20 @@ export function NativeRecordViewMenu<T extends Row = Row>(props: NativeRecordVie
 export function getNativeRecordViewStackOptions<T extends Row>(
   props: NativeRecordViewHeaderProps<T> & Omit<ScreenHeaderProps, "headerTitle">,
 ): Record<string, unknown> {
-  const { view: recordView, row, onAction, can, messages, ...header } = props;
-  const menu = { view: recordView, row, ...(onAction ? { onAction } : {}), ...(can ? { can } : {}), ...(messages ? { messages } : {}) };
+  const { view: recordView, row, onAction, can, messages, actions, onActionEvent, ...header } = props;
+  const menu = {
+    view: recordView,
+    row,
+    ...(onAction ? { onAction } : {}),
+    ...(can ? { can } : {}),
+    ...(messages ? { messages } : {}),
+    ...(actions ? { actions } : {}),
+    ...(onActionEvent ? { onActionEvent } : {}),
+  };
   return composeHeaderOptions({
     ...header,
     headerTitle: recordView.headerFor(row as T & DataRow).title,
-    headerRight: header.headerRight ?? (recordView.headerActions.length ? () => <NativeRecordViewMenu {...menu} /> : undefined),
+    headerRight: header.headerRight ?? (recordView.headerActions.length || actions?.some((a) => a.target !== "many") ? () => <NativeRecordViewMenu {...menu} /> : undefined),
   });
 }
 

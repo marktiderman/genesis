@@ -168,7 +168,7 @@ type Asked = ConfirmOptions & { id: number; answer: (ok: boolean) => void };
 /**
  * Ask a question as a promise, outside a view (a view action carries its own `confirm`): render
  * `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false`
- * when the person cancelled. A second ask while one is open answers the first `false`; unmounting
+ * when the person cancelled (`testID` names the dialog's parts, as ConfirmDialog's does). A second ask while one is open answers the first `false`; unmounting
  * with one open answers it `false`, so every await settles.
  *
  * ```tsx
@@ -181,7 +181,7 @@ type Asked = ConfirmOptions & { id: number; answer: (ok: boolean) => void };
  *
  * @stability Beta
  */
-export function useConfirm(): { confirm: (options: ConfirmOptions) => Promise<boolean>; dialog: ReactElement } {
+export function useConfirm(options: { testID?: string | undefined } = {}): { confirm: (options: ConfirmOptions) => Promise<boolean>; dialog: ReactElement } {
   const [asked, setAsked] = useState<Asked | null>(null);
   const current = useRef<Asked | null>(null);
   const nextId = useRef(0);
@@ -228,6 +228,7 @@ export function useConfirm(): { confirm: (options: ConfirmOptions) => Promise<bo
       confirmLabel={asked?.confirmLabel ?? ""}
       cancelLabel={asked?.cancelLabel}
       tone={asked?.tone}
+      {...(options.testID ? { testID: options.testID } : {})}
       onConfirm={async () => {
         const mine = asked;
         await mine?.onConfirm?.();

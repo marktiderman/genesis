@@ -161,6 +161,11 @@ export const uiMessages = {
     noteIcon: "Done, with something left",
     failedIcon: "Not done",
   },
+  /** Declared actions (ADR 0030) on ResourceView, RecordView and the palette. */
+  actions: {
+    /** The verb OutcomeList counts a bulk action's items with: "3 done · 1 could not be done". */
+    doneVerb: "done",
+  },
   confirmDelete: {
     title: "Delete this record?",
     recycle: "It moves to the recycle bin, where it can be restored.",

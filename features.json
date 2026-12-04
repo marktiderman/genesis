@@ -1006,20 +1006,20 @@
     },
     {
       "id": "view-actions",
-      "name": "Row and bulk actions in lists",
-      "summary": "A view's actions in its lists: a More menu on each table row and the same on right-click (edit, the view's actions, delete; behind rowActions for this minor), and the bulk bar for actions with bulk, run through the provider per row or once through the action's own run. A refused action keeps its guard's reason, shown disabled (refusals: hide leaves it out). Shift-click selects a range, and Select all matching reaches every row the list matches for a run that takes its filters. ResourcePage gains rowMenu, heldFilters and a bulk context for its own users.",
+      "name": "Actions",
+      "summary": "One definition for every operation a person runs (ADR 0030): defineAction in genesis-core, run through one runner (createActionRunner, useAction) that checks availability and input, confirms, runs, refreshes and reports per item. Every resource gets create, update and delete as default actions (resourceActions), a view's named actions become definitions (actionsOfView), and the surfaces draw the same list: ResourceView's row menu and bulk bar, RecordView's header and the command palette on the web (actions, ActionsProvider, useActionSurface, an action's form as its input dialog), NativeResourceView's menus, swipes and form sheet on the phone with the system alert as its confirm. Genesis packages ship their verbs as actions too (genesis-chat's chatActions, from /actions). A refused action keeps its guard's reason, shown disabled; a bulk run says which rows it skipped and why.",
       "status": "building",
-      "claimedBy": "claude/lists-vnext",
       "kind": "pattern",
       "keywords": [
+        "actions",
+        "defineAction",
+        "action runner",
         "row actions",
         "bulk actions",
         "row menu",
-        "context menu",
-        "right-click",
-        "select all matching",
-        "range select",
-        "shift-click",
+        "command palette",
+        "confirm",
+        "default actions",
         "refusal reason"
       ],
       "platforms": {
@@ -1040,17 +1040,22 @@
         "developer"
       ],
       "acceptance": [
-        "A row's menu lists the view's actions, and a refused one shows disabled with its guard's sentence.",
-        "A bulk action runs on the selected rows its guard allows and says which it skipped and why."
+        "A row's menu, the record's header and the palette list the same actions, and a refused one shows disabled with its guard's sentence.",
+        "A bulk action runs on the selected rows its guard allows and says which it skipped and why.",
+        "On the phone, the form sheet saves through the default create and update actions and Delete runs the delete action, confirmed with the system alert."
       ],
-      "reviewedAt": "2026-11-13",
+      "reviewedAt": "2026-12-04",
       "links": {
         "code": [
-          "packages/ui/src/components/data/RowMenu.tsx",
-          "packages/ui/src/components/data/resource-view/list-controls.tsx",
-          "packages/ui/src/components/data/DataBulkBar.tsx"
+          "packages/core/src/actions",
+          "packages/core/src/hooks/use-action.ts",
+          "packages/ui/src/components/data/action-surface.tsx",
+          "packages/ui/src/components/ui/action-commands.tsx",
+          "packages/ui-native/src/data/resource-view/actions.ts",
+          "packages/chat/src/core/actions.ts"
         ],
         "docs": [
+          "docs/adr/0030-actions.md",
           "docs/adr/0017-lists-vnext.md",
           "docs/RESOURCE-VIEW.md"
         ]
@@ -3826,6 +3831,45 @@
       ],
       "visibility": "internal",
       "reviewedAt": "2026-11-10",
+      "access": "all",
+      "flags": []
+    },
+    {
+      "id": "cli-inventory",
+      "name": "genesis inventory",
+      "summary": "The app's own map of its writes, generated from code with no registry file (ADR 0030): resources, their views, the actions on them (declared, defaults, a view's named actions) with the database functions they reach, the events they emit, and the places app code writes around them, each with a status. Markdown or --json (buildInventory from @marktiderman/genesis-cli/inventory), an MCP tool, and never a failure for what it finds. The doctor's actions/* recommendations, always info, read the same scan.",
+      "status": "beta",
+      "kind": "tool",
+      "keywords": [
+        "inventory",
+        "actions",
+        "writes",
+        "map",
+        "recommendations"
+      ],
+      "owner": "mark",
+      "apps": [
+        "cli"
+      ],
+      "audience": [
+        "developer"
+      ],
+      "acceptance": [
+        "genesis inventory lists each resource's views and actions with a status and exits 0 whatever it finds.",
+        "The doctor's actions/* recommendations are info: they never fail a run, --strict included."
+      ],
+      "reviewedAt": "2026-12-04",
+      "links": {
+        "code": [
+          "packages/genesis-cli/src/inventory",
+          "packages/genesis-cli/src/doctor/recommend.ts"
+        ],
+        "docs": [
+          "docs/INVENTORY.md",
+          "docs/adr/0030-actions.md"
+        ]
+      },
+      "visibility": "customer",
       "access": "all",
       "flags": []
     },

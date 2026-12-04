@@ -85,6 +85,13 @@ export const VALIDATION_RULES: ReadonlySet<string> = new Set(["invalid-setting",
 /** Notices: information the CLI's own steps read (the setup checklist). Always reported, at info; never fail. */
 export const NOTICE_RULES: ReadonlySet<string> = new Set(["setup-incomplete"]);
 
+/**
+ * Recommendations: where the app would gain from a Genesis piece (an action over a hand-written
+ * write). Always on and always `info`, so they never fail a run, `--strict` included; `doctor.rules`
+ * can switch one off, and any other level it sets is ignored. Not guards: they block nothing.
+ */
+export const RECOMMENDATION_RULES: ReadonlySet<string> = new Set(["actions/combine", "actions/decouple", "actions/package-verbs"]);
+
 /** The opt-in policy packs (beside the surface packs `supabase`, `native`, `packages` and `security`). */
 export const POLICY_PACKS = ["recommended", "design", "process"] as const;
 

@@ -53,6 +53,9 @@
 - [`DATA.md`](./DATA.md): proposal for an Airtable-style data workspace built on the
   data-bound layer. It covers the server handler that acts as the user, the generated schema contract,
   write safety, the roadmap, and the decisions still open.
+- [`INVENTORY.md`](./INVENTORY.md): `genesis inventory`, the app's resources and actions mapped
+  from its code (declared, written around, missing an access-rule test), its JSON, and the
+  doctor's `info` recommendations built on it.
 - [`FORMS.md`](./FORMS.md): proposal for Genesis Forms, an open-source, schema-driven form system
   (feedback, onboarding, intake, exercises, lead qualification) with branching, scoring,
   partials, server validation and a builder. It includes research on Typeform, Tally, Fillout,

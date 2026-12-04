@@ -7,9 +7,13 @@
 //   - readiness → ReadinessChip (readinessChip's words) in the tab row's end slot.
 // A section with neither list nor settings is the screen's own, through `slots[id]`.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DataWriteError, isDataWriteError, NO_ROWS_MATCHED, resourceKeys, useCapabilities, useDataProvider, useResource, useViewer, useWrite, writeConflict, type BaseRecord, type DataRow, type ResourceContract, type WriteConflict } from "@marktiderman/genesis-core";
+import { WRITE_FAILED } from "@marktiderman/genesis-core/hooks";
+import { actionsOfView, resourceActions, viewActionId, withActions, type AnyActionDefinition, type ResolvedAvailability } from "@marktiderman/genesis-core/actions";
+import { ActionButton, canOfferAction, useActionSurface } from "../action-surface";
+import { useRegisterActions } from "../../ui/action-commands";
 import { sameFormValue, type Allowed, type ResolvedFormField, type RecordView as RecordViewDef, type RecordViewHeaderAction } from "@marktiderman/genesis-core/resource-view";
 import { fillMessage, useUiMessages } from "../../../messages";
 import { AppShellPageHeader, AppShellSubNavEnd, useAppShellSubNav } from "../../layout/sub-nav";
@@ -22,16 +26,6 @@ import { SettingsSection } from "../../resource/ResourceSettingsPage";
 import type { ReadinessLabels } from "@marktiderman/genesis-core/resource";
 import { Alert, AlertDescription } from "../../ui/alert";
 import { ConflictSheet } from "../ConflictSheet";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
@@ -107,6 +101,16 @@ export interface RecordViewProps<T extends Row = Row> {
   onEdit?: ((row: T) => void) | undefined;
   /** Delete the record: a Delete button, last among the header's actions. */
   onDelete?: ((row: T) => void) | undefined;
+  /**
+   * The app's own declared actions (ADR 0030, `defineAction`), over the view's: merged by
+   * `withActions(resourceActions(view) + actionsOfView(view), actions)`. With no other code, a
+   * `one` or `none` action is a header button (and a palette entry on this record, inside an
+   * `ActionsProvider`), run through the header's runner: its `available` (hidden, or disabled with
+   * its reason), its `form` for input, its confirm, run once, refresh. One with a view action's id
+   * runs in that button's place; `<resource>.delete` in Delete's, and `<resource>.update` (with its
+   * `form`) in Edit's. An action with an `input` schema shows only with its `form`.
+   */
+  actions?: readonly AnyActionDefinition[] | undefined;
   testID?: string | undefined;
 }
 
@@ -126,7 +130,7 @@ const alreadyShown = () => {};
  * document, `record-page-cover`, `-icon`, `-title`, `-properties` and `-body`.
  */
 export function RecordView<T extends Row = Row>(props: RecordViewProps<T>) {
-  const { view: recordView, row, section: sectionProp, sectionHref, onAction, can, onSaved, parent, switcher, slots, lists, readinessLabels, sectionIcons, settingsLocked, presentation = "page", onEdit, onDelete, testID = "resource-workspace" } = props;
+  const { view: recordView, row, section: sectionProp, sectionHref, onAction, can, onSaved, parent, switcher, slots, lists, readinessLabels, sectionIcons, settingsLocked, presentation = "page", onEdit, onDelete, actions: ownActions, testID = "resource-workspace" } = props;
   const peek = presentation === "peek";
   // A peek's tabs switch in place; a page's follow the route.
   const [peekSection, setPeekSection] = useState<string | undefined>(sectionProp);
@@ -159,7 +163,6 @@ export function RecordView<T extends Row = Row>(props: RecordViewProps<T>) {
   });
   const readiness = recordView.readinessFor(record);
   const [showChecks, setShowChecks] = useState(false);
-  const [confirming, setConfirming] = useState<RecordViewHeaderAction | null>(null);
 
   useAppShellSubNav(
     peek || !sectionHref || recordView.sections.length === 0
@@ -170,35 +173,95 @@ export function RecordView<T extends Row = Row>(props: RecordViewProps<T>) {
         }),
   );
 
-  // The version the record shows when the action starts: a confirm step doesn't move it to a
-  // version that arrived while the dialog was open, so a change made since is still a conflict.
-  const versionNow = (): string | undefined => {
-    const field = capabilities.data?.version?.field;
-    const value = field ? (record as Record<string, unknown>)[field] : undefined;
-    return value == null ? undefined : String(value);
-  };
-  const confirmingVersion = useRef<string | undefined>(undefined);
-  const action = useWrite(
-    async ({ a, version }: { a: RecordViewHeaderAction; version: string | undefined }) => {
-      if (onAction) return onAction(a.name, row);
-      if (!provider.runAction) throw new DataWriteError("error", fillMessage(m.workspace.noRunner, { name: a.label }));
-      return provider.runAction(view.resource, { id, action: a.name, ...(version === undefined ? {} : { expectedVersion: version }) });
-    },
-    { invalidates: [resourceKeys(view.resource).all] },
+  // ── Actions (ADR 0030): the view's and the app's own, through one runner ──
+  // A failure shows inline under the header, in a write's plain words.
+  const [actionError, setActionError] = useState<string | null>(null);
+  const surface = useActionSurface({
+    testID,
+    messageOf: (error) => (isDataWriteError(error) && error.message ? error.message : WRITE_FAILED),
+    onFailed: (result) => setActionError(result.message),
+  });
+  // The view's actions as definitions: the provider runs each at the version the record showed
+  // when it started (the row the button was pressed on, kept while a confirm is open, so a change
+  // made since is still a conflict); the screen's `onAction` runs them instead when it gives one.
+  const versionField = capabilities.data?.version?.field;
+  const screenAction = useRef(onAction);
+  useLayoutEffect(() => {
+    screenAction.current = onAction;
+  });
+  const screenRuns = !!onAction;
+  const viewDefinitions = useMemo(
+    () =>
+      actionsOfView(view as never, {
+        versionOf: (r: DataRow) => {
+          const value = versionField ? r[versionField] : undefined;
+          return value == null ? undefined : String(value);
+        },
+        ...(screenRuns ? { run: (name: string, r: DataRow) => screenAction.current!(name, r as unknown as T) } : {}),
+      }),
+    [view, versionField, screenRuns],
   );
+  const defaults = useMemo(() => resourceActions(view as never), [view]);
+  const merged = useMemo(() => (ownActions?.length ? withActions([...defaults, ...viewDefinitions], ownActions) : null), [defaults, viewDefinitions, ownActions]);
+  const own = useMemo(() => (merged ? merged.filter((a) => ownActions!.includes(a) && a.target !== "many" && canOfferAction(a)) : []), [merged, ownActions]);
+  const defaultId = (verb: string) => defaults.find((d) => d.id.endsWith(`.${verb}`))?.id;
+  const ownDelete = own.find((a) => a.id === defaultId("delete"));
+  // Update takes the record's changes: only the app's own, with its form, stands in for Edit.
+  const ownEdit = own.find((a) => a.id === defaultId("update") && a.form !== undefined);
+  const ownOf = (name: string) => {
+    const id = viewActionId(view as never, name);
+    return id ? own.find((a) => a.id === id) : undefined;
+  };
+  const viewIds = new Set(view.actions().map((a) => viewActionId(view as never, a.name)));
+  const ownButtons = own.filter((a) => a !== ownDelete && a !== ownEdit && a.id !== defaultId("update") && a.id !== defaultId("create") && !viewIds.has(a.id));
+  const definitionOf = (a: RecordViewHeaderAction) => ownOf(a.name) ?? viewDefinitions.find((d) => d.id === viewActionId(view as never, a.name));
   const start = (a: RecordViewHeaderAction) => {
     if (a.allowed !== true) return;
-    if (a.confirm) {
-      confirmingVersion.current = versionNow();
-      setConfirming(a);
-    } else void action.fire({ a, version: versionNow() });
+    const def = definitionOf(a);
+    if (!def) return;
+    setActionError(null);
+    void surface.run(def, row);
   };
+  const runOwn = (a: AnyActionDefinition) => {
+    setActionError(null);
+    void surface.run(a, a.target === "none" ? undefined : row);
+  };
+  const ownSurface = { ...surface, run: async (a: AnyActionDefinition, target?: unknown) => (setActionError(null), surface.run(a, target)) };
 
+  // The palette, on this record: the header's own actions (with the header's guards, the screen's
+  // `can` included), and the app's.
+  const headerById = new Map(header.actions.map((a) => [definitionOf(a)?.id, a] as const));
+  const paletteList = useMemo(
+    () => [...header.actions.map((a) => definitionOf(a)).filter((d): d is AnyActionDefinition => !!d), ...(ownDelete ? [ownDelete] : []), ...(ownEdit ? [ownEdit] : []), ...ownButtons],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the lists the header draws, by what they hold
+    [header.actions.map((a) => `${a.name}:${String(a.allowed)}`).join("|"), viewDefinitions, own],
+  );
+  useRegisterActions(
+    paletteList.length
+      ? {
+          actions: paletteList,
+          target: { item: row },
+          group: header.title,
+          availability: (a, t): ResolvedAvailability => {
+            const h = headerById.get(a.id);
+            if (h) return h.allowed === true ? { state: "enabled" } : { state: "disabled", reason: h.allowed };
+            return surface.availability(a, t);
+          },
+          run: (a) => {
+            const h = headerById.get(a.id);
+            if (h) start(h);
+            else runOwn(a);
+          },
+        }
+      : null,
+  );
   const summary = recordView.readinessSummary(record);
   const active = recordView.section(section);
 
   const headerActions = [
-    ...(onEdit
+    ...(ownEdit
+      ? [<ActionButton key="__edit" action={ownEdit} target={row} surface={ownSurface} testID={`${testID}-edit`} />]
+      : onEdit
       ? [
           <Button key="__edit" variant="outline" onClick={() => onEdit(row)} data-testid={`${testID}-edit`}>
             {m.common.edit}
@@ -209,7 +272,7 @@ export function RecordView<T extends Row = Row>(props: RecordViewProps<T>) {
     <Button
       key={a.name}
       variant={a.destructive ? "destructive" : "outline"}
-      disabled={a.allowed !== true || action.pending}
+      disabled={a.allowed !== true || surface.pending()}
       title={a.allowed === true ? a.description : a.allowed}
       onClick={() => start(a)}
       data-testid={`${testID}-action-${a.name}`}
@@ -217,7 +280,10 @@ export function RecordView<T extends Row = Row>(props: RecordViewProps<T>) {
       {a.label}
     </Button>
   )),
-    ...(onDelete
+    ...ownButtons.map((a) => <ActionButton key={a.id} action={a} target={a.target === "none" ? undefined : row} surface={ownSurface} testID={`${testID}-action-${a.id}`} />),
+    ...(ownDelete
+      ? [<ActionButton key="__delete" action={ownDelete} target={row} surface={ownSurface} testID={`${testID}-delete`} />]
+      : onDelete
       ? [
           <Button key="__delete" variant="destructive" onClick={() => onDelete(row)} data-testid={`${testID}-delete`}>
             {m.common.delete}
@@ -276,9 +342,9 @@ export function RecordView<T extends Row = Row>(props: RecordViewProps<T>) {
         <AppShellSubNavEnd>{readinessChip}</AppShellSubNavEnd>
       ) : null}
 
-      {action.error ? (
+      {actionError ? (
         <Alert variant="destructive" data-testid={`${testID}-action-error`}>
-          <AlertDescription>{action.error}</AlertDescription>
+          <AlertDescription>{actionError}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -321,26 +387,7 @@ export function RecordView<T extends Row = Row>(props: RecordViewProps<T>) {
         (slots?.[active.id] ?? null)
       ) : null}
 
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => (open ? undefined : setConfirming(null))}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirming?.confirm}</AlertDialogTitle>
-            {confirming?.description ? <AlertDialogDescription>{confirming.description}</AlertDialogDescription> : null}
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              data-testid={`${testID}-confirm`}
-              onClick={() => {
-                if (confirming) void action.fire({ a: confirming, version: confirmingVersion.current });
-                setConfirming(null);
-              }}
-            >
-              {confirming?.label ?? m.workspace.run}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {surface.dialogs}
     </div>
   );
 }

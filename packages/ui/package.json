@@ -130,6 +130,10 @@
       "types": "./dist/components/ui/accordion.d.ts",
       "import": "./dist/components/ui/accordion.js"
     },
+    "./action-commands": {
+      "types": "./dist/components/ui/action-commands.d.ts",
+      "import": "./dist/components/ui/action-commands.js"
+    },
     "./alert": {
       "types": "./dist/components/ui/alert.d.ts",
       "import": "./dist/components/ui/alert.js"
