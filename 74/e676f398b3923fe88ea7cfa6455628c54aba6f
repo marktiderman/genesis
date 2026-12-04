@@ -1,0 +1,41 @@
+.changeset/doctor-guards-recipe.md
+  s_3208ef2c3cd599::t_fa00f97760888f 8,13
+.github/workflows/conformance.yml
+  s_3208ef2c3cd599::t_a6f794c430fd64 8-9
+docs/MIGRATION.md
+  s_3208ef2c3cd599::t_283a4817eea6c0 14-44,50-51,483-484
+packages/genesis-cli/README.md
+  s_3208ef2c3cd599::t_fe0dbc3273a439 989-991,1331,1635
+packages/genesis-cli/src/doctor/config.ts
+  s_3208ef2c3cd599::t_6376fb8c84cdca 847,851-854
+packages/genesis-cli/src/doctor/extensions.ts
+  s_3208ef2c3cd599::t_dc9c5d39b8a47e 164-165,167-168
+packages/genesis-cli/src/doctor/index.ts
+  s_3208ef2c3cd599::t_e163e02d88a998 59,346,354,445,455-464,466
+packages/genesis-cli/src/doctor/ratchet.ts
+  s_3208ef2c3cd599::t_56eb4bde17bc2c 19,228
+packages/genesis-cli/test/doctor-guards.test.ts
+  s_3208ef2c3cd599::t_81e147293199b3 48-80
+packages/genesis-cli/test/doctor-package-rules.test.ts
+  s_3208ef2c3cd599::t_5b31e7d94ef56e 543,554-556
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_3208ef2c3cd599::t_4b4cacf8f95630 804-805,842-843
+scripts/pgtap-local/suites.sh
+  s_3208ef2c3cd599::t_a366a3dc0339cb 7-8,40-59,71-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "74e676f398b3923fe88ea7cfa6455628c54aba6f",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
