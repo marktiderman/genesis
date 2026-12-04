@@ -424,7 +424,8 @@ schema.org type, address, phone, email, founding date, geo and opening hours)
 adds that business to the home page and the pages it lists in `pages` (a
 contact page, say), with the organization's logo and links. A page with
 visible `faq` sections carries one `FAQPage` of all their questions
-(`localBusinessJsonLd`, `faqPageJsonLd`). `sitemap.xml` lists the indexable
+(`localBusinessJsonLd`, `faqPageJsonLd`). The editor's Pages tab edits all of
+this under Search and sharing; the share image is set per page in Publish. `sitemap.xml` lists the indexable
 pages; `robots.txt` points at it, or disallows everything for a `noindex` site
 and in preview. Moving a page (`store.movePage`) leaves a 301 from the old
 path and rewrites older redirects to point at the new one, so there are no
