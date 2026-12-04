@@ -1,0 +1,23 @@
+.changeset/site-builder-walk-2.md
+  s_4711bff22704d7::t_f9ca9958d825ff 1-15
+packages/sites/src/editor/overrides.tsx
+  s_4711bff22704d7::t_0057d78eb801ba 180-192,213
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_f683de527e3314 275-277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "31f1f9ffc3c907ab923652fff3325470a0aaedff",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

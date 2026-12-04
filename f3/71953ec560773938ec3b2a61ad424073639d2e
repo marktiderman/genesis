@@ -1,0 +1,93 @@
+packages/mcp/src/handler.ts
+  s_a0be340d039b15::t_22d216b1ffc5e7 1-228
+packages/mcp/src/supabase/index.ts
+  s_a0be340d039b15::t_bb6318644ac587 137-139
+  s_a0be340d039b15::t_4b1df8deda41fb 1-136,140-210
+packages/mcp/src/verify.ts
+  s_a0be340d039b15::t_ba1193b1abf977 1-40
+packages/mcp/src/metadata.ts
+  s_a0be340d039b15::t_aa9eb5d2b31a0d 1-96
+packages/mcp/src/answers.ts
+  s_a0be340d039b15::t_365569dabb5649 1-101
+packages/mcp/migrations/tests/0001_genesis_mcp.test.sql
+  s_a0be340d039b15::t_8140c44e8fb5c4 1-72
+packages/mcp/src/__tests__/supabase.test.ts
+  s_a0be340d039b15::t_108c756b14228d 1-5,7-119
+  s_a0be340d039b15::t_1307c74c0e10d2 6
+packages/mcp/SKILL.md
+  s_a0be340d039b15::t_d30809b093f1c6 1-49
+packages/mcp/src/blocks.ts
+  s_a0be340d039b15::t_39a1026423c832 1-34
+packages/mcp/src/redirects.ts
+  s_a0be340d039b15::t_79d5498dff22d7 1-61
+packages/mcp/migrations/0001_genesis_mcp.sql
+  s_a0be340d039b15::t_0a9e7f3c5ffa6d 1-96
+packages/mcp/src/__tests__/redirects.test.ts
+  s_a0be340d039b15::t_2cb821a5b8a2dd 1-48
+packages/mcp/README.md
+  s_a0be340d039b15::t_aa805fc827ea5c 1-224
+packages/mcp/src/settings.ts
+  s_a0be340d039b15::t_99cbea740448ef 1-129
+packages/mcp/src/index.ts
+  s_a0be340d039b15::t_a60c99fa8ab9ad 1-50
+packages/mcp/src/tools.ts
+  s_a0be340d039b15::t_e4c9b108a5da61 1-137
+packages/mcp/src/testing/index.ts
+  s_a0be340d039b15::t_c7f6dafe6db335 1-145
+packages/mcp/src/__tests__/web.test.tsx
+  s_a0be340d039b15::t_7a6cd095979850 1-214
+packages/mcp/src/__tests__/tools.test.ts
+  s_a0be340d039b15::t_0f57f242b40bf7 1-107
+packages/mcp/src/__tests__/metadata.test.ts
+  s_a0be340d039b15::t_0f27069dc532c7 1-57
+packages/mcp/src/__tests__/settings.test.ts
+  s_a0be340d039b15::t_77cab1c572c140 1-50
+packages/mcp/src/web/index.tsx
+  s_a0be340d039b15::t_342ce531d7e689 1-407
+packages/mcp/src/__tests__/handler.test.ts
+  s_a0be340d039b15::t_43b9c2cf16bfd8 1-229
+.changeset/genesis-mcp.md
+  s_a0be340d039b15::t_3cc2cba53b4c8f 1-5
+.github/CODEOWNERS
+  s_a0be340d039b15::t_c1889c94a8b54d 26
+AGENTS.md
+  s_a0be340d039b15::t_2a77020d392f30 191
+README.md
+  s_a0be340d039b15::t_7db5d30c599509 161
+features.json
+  s_a0be340d039b15::t_4fecc272ca45ad 8603-8666,8682-8684
+features.ts
+  s_a0be340d039b15::t_0424b0de58bab8 3747-3774,3783
+packages/mcp/.gitignore
+  s_a0be340d039b15::t_1953bdb6616670 1
+packages/mcp/LICENSE
+  s_a0be340d039b15::t_fe6b8bb849038a 1-21
+packages/mcp/package.json
+  s_a0be340d039b15::t_641ca7f6e440d7 1-245
+packages/mcp/tsconfig.json
+  s_a0be340d039b15::t_5aa99e0917820a 1-18
+packages/mcp/tsup.config.ts
+  s_a0be340d039b15::t_aebc209d821122 1-18
+packages/mcp/vitest.config.ts
+  s_a0be340d039b15::t_94be8424afdca7 1-13
+pnpm-lock.yaml
+  s_a0be340d039b15::t_e9f380c76ceb4b 1755-1809
+scripts/pgtap-local/suites.sh
+  s_a0be340d039b15::t_973d34e920d58c 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f371953ec560773938ec3b2a61ad424073639d2e",
+  "prompts": {},
+  "sessions": {
+    "s_a0be340d039b15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b23ed194-3e05-403f-9e3c-d2e730e0c30e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
