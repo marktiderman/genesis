@@ -1,5 +1,15 @@
 # @marktiderman/genesis
 
+## 0.11.15
+
+### Patch Changes
+
+- Updated dependencies [ce112e7]
+- Updated dependencies [ce112e7]
+  - @marktiderman/genesis-ui-native@3.20.0
+  - @marktiderman/genesis-core@2.25.0
+  - @marktiderman/genesis-ui@3.5.0
+
 ## 0.11.14
 
 ### Patch Changes
