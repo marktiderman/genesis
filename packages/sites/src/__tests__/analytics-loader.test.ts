@@ -53,4 +53,12 @@ describe("the loader's beacon", () => {
     expect(sent[2]!.body.h).toBe("https://maps.example.com/x");
   });
 
+  it("sends the page's address with only its campaign tags, and where the visitor came from without its query", async () => {
+    history.replaceState(null, "", "/offer/week?email=sam%40example.com&utm_source=ig&token=abc&gclid=G1");
+    Object.defineProperty(document, "referrer", { configurable: true, value: "https://search.example/results?q=sam%40example.com" });
+    const sent = await load("<p>Hi</p>");
+    expect(sent[0]!.body).toEqual({ n: "page_view", p: "/offer/week?utm_source=ig&gclid=G1", r: "https://search.example/results" });
+    history.replaceState(null, "", "/");
+  });
+
 });

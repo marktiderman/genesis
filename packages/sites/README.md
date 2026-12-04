@@ -444,8 +444,13 @@ stored on the visitor's device, and the Content-Security-Policy is unchanged.
 Pass `analytics` to `handleSiteRequest` and every live page loads the islands
 loader, which sends a small beacon to the site's own `/_gs/e`: a page view,
 and clicks on links with `data-gs-event`, links off the site, and downloads.
-`collect` gets each beacon with the request; forward it with
-`@marktiderman/genesis-sites/analytics`:
+`collect` gets each beacon with the request, but only from the site's own pages
+(a beacon whose `Origin` or `Sec-Fetch-Site` names another site, or that has
+neither, is answered 204 and dropped). A beacon's page address keeps only its
+campaign tags (`utm_*`, `gclid`, `gbraid`, `wbraid`) from the query, in the page
+and again in `beaconEvent`, so a prefilled email or a token never reaches a
+provider. The request waits for `collect`: forward after the response, with
+`waitUntil` or a queue, using `@marktiderman/genesis-sites/analytics`:
 
 ```ts
 import { beaconEvent, forwardEvent, sendsGpc, visitorId } from "@marktiderman/genesis-sites/analytics";
@@ -453,11 +458,11 @@ import { beaconEvent, forwardEvent, sendsGpc, visitorId } from "@marktiderman/ge
 handleSiteRequest(request, {
   ...options,
   analytics: {
-    async collect(beacon, { request, siteId, origin, basePath }) {
+    async collect(beacon, { request, siteId, origin }) {
       const destinations = await destinationsFor(siteId); // { ga4?: { measurementId, apiSecret }, meta?: { pixelId, accessToken } }
       if (!destinations) return;
       const visitor = await visitorId({ salt: env.ANALYTICS_SALT, siteId, ip: clientIp(request), userAgent: request.headers.get("user-agent") ?? "" });
-      waitUntil(forwardEvent(beaconEvent(beacon, { origin, basePath, visitor, id: crypto.randomUUID(), gpc: sendsGpc(request) }), destinations));
+      waitUntil(forwardEvent(beaconEvent(beacon, { origin, visitor, id: crypto.randomUUID(), gpc: sendsGpc(request) }), destinations));
     },
   },
 });

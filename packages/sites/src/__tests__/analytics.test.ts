@@ -5,7 +5,7 @@
  * the person agreed to it.
  */
 import { describe, expect, it, vi } from "vitest";
-import { beaconEvent, forwardEvent, ga4Request, metaRequest, readBeacon, visitorId, type SiteEvent } from "../analytics/index";
+import { beaconEvent, campaignPath, forwardEvent, ga4Request, metaRequest, readBeacon, visitorId, type SiteEvent } from "../analytics/index";
 import { handleSiteRequest, type SiteRequestOptions } from "../web/index";
 import { brand, formsResolver, seededStore } from "./fixtures";
 
@@ -17,7 +17,9 @@ async function opts(over: Partial<SiteRequestOptions> = {}): Promise<SiteRequest
   return { store: await seededStore(), brand: { getBrand: () => brand }, siteId: "landing", forms: formsResolver, origin: ORIGIN, ...over };
 }
 
-const beaconRequest = (body: string, headers: Record<string, string> = {}) => new Request(`${ORIGIN}/_gs/e`, { method: "POST", body, headers: { "content-type": "text/plain", ...headers } });
+// As a browser sends it from one of the site's own pages.
+const beaconRequest = (body: string, headers: Record<string, string> = {}) =>
+  new Request(`${ORIGIN}/_gs/e`, { method: "POST", body, headers: { "content-type": "text/plain", origin: ORIGIN, "sec-fetch-site": "same-origin", ...headers } });
 
 const lead = (over: Partial<SiteEvent> = {}): SiteEvent => ({
   name: "lead",
@@ -71,9 +73,43 @@ describe("the page's beacon", () => {
     error.mockRestore();
   });
 
+  it("takes a beacon only from the site's own pages", async () => {
+    const collect = vi.fn();
+    const o = await opts({ analytics: { collect } });
+    const b = JSON.stringify({ n: "page_view", p: "/" });
+    for (const headers of [
+      { origin: "https://elsewhere.example", "sec-fetch-site": "cross-site" },
+      { origin: "https://elsewhere.example", "sec-fetch-site": "" },
+      { origin: ORIGIN, "sec-fetch-site": "same-site" },
+      { origin: "", "sec-fetch-site": "" },
+    ]) {
+      const req = new Request(`${ORIGIN}/_gs/e`, { method: "POST", body: b, headers: Object.fromEntries(Object.entries(headers).filter(([, v]) => v)) });
+      expect((await handleSiteRequest(req, o))!.status).toBe(204);
+    }
+    expect(collect).not.toHaveBeenCalled();
+    await handleSiteRequest(beaconRequest(b, { "sec-fetch-site": "" }), o);
+    expect(collect).toHaveBeenCalledTimes(1);
+  });
+
   it("reads a beacon only up to its size limit", async () => {
     expect(await readBeacon(beaconRequest(JSON.stringify({ n: "page_view", p: "/" }), { "content-length": "99999" }))).toBeNull();
     expect(await readBeacon(beaconRequest(JSON.stringify({ n: "download", p: "/", h: "https://cdn.example.com/menu.pdf" })))).toEqual({ n: "download", p: "/", h: "https://cdn.example.com/menu.pdf" });
+  });
+});
+
+describe("a beacon's page address", () => {
+  it("keeps only campaign tags from the query, so a prefilled email or a token never leaves", () => {
+    expect(campaignPath("/offer/x?email=sam%40example.com&utm_source=ig&token=abc&gclid=G1#top")).toBe("/offer/x?utm_source=ig&gclid=G1");
+    expect(campaignPath("/?email=sam%40example.com")).toBe("/");
+    expect(campaignPath("/classes")).toBe("/classes");
+    const event = beaconEvent({ n: "page_view", p: "/?email=a%40b.c&utm_campaign=spring", r: "https://search.example/q?who=sam" }, { origin: ORIGIN, visitor: "0123456789abcdef0123456789abcdef", id: "e" });
+    expect(event.url).toBe(`${ORIGIN}/?utm_campaign=spring`);
+    expect(event.referrer).toBe("https://search.example/q");
+  });
+
+  it("names the base path once: the page's path already starts with it", () => {
+    const event = beaconEvent({ n: "page_view", p: "/site/about" }, { origin: ORIGIN, visitor: "0123456789abcdef0123456789abcdef", id: "e" });
+    expect(event.url).toBe(`${ORIGIN}/site/about`);
   });
 });
 
@@ -90,13 +126,13 @@ describe("the visitor", () => {
 
 describe("GA4", () => {
   it("gets a page view with no personal data", async () => {
-    const event = beaconEvent({ n: "page_view", p: "/classes", r: "https://search.example/" }, { origin: ORIGIN, visitor: "0123456789abcdef0123456789abcdef", id: "e1", location: { country: "US", region: "CT", city: "Fairfield" } });
+    const event = beaconEvent({ n: "page_view", p: "/classes", r: "https://search.example/" }, { origin: ORIGIN, visitor: "0123456789abcdef0123456789abcdef", id: "e1", location: { country: "US", region: "CT", city: "Hartford" } });
     const r = await ga4Request(event, GA4);
     expect(r.url).toBe("https://www.google-analytics.com/mp/collect?measurement_id=G-ABC1234&api_secret=ga-secret");
     const b = body(r);
     expect(b.client_id).toBe(`${0x01234567}.${0x89abcdef}`);
     expect(b.events).toEqual([{ name: "page_view", params: expect.objectContaining({ page_location: `${ORIGIN}/classes`, page_referrer: "https://search.example/", event_id: "e1" }) }]);
-    expect(b.user_location).toEqual({ country_id: "US", region_id: "US-CT", city: "Fairfield" });
+    expect(b.user_location).toEqual({ country_id: "US", region_id: "US-CT", city: "Hartford" });
     expect(b.user_data).toBeUndefined();
     expect(b.ip_override).toBeUndefined();
   });

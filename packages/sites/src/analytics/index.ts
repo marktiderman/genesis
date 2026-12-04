@@ -314,17 +314,48 @@ export async function readBeacon(request: Request): Promise<SiteBeacon | null> {
   }
 }
 
+/** The query keys a page address keeps for analytics: campaign tags and ad click ids, nothing else. */
+export const CAMPAIGN_QUERY_KEY = /^(utm_[a-z_]+|gclid|gbraid|wbraid)$/;
+
 /**
- * An event from a page's beacon: the page address on the site's origin, the
- * visitor's daily id, and no personal data (a beacon never has consent).
+ * A page path with only its campaign query (utm_*, gclid, gbraid, wbraid):
+ * a query can carry a prefilled email or a token, which must not reach an
+ * analytics provider. The fragment goes too.
  */
-export function beaconEvent(beacon: SiteBeacon, input: { origin: string; basePath?: string; visitor: string; id: string; at?: Date; location?: SiteEvent["location"]; gpc?: boolean }): SiteEvent {
+export function campaignPath(path: string): string {
+  const [rest = "", query = ""] = path.split("#", 1)[0]!.split(/\?(.*)/s);
+  const kept = new URLSearchParams();
+  new URLSearchParams(query).forEach((value, key) => {
+    if (CAMPAIGN_QUERY_KEY.test(key)) kept.append(key, value);
+  });
+  const q = String(kept);
+  return q ? `${rest}?${q}` : rest;
+}
+
+/** A referring address without its query or fragment, or undefined when it isn't an http(s) URL. */
+function bareReferrer(referrer: string | undefined): string | undefined {
+  if (!referrer) return undefined;
+  try {
+    const u = new URL(referrer);
+    return u.protocol === "https:" || u.protocol === "http:" ? `${u.origin}${u.pathname}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * An event from a page's beacon: the page address on the site's origin (the
+ * beacon's path already starts with the site's base path, as the browser
+ * shows it), with only its campaign query; the visitor's daily id; and no
+ * personal data (a beacon never has consent).
+ */
+export function beaconEvent(beacon: SiteBeacon, input: { origin: string; visitor: string; id: string; at?: Date; location?: SiteEvent["location"]; gpc?: boolean }): SiteEvent {
   return {
     name: beacon.n,
     id: input.id,
     at: input.at,
-    url: `${input.origin}${input.basePath ?? ""}${beacon.p}`,
-    referrer: beacon.r,
+    url: `${input.origin}${campaignPath(beacon.p)}`,
+    referrer: bareReferrer(beacon.r),
     visitor: input.visitor,
     label: beacon.e,
     href: beacon.h,

@@ -150,13 +150,21 @@ if (document.querySelector('[data-gs-island="form"]')) {
 // Analytics: a page view, and clicks on links that name an event, leave the site or download a
 // file, sent to the site's own address. No cookie, nothing stored, no third-party script.
 const beacon = document.documentElement.dataset.gsBeacon;
+const CAMPAIGN_KEY = /^(utm_[a-z_]+|gclid|gbraid|wbraid)$/;
 if (beacon) {
+  // The address without its query, but for campaign tags: a query can carry a prefilled email or a
+  // token, which must not reach an analytics provider.
+  const query = new URLSearchParams();
+  new URLSearchParams(location.search).forEach((v, k) => CAMPAIGN_KEY.test(k) && query.append(k, v));
+  const page = location.pathname + (String(query) ? `?${query}` : "");
   const send = (n: string, extra: Record<string, string> = {}) => {
-    const body = JSON.stringify({ n, p: (location.pathname + location.search).slice(0, 512), ...extra });
+    const body = JSON.stringify({ n, p: page.slice(0, 512), ...extra });
     if (!navigator.sendBeacon?.(beacon, body)) fetch(beacon, { method: "POST", body, keepalive: true, credentials: "omit" }).catch(() => {});
   };
   const referrer = document.referrer;
-  send("page_view", referrer && !referrer.startsWith(location.origin) ? { r: referrer.slice(0, 512) } : {});
+  // Where the visitor came from, without its path's query (another site's address can carry theirs).
+  const from = referrer && !referrer.startsWith(location.origin) ? referrer.replace(/[?#].*$/, "") : "";
+  send("page_view", from ? { r: from.slice(0, 512) } : {});
   document.addEventListener("click", (event) => {
     const a = (event.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
     if (!a) return;
