@@ -1,0 +1,45 @@
+.changeset/actions-of-view-run.md
+  s_03fa1c1b4604fc::t_7649bf5c7a256b 2
+.changeset/inventory-and-recommendations.md
+  s_3919ee822445d4::t_90a255874dc2b5 7
+AGENTS.md
+  s_03fa1c1b4604fc::t_6f176df8327fd4 197
+docs/INVENTORY.md
+  s_3919ee822445d4::t_70a4bfe80d6b7c 136-138
+docs/adr/0030-actions.md
+  s_03fa1c1b4604fc::t_e07dd719ef91bd 123-126,214-228
+features.json
+  s_03fa1c1b4604fc::t_b0fbaa14b596eb 1009-1010,1014-1016,1020-1022,1043-1045,1047,1050-1055,1058,3835-3873
+features.ts
+  s_03fa1c1b4604fc::t_6bbea037e2e242 454-455,458,466,468,470,472-480,1714-1732
+packages/genesis-cli/README.md
+  s_3919ee822445d4::t_a9cd4d5cc91eed 2042-2043
+packages/genesis-cli/src/doctor/index.ts
+  s_03fa1c1b4604fc::t_929dd86b536893 507,528-537
+packages/genesis-cli/test/inventory.test.ts
+  s_03fa1c1b4604fc::t_f7f082710db600 1,211-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e6be305c218a87d13c4babba0761d706cd650da1",
+  "prompts": {},
+  "sessions": {
+    "s_03fa1c1b4604fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c119ea65-7778-454f-b346-6e23b9a4db9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    },
+    "s_3919ee822445d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d9fe6ec7-41b9-4fe9-acd4-64310c20110b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
