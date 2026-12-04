@@ -28,7 +28,7 @@ import { isPageShown, nextPageBoundary } from "../core/schedule";
 import { matchPrefixRedirect, matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
 import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
-import { brandDisplayName, siteTheme, type BrandSource, type SiteTheme } from "../core/theme";
+import { brandDisplayName, siteTheme, type BrandInput, type BrandSource, type SiteTheme } from "../core/theme";
 import { DEFAULT_RESERVED_PATHS, isLocalDevUrl, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
 import { BEACON_PATH, readBeacon, type SiteBeacon } from "../analytics/index";
 import { ASSETS, FONT_FILES } from "./assets.generated";
@@ -55,10 +55,13 @@ export interface SiteRequestOptions {
    */
   mode?: "live" | "preview";
   /**
-   * Preview only: the signed-in viewer's user id, as the host's session
-   * resolved it. Drafts are never read for an anonymous request (anon has no
-   * grant on them), so a preview without a viewer is null: the host decides
-   * what to show (its sign-in page, say). Live ignores it.
+   * Preview only: who is viewing, as the host vouches for it: the signed-in
+   * user's id from its session, or any non-empty label (the editor's preview
+   * passes "editor", its store being the signed-in one). Only its presence is
+   * checked; the store's sign-in decides which drafts are read. Drafts are
+   * never read for an anonymous request (anon has no grant on them), so a
+   * preview without a viewer is null: the host decides what to show (its
+   * sign-in page, say). Live ignores it.
    */
   viewer?: string | null;
   /**
@@ -527,7 +530,9 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
   const notFound = !page || isNotFoundPage(page);
 
   // Everything the page needs before it renders: the brand and its forms.
-  const brand = await options.brand.getBrand(options.siteId);
+  // A release renders with the brand it was published with; the preview (drafts), and a release
+  // from before releases kept their brand, with the host's current one.
+  const brand = (!preview && snapshot.brand ? (snapshot.brand as unknown as BrandInput) : null) ?? (await options.brand.getBrand(options.siteId));
   if (!brand) {
     console.error(`[genesis-sites] the BrandSource has no brand for site ${options.siteId}; rendering with Genesis's default theme.`);
   }

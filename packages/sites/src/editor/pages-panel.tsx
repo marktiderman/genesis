@@ -59,6 +59,8 @@ export interface PagesPanelProps {
   redirects?: React.ReactNode;
   /** The Search and sharing section (the site's own search settings), shown below the redirects. */
   search?: React.ReactNode;
+  /** The host's page for the brand's fonts, colours and logo, linked from the Look section. */
+  brandSettingsHref?: string | undefined;
 }
 
 function AddPageDialog({ open, onOpenChange, pages, reserved, onCreate }: { open: boolean; onOpenChange(open: boolean): void; pages: readonly PageMeta[]; reserved?: ReservedPaths | undefined; onCreate(r: NewPageRequest): Promise<void> }) {
@@ -313,12 +315,12 @@ function MenuEditor({ nav, pages, busy, onChange }: { nav: readonly MenuItem[]; 
       </ol>
       <div className="flex flex-wrap gap-2">
         {unlinked.slice(0, 4).map((p) => (
-          <Button key={p.id} type="button" size="sm" variant="outline" disabled={busy || items.length >= 12} onClick={() => commit([...items, { label: p.title.slice(0, 40), href: p.path }])}>
-            <Plus className="mr-1 h-3 w-3" /> {p.title}
+          <Button key={p.id} type="button" size="sm" variant="outline" aria-label={`Add ${p.title} to the menu`} disabled={busy || items.length >= 12} onClick={() => commit([...items, { label: p.title.slice(0, 40), href: p.path }])}>
+            <Plus className="mr-1 h-3 w-3" aria-hidden /> {p.title}
           </Button>
         ))}
-        <Button type="button" size="sm" variant="outline" disabled={busy || items.length >= 12} onClick={() => commit([...items, { label: "", href: "" }])}>
-          <Plus className="mr-1 h-3 w-3" /> Link
+        <Button type="button" size="sm" variant="outline" disabled={busy || items.length >= 12} aria-label="Add a link to the menu" onClick={() => commit([...items, { label: "", href: "" }])}>
+          <Plus className="mr-1 h-3 w-3" aria-hidden /> Link
         </Button>
       </div>
     </div>
@@ -485,6 +487,18 @@ export function PagesPanel(props: PagesPanelProps) {
       </section>
         </>
       )}
+      <Separator />
+      <section aria-labelledby="gs-look-heading" className="flex flex-col gap-2">
+        <h2 id="gs-look-heading" className="text-sm font-semibold">
+          Look
+        </h2>
+        <p className="text-sm text-muted-foreground">Fonts, colours and the logo come from the brand, so the site matches everything else it makes. A change goes live with the next publish.</p>
+        {props.brandSettingsHref ? (
+          <Button asChild size="sm" variant="outline">
+            <a href={props.brandSettingsHref}>Change the brand's look</a>
+          </Button>
+        ) : null}
+      </section>
 
       <AddPageDialog open={adding} onOpenChange={setAdding} pages={props.pages} reserved={props.reserved} onCreate={props.onCreate} />
       <RenameDialog page={renaming} pages={props.pages} reserved={props.reserved} onClose={() => setRenaming(null)} onRename={props.onRename} />

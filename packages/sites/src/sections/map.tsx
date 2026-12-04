@@ -103,11 +103,13 @@ export const mapSection = defineSection({
   presets: [
     {
       name: "Find us",
+      sample: true,
       variant: "split",
       props: { heading: "Find us", address: ["1 River Road", "Riverside"], provider: "openstreetmap", lat: 51.5007, lng: -0.1246 },
     },
     {
       name: "Map and address",
+      sample: true,
       variant: "stacked",
       props: { heading: "Visit", address: ["1 River Road", "Riverside"], provider: "google", query: "1 River Road, Riverside" },
     },

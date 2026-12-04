@@ -33,8 +33,8 @@ export const testimonialsSection = defineSection({
   ],
   defaultVariant: "grid",
   presets: [
-    { name: "Quotes", variant: "grid", props: { heading: "What people say", items: [{ quote: "A quote, in their words.", name: "Their name" }] } },
-    { name: "One quote", variant: "single", props: { items: [{ quote: "A quote, in their words.", name: "Their name", role: "Who they are" }] } },
+    { name: "Quotes", sample: true, variant: "grid", props: { heading: "What people say", items: [{ quote: "A quote, in their words.", name: "Their name" }] } },
+    { name: "One quote", sample: true, variant: "single", props: { items: [{ quote: "A quote, in their words.", name: "Their name", role: "Who they are" }] } },
   ],
   render: ({ props, variant, node, ctx }) => {
     const inverted = onAccent(props.surface);

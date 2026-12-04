@@ -47,6 +47,7 @@ export const timelineSection = defineSection({
   presets: [
     {
       name: "Week by week",
+      sample: true,
       variant: "vertical",
       props: {
         heading: "Week by week",
@@ -57,7 +58,7 @@ export const timelineSection = defineSection({
         ],
       },
     },
-    { name: "Steps as cards", variant: "cards", props: { heading: "How it works", steps: [{ title: "First step" }, { title: "Second step" }, { title: "Third step" }] } },
+    { name: "Steps as cards", sample: true, variant: "cards", props: { heading: "How it works", steps: [{ title: "First step" }, { title: "Second step" }, { title: "Third step" }] } },
   ],
   render: ({ props, variant, node, ctx }) => {
     const inverted = onAccent(props.surface);

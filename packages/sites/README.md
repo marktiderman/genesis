@@ -179,11 +179,18 @@ const editorStore = withCacheInvalidation(store, (tags, { action }) =>
 );
 ```
 
-Archiving a site, or editing its brand, doesn't go through the store: purge
-the tag there too (the database sends a `genesis_sites` notification on every
-publish, rollback and archive, for a listener). A page rendered with a brand
-that changed since the release was checked is served with a 5-minute cache
-and a warning until you publish again. A failed purge is logged and rethrown.
+Archiving a site doesn't go through the store: purge the tag there too (the
+database sends a `genesis_sites` notification on every publish, rollback and
+archive, for a listener). A failed purge is logged and rethrown.
+
+A release keeps the brand it was published with (`snapshot.brand`), and the
+live site renders with it: editing the brand changes the editor and the
+preview at once, and the live site with the next publish, so a brand edit
+needs no purge, and a rollback brings back the look the site had. The
+Publish panel says when the look changed since the live release. The brand
+is public, like the page it styles. A release from before releases kept
+their brand renders with the host's current brand, cached for 5 minutes
+with a warning when that brand changed since it was checked.
 
 A hidden section stays in the draft and is left out of the release, so it is
 never public. A stored page that no longer parses is left out of the site
@@ -331,6 +338,12 @@ props; `migrateNode` runs the steps on read and a publish writes the result
 into the release. `sectionJsonSchema(type)` gives the props' JSON Schema (for
 editor fields and AI output) and `sectionManifests()` the editor's catalog.
 
+Mark a preset `sample: true` when its props are made-up content its owner must
+replace (names, prices, times, quotes, an address, or copy that says what to
+write). A section added from it, in the editor or with `nodeFromPreset`, is a
+placeholder: the publish check holds it until it is edited or hidden, and the
+editor shows its text as hints, so typing replaces the sample.
+
 ## Design systems
 
 A brand is identity (name, colours, fonts, logo). A **design system** is the
@@ -428,7 +441,9 @@ to publish (`PublishBlockedError`, with `issues`) when:
   pairs, which are solved to pass);
 - an image has no alt text and isn't marked decorative;
 - a section is unknown, has invalid props or was saved by newer code;
-- a template placeholder is still visible;
+- a template placeholder, or a section added from a `sample` preset, is still
+  visible and unedited (on a landing page, the message says it can be deleted
+  to publish the rest of the site);
 - a page path is malformed or reserved, or the site has no home page;
 - on a site with `images: "own"`, an image, a file or the brand's logo loads
   from a host other than the site and the store's asset origin.
@@ -754,7 +769,16 @@ import { SiteEditor } from "@marktiderman/genesis-sites/editor";
 </div>;
 ```
 
-`SiteEditor` fills its parent, so give the parent a height. Props:
+`SiteEditor` fills its parent, so give the parent a height. On Vite, an app
+that leaves genesis-sites out of `optimizeDeps` (to keep its generated assets
+out of the pre-bundle) must pre-bundle its CommonJS dependencies itself, or
+the editor's preview fails in dev ("no export named renderToReadableStream"):
+
+```ts
+optimizeDeps: { exclude: ["@marktiderman/genesis-sites"], include: ["@puckeditor/core", "react-dom/server"] },
+```
+
+Props:
 
 | Prop | |
 |---|---|

@@ -374,7 +374,7 @@ export function withAccent(heading: string, accent: string | undefined, onAccent
   return (
     <>
       {heading.slice(0, at)}
-      <span data-gs-text="accent" className={onAccentBand ? "underline decoration-2 underline-offset-[0.2em]" : "text-primary"}>
+      <span data-gs-text="accent" className={onAccentBand ? "underline decoration-2 underline-offset-[0.2em]" : "text-[hsl(var(--primary-display,var(--primary-text)))]"}>
         {heading.slice(at, at + phrase.length)}
       </span>
       {heading.slice(at + phrase.length)}

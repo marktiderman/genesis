@@ -223,6 +223,8 @@ export function prepareRelease(
     pages: releasePages.map((p) => ({ ...p, doc: { ...p.doc, content: visible(p.doc.content) } })),
   });
   const theme = options.brand ? siteTheme(options.brand, snapshot.site.theme) : undefined;
+  // The release keeps its brand: the live look changes when you publish, and a rollback restores it.
+  if (options.brand) snapshot.brand = JSON.parse(JSON.stringify(options.brand)) as Record<string, unknown>;
   const logo = options.brand && "logo" in options.brand ? options.brand.logo?.src : undefined;
   const issues = checkRelease(snapshot, {
     ...(theme ? { theme } : {}),

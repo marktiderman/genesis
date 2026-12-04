@@ -18,6 +18,7 @@ import { newSectionId } from "../core/registry";
 import { scrollCanvasTo } from "./canvas-dom";
 import { countTypes, sectionTypeOf, type EditorData } from "./data";
 import type { ComponentInfo } from "./config";
+import { useSampleHint } from "./sample-hint";
 
 const usePuck = createUsePuck();
 
@@ -50,18 +51,20 @@ function FieldShell({ id, label, children }: { id: string; label?: string | unde
 
 function TextInput(p: BaseProps) {
   const id = fieldId(p);
+  const hint = useSampleHint(p.value);
   return (
     <FieldShell id={id} label={p.field.label}>
-      <Input id={id} name={p.name} value={typeof p.value === "string" ? p.value : ""} placeholder={p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
+      <Input id={id} name={p.name} value={hint !== undefined ? "" : typeof p.value === "string" ? p.value : ""} placeholder={hint ?? p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
     </FieldShell>
   );
 }
 
 function TextareaInput(p: BaseProps) {
   const id = fieldId(p);
+  const hint = useSampleHint(p.value);
   return (
     <FieldShell id={id} label={p.field.label}>
-      <Textarea id={id} name={p.name} rows={3} value={typeof p.value === "string" ? p.value : ""} placeholder={p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
+      <Textarea id={id} name={p.name} rows={3} value={hint !== undefined ? "" : typeof p.value === "string" ? p.value : ""} placeholder={hint ?? p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
     </FieldShell>
   );
 }
@@ -174,6 +177,19 @@ function ComponentItem({ name, info, announce }: { name: string; info: ReadonlyM
       copy.setAttribute("aria-hidden", "true");
       copy.inert = true;
     }
+    // The drag library makes the item itself a focusable button, around the Add button:
+    // nested controls. Dragging is for the mouse; the keyboard and assistive tech use Add.
+    const item = ref.current?.closest<HTMLElement>("[data-puck-drawer-item]");
+    if (!item || item === copy?.querySelector("[data-puck-drawer-item]")) return;
+    const plain = () => {
+      for (const name of ["role", "tabindex", "aria-roledescription", "aria-describedby", "aria-pressed", "aria-disabled"]) {
+        if (item.hasAttribute(name)) item.removeAttribute(name);
+      }
+    };
+    plain();
+    const observer = new MutationObserver(plain);
+    observer.observe(item, { attributes: true, attributeFilter: ["role", "tabindex", "aria-roledescription", "aria-describedby", "aria-pressed", "aria-disabled"] });
+    return () => observer.disconnect();
   }, []);
   // Puck's wrapper is the drag handle; a section at its limit has `insert` off (config.tsx), so it can't be dragged.
   return (
@@ -181,7 +197,7 @@ function ComponentItem({ name, info, announce }: { name: string; info: ReadonlyM
       ref={ref}
       className={cn(
         "flex w-full items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-left text-sm text-foreground",
-        full ? "cursor-not-allowed opacity-60" : "cursor-grab hover:border-primary",
+        full ? "cursor-not-allowed bg-muted" : "cursor-grab hover:border-primary",
       )}
       title={full ? `A page has at most ${meta?.limit} of these` : `Drag onto the page, or press Add: ${label}`}
     >
@@ -271,6 +287,55 @@ export interface GenesisOverrideOptions {
   announce?: (message: string) => void;
 }
 
+/** The page's areas in the Outline, in page order and in words (Puck shows root areas by their keys, page first). */
+export const OUTLINE_AREAS: Readonly<Record<string, { label: string; order: number }>> = {
+  header: { label: "Header", order: 0 },
+  "default-zone": { label: "Page", order: 1 },
+  footer: { label: "Footer", order: 2 },
+};
+
+/**
+ * Puck's Outline names the root areas by their keys and lists them page, footer, header. This wrapper
+ * relabels each area title and orders the areas as the page shows them; Puck re-renders the list, so
+ * it reapplies on change.
+ */
+function OutlineAreas({ children }: { children?: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const apply = () => {
+      for (const title of root.querySelectorAll<HTMLElement>('[class*="LayerTree-zoneTitle"]')) {
+        const list = title.parentElement;
+        if (!list) continue;
+        const text = [...title.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+        const key = title.dataset.gsArea ?? text?.textContent?.trim() ?? "";
+        const area = OUTLINE_AREAS[key];
+        if (!area) continue;
+        title.dataset.gsArea = key;
+        if (text && text.textContent !== area.label) text.textContent = area.label;
+        list.style.display = "flex";
+        list.style.flexDirection = "column";
+        // The title and the items after it, up to the next title, are one area.
+        let el: Element | null = title;
+        while (el && (el === title || !el.matches('[class*="LayerTree-zoneTitle"]'))) {
+          (el as HTMLElement).style.order = String(area.order);
+          el = el.nextElementSibling;
+        }
+      }
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="contents">
+      {children}
+    </div>
+  );
+}
+
 export function genesisOverrides(info: ReadonlyMap<string, ComponentInfo>, extra: Partial<Overrides> = {}, options: GenesisOverrideOptions = {}): Partial<Overrides> {
   return {
     fields: ({ children }) => (
@@ -296,6 +361,7 @@ export function genesisOverrides(info: ReadonlyMap<string, ComponentInfo>, extra
       );
     },
     drawerItem: ({ name }) => <ComponentItem name={name} info={info} announce={options.announce} />,
+    outline: ({ children }) => <OutlineAreas>{children}</OutlineAreas>,
     ...extra,
   };
 }
