@@ -1,0 +1,33 @@
+packages/genesis-cli/src/blocks/release-render.ts
+  s_9538c14f383c95::t_2aa85a34794b17 260-261
+packages/genesis-cli/src/blocks/release.ts
+  s_9538c14f383c95::t_d578cb48524c98 583
+packages/genesis-cli/src/doctor/config.ts
+  s_9538c14f383c95::t_a9953ee9ef173e 284-288,309,318
+packages/genesis-cli/test/release.test.ts
+  s_3919ee822445d4::t_6e84acfbc01d34 293-306,336-340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "556e0edcbb08213197f1fa28a78b4e9b43231a5a",
+  "prompts": {},
+  "sessions": {
+    "s_3919ee822445d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d9fe6ec7-41b9-4fe9-acd4-64310c20110b",
+        "model": "unknown"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    },
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
