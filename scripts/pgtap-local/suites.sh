@@ -30,6 +30,7 @@ SUITES=(
   "ai|packages/ai/migrations/0001_genesis_ai.sql|packages/ai/migrations/tests/*.test.sql"
   "collab|packages/collab/migrations/0001_genesis_collab.sql|packages/collab/migrations/tests/*.test.sql"
   "media|packages/media/migrations/0001_genesis_media.sql packages/media/migrations/0002_genesis_media_targets_key_grants.sql|packages/media/migrations/tests/*.test.sql"
+  "mcp|$sb/0020_genesis_settings.sql $sb/0021_genesis_settings_integer.sql $sb/0022_genesis_platform_admins.sql $sb/0023_genesis_settings_tenant_person.sql $sb/0024_genesis_settings_host.sql $sb/0025_genesis_settings_pattern.sql packages/mcp/migrations/0001_genesis_mcp.sql|packages/mcp/migrations/tests/*.test.sql"
   "notifications|packages/notifications/migrations/0001_genesis_notifications.sql|packages/notifications/migrations/tests/*.test.sql"
   "sites|packages/sites/migrations/0001_genesis_sites.sql packages/sites/migrations/0002_genesis_sites_posts.sql packages/sites/migrations/0003_genesis_sites_post_dates.sql|packages/sites/migrations/tests/*.test.sql"
 )
