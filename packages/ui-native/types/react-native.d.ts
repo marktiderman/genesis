@@ -285,6 +285,7 @@ declare module "react-native" {
     refreshControl?: React.ReactElement | undefined;
     onContentSizeChange?: (width: number, height: number) => void;
     onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+    onScrollBeginDrag?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
     onScrollEndDrag?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
     scrollEventThrottle?: number;
     /** iOS: a zooming scroll view. */
@@ -391,6 +392,7 @@ declare module "react-native" {
     getItemLayout?: (data: ArrayLike<T> | null | undefined, index: number) => { length: number; offset: number; index: number };
     onMomentumScrollEnd?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
     onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+    onScrollBeginDrag?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
     scrollEventThrottle?: number;
     ref?: React.Ref<FlatList<T>>;
     numColumns?: number;

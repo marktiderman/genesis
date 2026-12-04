@@ -13,14 +13,14 @@ import { GenesisModulesProvider } from "@marktiderman/genesis-ui-native/componen
 import type { ChatClient } from "../../core/client";
 import type { ChatInboxItem, ChatMessage } from "../../core/types";
 import { ChatProvider } from "../../react/index";
-import { chatNativeCopy } from "../copy";
+import { chatNativeCopy, countText, resolveChatCopy } from "../copy";
 import { ChatNativeProvider } from "../context";
 import { ChatDetailsScreen, isSelfMembers } from "../details-screen";
 import { applyInboxFilter, ChatInboxScreen, defaultInboxFilters, inboxHeaderItems, isGroupConversation, isSelfConversation, matchesInboxSearch, pinnedConversations } from "../inbox-screen";
-import { ChatMessageMenu, TAPBACKS } from "../message-menu";
+import { ChatMessageMenu, liftedTapbackShift, TAPBACKS } from "../message-menu";
 import { ChatBubbleShape } from "../conversation-preview";
-import { MessageBubble } from "../message-bubble";
-import { chatColors } from "../messages-look";
+import { MessageBubble, reactionChipLabel } from "../message-bubble";
+import { chatColors, placeContextPreview } from "../messages-look";
 import { chatThreadStackOptions } from "../stack-options";
 import { startsTimeSeparator, timeSeparatorLabel } from "../messages-time";
 import { buildThreadRows } from "../rows";
@@ -202,10 +202,107 @@ describe("the long press on a bubble", () => {
       </ChatNativeProvider>,
     );
     for (const e of TAPBACKS) expect(screen.getByTestId(`menu-react-${e}`)).toBeTruthy();
-    expect(screen.getAllByRole("menuitem").map((e) => e.getAttribute("data-testid"))).toEqual(["menu-menu-reply", "menu-menu-copy", "menu-menu-pin"]);
+    expect(screen.getAllByRole("button").filter((e) => e.closest("[role='menu']")).map((e) => e.getAttribute("data-testid"))).toEqual(["menu-menu-reply", "menu-menu-copy", "menu-menu-pin"]);
     fireEvent.click(screen.getByTestId("menu-react-❤️"));
     expect(onReact).toHaveBeenCalledWith(message, "❤️", true);
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("the lifted bubble", () => {
+  it("keeps its tapbacks on its corner, and its tail has no page-colored cut over the dimmed screen", () => {
+    const message = msg(1, SAM, new Date().toISOString(), { reactions: [{ emoji: "❤️", userId: ME }] });
+    render(
+      <ChatNativeProvider>
+        <ChatMessageMenu
+          target={{ message, rect: null }}
+          context={{ me: ME, role: "member", canPost: true, pinned: false, canPin: true, canCopy: true }}
+          onClose={vi.fn()}
+          onReact={vi.fn()}
+          onAction={vi.fn()}
+          testID="menu"
+        />
+      </ChatNativeProvider>,
+    );
+    const badges = screen.getByTestId("menu-reactions");
+    expect(badges.querySelector("[aria-label='❤️, 1 reaction, including you']")).toBeTruthy();
+    // Reply, Copy and Pin are buttons to VoiceOver (iOS has no menu item trait).
+    expect(screen.getByTestId("menu-menu-reply").getAttribute("role")).toBe("button");
+  });
+
+  it("cut short when too tall, it still shows its risen tapbacks: only the bottom is clipped", () => {
+    const message = msg(1, SAM, new Date().toISOString(), { reactions: [{ emoji: "❤️", userId: ME }] });
+    render(
+      <ChatNativeProvider>
+        <ChatMessageMenu
+          target={{ message, rect: { x: 16, y: 40, width: 200, height: 1000 } }}
+          context={{ me: ME, role: "member", canPost: false, pinned: false, canPin: false, canCopy: true }}
+          onClose={vi.fn()}
+          onReact={vi.fn()}
+          onAction={vi.fn()}
+          testID="menu"
+        />
+      </ChatNativeProvider>,
+    );
+    const clip = document.querySelector("[data-testid$='-preview-clip']") as HTMLElement;
+    expect(clip).toBeTruthy();
+    const box = JSON.parse(clip.getAttribute("data-style") ?? "{}");
+    // The clip spans the screen's width, so a tapback past the bubble's side isn't cut off.
+    expect(box).toMatchObject({ left: 0, width: 375, overflow: "hidden" });
+    // The clip starts the tapbacks' rise above the bubble, inside the screen's top margin, so the
+    // chips over the bubble are inside it.
+    expect(box.top).toBeGreaterThanOrEqual(8);
+    const inner = [JSON.parse((clip.firstElementChild as HTMLElement).getAttribute("data-style") ?? "[]")].flat();
+    expect(inner[0]).toMatchObject({ top: 22 });
+    // Not lifted (scaled about its center), which would push the chips above the clip's top.
+    expect(inner.some((st: { transform?: unknown }) => st && "transform" in st)).toBe(false);
+    expect(clip.querySelector("[data-testid='menu-reactions']")).toBeTruthy();
+  });
+
+  it("shows the bubble's own chips: the first three, then +N, each one element to VoiceOver", () => {
+    const message = msg(1, SAM, new Date().toISOString(), {
+      reactions: ["❤️", "👍", "😂", "🎉", "😮"].map((emoji) => ({ emoji, userId: ME })),
+    });
+    render(
+      <ChatNativeProvider>
+        <ChatMessageMenu
+          target={{ message, rect: null }}
+          context={{ me: ME, role: "member", canPost: true, pinned: false, canPin: true, canCopy: true }}
+          onClose={vi.fn()}
+          onReact={vi.fn()}
+          onAction={vi.fn()}
+          testID="menu"
+        />
+      </ChatNativeProvider>,
+    );
+    const badges = screen.getByTestId("menu-reactions");
+    expect(badges.querySelectorAll("[data-testid^='menu-reaction-']")).toHaveLength(3);
+    const more = screen.getByTestId("menu-reactions-more");
+    expect(more.textContent).toBe("+2");
+    expect(more.getAttribute("aria-label")).toBe(countText(chatNativeCopy.moreReactionsCount, chatNativeCopy.moreReactionsCountOne, 2));
+    expect(screen.getByTestId("menu-reaction-❤️").getAttribute("aria-label")).toBe("❤️, 1 reaction, including you");
+  });
+
+  it("keeps the lifted tapbacks on screen beside a short bubble near either edge", () => {
+    // Yours, a short bubble at the trailing edge of a 390pt screen: the row slides back on screen.
+    expect(liftedTapbackShift({ x: 330, width: 44 }, 130, true, 390)).toBe(390 - 8 - (330 - 12 + 130));
+    // Theirs, a short bubble at the leading edge: the row slides right, clear of the edge.
+    expect(liftedTapbackShift({ x: 16, width: 40 }, 130, false, 390)).toBe(8 - (16 + 40 + 12 - 130));
+    // Room to spare: no shift.
+    expect(liftedTapbackShift({ x: 100, width: 200 }, 80, true, 390)).toBe(0);
+    expect(liftedTapbackShift({ x: 100, width: 200 }, 80, false, 390)).toBe(0);
+  });
+
+  it("draws a floating tail with no cut-out piece", () => {
+    render(
+      <ChatNativeProvider>
+        <ChatBubbleShape mine={false} position="single" floating testID="s">
+          <span>hi</span>
+        </ChatBubbleShape>
+      </ChatNativeProvider>,
+    );
+    expect(screen.getByTestId("s-tail")).toBeTruthy();
+    expect(screen.queryByTestId("s-tail-cut")).toBeNull();
   });
 });
 
@@ -263,9 +360,47 @@ describe("a bubble's tapbacks", () => {
     expect((JSON.parse(screen.getByTestId("b-row").dataset.style!) as { backgroundColor: unknown }).backgroundColor).toBe("transparent");
     const more = screen.getByTestId("b-reactions-more");
     expect(more.getAttribute("aria-label")).toBe("2 more reactions");
+    // A chip names itself as reactions, and says whether one is yours.
+    expect(screen.getByTestId("b-reaction-❤️").getAttribute("aria-label")).toBe("❤️, 1 reaction");
     fireEvent.click(more);
     expect(screen.getByTestId("b-reaction-🎉")).toBeTruthy();
     expect(screen.getByTestId("b-reaction-🙏")).toBeTruthy();
+  });
+});
+
+describe("reaction words", () => {
+  it("an app that overrides a plural (or a caption's word) but not its variant gets its own words, not the English default", () => {
+    const copy = resolveChatCopy({ reactions: "{count} Reaktionen", moreReactionsCount: "{count} weitere", search: "Suchen" });
+    expect(countText(copy.reactions, copy.reactionsOne, 1)).toBe("1 Reaktionen");
+    expect(countText(copy.moreReactionsCount, copy.moreReactionsCountOne, 1)).toBe("1 weitere");
+    expect(copy.searchCaption ?? copy.search).toBe("Suchen");
+    // An explicit variant still applies, and untouched keys keep their English variants.
+    expect(resolveChatCopy({ reactions: "{count} Reaktionen", reactionsOne: "1 Reaktion" }).reactionsOne).toBe("1 Reaktion");
+    expect(resolveChatCopy({ reactions: "{count} Reaktionen" }).scheduledCaption).toBe("Scheduled");
+  });
+
+  it("are singular for one: 1 reaction, 1 more reaction; and a chip says when one is yours", () => {
+    expect(countText(chatNativeCopy.reactions, chatNativeCopy.reactionsOne, 1)).toBe("1 reaction");
+    expect(countText(chatNativeCopy.reactions, chatNativeCopy.reactionsOne, 2)).toBe("2 reactions");
+    expect(countText(chatNativeCopy.moreReactionsCount, chatNativeCopy.moreReactionsCountOne, 1)).toBe("1 more reaction");
+    // An app that overrides only the plural keeps it for one too.
+    expect(countText("{count} Reaktionen", undefined, 1)).toBe("1 Reaktionen");
+    expect(reactionChipLabel(chatNativeCopy, { emoji: "🎉", count: 2, mine: true })).toBe("🎉, 2 reactions, including you");
+    expect(reactionChipLabel(chatNativeCopy, { emoji: "👍", count: 1, mine: false })).toBe("👍, 1 reaction");
+  });
+
+  it("read the bubble's reaction count in the singular, and give a chip its hint and a 44pt touch area", () => {
+    const message = msg(1, SAM, new Date().toISOString(), { reactions: [{ emoji: "👍", userId: ME }] });
+    const row = { type: "message" as const, key: "c:c1", item: { type: "message" as const, message }, mine: false, senderId: SAM, groupStart: true, groupEnd: true, showName: false, showAvatar: false };
+    render(
+      <ChatNativeProvider>
+        <MessageBubble row={row} me={ME} urls={{}} group={false} reducedMotion onToggleReaction={vi.fn()} testID="b" />
+      </ChatNativeProvider>,
+    );
+    expect(document.body.innerHTML).toContain("1 reaction");
+    expect(document.body.innerHTML).not.toContain("1 reactions");
+    const chip = screen.getByTestId("b-reaction-👍");
+    expect(chip.getAttribute("aria-label")).toBe("👍, 1 reaction, including you");
   });
 });
 
@@ -365,6 +500,51 @@ describe("ChatDetailsScreen", () => {
     await waitFor(() => expect(client.setMySettings).toHaveBeenCalledWith(C, expect.objectContaining({ mutedUntil: expect.any(String) })));
   });
 
+  it("lists you first as You, so the members match the count under the name", async () => {
+    const client = fakeClient({
+      inbox: vi.fn(async () => [item({ kind: "group", title: "Team", otherUserId: null, memberCount: 2 })]),
+      conversation: vi.fn(async () => ({ id: C, kind: "group", title: "Team", settings: {}, status: "open", archivedAt: null })),
+      members: vi.fn(async () => [
+        { conversationId: C, userId: SAM, role: "admin", lastReadSeq: 0, joinedAt: "2026-10-01T00:00:00Z" },
+        { conversationId: C, userId: ME, role: "member", lastReadSeq: 0, joinedAt: "2026-10-01T00:00:00Z" },
+      ]),
+    });
+    render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} testID="details" />));
+    await waitFor(() => expect(screen.getByText("2 members")).toBeTruthy());
+    const rows = screen.getAllByTestId(/^details-member-/).filter((r) => !r.dataset.testid?.endsWith("-face"));
+    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["You", "Sam Lee, Admin"]);
+    // Information, not a control: no disabled ("dimmed") state, and not a button.
+    for (const r of rows) {
+      expect(r.getAttribute("aria-disabled")).toBeNull();
+      expect(r.getAttribute("role")).not.toBe("button");
+    }
+    // Your face is no one's initials: the glyph (or your photo).
+    expect(screen.getByTestId(`details-member-${ME}-face`).textContent).toBe("");
+    expect(screen.getByTestId(`details-member-${SAM}-face`).textContent).toBe("SL");
+  });
+
+  it("lists you in a named group whose only member is you", async () => {
+    const client = fakeClient({
+      inbox: vi.fn(async () => [item({ kind: "group", title: "Notes", otherUserId: null, memberCount: 1 })]),
+      conversation: vi.fn(async () => ({ id: C, kind: "group", title: "Notes", settings: {}, status: "open", archivedAt: null })),
+      members: vi.fn(async () => [{ conversationId: C, userId: ME, role: "owner", lastReadSeq: 0, joinedAt: "2026-10-01T00:00:00Z" }]),
+    });
+    render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} testID="details" />));
+    await waitFor(() => expect(screen.getByTestId(`details-member-${ME}`)).toBeTruthy());
+    expect(screen.getByTestId(`details-member-${ME}`).getAttribute("aria-label")).toBe("You, Admin");
+  });
+
+  it("puts each round button's word under it: Search, Pin or Unpin, Scheduled", async () => {
+    const client = fakeClient({ inbox: vi.fn(async () => [item({ pinned: true })]) });
+    render(wrap(client, <ChatDetailsScreen conversationId={C} nativeHeader={false} onSearch={vi.fn()} onOpenScheduled={vi.fn()} testID="details" />));
+    await waitFor(() => expect(screen.getByTestId("details-pin-caption")).toBeTruthy());
+    expect(screen.getByTestId("details-search-caption").textContent).toBe("Search");
+    expect(screen.getByTestId("details-pin-caption").textContent).toBe("Unpin");
+    expect(screen.getByTestId("details-scheduled-caption").textContent).toBe("Scheduled");
+    // The button carries the name for VoiceOver; the word under it isn't read twice.
+    expect(screen.getByTestId("details-pin-caption").closest("[aria-hidden='true']")).toBeTruthy();
+  });
+
   it("archives through the inbox's own action, then says so to the app", async () => {
     const client = fakeClient();
     const onArchived = vi.fn();
@@ -373,5 +553,26 @@ describe("ChatDetailsScreen", () => {
     await act(async () => fireEvent.click(screen.getByTestId("details-archive")));
     await waitFor(() => expect(client.setMySettings).toHaveBeenCalledWith(C, { archived: true }));
     await waitFor(() => expect(onArchived).toHaveBeenCalled());
+  });
+});
+
+describe("placeContextPreview", () => {
+  // An 800pt screen with no insets: the overlay's top and bottom margins are 8pt.
+  const screenBounds = { top: 8, bottom: 792 };
+
+  it("leaves a preview where it is when the menu fits under it", () => {
+    expect(placeContextPreview({ y: 100, height: 60, aboveSpace: 22, menuHeight: 138, ...screenBounds })).toEqual({ y: 100, height: 60 });
+  });
+
+  it("moves a preview up so the menu fits, and down so what rises above it stays on screen", () => {
+    expect(placeContextPreview({ y: 700, height: 60, aboveSpace: 22, menuHeight: 138, ...screenBounds })).toEqual({ y: 584, height: 60 });
+    expect(placeContextPreview({ y: 10, height: 60, aboveSpace: 22, menuHeight: 138, ...screenBounds })).toEqual({ y: 30, height: 60 });
+  });
+
+  it("cuts a tall preview short, so the risen tapbacks and the menu both stay on screen", () => {
+    const placed = placeContextPreview({ y: 40, height: 636, aboveSpace: 22, menuHeight: 138, ...screenBounds });
+    expect(placed.y - 22).toBeGreaterThanOrEqual(8);
+    expect(placed.y + placed.height + 10 + 138).toBeLessThanOrEqual(792);
+    expect(placed.height).toBe(792 - 8 - 22 - 10 - 138);
   });
 });

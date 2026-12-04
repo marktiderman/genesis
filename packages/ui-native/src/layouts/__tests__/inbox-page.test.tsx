@@ -205,19 +205,59 @@ describe("InboxPage", () => {
   it("on iOS, draws one inset rounded group of cells, like SettingsPage", () => {
     Platform.OS = "ios";
     render(<InboxPage testID="inbox" items={items} now={now} />);
-    const first = styleOf(screen.getByTestId("inbox-row-a-cell"));
-    const middle = styleOf(screen.getByTestId("inbox-row-b-cell"));
-    const last = styleOf(screen.getByTestId("inbox-row-c-cell"));
-    expect(first).toMatchObject({ marginHorizontal: 16, borderTopLeftRadius: 10, borderBottomLeftRadius: 0, backgroundColor: { semantic: ["secondarySystemGroupedBackground"] } });
+    // The inset, corners and clipping are on the cell around the row and its swipe, so a swipe's
+    // buttons stay inside the card; the row inside draws the surface.
+    const first = styleOf(screen.getByTestId("inbox-row-a-inset"));
+    const middle = styleOf(screen.getByTestId("inbox-row-b-inset"));
+    const last = styleOf(screen.getByTestId("inbox-row-c-inset"));
+    expect(first).toMatchObject({ marginHorizontal: 16, borderTopLeftRadius: 10, borderBottomLeftRadius: 0, overflow: "hidden" });
     expect(middle).toMatchObject({ borderTopLeftRadius: 0, borderBottomLeftRadius: 0 });
     expect(last).toMatchObject({ borderTopLeftRadius: 0, borderBottomLeftRadius: 10 });
+    expect(styleOf(screen.getByTestId("inbox-row-a-cell"))).toMatchObject({ backgroundColor: { semantic: ["secondarySystemGroupedBackground"] } });
+    expect(styleOf(screen.getByTestId("inbox-row-a-cell")).marginHorizontal).toBeUndefined();
     expect(screen.queryByTestId("inbox-row-c-separator-line")).toBeNull();
     expect(screen.getByTestId("inbox-row-a-separator-line")).toBeTruthy();
+  });
+
+  it("on iOS, keeps a swiped row and its buttons inside the inset cell: the swipe is inside the clipped cell", () => {
+    Platform.OS = "ios";
+    const Swipe = ({ children, testID }: { children?: ReactNode; testID: string }) => <div data-testid={testID}>{children}</div>;
+    render(<InboxPage testID="inbox" items={[{ id: "x", title: "T", swipeActions: [{ id: "pin", label: "Pin", onPress: () => {} }] }]} slots={{ swipeable: Swipe as never }} />);
+    expect(screen.getByTestId("inbox-row-x-inset").querySelector('[data-testid="inbox-row-x-swipe"]')).toBeTruthy();
+  });
+
+  it("on iOS, adds no inset around a row slot of the app's own: that row draws its whole cell, as before", () => {
+    Platform.OS = "ios";
+    const Row = ({ testID, title }: { testID: string; title: string }) => <div data-testid={`${testID}-own`}>{title}</div>;
+    render(<InboxPage testID="inbox" items={items} now={now} slots={{ row: Row as never }} />);
+    expect(screen.getByTestId("inbox-row-a-own")).toBeTruthy();
+    expect(screen.queryByTestId("inbox-row-a-inset")).toBeNull();
+  });
+
+  it("shows the unread dot on every unread row, a counted one too (the count stays at the end)", () => {
+    render(<InboxPage testID="inbox" items={[{ id: "a", title: "A", unreadCount: 3 }, { id: "b", title: "B", unread: true }, { id: "c", title: "C" }]} now={now} />);
+    const dot = (id: string) => styleOf(screen.getByTestId(`inbox-row-${id}-unread`)).backgroundColor;
+    expect(dot("a")).toBeDefined();
+    expect(dot("b")).toBeDefined();
+    expect(dot("c")).toBeUndefined();
+    expect(screen.getByTestId("inbox-row-a-count").textContent).toBe("3");
+  });
+
+  it("draws the drill-in chevron as the list items' SF Symbol, not a text character", () => {
+    Platform.OS = "ios";
+    render(
+      <GenesisModulesProvider modules={{ symbol: (() => null) as never }}>
+        <InboxPage testID="inbox" items={[{ id: "a", title: "A", onPress: () => {} }]} now={now} />
+      </GenesisModulesProvider>,
+    );
+    expect(screen.getByTestId("inbox-row-a-chevron")).toBeTruthy();
+    expect(screen.getByTestId("inbox-row-a").textContent).not.toContain("›");
   });
 
   it("plain: full-width clear rows on the page, no inset group, the hairlines still inset to the text", () => {
     Platform.OS = "ios";
     render(<InboxPage testID="inbox" items={items} now={now} variant="plain" />);
+    expect(screen.queryByTestId("inbox-row-a-inset")).toBeNull();
     const first = styleOf(screen.getByTestId("inbox-row-a-cell"));
     expect(first.marginHorizontal).toBeUndefined();
     expect(first.borderTopLeftRadius).toBeUndefined();

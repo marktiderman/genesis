@@ -15,6 +15,8 @@ export interface WidgetTileProps {
   value?: ReactNode;
   detail?: ReactNode;
   detailClassName?: string | undefined;
+  /** What a screen reader says for the detail, when its words differ from what's shown. */
+  detailLabel?: string | undefined;
   icon?: ReactNode;
   meta?: ReactNode;
   children?: ReactNode;
@@ -26,8 +28,8 @@ export interface WidgetTileProps {
 const asText = (node: ReactNode, className: string) =>
   typeof node === "string" || typeof node === "number" ? <Text className={className}>{node}</Text> : node;
 
-export function WidgetTile({ variant, label, value, detail, detailClassName, icon, meta, children, onPress, className, testID }: WidgetTileProps) {
-  const spoken = [label, typeof value === "string" || typeof value === "number" ? String(value) : null, typeof detail === "string" ? detail : null]
+export function WidgetTile({ variant, label, value, detail, detailClassName, detailLabel, icon, meta, children, onPress, className, testID }: WidgetTileProps) {
+  const spoken = [label, typeof value === "string" || typeof value === "number" ? String(value) : null, detailLabel ?? (typeof detail === "string" ? detail : null)]
     .filter(Boolean)
     .join(", ");
   const body = (
@@ -46,7 +48,16 @@ export function WidgetTile({ variant, label, value, detail, detailClassName, ico
         {meta ? asText(meta, "text-xs text-muted-foreground") : null}
       </View>
       {value !== undefined ? asText(value, variant === "headline" ? "text-3xl font-bold text-foreground" : "text-2xl font-bold text-foreground") : null}
-      {detail ? asText(detail, cn("text-xs text-muted-foreground", detailClassName)) : null}
+      {detail ? (
+        // A summary tile isn't one element when it can't be pressed: its detail speaks its own label there.
+        variant === "summary" && !onPress && detailLabel && (typeof detail === "string" || typeof detail === "number") ? (
+          <Text accessibilityLabel={detailLabel} className={cn("text-xs text-muted-foreground", detailClassName)}>
+            {detail}
+          </Text>
+        ) : (
+          asText(detail, cn("text-xs text-muted-foreground", detailClassName))
+        )
+      ) : null}
       {children ? <View className="mt-2">{children}</View> : null}
     </NativeCard>
   );

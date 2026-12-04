@@ -46,6 +46,7 @@ import {
   type NativeInlineAlertVariant,
 } from "@marktiderman/genesis-ui-native";
 import { ScreenContainer } from "@marktiderman/genesis-ui-native/layouts";
+import { WorkbenchTry } from "../try-line";
 import type { WorkbenchScreen } from "../registry";
 
 /** A group under a small uppercase label. */
@@ -70,11 +71,16 @@ function Group({ children }: { children: ReactNode }) {
   return <View className="overflow-hidden rounded-xl border border-border bg-card">{children}</View>;
 }
 
-/** A label on the left, its control on the right. */
-function Field({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A label on the left, its control on the right. `named`: the control carries the label as its own
+ * accessible name, so the label text is hidden from VoiceOver and the row is one stop.
+ */
+function Field({ label, named, children }: { label: string; named?: boolean; children: ReactNode }) {
   return (
     <View className="flex-row items-center justify-between gap-3">
-      <NativeLabel>{label}</NativeLabel>
+      <NativeLabel className="min-w-0 shrink" {...(named ? { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const } : {})}>
+        {label}
+      </NativeLabel>
       {children}
     </View>
   );
@@ -129,9 +135,7 @@ function Controls() {
 
   return (
     <ScreenContainer header={header} scroll testID="workbench-controls">
-      <NativeText testID="workbench-controls-last" preset="body-sm" className="px-5 pt-4 text-muted-foreground">
-        {last || "Press, toggle or drag anything below."}
-      </NativeText>
+      <WorkbenchTry last={last} lastTestID="workbench-controls-last" reserve />
 
       <Section title="Buttons">
         <View className="flex-row flex-wrap gap-2">
@@ -168,8 +172,8 @@ function Controls() {
           <NativeSeparator />
           <NativeToggleRow label="Sync over cellular" description="Needs a Pro plan" disabled testID="workbench-controls-toggle-cellular" rowTestID="workbench-controls-toggle-cellular-row" />
         </Group>
-        <Field label="Work offline">
-          <NativeSwitch checked={offline} onCheckedChange={setOffline} testID="workbench-controls-switch-offline" />
+        <Field label="Work offline" named>
+          <NativeSwitch accessibilityLabel="Work offline" checked={offline} onCheckedChange={setOffline} testID="workbench-controls-switch-offline" />
         </Field>
       </Section>
 
@@ -205,18 +209,18 @@ function Controls() {
         <Field label="Volume">
           <NativeText preset="body-sm" className="text-muted-foreground">{volume}%</NativeText>
         </Field>
-        <NativeSlider value={volume} onChange={setVolume} min={0} max={100} step={5} testID="workbench-controls-slider" />
+        <NativeSlider value={volume} onChange={setVolume} min={0} max={100} step={5} accessibilityLabel="Volume" formatValue={(v) => `${v}%`} testID="workbench-controls-slider" />
         <Field label="Price">
           <NativeText preset="body-sm" className="text-muted-foreground">
             ${price[0]} – ${price[1]}
           </NativeText>
         </Field>
-        <NativeRangeSlider value={price} onChange={setPrice} min={0} max={200} step={10} testID="workbench-controls-range" />
+        <NativeRangeSlider value={price} onChange={setPrice} min={0} max={200} step={10} accessibilityLabel="Price" formatValue={(v) => `$${v}`} testID="workbench-controls-range" />
       </Section>
 
       <Section title="Number input">
-        <Field label="Seats">
-          <NativeNumberInput value={seats} onChange={setSeats} min={1} max={50} testID="workbench-controls-seats" />
+        <Field label="Seats" named>
+          <NativeNumberInput value={seats} onChange={setSeats} min={1} max={50} accessibilityLabel="Seats" testID="workbench-controls-seats" />
         </Field>
       </Section>
 
@@ -233,27 +237,15 @@ function Controls() {
       </Section>
 
       <Section title="Checkboxes and radios">
-        <View className="flex-row items-center gap-3">
-          <NativeCheckbox checked={terms} onCheckedChange={setTerms} testID="workbench-controls-checkbox-terms" />
-          <NativeLabel onPress={() => setTerms((t) => !t)}>I agree to the terms</NativeLabel>
-        </View>
-        <View className="flex-row items-center gap-3">
-          <NativeCheckbox checked={updates} onCheckedChange={setUpdates} testID="workbench-controls-checkbox-updates" />
-          <NativeLabel onPress={() => setUpdates((u) => !u)}>Send me product updates</NativeLabel>
-        </View>
-        <NativeRadioGroup value={shipping} onValueChange={setShipping} className="gap-3 pt-2" testID="workbench-controls-radio">
+        <NativeCheckbox label="I agree to the terms" checked={terms} onCheckedChange={setTerms} testID="workbench-controls-checkbox-terms" />
+        <NativeCheckbox label="Send me product updates" checked={updates} onCheckedChange={setUpdates} testID="workbench-controls-checkbox-updates" />
+        <NativeRadioGroup value={shipping} onValueChange={setShipping} className="gap-1 pt-2" testID="workbench-controls-radio">
           {[
             ["standard", "Standard", "3–5 days, free"],
             ["express", "Express", "1–2 days, $9"],
             ["pickup", "Pick up in store", "Ready today"],
           ].map(([value, label, hint]) => (
-            <View key={value} className="flex-row items-center gap-3">
-              <NativeRadioGroupItem value={value!} testID={`workbench-controls-radio-${value}`} />
-              <View>
-                <NativeLabel onPress={() => setShipping(value!)}>{label}</NativeLabel>
-                <NativeText preset="caption" className="text-muted-foreground">{hint}</NativeText>
-              </View>
-            </View>
+            <NativeRadioGroupItem key={value} value={value!} label={label!} description={hint!} testID={`workbench-controls-radio-${value}`} />
           ))}
         </NativeRadioGroup>
       </Section>
@@ -291,6 +283,7 @@ function Feedback() {
 
   return (
     <ScreenContainer header={header} scroll testID="workbench-feedback">
+      <WorkbenchTry />
       {bannerOpen ? (
         <NativeBanner
           variant="info"
@@ -404,9 +397,7 @@ function Cards() {
 
   return (
     <ScreenContainer header={header} scroll testID="workbench-cards">
-      <NativeText testID="workbench-cards-last" preset="body-sm" className="px-5 pt-4 text-muted-foreground">
-        {last || "Tap a stat tile to open what's behind it."}
-      </NativeText>
+      <WorkbenchTry last={last} lastTestID="workbench-cards-last" reserve />
 
       <Section title="Stat cards">
         <View className="flex-row flex-wrap gap-3">
@@ -417,10 +408,10 @@ function Cards() {
             <NativeStatCard label="Active users" value={1284} icon={<NativeIcon name="user" size={16} />} color="info" trend={{ value: 4.5, label: "this week" }} onPress={() => setLast("Opened Active users")} testID="workbench-cards-stat-users" />
           </View>
           <View className="min-w-[45%] flex-1">
-            <NativeStatCard label="Churn" value="2.1%" icon={<NativeIcon name="warning" size={16} />} color="warning" trend={{ value: -0.8, label: "vs last month" }} testID="workbench-cards-stat-churn" />
+            <NativeStatCard label="Churn" value="2.1%" icon={<NativeIcon name="warning" size={16} />} color="warning" trend={{ value: -0.8, label: "vs last month", good: "down" }} testID="workbench-cards-stat-churn" />
           </View>
           <View className="min-w-[45%] flex-1">
-            <NativeStatCard label="Open tickets" value={17} icon={<NativeIcon name="message" size={16} />} color="destructive" trend={{ value: -15, label: "since Monday" }} testID="workbench-cards-stat-tickets" />
+            <NativeStatCard label="Open tickets" value={17} icon={<NativeIcon name="message" size={16} />} color="destructive" trend={{ value: -15, label: "since Monday", good: "down" }} testID="workbench-cards-stat-tickets" />
           </View>
         </View>
       </Section>
@@ -526,7 +517,7 @@ function Cards() {
 export const componentsControls: WorkbenchScreen = {
   id: "controls",
   title: "Controls",
-  summary: "Buttons in every variant and size, toggle rows and a switch, the segmented control, chips, sliders, a number input, the stepper, checkboxes, radios and toggle buttons, all live.",
+  summary: "Press, toggle, slide and pick: every control here responds.",
   section: "Components",
   package: "genesis-ui-native",
   covers: [
@@ -554,7 +545,7 @@ export const componentsControls: WorkbenchScreen = {
 export const componentsFeedback: WorkbenchScreen = {
   id: "feedback",
   title: "Feedback",
-  summary: "A dismissible banner, inline alerts and banners in each variant, progress, skeletons, a loading state in place and the three empty states.",
+  summary: "Dismiss the banner, then scroll through each alert, loading and empty state.",
   section: "Components",
   package: "genesis-ui-native",
   covers: ["NativeBanner", "NativeInlineAlert", "NativeProgress", "NativeSkeleton", "NativeLoadingState", "NativeEmptyState", "NativeButton", "NativeIcon"],
@@ -564,7 +555,7 @@ export const componentsFeedback: WorkbenchScreen = {
 export const componentsCards: WorkbenchScreen = {
   id: "cards",
   title: "Cards",
-  summary: "Stat tiles with rising and falling trends, every status badge and badge variant, avatar sizes, and the summary, header and plain cards.",
+  summary: "Scroll through stat tiles, badges, avatars and cards.",
   section: "Components",
   package: "genesis-ui-native",
   covers: ["NativeStatCard", "NativeStatusBadge", "NativeBadge", "NativeUserAvatar", "NativeSummaryCard", "NativeHeaderCard", "NativeCard", "NativeProgress"],

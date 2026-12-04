@@ -323,7 +323,9 @@ export function ChatGlassMenu({ items, width = CHAT_METRICS.menuWidth, large = f
             <ChatTap
               key={item.id}
               testID={`${testID}-${item.id}`}
-              accessibilityRole="menuitem"
+              // iOS has no menu item trait: "menuitem" reads as a group there, so VoiceOver and
+              // Switch Control skip it. A button is what UIKit's own menu rows are.
+              accessibilityRole={Platform.OS === "ios" ? "button" : "menuitem"}
               accessibilityLabel={item.label}
               accessibilityState={item.checked !== undefined ? { checked: item.checked } : undefined}
               onPress={item.onPress}
@@ -387,6 +389,13 @@ export interface ChatContextOverlayProps {
   previewHeight?: number;
   /** Over the preview (the tapbacks). */
   above?: ReactNode;
+  /** Space between `above` and the preview, in points. Default 10; more when the preview has something on its top edge (a bubble's tapbacks). */
+  aboveGap?: number;
+  /**
+   * How far the preview draws above its own top edge (a bubble's tapbacks), in points: kept on
+   * screen when there is nothing `above` it. Default 0.
+   */
+  previewRise?: number;
   items: readonly ChatMenuItem[];
   align?: "leading" | "trailing";
   closeLabel?: string;
@@ -400,11 +409,27 @@ export interface ChatContextOverlayProps {
 const GAP = 10;
 
 /**
+ * Where a context menu's preview sits, and how much of it shows: it stays at its place on screen
+ * when it can, moves up so the menu fits under it, then down so what rises above it (the reaction
+ * bar, or the lifted tapbacks' `previewRise`) stays under the top. When the preview, what's above
+ * it and the menu can't all fit, the preview is cut short, so the menu never runs off the bottom.
+ *
+ * @internal Exported for tests.
+ */
+export function placeContextPreview({ y, height, aboveSpace, menuHeight, top, bottom }: { y: number; height: number; aboveSpace: number; menuHeight: number; top: number; bottom: number }): { y: number; height: number } {
+  const shown = Math.max(0, Math.min(height, bottom - top - aboveSpace - GAP - menuHeight));
+  let pY = y;
+  if (pY + shown + GAP + menuHeight > bottom) pY = bottom - menuHeight - GAP - shown;
+  if (pY - aboveSpace < top) pY = top + aboveSpace;
+  return { y: pY, height: shown };
+}
+
+/**
  * The long-press layer: the screen softens, the pressed thing lifts where it was, `above` sits over
  * it and the glass menu opens under it, moving the preview when there isn't room. A choice runs
  * once the layer has closed (iOS presents nothing over a layer that is still going).
  */
-export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeight, above, items, align = "leading", closeLabel = "Close", scrim = "soft", onClosed, testID }: ChatContextOverlayProps) {
+export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeight, above, aboveGap = GAP, previewRise = 0, items, align = "leading", closeLabel = "Close", scrim = "soft", onClosed, testID }: ChatContextOverlayProps) {
   const feel = useChatFeel();
   // Read on each draw (it only draws while open), so a turn of the phone is taken into account.
   const { width: W, height: H } = Dimensions.get("window");
@@ -444,10 +469,9 @@ export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeig
   const pH = anchor?.height ?? previewHeight ?? H * 0.55;
   const pW = anchor ? anchor.width + 4 : W - 2 * CHAT_METRICS.margin;
   const pX = anchor ? (align === "trailing" ? anchor.x - 4 : anchor.x) : CHAT_METRICS.margin;
-  const aboveSpace = above ? aboveH + GAP : 0;
-  let pY = anchor ? anchor.y : top + 8;
-  if (pY + pH + GAP + menuH > bottom) pY = bottom - menuH - GAP - pH;
-  if (pY - aboveSpace < top) pY = top + aboveSpace;
+  const aboveSpace = above ? aboveH + aboveGap : previewRise;
+  const { y: pY, height: shownH } = placeContextPreview({ y: anchor ? anchor.y : top + 8, height: pH, aboveSpace, menuHeight: menuH, top, bottom });
+  const clipped = shownH < pH;
   const side: ViewStyle = align === "trailing" ? { right: Math.max(CHAT_METRICS.margin, W - (pX + pW)) } : { left: Math.max(CHAT_METRICS.margin, pX) };
   const pop = { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [m.reduced ? 1 : 0.7, 1] }) }] };
   const lift = { transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, m.reduced ? 1 : 1.02] }) }] };
@@ -458,14 +482,25 @@ export function ChatContextOverlay({ open, onClose, anchor, preview, previewHeig
         <Animated.View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: progress, backgroundColor: scrim === "strong" ? c.roles.peekScrim : c.roles.scrim }} />
         <Pressable testID={`${testID}-dismiss`} accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
         {above ? (
-          <Animated.View onLayout={(e) => setAboveH(e.nativeEvent.layout.height)} style={[{ position: "absolute", top: pY - GAP - aboveH }, side, pop]}>
+          <Animated.View onLayout={(e) => setAboveH(e.nativeEvent.layout.height)} style={[{ position: "absolute", top: pY - aboveGap - aboveH }, side, pop]}>
             {above}
           </Animated.View>
         ) : null}
-        <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: pY, left: pX, width: pW, height: anchor ? undefined : pH }, lift]}>
-          {preview}
-        </Animated.View>
-        <Animated.View onLayout={(e) => setMenuH(e.nativeEvent.layout.height)} style={[{ position: "absolute", top: pY + pH + GAP }, side, pop]}>
+        {clipped ? (
+          // Cut short at the bottom only: the box spans the screen's width and starts `previewRise`
+          // higher, so the tapbacks that rise over the preview and past its side stay in view.
+          <View testID={`${testID}-preview-clip`} pointerEvents="box-none" style={{ position: "absolute", top: pY - previewRise, left: 0, width: W, height: shownH + previewRise, overflow: "hidden" }}>
+            {/* No lift scale here: scaled about its center, the bubble would push its tapbacks past the clip's top. */}
+            <Animated.View pointerEvents="box-none" style={{ position: "absolute", top: previewRise, left: pX, width: pW }}>
+              {preview}
+            </Animated.View>
+          </View>
+        ) : (
+          <Animated.View pointerEvents="box-none" style={[{ position: "absolute", top: pY, left: pX, width: pW, height: anchor ? undefined : pH }, lift]}>
+            {preview}
+          </Animated.View>
+        )}
+        <Animated.View onLayout={(e) => setMenuH(e.nativeEvent.layout.height)} style={[{ position: "absolute", top: pY + shownH + GAP }, side, pop]}>
           <ChatGlassMenu
             testID={`${testID}-menu`}
             items={items.map((i) => ({

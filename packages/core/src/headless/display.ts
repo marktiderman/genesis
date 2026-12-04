@@ -4,10 +4,52 @@
 import { addDays, dayIn, type Day } from "../dates";
 import { dayOfDate } from "./calendar";
 
-/** A stat's change: "+12% vs last week", and whether it went up. */
-export function formatTrend(trend: { value: number; label: string }): { text: string; positive: boolean } {
+/** A stat's change in percent, what it's measured against, and which way is good. */
+export interface TrendInput {
+  value: number;
+  label: string;
+  /** The direction that is good news: `up` (revenue, the default) or `down` (churn, open tickets). */
+  good?: "up" | "down" | undefined;
+}
+
+/** Whether a change is good news, bad news, or no change. */
+export type TrendTone = "good" | "bad" | "neutral";
+
+/**
+ * The words a trend is spoken with. English by default (`TREND_WORDS`); an app in another language
+ * passes its own, as chat's copy is overridden.
+ */
+export interface TrendWords {
+  /** Before a rise: "up" ("up 12% vs last week"). */
+  up: string;
+  /** Before a fall: "down". */
+  down: string;
+  /** In place of the change when it is zero: "no change". */
+  noChange: string;
+  /** After good news: "better". */
+  better: string;
+  /** After bad news: "worse". */
+  worse: string;
+}
+
+/** The English trend words, the default. */
+export const TREND_WORDS: Readonly<TrendWords> = { up: "up", down: "down", noChange: "no change", better: "better", worse: "worse" };
+
+/**
+ * A stat's change: "+12% vs last week", whether it went up (`positive`, kept for older callers),
+ * whether that is good news (`tone`, from `good`: a fall in churn is good), and the words a screen
+ * reader says ("down 0.8% vs last month, better"), in `words` (English by default).
+ */
+export function formatTrend(
+  trend: TrendInput,
+  words: Partial<TrendWords> = {},
+): { text: string; positive: boolean; tone: TrendTone; spoken: string } {
+  const w = { ...TREND_WORDS, ...words };
   const positive = trend.value >= 0;
-  return { text: `${positive ? "+" : ""}${trend.value}% ${trend.label}`, positive };
+  const tone: TrendTone = trend.value === 0 ? "neutral" : trend.value > 0 === (trend.good !== "down") ? "good" : "bad";
+  const change = trend.value === 0 ? w.noChange : `${trend.value > 0 ? w.up : w.down} ${Math.abs(trend.value)}%`;
+  const spoken = `${change} ${trend.label}`.trim() + (tone === "good" ? `, ${w.better}` : tone === "bad" ? `, ${w.worse}` : "");
+  return { text: `${positive ? "+" : ""}${trend.value}% ${trend.label}`, positive, tone, spoken };
 }
 
 /** The goal and task statuses StatusBadge draws. */

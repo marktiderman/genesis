@@ -613,11 +613,16 @@ export function ChatConversationMenu({ open, onClose, actions, preview, testID }
 
 
 
+/** A pinned face's unread dot, and its gap from the face. */
+const UNREAD_DOT = 12;
+const UNREAD_DOT_GAP = 4;
+
 /** Pinned conversations: large faces, three to a line, the name under each, a blue dot when unread. */
 export function ChatPinnedFaces({ rows, testID }: ChatInboxSlotMap["pinned"]) {
   const { width } = useWindowDimensions();
   const cell = (width - 2 * CHAT_METRICS.margin) / 3;
-  const size = Math.min(CHAT_METRICS.pinnedAvatar, cell - 16);
+  // Room beside each face for the unread dot, clear of the circle.
+  const size = Math.min(CHAT_METRICS.pinnedAvatar, cell - 2 * (UNREAD_DOT + UNREAD_DOT_GAP));
   return (
     <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: CHAT_METRICS.margin, paddingTop: 4, paddingBottom: 12 }}>
       {rows.map((row) => (
@@ -647,7 +652,13 @@ function PinnedFace({ row, cell, size, testID }: { row: ChatInboxRowData; cell: 
       >
         <View>
           <ChatFace name={row.face.name} src={row.face.src} size={size} recyclingKey={row.id} />
-          {row.unread ? <View style={{ position: "absolute", start: -2, top: size / 2 - 6, width: 12, height: 12, borderRadius: 6, backgroundColor: c.roles.sent }} /> : null}
+          {row.unread ? (
+            // Beside the face with a gap, vertically centred, as Messages' pinned tiles draw it.
+            <View
+              testID={`${testID}-unread`}
+              style={{ position: "absolute", start: -(UNREAD_DOT + UNREAD_DOT_GAP), top: size / 2 - UNREAD_DOT / 2, width: UNREAD_DOT, height: UNREAD_DOT, borderRadius: UNREAD_DOT / 2, backgroundColor: c.roles.sent }}
+            />
+          ) : null}
         </View>
         <NativeText numberOfLines={1} style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: row.unread ? c.label : c.secondaryLabel, fontWeight: row.unread ? "600" : "400", maxWidth: cell - 8 }}>
           {row.title}

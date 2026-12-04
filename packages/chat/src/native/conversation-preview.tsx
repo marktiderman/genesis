@@ -26,11 +26,16 @@ export interface ChatBubbleShapeProps {
   faded?: boolean;
   /** What's behind the bubble, a plain color string: the tail's curve is cut from it. Default the page (`pageSolid`). */
   backdrop?: string;
+  /**
+   * Drawn over something that isn't one plain color (the long press's lifted copy, over the dimmed
+   * screen): the tail is drawn with no cut-out piece, so nothing of the page shows around it.
+   */
+  floating?: boolean;
   testID?: string;
 }
 
 /** The bubble, drawn alone (the long-press preview, the inbox's peek). */
-export function ChatBubbleShape({ mine, position, children, maxWidth = CHAT_METRICS.bubbleMaxWidth, padded = true, faded = false, backdrop, testID }: ChatBubbleShapeProps) {
+export function ChatBubbleShape({ mine, position, children, maxWidth = CHAT_METRICS.bubbleMaxWidth, padded = true, faded = false, backdrop, floating = false, testID }: ChatBubbleShapeProps) {
   const c = useChatColors();
   const color = mine ? c.roles.sent : c.roles.received;
   const tail = position === "single" || position === "last";
@@ -38,7 +43,7 @@ export function ChatBubbleShape({ mine, position, children, maxWidth = CHAT_METR
     <View testID={testID} style={{ maxWidth, opacity: faded ? 0.6 : 1 }}>
       {/* The tail first, behind the bubble: drawn over it, its piece covered the first letters at
           the bubble's bottom corner ("It did" read "!t did"). */}
-      {tail ? <ChatBubbleTail mine={mine} color={color} backdrop={backdrop} testID={testID ? `${testID}-tail` : undefined} /> : null}
+      {tail ? <ChatBubbleTail mine={mine} color={color} backdrop={backdrop} floating={floating} testID={testID ? `${testID}-tail` : undefined} /> : null}
       <View
         testID={testID ? `${testID}-body` : undefined}
         style={{
@@ -55,11 +60,36 @@ export function ChatBubbleShape({ mine, position, children, maxWidth = CHAT_METR
   );
 }
 
-/** The tail: a piece of the bubble's color at its bottom corner, its inner curve cut by the page. */
-export function ChatBubbleTail({ mine, color, backdrop, testID }: { mine: boolean; color: unknown; backdrop?: string; testID?: string }) {
+/**
+ * The tail: a piece of the bubble's color at its bottom corner, its inner curve cut by the page.
+ * `floating`, over no plain color, draws it as a curved stroke instead (the bottom and the bubble's
+ * side of a rounded corner), whose inside is clear: the same shape, with nothing painted to cut it.
+ */
+export function ChatBubbleTail({ mine, color, backdrop, floating = false, testID }: { mine: boolean; color: unknown; backdrop?: string; floating?: boolean; testID?: string }) {
   const c = useChatColors();
   const side = mine ? "right" : "left";
   const inner = mine ? "borderBottomLeftRadius" : "borderBottomRightRadius";
+  if (floating) {
+    return (
+      <View
+        testID={testID}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{
+          position: "absolute",
+          bottom: 0,
+          [side]: -7,
+          width: 17,
+          height: 20,
+          borderColor: color as string,
+          borderBottomWidth: 7,
+          [mine ? "borderLeftWidth" : "borderRightWidth"]: 9,
+          [inner]: 17,
+        }}
+      />
+    );
+  }
   return (
     <View testID={testID} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", bottom: 0, [side]: -6, width: 20, height: 18 }}>
       <View style={{ position: "absolute", bottom: 0, [side]: 0, width: 20, height: 18, backgroundColor: color as string, [inner]: 16 }} />

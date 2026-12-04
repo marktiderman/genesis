@@ -9,14 +9,14 @@ import { GenesisModulesProvider, type GenesisModules } from "../../native-module
 import { InboxPage } from "../../layouts/inbox-page";
 import { NativeListItem } from "../list-item";
 import { NativeRowActions } from "../row-actions";
-import { rowAccessibilityActions } from "../swipe-row";
+import { closeOpenSwipeRow, rowAccessibilityActions } from "../swipe-row";
 
 afterEach(cleanup);
 
 /** A stand-in for @expo/ui's MenuView: draws its actions, and runs one on click. */
 const Menu = forwardRef<unknown, Record<string, any>>(function Menu(props, _ref) {
   return (
-    <div data-testid={props.testID} data-actions={(props.actions as { id: string }[]).map((a) => a.id).join(",")}>
+    <div data-testid={props.testID} data-preview-radius={props.previewCornerRadius} data-actions={(props.actions as { id: string }[]).map((a) => a.id).join(",")}>
       {(props.actions as { id: string }[]).map((a) => (
         <button key={a.id} type="button" data-testid={`${props.testID}-${a.id}`} onClick={() => props.onPressAction({ nativeEvent: { event: a.id } })} />
       ))}
@@ -47,11 +47,35 @@ describe("useRowActions", () => {
       </GenesisModulesProvider>,
     );
     expect(screen.getByTestId("inbox-row-a-menu").dataset.actions).toBe("pin,delete");
+    // The row lifts as a rounded preview (the menu applies it); the row in the list stays square.
+    expect(screen.getByTestId("inbox-row-a-menu").dataset.previewRadius).toBe("12");
     fireEvent.click(screen.getByTestId("inbox-row-a-menu-pin"));
     expect(list[0]!.onPress).toHaveBeenCalledTimes(1);
     fireEvent.contextMenu(screen.getByTestId("inbox-row-a"));
     expect(screen.queryByTestId("inbox-menu")).toBeNull();
     expect(screen.getByTestId("inbox-row-a").dataset.a11yActions).toBe("pin,delete");
+  });
+
+  it("closes the row whose swipe is open when another row's long-press menu opens (one row open at a time)", () => {
+    const close = vi.fn();
+    const Swipeable = forwardRef<unknown, Record<string, any>>(function Swipeable(props, ref) {
+      if (typeof ref === "object" && ref) (ref as { current: unknown }).current = { close };
+      return (
+        <div data-testid={props.testID} onMouseDown={() => props.onSwipeableOpenStartDrag?.()}>
+          {props.children as ReactNode}
+        </div>
+      );
+    });
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeListItem testID="one" title="One" actions={[{ id: "pin", label: "Pin", swipe: { side: "leading" }, onPress: vi.fn() }]} />
+        <NativeListItem testID="two" title="Two" actions={[{ id: "pin", label: "Pin", swipe: { side: "leading" }, onPress: vi.fn() }]} />
+      </GenesisModulesProvider>,
+    );
+    fireEvent.mouseDown(screen.getByTestId("one-actions-swipe"));
+    fireEvent.contextMenu(screen.getByTestId("two"));
+    expect(close).toHaveBeenCalledTimes(1);
+    closeOpenSwipeRow();
   });
 
   it("without the system menu, InboxPage's long press opens the sheet it always named <page>-menu", async () => {

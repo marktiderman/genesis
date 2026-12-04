@@ -24,7 +24,11 @@ export interface WorkbenchScreen {
   /** URL-safe, unique: the route is `/<section>/<id>` (section-index.tsx, SECTION_ROUTE). */
   id: string;
   title: string;
-  /** One sentence: what to look at, and what it should do. */
+  /**
+   * What to try, in one short plain line (under about 80 characters): "Swipe a row left or right;
+   * long-press for the menu". No component or prop names: those go in `covers`. It shows on the
+   * section index and at the top of the screen (`WorkbenchTry`, try-line.tsx).
+   */
   summary: string;
   section: WorkbenchSection;
   /** The Genesis package the screen exercises. */
