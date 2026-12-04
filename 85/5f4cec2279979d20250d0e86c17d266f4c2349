@@ -1,0 +1,72 @@
+apps/genesis-rn-starter/.eas/workflows/deploy-production.yml
+  s_9538c14f383c95::t_ceae3e2bc4d47b 123,125-128,131,149,208,210-213,216
+  s_9538c14f383c95::t_4a9f4b10762b4c 124,209
+  s_9538c14f383c95::t_1f818c127897ac 25,28,34,259
+templates/release/deploy-production.yml
+  s_9538c14f383c95::t_70110b50232d3c 237-238,240-244,247,249-252,410-411,413-417,420,422-425
+  s_9538c14f383c95::t_2fecf5304477b5 239,412,576
+  s_9538c14f383c95::t_3e2cad3b1b586a 83,87,94
+  s_9538c14f383c95::t_d49cc050a073e8 270,529
+packages/genesis-cli/test/doctor-guards.test.ts
+  s_9538c14f383c95::t_8ef44134e77f35 108,137,145
+apps/native-workbench/.eas/workflows/deploy-production.yml
+  s_9538c14f383c95::t_4a9f4b10762b4c 131
+  s_9538c14f383c95::t_900111da3f13a4 33,36,42,130,132-135,138,156,182
+features.ts
+  s_9538c14f383c95::t_56c7aef2b7b112 2327,2343
+apps/genesis-rn-starter/__tests__/release.test.ts
+  s_9538c14f383c95::t_8f04493f9ebe17 151,157-164
+packages/genesis-cli/src/blocks/release-render.ts
+  s_9538c14f383c95::t_44a055cef2daa0 11,52-53,69-70,92,181-182
+  s_9538c14f383c95::t_8c9b3fcb8e9d47 183
+packages/genesis-cli/test/init-native.test.ts
+  s_9538c14f383c95::t_024c1ef40b29d3 136-137,139
+  s_9538c14f383c95::t_2fecf5304477b5 138
+packages/genesis-cli/test/release.test.ts
+  s_9538c14f383c95::t_26a741783c7df2 101,107,162-166,175,186-187,216-226,228-247,2020-2021,2025
+  s_9538c14f383c95::t_2fecf5304477b5 227
+apps/native-workbench/README.md
+  s_9538c14f383c95::t_c1ebe3d3b4c463 57-59,87-89
+apps/genesis-rn-starter/genesis.config.json
+  s_9538c14f383c95::t_3ff91b8c3e0042 25-28
+packages/genesis-cli/src/blocks/release.ts
+  s_9538c14f383c95::t_44a055cef2daa0 210
+packages/genesis-cli/src/blocks/init-native.ts
+  s_9538c14f383c95::t_bbd6e2fa86acef 336-339,538-548
+apps/native-workbench/genesis.lock.json
+  s_9538c14f383c95::t_4a9f4b10762b4c 102
+  s_9538c14f383c95::t_900111da3f13a4 103
+packages/genesis-cli/src/doctor/guards-report.ts
+  s_9538c14f383c95::t_8ef44134e77f35 8-9,16,45,225-233,287
+packages/genesis-cli/src/doctor/config.ts
+  s_9538c14f383c95::t_44a055cef2daa0 241-246,280,303-305
+  s_9538c14f383c95::t_4e79ab81192dd1 306
+features.json
+  s_9538c14f383c95::t_fe40d4ee648005 5302,5340
+docs/NATIVE-RELEASE.md
+  s_9538c14f383c95::t_49873453da23e5 134-135
+  s_9538c14f383c95::t_2fecf5304477b5 210
+  s_9538c14f383c95::t_9cf3fac5b44f75 60-61,193-209,211-224,294,313,682
+apps/genesis-rn-starter/README.md
+  s_9538c14f383c95::t_8ed05b2dc23a0c 250
+apps/native-workbench/genesis.config.json
+  s_9538c14f383c95::t_3ff91b8c3e0042 36
+.changeset/release-approve-builds.md
+  s_9538c14f383c95::t_56c7aef2b7b112 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "855f4cec2279979d20250d0e86c17d266f4c2349",
+  "prompts": {},
+  "sessions": {
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
