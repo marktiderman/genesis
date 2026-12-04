@@ -5,14 +5,17 @@ import type {
   Port,
   StorageArea,
   StorageChange,
+  Tab,
 } from "../chrome";
+import { matchesUrl, type UrlPattern } from "../tabs";
 
 /**
  * A working fake of the extension APIs this package uses, for unit tests in
  * Node (vitest, happy-dom): storage that fires onChanged, messaging between
  * listeners with a sender you choose, scripting that runs the injected
- * function in the current document, the side panel, permissions, commands,
- * and native hosts you script.
+ * function in the current document, the side panel (and its per-tab
+ * options), tabs you open, navigate and switch between, permissions,
+ * commands, `chrome.identity`'s web auth flow, and native hosts you script.
  *
  *   const fake = installChromeFake();
  *   fake.nativeHost("com.acme.helper", (message, reply) => reply({ type: "done" }));
@@ -41,9 +44,34 @@ export interface ChromeFake extends ChromeLike {
   sidePanelCalls: {
     open: unknown[];
     behavior: { openPanelOnActionClick?: boolean };
+    /** Every `setOptions` call, in order. */
+    options: SidePanelOptions[];
   };
+  /** The side panel's options as Chrome would apply them to `tabId`: its own over the global ones. */
+  sidePanelFor(tabId: number): { enabled: boolean; path?: string };
+  /** Open a tab (active in its window unless `active: false`): fires onCreated, onActivated if active, then onUpdated as it loads. */
+  openTab(tab: { url: string; windowId?: number; active?: boolean }): Tab;
+  /** Navigate a tab, as a page load or a single-page app's pushState would: fires onUpdated with the url. */
+  navigate(tabId: number, url: string): void;
+  /** Close a tab: fires onRemoved. */
+  closeTab(tabId: number): void;
+  /** Switch to a tab: fires onActivated. */
+  activate(tabId: number): void;
+  /** Script `chrome.identity.launchWebAuthFlow`: answer with the address the flow comes back to (or undefined: cancelled). */
+  webAuthFlow(
+    script: (details: {
+      url: string;
+      interactive?: boolean;
+    }) => string | undefined | Promise<string | undefined>,
+  ): void;
   granted: Set<string>;
   uninstall(): void;
+}
+
+export interface SidePanelOptions {
+  path?: string;
+  enabled?: boolean;
+  tabId?: number;
 }
 
 function storageArea(
@@ -64,6 +92,9 @@ function storageArea(
     async set(items) {
       const changes: Record<string, StorageChange> = {};
       for (const [k, v] of Object.entries(items)) {
+        // Like Chrome: writing the value a key already has is no change.
+        if (data.has(k) && JSON.stringify(data.get(k)) === JSON.stringify(v))
+          continue;
         changes[k] = { oldValue: copy(data.get(k)), newValue: copy(v) };
         data.set(k, copy(v));
       }
@@ -92,9 +123,20 @@ function listeners<L extends (...args: never[]) => unknown>() {
   };
 }
 
+export interface ChromeFakeOptions {
+  id?: string;
+  /**
+   * Model an extension with host access to only these sites and no `tabs`
+   * permission: a tab on any other site has no `url` (in `tabs.get`,
+   * `tabs.query` and the events), as in Chrome. Default: every address.
+   */
+  hostAccess?: UrlPattern[];
+}
+
 export function installChromeFake({
   id = "testextensionid",
-}: { id?: string } = {}): ChromeFake {
+  hostAccess,
+}: ChromeFakeOptions = {}): ChromeFake {
   const base = `chrome-extension://${id}/`;
   const onMessage = listeners<MessageListener>();
   const onChanged =
@@ -108,6 +150,47 @@ export function installChromeFake({
   const sidePanelCalls: ChromeFake["sidePanelCalls"] = {
     open: [],
     behavior: {},
+    options: [],
+  };
+  type TabUpdated = (
+    tabId: number,
+    changeInfo: { url?: string; status?: string },
+    tab: Tab,
+  ) => void;
+  const onUpdated = listeners<TabUpdated>();
+  const onActivated =
+    listeners<(info: { tabId: number; windowId: number }) => void>();
+  const onCreated = listeners<(tab: Tab) => void>();
+  const onRemoved = listeners<(tabId: number) => void>();
+  const tabs = new Map<number, Tab>();
+  // A tab as the extension sees it: no address for a site outside its access.
+  const seen = (tab: Tab): Tab => {
+    const copy = { ...tab };
+    if (hostAccess && (!copy.url || !matchesUrl(copy.url, hostAccess)))
+      delete copy.url;
+    return copy;
+  };
+  let nextTab = 1;
+  let webAuthFlow:
+    | ((details: {
+        url: string;
+        interactive?: boolean;
+      }) => string | undefined | Promise<string | undefined>)
+    | null = null;
+  // onUpdated for a new address: without access, Chrome leaves `url` out.
+  const updated = (tab: Tab, status?: string) => {
+    const view = seen(tab);
+    const changeInfo: { url?: string; status?: string } = {};
+    if (view.url) changeInfo.url = view.url;
+    if (status) changeInfo.status = status;
+    for (const l of onUpdated.set) l(tab.id!, changeInfo, view);
+  };
+  const activate = (tabId: number) => {
+    const tab = tabs.get(tabId);
+    if (!tab) throw new Error(`no tab ${tabId}`);
+    for (const other of tabs.values())
+      if (other.windowId === tab.windowId) other.active = other.id === tabId;
+    for (const l of onActivated.set) l({ tabId, windowId: tab.windowId! });
   };
 
   const deliver = (message: unknown, sender: MessageSender) =>
@@ -201,6 +284,38 @@ export function installChromeFake({
       async getPanelBehavior() {
         return { ...sidePanelCalls.behavior };
       },
+      async setOptions(options) {
+        sidePanelCalls.options.push({ ...options });
+      },
+    },
+    tabs: {
+      async get(tabId) {
+        const tab = tabs.get(tabId);
+        if (!tab) throw new Error(`No tab with id: ${tabId}.`);
+        return seen(tab);
+      },
+      async query({ active, windowId, currentWindow }) {
+        return [...tabs.values()]
+          .filter(
+            (t) =>
+              (active === undefined || t.active === active) &&
+              (windowId === undefined || t.windowId === windowId) &&
+              (!currentWindow || t.windowId === 1),
+          )
+          .map(seen);
+      },
+      onUpdated: onUpdated.event,
+      onActivated: onActivated.event,
+      onCreated: onCreated.event,
+      onRemoved: onRemoved.event,
+    },
+    identity: {
+      getRedirectURL: (path = "") =>
+        `https://${id}.chromiumapp.org/${path.replace(/^\//, "")}`,
+      async launchWebAuthFlow(details) {
+        if (!webAuthFlow) throw new Error("The user did not approve access.");
+        return webAuthFlow(structuredClone(details));
+      },
     },
     windows: {
       async getCurrent() {
@@ -237,6 +352,43 @@ export function installChromeFake({
     }),
     nativeHost: (name, script) => void hosts.set(name, script),
     sidePanelCalls,
+    sidePanelFor(tabId) {
+      let enabled = true;
+      let path: string | undefined;
+      // A tab's own options win over the global ones, whatever the order.
+      const calls = sidePanelCalls.options;
+      for (const o of [
+        ...calls.filter((c) => c.tabId === undefined),
+        ...calls.filter((c) => c.tabId === tabId),
+      ]) {
+        if (o.enabled !== undefined) enabled = o.enabled;
+        if (o.path !== undefined) path = o.path;
+      }
+      return path === undefined ? { enabled } : { enabled, path };
+    },
+    openTab({ url, windowId = 1, active = true }) {
+      const tab: Tab = { id: nextTab++, url, windowId, active: false };
+      tabs.set(tab.id!, tab);
+      // As Chrome: created, then switched to, then its address loads.
+      for (const l of onCreated.set) l(seen(tab));
+      if (active) activate(tab.id!);
+      updated(tab, "loading");
+      return { ...tab };
+    },
+    navigate(tabId, url) {
+      const tab = tabs.get(tabId);
+      if (!tab) throw new Error(`no tab ${tabId}`);
+      tab.url = url;
+      updated(tab);
+    },
+    closeTab(tabId) {
+      const tab = tabs.get(tabId);
+      if (!tab) throw new Error(`no tab ${tabId}`);
+      tabs.delete(tabId);
+      for (const l of onRemoved.set) l(tabId);
+    },
+    activate,
+    webAuthFlow: (script) => void (webAuthFlow = script),
     granted,
     uninstall() {
       delete (globalThis as { chrome?: unknown }).chrome;
