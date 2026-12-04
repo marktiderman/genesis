@@ -1,16 +1,24 @@
 import { z } from "zod";
 import { BandLead } from "@marktiderman/genesis-ui/band";
+import { cn } from "@marktiderman/genesis-ui/utils";
 import { defineSection } from "../core/registry";
 import { Copy, Image, Line, Link } from "../core/schemas";
-import { Actions, Anchor, SectionBand, SectionTitle, SiteImage, titleId } from "./shared";
+import { Actions, Anchor, HeadingAccent, SectionBand, SectionTitle, SiteImage, titleId, withAccent } from "./shared";
 
 const schema = z.object({
   eyebrow: Line(60).optional(),
   heading: Line(90),
+  headingAccent: HeadingAccent,
   body: Copy(320).optional(),
   primaryCta: Link.optional(),
   secondaryCta: Link.optional(),
   image: Image.optional(),
+  /** Figures under the buttons ("12 weeks", "4 hosts"): two to five. */
+  stats: z
+    .array(z.object({ value: Line(20), label: Line(60) }))
+    .max(5)
+    .default([])
+    .refine((s) => s.length !== 1, { message: "Add at least two figures, or none." }),
   anchor: Anchor,
 });
 
@@ -46,10 +54,20 @@ export const heroSection = defineSection({
       <div className={align === "center" ? "mx-auto flex max-w-3xl flex-col items-center gap-6 text-center" : "flex flex-col items-start gap-6"}>
         {props.eyebrow ? <p data-gs-text="eyebrow" className="text-sm font-semibold uppercase tracking-wider">{props.eyebrow}</p> : null}
         <SectionTitle ctx={ctx} id={titleId(ctx)} size="xl">
-          {props.heading}
+          {withAccent(props.heading, props.headingAccent, tone === "inherit")}
         </SectionTitle>
         {props.body ? <BandLead data-gs-text="lead" tone={tone}>{props.body}</BandLead> : null}
         <Actions primary={props.primaryCta} secondary={props.secondaryCta} ctx={ctx} onAccent={tone === "inherit"} className={align === "center" ? "sm:justify-center" : undefined} />
+        {props.stats.length ? (
+          <dl data-gs-part="hero-stats" className={cn("mt-4 grid w-full grid-cols-2 gap-x-8 gap-y-4 border-t border-current/20 pt-6", props.stats.length >= 3 && "sm:grid-cols-3", props.stats.length === 4 && "lg:grid-cols-4", props.stats.length === 5 && "lg:grid-cols-5")}>
+            {props.stats.map((stat, i) => (
+              <div key={i} className={cn("flex flex-col gap-1", align === "center" ? "items-center" : "items-start")}>
+                <dt className={cn("order-2 text-sm", tone === "muted" && "text-muted-foreground")}>{stat.label}</dt>
+                <dd className="order-1 font-display text-3xl font-bold leading-none">{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
       </div>
     );
 

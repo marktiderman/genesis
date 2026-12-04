@@ -9,12 +9,30 @@
  * decimal display (default 0). For free-form numeric entry without
  * stepper UI, use <NativeInput keyboardType="numeric" />.
  *
+ * It keeps its own width (− value +, about 150pt, like a UIStepper beside
+ * its value), so it sits beside a label in a row without pushing past the
+ * screen; pass `stretch` to fill the width instead. To a screen reader it is
+ * three elements, as the web twin is: the "Decrease …" and "Increase …"
+ * buttons and, between them, the field, named by `accessibilityLabel`
+ * ("Seats"), with its value, so a VoiceOver user can type a number as well as
+ * step it. The field also carries increment and decrement actions (TalkBack's
+ * adjust gestures).
+ *
  * @stability Beta
  */
-import { useCallback, useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { useCallback, useRef, useState, type ComponentType } from "react";
+import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
 import { canStepNumber, clampNumber, commitNumberDraft, readNumberDraft, stepNumber } from "@marktiderman/genesis-core/headless";
 import { cn } from "../utils";
+
+// React Native's TextInput takes every View accessibility prop; the package's type shim lists fewer.
+const A11yTextInput = TextInput as unknown as ComponentType<
+  TextInputProps & {
+    accessibilityState?: { disabled?: boolean };
+    accessibilityActions?: { name: string }[];
+    onAccessibilityAction?: (e: { nativeEvent: { actionName: string } }) => void;
+  }
+>;
 
 export interface NativeNumberInputProps {
   value: number;
@@ -34,6 +52,15 @@ export interface NativeNumberInputProps {
   disabled?: boolean;
   /** Disable just the typed input; keep stepper. */
   readOnlyInput?: boolean;
+  /** What a screen reader calls it: the field's label ("Seats"). */
+  accessibilityLabel?: string;
+  /**
+   * The stepper buttons' names, as the web twin's. Default "Decrease <accessibilityLabel>" /
+   * "Increase <accessibilityLabel>".
+   */
+  labels?: { decrement?: string; increment?: string };
+  /** Fill the width it's given (the field grows) instead of keeping its own. Default false. */
+  stretch?: boolean;
   className?: string;
   inputClassName?: string;
   testID?: string;
@@ -49,6 +76,9 @@ export function NativeNumberInput({
   locale,
   disabled,
   readOnlyInput,
+  accessibilityLabel,
+  labels = {},
+  stretch = false,
   className,
   inputClassName,
   testID,
@@ -82,26 +112,30 @@ export function NativeNumberInput({
 
   const decBlocked = disabled || !canStepNumber(value, -1, { min, max });
   const incBlocked = disabled || !canStepNumber(value, 1, { min, max });
+  const stepBy = (direction: 1 | -1) => {
+    setDraft(null);
+    setValue(stepNumber(value, direction, { step, min, max }));
+  };
+  // The actions a screen reader offers: only the directions that can still move.
+  const actions = [...(incBlocked ? [] : [{ name: "increment" }]), ...(decBlocked ? [] : [{ name: "decrement" }])];
 
   return (
+    // Not one accessible element: that would hide the field from VoiceOver (on iOS an accessible
+    // view's children aren't reachable), and typing 250 is quicker than 249 steps.
     <View
       testID={testID ?? "native-number-input"}
-      accessibilityRole="adjustable"
-      accessibilityValue={{ now: value, min, max }}
       className={cn(
         "flex-row items-stretch overflow-hidden rounded-md border border-input bg-background",
+        stretch ? "self-stretch" : "shrink-0 self-start",
         className
       )}
     >
       <Pressable
         testID={testID ? `${testID}-decrement` : "number-input-decrement"}
         accessibilityRole="button"
-        accessibilityLabel="Decrement"
+        accessibilityLabel={labels.decrement ?? (accessibilityLabel ? `Decrease ${accessibilityLabel}` : "Decrease")}
         disabled={decBlocked}
-        onPress={() => {
-          setDraft(null);
-          setValue(stepNumber(value, -1, { step, min, max }));
-        }}
+        onPress={() => stepBy(-1)}
         className={cn(
           "min-h-[44px] min-w-[44px] items-center justify-center px-3",
           decBlocked && "opacity-40"
@@ -109,12 +143,18 @@ export function NativeNumberInput({
       >
         <Text className="text-xl font-semibold text-foreground">−</Text>
       </Pressable>
-      <TextInput
+      <A11yTextInput
         testID={testID ? `${testID}-field` : "number-input-field"}
         value={draft ?? value.toFixed(precision)}
         editable={!disabled && !readOnlyInput}
         keyboardType="numeric"
-        accessibilityLabel="Numeric value"
+        accessibilityLabel={accessibilityLabel ?? "Numeric value"}
+        accessibilityState={disabled ? { disabled: true } : undefined}
+        accessibilityActions={actions}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === "increment" && !incBlocked) stepBy(1);
+          else if (e.nativeEvent.actionName === "decrement" && !decBlocked) stepBy(-1);
+        }}
         onChangeText={(t) => {
           setDraft(t);
           const typed = readNumberDraft(t, { min, max, precision, locale });
@@ -124,19 +164,17 @@ export function NativeNumberInput({
         onEndEditing={commit}
         onSubmitEditing={commit}
         className={cn(
-          "min-w-[64px] flex-1 border-x border-input bg-background text-center text-base text-foreground",
+          "min-w-[64px] border-x border-input bg-background text-center text-base text-foreground",
+          stretch && "flex-1",
           inputClassName
         )}
       />
       <Pressable
         testID={testID ? `${testID}-increment` : "number-input-increment"}
         accessibilityRole="button"
-        accessibilityLabel="Increment"
+        accessibilityLabel={labels.increment ?? (accessibilityLabel ? `Increase ${accessibilityLabel}` : "Increase")}
         disabled={incBlocked}
-        onPress={() => {
-          setDraft(null);
-          setValue(stepNumber(value, 1, { step, min, max }));
-        }}
+        onPress={() => stepBy(1)}
         className={cn(
           "min-h-[44px] min-w-[44px] items-center justify-center px-3",
           incBlocked && "opacity-40"

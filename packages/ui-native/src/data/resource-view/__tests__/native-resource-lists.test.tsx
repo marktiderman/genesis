@@ -194,15 +194,36 @@ describe("the switcher, the board and the calendar on the phone", () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith("cards", expect.objectContaining({ id: "k", data: { stage: "review" } })));
   });
 
+  it("puts the board in a vertical scroll view with the automatic inset, so nothing sits under a translucent header", async () => {
+    render(<NativeResourceView view={view} type="board" />, { wrapper: wrap(provider()) });
+    const column = await screen.findByTestId("native-resource-view-board-column-todo");
+    const scroll = screen.getByTestId("native-resource-view-board-scroll");
+    expect(scroll.getAttribute("contentInsetAdjustmentBehavior")).toBe("automatic");
+    expect(scroll.contains(column)).toBe(true);
+  });
+
   it("draws the calendar's agenda and month from the view's calendar block", async () => {
     render(<NativeResourceView view={view} type="calendar" />, { wrapper: wrap(provider()) });
     await screen.findByTestId("native-resource-view-calendar-agenda");
     await screen.findByTestId("native-resource-view-calendar-event-a");
     expect(screen.getByTestId("native-resource-view-calendar-event-b")).toBeTruthy();
     fireEvent.click(screen.getByText("Month"));
-    await screen.findByTestId("native-resource-view-calendar-month");
+    expect((await screen.findByTestId("native-resource-view-calendar-month")).getAttribute("contentInsetAdjustmentBehavior")).toBe("automatic");
     fireEvent.click(screen.getByTestId(`native-resource-view-calendar-day-${today}`));
     await screen.findByTestId("native-resource-view-calendar-event-a");
+  });
+});
+
+describe("a list's rows on iOS", () => {
+  it("puts the inset group's margin, corners and clipping around the row and its swipe, so a swiped row stays inside the card", async () => {
+    const Swipe = ({ children, testID }: NativeResourceSwipeableProps) => <div data-testid={testID}>{children as ReactNode}</div>;
+    render(<NativeResourceView view={defineView(tasks, {})} swipeable={Swipe} />, { wrapper: wrap(provider()) });
+    const first = await screen.findByTestId("native-resource-view-row-a-inset");
+    expect(JSON.parse(first.dataset.style!)).toMatchObject({ marginHorizontal: 16, borderTopLeftRadius: expect.any(Number), borderBottomLeftRadius: 0, overflow: "hidden" });
+    // The swipe is inside the clipped cell; the cell's contents carry no inset of their own.
+    expect(first.querySelector('[data-testid$="-swipe"]')).toBeTruthy();
+    expect(JSON.parse(screen.getByTestId("native-resource-view-row-a-cell").dataset.style!).marginHorizontal).toBeUndefined();
+    expect(JSON.parse(screen.getByTestId("native-resource-view-row-c-inset").dataset.style!)).toMatchObject({ borderTopLeftRadius: 0, borderBottomLeftRadius: expect.any(Number) });
   });
 });
 

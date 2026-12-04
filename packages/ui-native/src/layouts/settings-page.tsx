@@ -39,6 +39,8 @@ import { renderSlot, type SlotPropsFor, type Slots } from "@marktiderman/genesis
 import { Platform, StyleSheet, View } from "react-native";
 import { useThemeRoles } from "../hooks/use-theme-roles";
 import { NativeListItem } from "../components/list-item";
+import { NativeSwitchLabel, switchRow } from "../components/switch";
+import { settingsRowSpeech } from "../components/settings-row";
 import { NativeText } from "../components/text";
 import { NativeButton } from "../components/button";
 import { cn } from "../utils";
@@ -57,6 +59,12 @@ export interface SettingsPageRow {
   leading?: ReactNode;
   /** Trailing slot (badge, switch, version string, etc.). */
   trailing?: ReactNode;
+  /**
+   * What a screen reader reads for the trailing value ("10 PM – 7 AM", "Team"). Default the
+   * trailing slot's text. It joins the row's name, as the iOS Settings app reads a row's detail.
+   * `""` reads none, and keeps the control its own element (for a control whose handlers are inside it).
+   */
+  value?: string;
   /** When true, renders a chevron at the row end (drill-in affordance). */
   showChevron?: boolean;
   /** Press handler — required for chevron rows. */
@@ -284,8 +292,10 @@ function DefaultRow({ isLast, id: _id, leading, ...row }: SettingsPageSlotMap["r
   // up whatever the NativeWind rem is. A row lays out start to end, so this
   // follows right-to-left layouts too.
   const [leadingWidth, setLeadingWidth] = useState(0);
-  return (
-    <>
+  // A row whose control is a switch is the switch (one element, as NativeToggleRow), unless it opens a page.
+  const asSwitch = row.onPress ? null : switchRow(row.trailing);
+  const speech = asSwitch ? { label: undefined, group: false } : settingsRowSpeech(row.title, row.subtitle, row.trailing, row.value, !!row.onPress);
+  const item = (
       <NativeListItem
         testID={row.testID}
         // The cell wrapper carries the surface color from theme roles.
@@ -297,11 +307,26 @@ function DefaultRow({ isLast, id: _id, leading, ...row }: SettingsPageSlotMap["r
             <View onLayout={(event) => setLeadingWidth(event.nativeEvent.layout.width)}>{leading}</View>
           ) : undefined
         }
-        trailing={row.trailing}
+        // A switch in the row is named by the row's title ("Email digest, switch, off"), and hidden
+        // inside a row that is the switch.
+        trailing={row.trailing ? <NativeSwitchLabel label={row.title} owned={!!asSwitch}>{row.trailing}</NativeSwitchLabel> : undefined}
         showChevron={row.showChevron}
-        onPress={row.onPress}
-        disabled={row.disabled}
+        onPress={asSwitch?.onPress ?? row.onPress}
+        {...(asSwitch ? { accessibilityRole: asSwitch.accessibilityRole, accessibilityState: asSwitch.accessibilityState } : {})}
+        disabled={row.disabled || asSwitch?.disabled}
+        {...(speech.label ? { accessibilityLabel: speech.label } : {})}
       />
+  );
+  return (
+    <>
+      {/* A read-only row with a value is one element ("Version, 4.2.0"). */}
+      {speech.group ? (
+        <View accessible accessibilityLabel={speech.label}>
+          {item}
+        </View>
+      ) : (
+        item
+      )}
       {isLast ? null : (
         <View
           testID={`${row.testID}-separator`}

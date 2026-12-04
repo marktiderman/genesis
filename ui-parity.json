@@ -67,6 +67,7 @@
     "AuthBranding": "A part of AuthScreen; the web's AuthPage takes the same fields as its branding block.",
     "InboxPage": "The web inbox is genesis-chat's (packages/chat/src/web/inbox.tsx), not a genesis-ui layout.",
     "NativeSwipeRow": "A swipe is a touch gesture; the web's InboxPage puts a row's swipeActions in a More menu.",
+    "NativeSwitchLabel": "A context provider that draws nothing: it names a NativeSwitch from the row that holds it (or hides it when the row is the switch) for VoiceOver. On the web a switch is named by its <label> or aria-label.",
     "NativeComposerBar": "The web's composer is genesis-chat's (packages/chat/src/web/composer.tsx).",
     "NativeFullScreenModal": "A phone's full-screen modal (React Native Modal); the web uses Dialog or Lightbox.",
     "NativeGlassSurface": "iOS's glass material; the web has no equivalent.",

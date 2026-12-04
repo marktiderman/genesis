@@ -6,6 +6,7 @@ import { Copy, Href, Image, Line, Surface } from "../core/schemas";
 import { Anchor, HiddenTitle, SectionBand, SectionIntro, SiteImage, onAccent, resolveHref } from "./shared";
 
 const schema = z.object({
+  eyebrow: Line(60).optional(),
   heading: Line(90).optional(),
   items: z
     .array(
@@ -72,7 +73,7 @@ export const logosSection = defineSection({
     if (variant === "trust-bar") {
       return (
         <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface} spacing="sm">
-          {props.heading ? <SectionIntro ctx={ctx} heading={props.heading} size="sm" tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>{props.claim ?? "Why people trust us"}</HiddenTitle>}
+          {props.heading ? <SectionIntro ctx={ctx} eyebrow={props.eyebrow} heading={props.heading} size="sm" tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>{props.claim ?? "Why people trust us"}</HiddenTitle>}
           <div className={cn("flex flex-col items-center gap-4 md:flex-row md:justify-between", props.heading && "mt-6")}>
             {props.claim ? <p className="text-center font-display text-lg font-semibold md:text-left">{props.claim}</p> : null}
             <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 md:justify-end">
@@ -86,7 +87,7 @@ export const logosSection = defineSection({
         </SectionBand>
       );
     }
-    const intro = props.heading ? <SectionIntro ctx={ctx} heading={props.heading} size="md" tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>Logos</HiddenTitle>;
+    const intro = props.heading ? <SectionIntro ctx={ctx} eyebrow={props.eyebrow} heading={props.heading} size="md" tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>Logos</HiddenTitle>;
     return (
       <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface} spacing="sm">
         {intro}

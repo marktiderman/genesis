@@ -12,12 +12,12 @@
  *
  * @stability Beta
  */
-import { useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { NativeCard } from "./card";
 import { flattenChildren } from "./flatten-children";
 import { NativeListItem, NativeListItemDivider } from "./list-item";
-import { NativeSwitch } from "./switch";
+import { NativeSwitch, NativeSwitchLabel, switchRow } from "./switch";
 import { cn } from "../utils";
 
 export interface NativeSettingsRowProps {
@@ -33,25 +33,90 @@ export interface NativeSettingsRowProps {
   descriptionLines?: number | null;
   /** The description can be selected and copied. Default false. */
   selectable?: boolean;
+  /**
+   * What a screen reader reads for the control's value ("10 PM – 7 AM", "Team"). Default the
+   * control's text. It joins the row's name, as the iOS Settings app reads a row's detail. `""`
+   * reads none, and keeps the control its own element (for a control whose handlers are inside it).
+   */
+  value?: string;
   disabled?: boolean;
   className?: string;
   testID?: string;
 }
 
-export function NativeSettingsRow({ label, description, children, onPress, showChevron, descriptionLines, selectable, disabled, className, testID = "settings-row" }: NativeSettingsRowProps) {
-  return (
+/** The words in a control (a value, a badge): its strings and numbers, nested children included. */
+export function textOfNode(node: ReactNode): string {
+  const parts: string[] = [];
+  const walk = (n: ReactNode) => {
+    if (typeof n === "string" || typeof n === "number") parts.push(String(n));
+    else if (Array.isArray(n)) n.forEach(walk);
+    else if (isValidElement<{ children?: ReactNode }>(n)) Children.forEach(n.props.children, walk);
+  };
+  walk(node);
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+/** The handlers that make a control interactive (a press of any kind, a change). */
+const INTERACTIVE_PROPS = ["onPress", "onLongPress", "onPressIn", "onPressOut", "onCheckedChange", "onValueChange", "onChange", "onChangeText"] as const;
+
+/**
+ * Whether a control can be pressed or changed (a button, a switch, a link): a row can't swallow
+ * it. A control that keeps its handlers inside (a wrapper with none on its props) isn't seen:
+ * give the row `value=""` to say it has no value to read, and the row is never grouped.
+ */
+export function isInteractiveNode(node: ReactNode): boolean {
+  if (Array.isArray(node)) return node.some(isInteractiveNode);
+  if (!isValidElement<Record<string, unknown>>(node)) return false;
+  const p = node.props;
+  if (INTERACTIVE_PROPS.some((k) => typeof p[k] === "function") || typeof p["href"] === "string") return true;
+  let inner = false;
+  Children.forEach(p["children"] as ReactNode, (c) => {
+    if (!inner && isInteractiveNode(c)) inner = true;
+  });
+  return inner;
+}
+
+/**
+ * How a settings row reads to a screen reader when its control shows a value: the title,
+ * subtitle and value as one name ("Quiet hours, 10 PM – 7 AM"), and, for a row that isn't a
+ * button, whether to make it one element (a read-only "Version 4.2.0").
+ *
+ * @internal Used by NativeSettingsRow and SettingsPage's rows.
+ */
+export function settingsRowSpeech(title: string, subtitle: string | undefined, trailing: ReactNode, value: string | undefined, pressable: boolean): { label: string | undefined; group: boolean } {
+  const spoken = value ?? (isInteractiveNode(trailing) ? "" : textOfNode(trailing));
+  if (!spoken) return { label: undefined, group: false };
+  return { label: [title, subtitle, spoken].filter(Boolean).join(", "), group: !pressable };
+}
+
+export function NativeSettingsRow({ label, description, children, onPress, showChevron, descriptionLines, selectable, value, disabled, className, testID = "settings-row" }: NativeSettingsRowProps) {
+  // A row whose control is a NativeSwitch is the switch (one element, as NativeToggleRow).
+  const asSwitch = onPress ? null : switchRow(children);
+  const speech = asSwitch ? { label: undefined, group: false } : settingsRowSpeech(label, description, children, value, !!onPress);
+  const row = (
     <NativeListItem
       title={label}
       subtitle={description}
       {...(descriptionLines !== undefined ? { subtitleLines: descriptionLines } : {})}
       {...(selectable ? { subtitleSelectable: true } : {})}
-      trailing={children}
-      onPress={onPress}
+      // A NativeSwitch in the row is named by its label, and hidden inside a row that is the switch.
+      trailing={children ? <NativeSwitchLabel label={label} owned={!!asSwitch}>{children}</NativeSwitchLabel> : undefined}
+      onPress={asSwitch?.onPress ?? onPress}
+      {...(asSwitch ? { accessibilityRole: asSwitch.accessibilityRole, accessibilityState: asSwitch.accessibilityState } : {})}
       showChevron={showChevron}
-      disabled={disabled}
+      disabled={disabled || asSwitch?.disabled}
+      {...(speech.label ? { accessibilityLabel: speech.label } : {})}
       className={cn(disabled && !onPress && "opacity-50", className)}
       testID={testID}
     />
+  );
+  // A read-only row with a value is one element ("Version, 4.2.0"), not a title and a loose text.
+  return speech.group ? (
+    <View accessible accessibilityLabel={speech.label}>
+      {row}
+    </View>
+  ) : (
+    row
   );
 }
 
@@ -89,7 +154,9 @@ export function NativeToggleRow({ label, description, checked: checkedProp, defa
       trailing={
         // The row is the switch for a screen reader; the control itself is hidden from it.
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <NativeSwitch testID={testID} checked={checked} onCheckedChange={set} disabled={disabled} />
+          <NativeSwitchLabel label={label} owned>
+            <NativeSwitch testID={testID} checked={checked} onCheckedChange={set} disabled={disabled} />
+          </NativeSwitchLabel>
         </View>
       }
     />

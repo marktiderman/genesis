@@ -39,6 +39,7 @@ export { LandingDirectoryError, checkSite, createLandingPage, moveLandingPage, m
 export { renderPreview, type PreviewInput, type PreviewResult } from "./preview";
 export { AssetPicker, IMAGE_TYPES, uploadProblem, type AssetPickerProps } from "./asset-picker";
 export type { EditorAssets, PickedImage } from "./services";
+export type { RedirectDestination } from "../core/redirects";
 export { genesisOverrides } from "./overrides";
 
 // What an app needs of Puck to extend the editor, so it never imports Puck itself.

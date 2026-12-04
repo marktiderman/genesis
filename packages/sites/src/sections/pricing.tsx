@@ -17,6 +17,8 @@ const Tier = z.object({
   highlighted: z.boolean().optional(),
   /** The highlighted plan's label (default "Most popular"). */
   badge: Line(30).optional(),
+  /** An id for links straight to this plan (`/plans#yearly`). */
+  anchor: Anchor,
 });
 type Tier = z.infer<typeof Tier>;
 
@@ -112,7 +114,7 @@ export const pricingSection = defineSection({
     const compactList = (tiers: Tier[], inGroup: boolean, className?: string) => (
           <ul className={cn("mx-auto flex max-w-3xl flex-col divide-y divide-border rounded-xl border border-border bg-background text-foreground", className)}>
             {tiers.map((tier, i) => (
-              <li key={i} className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+              <li key={i} {...(tier.anchor ? { id: tier.anchor } : {})} className={cn("flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between", tier.anchor && "scroll-mt-20")}>
                 <div className="flex flex-col gap-1">
                   <PlanTitle ctx={ctx} grouped={inGroup}>{tier.name}</PlanTitle>
                   {tier.description ? <p className="text-sm text-muted-foreground">{tier.description}</p> : null}
@@ -134,8 +136,10 @@ export const pricingSection = defineSection({
           {tiers.map((tier, i) => (
             <li
               key={i}
+              {...(tier.anchor ? { id: tier.anchor } : {})}
               className={cn(
                 "flex flex-col gap-6 rounded-2xl border bg-background p-8 text-foreground",
+                tier.anchor && "scroll-mt-20",
                 tier.highlighted ? "border-2 border-primary shadow-lg" : "border-border",
               )}
             >

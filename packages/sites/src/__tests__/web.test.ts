@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ASSETS } from "../web/assets.generated";
 import { ASSETS_PREFIX, handleSiteRequest, type SiteRequestOptions } from "../web/index";
-import { checkHtmlOutline, createMemorySiteStore, exampleBrands, isConflict, landingPage, onePageSite, PublishBlockedError, withCacheInvalidation } from "../index";
+import { checkHtmlOutline, createMemorySiteStore, exampleBrands, isConflict, landingPage, notFoundPageDoc, onePageSite, PublishBlockedError, withCacheInvalidation } from "../index";
 import { brand, contactForm, formsResolver, seededStore } from "./fixtures";
 
 const ORIGIN = "https://riverside.example";
@@ -133,6 +133,31 @@ describe("what isn't a page", () => {
     expect(html).toContain('content="noindex, nofollow"');
   });
 
+  it("serves the site's own 404 page (its page at /404) for an unknown path, with status 404 and noindex", async () => {
+    const store = createMemorySiteStore();
+    const t = onePageSite({ name: "Hilltop Collective", message: { headline: "Made on the hill" }, colors: { primary: "#b45309" } });
+    const doc = notFoundPageDoc({ title: "Lost on the hill" });
+    await store.createSite({ id: "one", site: t.site, pages: [...t.pages, { path: "/404", kind: "page", doc }] });
+    await store.publish("one", { brand: t.brand });
+    const o: SiteRequestOptions = { store, brand: { getBrand: () => t.brand }, siteId: "one", origin: ORIGIN, unknownPath: "not-found" };
+    for (const path of ["/nope", "/404"]) {
+      const res = (await handleSiteRequest(get(path), o))!;
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=300, stale-while-revalidate=86400");
+      const html = await res.text();
+      expect(html).toContain("Lost on the hill");
+      expect(html).toContain("There&#x27;s no page at this address");
+      expect(html).toContain('content="noindex, nofollow"');
+      expect(html).not.toContain('rel="canonical"');
+      expect(html).not.toContain("application/ld+json");
+      expect(checkHtmlOutline(html)).toEqual([]);
+    }
+    // Falling through leaves an unknown path to the host, as before.
+    expect(await handleSiteRequest(get("/nope"), { ...o, unknownPath: "fall-through" })).toBeNull();
+    // Never in the sitemap.
+    expect(await (await handleSiteRequest(get("/sitemap.xml"), o))!.text()).not.toContain("/404");
+  });
+
   it("returns null for a site that isn't published, and for POSTs", async () => {
     const store = createMemorySiteStore();
     const t = landingPage({ brand, message: { headline: "Soon" } });
@@ -143,6 +168,25 @@ describe("what isn't a page", () => {
 
   it("leaves the host's own casing and slashes alone on paths that aren't pages", async () => {
     expect(await handleSiteRequest(get("/Dashboard/"), await opts())).toBeNull();
+  });
+});
+
+describe("structured data", () => {
+  it("puts the business on the home page and a FAQPage on a page with questions", async () => {
+    const store = await seededStore();
+    const draft = (await store.getDraft("starter"))!;
+    await store.saveSiteDraft("starter", draft.rev, { ...draft.site, seo: { ...draft.site.seo, localBusiness: { type: "LocalBusiness", address: { streetAddress: "1 Mill St", addressLocality: "Riverside" } } } });
+    const about = (await store.listPages("starter")).find((p) => p.path === "/about")!;
+    const page = (await store.getPageDraft(about.id))!;
+    const faq = { id: "faq-1", type: "faq", v: 1, props: { heading: "Questions", items: [{ question: "Open Sundays?", answer: "Yes, 8 to noon." }] } };
+    await store.savePageDraft(about.id, page.rev, { ...page.doc, content: [...page.doc.content, faq as never] });
+    await store.publish("starter", { brand: exampleBrands.hilltop });
+    const o = await opts({ siteId: "starter", store });
+    const ld = async (path: string) => [...(await (await handleSiteRequest(get(path), o))!.text()).matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]!) as { "@type": string });
+    expect((await ld("/")).map((d) => d["@type"])).toEqual(expect.arrayContaining(["Organization", "WebSite", "LocalBusiness"]));
+    const aboutLd = await ld("/about");
+    expect(aboutLd.map((d) => d["@type"])).toContain("FAQPage");
+    expect(aboutLd.map((d) => d["@type"])).not.toContain("LocalBusiness");
   });
 });
 
@@ -158,6 +202,37 @@ describe("redirects", () => {
     expect(res.headers.get("location")).toBe("/our-story");
     expect(res.headers.get("vercel-cache-tag")).toBe("site:starter");
     expect((await handleSiteRequest(get("/our-story"), o))!.status).toBe(200);
+  });
+
+  it("follows a prefix redirect for every address under it, pages winning, the longest first", async () => {
+    const store = await seededStore();
+    const draft = (await store.getDraft("starter"))!;
+    const redirects = [
+      { from: "/people", to: "/about", status: 301 as const, match: "prefix" as const },
+      { from: "/people/ana", to: "/", status: 302 as const },
+      { from: "/blog/old", to: "/about", status: 301 as const, match: "prefix" as const, keepRest: true },
+      { from: "/tag", to: "/", status: 301 as const, match: "prefix" as const },
+    ];
+    await store.saveSiteDraft("starter", draft.rev, { ...draft.site, redirects });
+    // A page under a prefix redirect still shows: pages win.
+    const about = (await store.listPages("starter")).find((p) => p.path === "/about")!;
+    await store.movePage(about.id, "/tag/about");
+    const moved = (await store.getDraft("starter"))!;
+    await store.saveSiteDraft("starter", moved.rev, { ...moved.site, redirects: [...redirects.map((r) => ({ ...r, to: r.to === "/about" ? "/tag/about" : r.to })), { from: "/about", to: "/tag/about", status: 301 }] });
+    await store.publish("starter", { brand: exampleBrands.hilltop });
+    const o = await opts({ siteId: "starter", store });
+    const at = async (path: string) => (await handleSiteRequest(get(path), o))!;
+    expect((await at("/people")).headers.get("location")).toBe("/tag/about");
+    const person = await at("/people/sam?utm_source=x");
+    expect(person.status).toBe(301);
+    expect(person.headers.get("location")).toBe("/tag/about?utm_source=x");
+    // The exact redirect wins over the prefix.
+    expect((await at("/people/ana")).status).toBe(302);
+    expect((await at("/blog/old/2019/post")).headers.get("location")).toBe("/tag/about/2019/post");
+    expect((await at("/tag/about")).status).toBe(200);
+    expect((await at("/tag/strength")).headers.get("location")).toBe("/");
+    // Only whole segments: /peoplex isn't under /people.
+    expect(await handleSiteRequest(get("/peoplex"), o)).toBeNull();
   });
 
   it("sends a page's other spellings to its one address (308)", async () => {

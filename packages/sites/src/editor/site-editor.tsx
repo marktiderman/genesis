@@ -32,7 +32,7 @@ import { cn } from "@marktiderman/genesis-ui/utils";
 import { genesisBrand } from "@marktiderman/genesis-design-system";
 import type { FormsResolver, ResolvedForm } from "../core/forms";
 import { migratePage, migrateSite } from "../core/migrate";
-import { PageDoc, SiteDoc, type MenuItem, type PageKind, type PageMeta, type Release, type ReleaseMeta } from "../core/schemas";
+import { PageDoc, SiteDoc, type MenuItem, type Redirect, type PageKind, type PageMeta, type Release, type ReleaseMeta } from "../core/schemas";
 import type { SiteIssue } from "../core/a11y";
 import { brandDisplayName, siteTheme, stableHash, themeCss, type BrandInput } from "../core/theme";
 import type { ReservedPaths } from "../core/urls";
@@ -45,10 +45,13 @@ import { EditorLockContext, genesisOverrides } from "./overrides";
 import { isLandingPage, landingDirectory } from "../core/landing";
 import { LandingPanel } from "./landing-panel";
 import { PagesPanel, menuItemProblems, type NewPageRequest } from "./pages-panel";
+import { redirectDestinations, type RedirectDestination } from "../core/redirects";
+import { RedirectsPanel } from "./redirects-panel";
+import { SearchPanel } from "./search-panel";
 import { loadSiteCss, renderPreview, styleText } from "./preview";
 import { PublishPanel } from "./publish-panel";
 import { EditorServicesContext, type EditorAssets, type EditorServices, type PickedImage } from "./services";
-import { LandingDirectoryError, checkSite, createLandingPage, moveLandingPage, movePageInList, publishSite, renamePage, setLandingDirectory, type EditorSiteStore } from "./site-actions";
+import { LandingDirectoryError, checkSite, pathProblems, createLandingPage, moveLandingPage, movePageInList, publishSite, renamePage, setLandingDirectory, type EditorSiteStore } from "./site-actions";
 
 const usePuck = createUsePuck();
 
@@ -78,6 +81,14 @@ export interface SiteEditorProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** Paths the site can't use (default: the store's own rule). */
   reserved?: ReservedPaths;
+  /** Where new landing pages go on a site that hasn't chosen (`site.landing` unset); default `/go`. */
+  landingDirectory?: string;
+  /**
+   * Places the host app publishes on the site's address that a redirect can go to, listed in the
+   * Redirects picker after the site's own pages and landing pages: `{ group: "Forms", label:
+   * "Feedback", path: "/f/feedback" }`. A `path` is a site path or a full URL.
+   */
+  destinations?: readonly RedirectDestination[];
   /** A link to the host's preview route for a page path (opens in a new tab). */
   previewUrl?: (path: string) => string;
   /** Milliseconds after the last change before a save (default 800). */
@@ -282,7 +293,7 @@ function PagesTab(props: Omit<React.ComponentProps<typeof PagesPanel>, "onEditFo
  *
  * @stability Beta
  */
-export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, reserved, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
+export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [site, setSite] = React.useState<SiteDoc | null>(null);
   const [pages, setPages] = React.useState<PageMeta[]>([]);
@@ -496,6 +507,34 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
     [site, readOnly],
   );
 
+  /** The Redirects section's change: saved with the site, or why it can't be. */
+  const onRedirectsChange = React.useCallback(
+    (redirects: Redirect[]): string | null => {
+      const current = siteSaver.current?.latest ?? site;
+      if (!current || readOnly) return "This site can't be changed here.";
+      const next = SiteDoc.safeParse({ ...current, redirects });
+      if (!next.success) return `The redirects can't be saved: ${next.error.issues[0]?.message ?? "invalid"}`;
+      siteSaver.current?.update(next.data);
+      setSite(next.data);
+      return null;
+    },
+    [site, readOnly],
+  );
+
+  /** The Search and sharing section's change: saved with the site, or why it can't be. */
+  const onSeoChange = React.useCallback(
+    (seo: SiteDoc["seo"]): string | null => {
+      const current = siteSaver.current?.latest ?? site;
+      if (!current || readOnly) return "This site can't be changed here.";
+      const next = SiteDoc.safeParse({ ...current, seo });
+      if (!next.success) return `The settings can't be saved: ${next.error.issues[0]?.message ?? "invalid"}`;
+      siteSaver.current?.update(next.data);
+      setSite(next.data);
+      return null;
+    },
+    [site, readOnly],
+  );
+
   /** The menu editor's every edit: kept as typed, and saved whenever every link is valid. */
   const onMenuEdit = React.useCallback(
     (items: MenuItem[]) => {
@@ -626,6 +665,8 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
   const createPage = (request: NewPageRequest) => holding(() => createPageNow(request));
   const createPageNow = async (request: NewPageRequest) => {
     if (!(await flushAll())) throw new Error("Save your changes first.");
+    const problems = pathProblems(request.path, pages, { ...(reserved ? { reserved } : {}), notFoundPage: request.template.id === "not-found" });
+    if (problems.length) throw new Error(problems.join(" "));
     const doc = request.template.doc({ title: request.title, brand });
     const meta = await store.createPage(siteId, { path: request.path, kind: request.template.kind, doc });
     const { draft } = await resync();
@@ -678,7 +719,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
   const createLanding = (request: { title: string; slug: string }) =>
     holding(async () => {
       if (!(await flushAll())) throw new Error("Save your changes first.");
-      const meta = await createLandingPage(store, siteId, { ...request, brand, ...(reserved ? { reserved } : {}) });
+      const meta = await createLandingPage(store, siteId, { ...request, brand, ...(reserved ? { reserved } : {}), ...(defaultLanding ? { defaultDirectory: defaultLanding } : {}) });
       const { draft } = await resync();
       focusTitle.current = true;
       await loadPage(meta.id, siteSaver.current?.latest ?? draft?.site ?? site!);
@@ -689,7 +730,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
     holding(async () => {
       if (!(await flushAll())) throw new Error("Save your changes first.");
       const before = pages.find((p) => p.id === pageId)?.path;
-      const moved = await moveLandingPage(store, pageId, slug, reserved ? { reserved } : {});
+      const moved = await moveLandingPage(store, pageId, slug, { ...(reserved ? { reserved } : {}), ...(defaultLanding ? { defaultDirectory: defaultLanding } : {}) });
       const { draft } = await resync();
       if (draft && before && draft.site.nav.some((n) => n.href === before)) onNavChange(draft.site.nav.map((n) => (n.href === before ? { ...n, href: moved.path } : n)));
       setNotice({ tone: "info", text: `Moved to ${moved.path}. ${before} now redirects there.` });
@@ -707,7 +748,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
         if (draft && draft.nav.some((n) => to.has(n.href))) onNavChange(draft.nav.map((n) => (to.has(n.href) ? { ...n, href: to.get(n.href)! } : n)));
       };
       try {
-        result = await setLandingDirectory(store, siteId, directory, { movePages, ...(reserved ? { reserved } : {}) });
+        result = await setLandingDirectory(store, siteId, directory, { movePages, ...(reserved ? { reserved } : {}), ...(defaultLanding ? { defaultDirectory: defaultLanding } : {}) });
       } catch (err) {
         // Moves that landed before the failure moved paths and revisions on: take what the store has.
         await resync().catch(() => undefined);
@@ -1007,7 +1048,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
                     landing={
                       <LandingPanel
                         pages={pages}
-                        directory={landingDirectory(site)}
+                        directory={landingDirectory(site, defaultLanding)}
                         liveIds={liveIds}
                         currentId={open.id}
                         reserved={reserved}
@@ -1020,6 +1061,18 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
                         onSetDirectory={changeLandingDirectory}
                       />
                     }
+                    redirects={
+                      <RedirectsPanel
+                        redirects={site.redirects}
+                        pages={pages}
+                        destinations={redirectDestinations(pages, destinations)}
+                        reserved={reserved}
+                        busy={busy || publishing}
+                        readOnly={readOnly}
+                        onChange={onRedirectsChange}
+                      />
+                    }
+                    search={<SearchPanel seo={site.seo} pages={pages} busy={busy || publishing} readOnly={readOnly} onChange={onSeoChange} />}
                   />
                 </TabsContent>
               </Tabs>

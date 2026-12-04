@@ -12,8 +12,9 @@
  *
  * Order: reserved paths (null), this package's assets, robots.txt and
  * sitemap.xml, redirects, the trailing-slash redirect, then the page. An
- * unknown path is null (or the site's 404 page, with `unknownPath:
- * "not-found"`). Pages render to HTML with no hydration.
+ * unknown path is null (or, with `unknownPath: "not-found"`, the site's 404
+ * page: its page at `/404`, or the built-in text when it has none), status
+ * 404. Pages render to HTML with no hydration.
  */
 import type { ImageUrlBuilder } from "@marktiderman/genesis-media";
 import { createElement } from "react";
@@ -23,7 +24,8 @@ import { migrateNode, migratePage, migrateSite } from "../core/migrate";
 import { PostSlug, postSummary, type LivePost, type PostSummary } from "../core/posts";
 import { getSection, type PostsContext } from "../core/registry";
 import { ReleaseSnapshot, parseSnapshot, type Release, type ReleasePage } from "../core/schemas";
-import { matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
+import { matchPrefixRedirect, matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
+import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
 import { brandDisplayName, siteTheme, type BrandSource, type SiteTheme } from "../core/theme";
 import { DEFAULT_RESERVED_PATHS, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
@@ -72,7 +74,10 @@ export interface SiteRequestOptions {
   forms?: FormsResolver;
   /** Called with the cache tags of every cacheable response, for hosts that set their own cache headers. */
   onPublishedTags?: (tags: string[], info: { siteId: string; releaseId: string | null; path: string; status: number }) => void;
-  /** An unknown path: `fall-through` (default) returns null; `not-found` serves the site's 404 page. */
+  /**
+   * An unknown path: `fall-through` (default) returns null; `not-found` serves
+   * the site's 404 page (its page at `/404`, or the built-in text), status 404.
+   */
   unknownPath?: "fall-through" | "not-found";
   /**
    * The site's font files, served by this package under `/_gs/` (default
@@ -417,6 +422,14 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
       if (currentPost) page = postAsPage(postTemplate, currentPost, path);
     }
   }
+  // A prefix redirect (an old section of the site): only where no page or post is.
+  if (!page) {
+    const prefix = matchPrefixRedirect(snapshot.site.redirects, path);
+    if (prefix) {
+      const location = redirectLocation(prefix.to, basePath) + (prefix.to.startsWith("/") && !prefix.to.includes("?") ? url.search : "");
+      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status) } });
+    }
+  }
   // One address per page: lowercase, no trailing slash, and the home page under a base path
   // ends in one (`/base/`, as its canonical URL does). Only for the site's own pages, so the
   // host's paths (with their own casing or slashes) fall through untouched.
@@ -426,6 +439,10 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     return new Response(null, { status: 308, headers: { location, ...cacheHeaders(308) } });
   }
   if (!page && (options.unknownPath ?? "fall-through") === "fall-through") return null;
+  // An unknown path shows the site's own 404 page when it has one (else the built-in text).
+  if (!page) page = snapshot.pages.find(isNotFoundPage) ?? null;
+  // The 404 page answers 404, at its own address too: it is never a page to index.
+  const notFound = !page || isNotFoundPage(page);
 
   // Everything the page needs before it renders: the brand and its forms.
   const brand = await options.brand.getBrand(options.siteId);
@@ -489,6 +506,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
   const element = createElement(SiteRenderer, {
     snapshot,
     page,
+    notFound,
     theme,
     origin,
     basePath,
@@ -509,12 +527,12 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
   await stream.allReady;
   if (failed) return textResponse("This page couldn't be shown.\n", 500, "text/plain; charset=utf-8", { "cache-control": "no-store" }, head);
 
-  const status = page ? 200 : 404;
+  const status = notFound ? 404 : 200;
   const headers: Record<string, string> = {
     "content-type": "text/html; charset=utf-8",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    ...cacheHeaders(status, page && !brandChanged ? LIVE_CACHE : MISS_CACHE),
+    ...cacheHeaders(status, !notFound && !brandChanged ? LIVE_CACHE : MISS_CACHE),
   };
   if (options.csp !== false) headers["content-security-policy"] = await contentSecurityPolicy(pageStyleText(theme, fontUrl), forms, imageSources(snapshot, [options.store.assetOrigin, ...(options.assetOrigins ?? [])]), sectionFrames);
   return new Response(head ? null : stream, { status, headers });
