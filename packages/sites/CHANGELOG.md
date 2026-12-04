@@ -1,5 +1,53 @@
 # @marktiderman/genesis-sites
 
+## 0.9.0
+
+### Minor Changes
+
+- 6a80937: First-party, server-side analytics. `handleSiteRequest`'s new `analytics` option makes every live page send a small beacon to its own `/_gs/e` (a page view, and clicks on `data-gs-event` links, outbound links and downloads), handed to the host's `collect`. A new entry, `@marktiderman/genesis-sites/analytics`, forwards events to GA4 (Measurement Protocol) and Meta (Conversions API): `forwardEvent`, `ga4Request`, `metaRequest`, `beaconEvent`, `readBeacon`, `visitorId` (a daily hash, nothing stored on the device), `hashEmail` and `hashPhone` (as Meta normalises them; GA4 gets its own normalisation), and `sendsGpc`. Personal data goes only with the person's consent: email and phone hashed, the IP address and browser as they are; Meta gets only events with consent and nothing under Global Privacy Control. A beacon reaches `collect` only from the site's own pages (by `Origin` and `Sec-Fetch-Site`), as sent and at most 2 KB. The page's loader sends the page address with only its campaign tags (`utm_*`, `gclid`, `gbraid`, `wbraid`) and links without their query or fragment, but `collect` gets the beacon unfiltered: `beaconEvent` keeps only the campaign tags (`campaignPath`) and drops the referrer's and the link's query and fragment, so a host that stores beacons itself filters them the same way. No third-party script, and the Content-Security-Policy is unchanged.
+- ae1056f: Pages get show dates: `showFrom`/`showUntil` on a page's root props, set in the editor's Publish tab. Outside its window, a published page is as if it weren't there (the 404 page, and out of the sitemap); the editor's preview still shows it. The page, its 404 answer and the sitemap are cached only until the next boundary (`s-maxage` up to it, with no `stale-while-revalidate`), so the switch needs no publish and no purge. `handleSiteRequest` takes a `now` clock. A publish refuses an end before its start, and show dates on the home page, the 404 page or the post page, and warns when the menu links a page with show dates (a broken link outside them). New exports: `isPageShown`, `nextPageBoundary`, `pageWindow` and `pageWindowProblems`.
+
+### Patch Changes
+
+- 633b78f: Site editor fixes from a walk-through:
+
+  - The canvas lays a page out at the device's width (desktop 1280, tablet 768, phone 390) and scales it to fit; the device toggles work, and the section toolbar stays readable.
+  - A list item still being filled in no longer shows a raw validation error: the rest of the section draws, with a note naming the unfinished item; problems read in plain words ("Items › 3 › Question: fill this in.").
+  - The Photo grid and Logo row start with sample pictures drawn inline instead of broken images; the check flags a sample picture left in a section.
+  - A form section picks from the host's forms (`listForms`), and `checkSite`/`publishSite` flag a form that doesn't exist.
+  - The app chooses what those two checks do (`checks: { sampleImages, missingForms }`): block, warn or off; left out, they warn.
+  - A Blog page template (the post page with its Post section and the latest posts).
+  - The editor's panels follow the theme's light and dark tokens; check messages drop developer terms; a page titled with the site's name isn't named twice in its title.
+  - Form embeds served over http from this computer are framed, for local development.
+  - genesis-ui: `BreadcrumbLink` with `asChild` renders its child instead of nesting an anchor.
+
+- 55de218: Site builder: sample content is flagged until it's replaced, and the editor shows what the live page shows.
+
+  - A section added in the editor from a preset of made-up content (a timetable, a map, prices, a team, downloads, quotes, numbers, steps, a hero's "Say what you do") is sample content: the publish check holds it until it's edited or hidden, as it already did for a template's sample sections. Presets say so with `sample: true`; `nodeFromPreset` marks their nodes too. A section stays flagged through a save and a reopen, until it changes.
+  - In a sample section nobody has edited, the text fields show the sample as a greyed hint: a click starts empty and typing replaces it, instead of landing in the middle of it. The Photo grid's sample photos ask for alt text with a hint instead of a stored "Describe the photo".
+  - The canvas no longer draws a preset's copy a page doesn't have: a hero with no subtitle, or a footer with no links, looks in the editor as it does live.
+  - The one-page starter's header is the one with a menu, so a page added to the menu shows in it.
+  - On a landing page, the sample content message says the landing page can be deleted to publish the rest of the site.
+
+- 31f1f9f: Site builder, second walk:
+
+  - A release keeps the brand it was published with, so a brand change goes live with the next publish and a rollback brings back the old look. The publish panel says when the look has changed since the live release.
+  - Images from a local stack's storage (http on this computer) load.
+  - The README's Vite note pre-bundles `react-dom/server`.
+  - The image picker clears an old problem when you switch tabs or files, and names a library file that has no thumbnail.
+  - A section reopens as its layout's preset, so the Outline keeps the layout's name.
+  - A page keeps its undo history when you open another page and come back.
+  - The menu's add buttons say what they do.
+  - A new Look section in the Pages tab links to the host's brand settings (`brandSettingsHref`).
+  - A section in the Add list is no longer a button inside a button.
+  - A section's toolbar on the header sits above it, off the header's buttons; a section at its limit in the Add list keeps readable text.
+  - The Outline names the page's areas Header, Page and Footer, in that order.
+  - The editor's Preview draws drafts again: the editor is the viewer.
+  - A brand colour that's too light to read as text stays the brand's colour for fills, rings and large display. Where it's used as text, it's darkened (or lightened, in dark mode) until it reads at 4.5:1 on both the page and the muted fill (`--primary-text`). A heading's highlighted phrase uses `--primary-display`: the true colour wherever it reaches 3:1, else the nearest shade that does.
+
+- 63e036f: Editor: the component drawer's Add button keeps a 44px minimum width, so a long section label no longer shrinks it below the touch target.
+- 63e036f: Show dates: a page's cache never outlasts its next show date. The lifetime rounds down to whole seconds (0 under a second), is measured when the response goes out rather than when the request came in, and keeps the usual header only when its stale allowance also ends before the date; otherwise it is capped with no stale serving (pages, the 404 answer, a prefix redirect over a hidden page, and the sitemap). The publish check now warns about a menu link to a dated page written with a trailing slash or capitals (`/SALE/`). The docs say the no-purge guarantee covers what the package answers: with the default `unknownPath: "fall-through"` the host's own 404 and its cache are the host's.
+
 ## 0.8.0
 
 ### Minor Changes

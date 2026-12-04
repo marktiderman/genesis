@@ -1,5 +1,13 @@
 # @marktiderman/genesis
 
+## 0.11.16
+
+### Patch Changes
+
+- Updated dependencies [633b78f]
+- Updated dependencies [ac7e01b]
+  - @marktiderman/genesis-ui@3.5.1
+
 ## 0.11.15
 
 ### Patch Changes
