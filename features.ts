@@ -1236,7 +1236,7 @@ export const features = defineFeatures({
   },
   "sites-analytics": {
     name: "Site analytics",
-    summary: "First-party, server-side analytics for a site: with SiteRequestOptions.analytics, live pages send a small beacon (a page view; clicks on links that name an event, leave the site or download a file) to /_gs/e on the site's own address, and the host's collect gets each one from the site's own pages. forwardEvent from @marktiderman/genesis-sites/analytics sends it, and the host's own conversions (a lead, a sign-up, a form sent, a booking, a purchase), to GA4's Measurement Protocol and Meta's Conversions API. No third-party script, no cookie and nothing stored in the browser: a visitor is a daily server-side hash. A beacon carries no personal data and only the page's campaign tags from its query; a conversion carries hashed details only with the person's consent, Meta gets only consented events, and nothing under Global Privacy Control.",
+    summary: "First-party, server-side analytics for a site: with SiteRequestOptions.analytics, live pages send a small beacon (a page view; clicks on links that name an event, leave the site or download a file) to /_gs/e on the site's own address, and the host's collect gets each one from the site's own pages. forwardEvent from @marktiderman/genesis-sites/analytics sends it, and the host's own conversions (a lead, a sign-up, a form sent, a booking, a purchase), to GA4's Measurement Protocol and Meta's Conversions API. No third-party script, no cookie and nothing stored in the browser: a visitor is a daily server-side hash. The loader's beacon carries no personal data and only the page's campaign tags from its query, and beaconEvent filters it again before it is forwarded; a conversion carries hashed details only with the person's consent, Meta gets only consented events, and nothing under Global Privacy Control.",
     category: "Sites",
     status: "building",
     claimedBy: "mark",
@@ -1252,8 +1252,8 @@ export const features = defineFeatures({
     acceptance: [
       "A live page with analytics carries the beacon; preview and a site without analytics send nothing.",
       "A beacon from another origin, or with no browser headers, never reaches collect; every beacon is answered 204.",
-      "A beacon's page address keeps only utm_*, gclid, gbraid and wbraid from its query, and its referrer has no query.",
-      "Personal data goes only with consent, hashed; Meta gets nothing without consent or under Global Privacy Control.",
+      "A beacon's page address keeps only utm_*, gclid, gbraid and wbraid from its query (the loader sends only those; beaconEvent filters again, as collect gets the beacon as sent), and its referrer and link address have no query or fragment.",
+      "Personal data goes only with consent: contact details (email, phone, name, the host's id) hashed, the IP address and browser as they are; Meta gets nothing without consent or under Global Privacy Control.",
     ],
     reviewedAt: "2026-12-04",
     links: { code: ["packages/sites/src/analytics", "packages/sites/src/web/handler.ts", "packages/sites/src/islands/loader.ts"], docs: ["packages/sites/README.md"] },

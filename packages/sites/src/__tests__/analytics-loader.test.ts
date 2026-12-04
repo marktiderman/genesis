@@ -61,4 +61,19 @@ describe("the loader's beacon", () => {
     history.replaceState(null, "", "/");
   });
 
+  it("sends a link's address without its query or fragment, and none for a mailto: link", async () => {
+    const sent = await load(`
+      <a id="out" href="https://partner.example/join?email=sam%40example.com#token" data-gs-outbound="">Join</a>
+      <a id="mail" href="mailto:sam@example.com" data-gs-event="email">Email</a>`);
+    const before = sent.length;
+    click("#out");
+    click("#mail");
+    // Earlier loads' listeners also fire (with their own page), so look at what each click sent.
+    const clicks = sent.slice(before).map((s) => s.body);
+    expect(clicks).toContainEqual({ n: "outbound", p: "/", h: "https://partner.example/join" });
+    expect(clicks).toContainEqual({ n: "click", p: "/", e: "email" });
+    expect(clicks.filter((b) => b.n === "outbound").every((b) => b.h === "https://partner.example/join")).toBe(true);
+    expect(clicks.filter((b) => b.n === "click").every((b) => b.h === undefined)).toBe(true);
+  });
+
 });

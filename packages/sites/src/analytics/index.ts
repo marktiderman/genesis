@@ -121,16 +121,35 @@ function ga4ClientId(visitor: string): string {
   return `${parseInt(visitor.slice(0, 8), 16)}.${parseInt(visitor.slice(8, 16), 16)}`;
 }
 
-/** The normalised, hashed email (lowercase, trimmed), as Google and Meta both take it. */
+/** The normalised, hashed email (lowercase, trimmed), as Meta takes it. */
 export async function hashEmail(email: string): Promise<string | undefined> {
   const e = email.trim().toLowerCase();
   return e.includes("@") ? sha256Hex(e) : undefined;
 }
 
-/** The normalised, hashed phone: digits only, with the country code. */
+/** The normalised, hashed phone: digits only, with the country code, as Meta takes it. */
 export async function hashPhone(phone: string): Promise<string | undefined> {
   const digits = phone.replace(/\D/g, "");
   return digits.length >= 7 ? sha256Hex(digits) : undefined;
+}
+
+/**
+ * The email as GA4 hashes it: lowercase and trimmed, and for gmail.com and
+ * googlemail.com without the periods before the `@`
+ * (https://developers.google.com/analytics/devguides/collection/ga4/uid-data).
+ */
+async function ga4HashEmail(email: string): Promise<string | undefined> {
+  const e = email.trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  if (at < 1) return undefined;
+  const [local, domain] = [e.slice(0, at), e.slice(at + 1)];
+  return sha256Hex(domain === "gmail.com" || domain === "googlemail.com" ? `${local.replace(/\./g, "")}@${domain}` : e);
+}
+
+/** The phone as GA4 hashes it: E.164, a `+` then the country code and number, digits only. */
+async function ga4HashPhone(phone: string): Promise<string | undefined> {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 7 ? sha256Hex(`+${digits}`) : undefined;
 }
 
 async function hashName(name: string | undefined): Promise<string | undefined> {
@@ -193,8 +212,8 @@ export async function ga4Request(event: SiteEvent, ga4: NonNullable<AnalyticsDes
   const userData =
     personal && event.user
       ? compact({
-          sha256_email_address: event.user.email ? [await hashEmail(event.user.email)].filter(Boolean) : undefined,
-          sha256_phone_number: event.user.phone ? [await hashPhone(event.user.phone)].filter(Boolean) : undefined,
+          sha256_email_address: event.user.email ? [await ga4HashEmail(event.user.email)].filter(Boolean) : undefined,
+          sha256_phone_number: event.user.phone ? [await ga4HashPhone(event.user.phone)].filter(Boolean) : undefined,
         })
       : {};
   const location = event.location
@@ -291,21 +310,47 @@ export async function forwardEvent(event: SiteEvent, destinations: AnalyticsDest
 /** Whether the browser sent Global Privacy Control. */
 export const sendsGpc = (request: Request) => request.headers.get("sec-gpc") === "1";
 
+/** A request's body as text, or null when it is over `max` bytes: counted as it arrives, so a big body is never buffered. */
+async function readLimited(request: Request, max: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    bytes.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 /**
- * Reads a beacon's body: the event, or null when it isn't one (too big, not
- * JSON, unknown fields' values out of range). The page sends it as
- * text/plain, which needs no preflight.
+ * Reads a beacon's body: the event, or null when it isn't one (over
+ * `BEACON_MAX_BYTES` bytes, not JSON, unknown fields' values out of range).
+ * The page sends it as text/plain, which needs no preflight. The page's path
+ * comes as sent, query included: `beaconEvent` keeps only its campaign tags.
  */
 export async function readBeacon(request: Request): Promise<SiteBeacon | null> {
   const length = Number(request.headers.get("content-length") ?? "0");
   if (length > BEACON_MAX_BYTES) return null;
-  let text: string;
+  let text: string | null;
   try {
-    text = await request.text();
+    text = await readLimited(request, BEACON_MAX_BYTES);
   } catch {
     return null;
   }
-  if (text.length > BEACON_MAX_BYTES) return null;
+  if (text === null) return null;
   try {
     const parsed = SiteBeacon.safeParse(JSON.parse(text));
     return parsed.success ? parsed.data : null;
@@ -332,11 +377,11 @@ export function campaignPath(path: string): string {
   return q ? `${rest}?${q}` : rest;
 }
 
-/** A referring address without its query or fragment, or undefined when it isn't an http(s) URL. */
-function bareReferrer(referrer: string | undefined): string | undefined {
-  if (!referrer) return undefined;
+/** An address without its query or fragment, or undefined when it isn't an http(s) URL (a mailto: link names a person). */
+function bareUrl(address: string | undefined): string | undefined {
+  if (!address) return undefined;
   try {
-    const u = new URL(referrer);
+    const u = new URL(address);
     return u.protocol === "https:" || u.protocol === "http:" ? `${u.origin}${u.pathname}` : undefined;
   } catch {
     return undefined;
@@ -346,7 +391,8 @@ function bareReferrer(referrer: string | undefined): string | undefined {
 /**
  * An event from a page's beacon: the page address on the site's origin (the
  * beacon's path already starts with the site's base path, as the browser
- * shows it), with only its campaign query; the visitor's daily id; and no
+ * shows it), with only its campaign query; the referrer and the link's
+ * address without their query or fragment; the visitor's daily id; and no
  * personal data (a beacon never has consent).
  */
 export function beaconEvent(beacon: SiteBeacon, input: { origin: string; visitor: string; id: string; at?: Date; location?: SiteEvent["location"]; gpc?: boolean }): SiteEvent {
@@ -355,10 +401,10 @@ export function beaconEvent(beacon: SiteBeacon, input: { origin: string; visitor
     id: input.id,
     at: input.at,
     url: `${input.origin}${campaignPath(beacon.p)}`,
-    referrer: bareReferrer(beacon.r),
+    referrer: bareUrl(beacon.r),
     visitor: input.visitor,
     label: beacon.e,
-    href: beacon.h,
+    href: bareUrl(beacon.h),
     location: input.location,
     consent: { personalData: false, gpc: input.gpc },
   };

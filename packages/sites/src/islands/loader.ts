@@ -168,9 +168,12 @@ if (beacon) {
   document.addEventListener("click", (event) => {
     const a = (event.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
     if (!a) return;
-    const h = a.href.slice(0, 512);
-    if (a.dataset.gsEvent === "download") send("download", { h });
-    else if (a.dataset.gsOutbound !== undefined) send("outbound", { h, ...(a.dataset.gsEvent ? { e: a.dataset.gsEvent } : {}) });
-    else if (a.dataset.gsEvent) send("click", { e: a.dataset.gsEvent, h });
+    // The link's address without its query or fragment (they can carry an email or a token), and
+    // none for a link that isn't http(s): a mailto: or tel: address names a person.
+    const link = /^https?:$/.test(a.protocol) ? (a.origin + a.pathname).slice(0, 512) : "";
+    const h: Record<string, string> = link ? { h: link } : {};
+    if (a.dataset.gsEvent === "download") send("download", h);
+    else if (a.dataset.gsOutbound !== undefined) send("outbound", { ...h, ...(a.dataset.gsEvent ? { e: a.dataset.gsEvent } : {}) });
+    else if (a.dataset.gsEvent) send("click", { e: a.dataset.gsEvent, ...h });
   });
 }

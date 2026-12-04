@@ -95,6 +95,23 @@ describe("the page's beacon", () => {
     expect(await readBeacon(beaconRequest(JSON.stringify({ n: "page_view", p: "/" }), { "content-length": "99999" }))).toBeNull();
     expect(await readBeacon(beaconRequest(JSON.stringify({ n: "download", p: "/", h: "https://cdn.example.com/menu.pdf" })))).toEqual({ n: "download", p: "/", h: "https://cdn.example.com/menu.pdf" });
   });
+
+  it("counts the body's bytes as it arrives, not its characters, with or without a length header", async () => {
+    // 700 three-byte characters: under 2048 characters, over 2048 bytes.
+    const wide = JSON.stringify({ n: "click", p: "/", e: "cta", r: "界".repeat(300), h: "界".repeat(400) });
+    expect(wide.length).toBeLessThan(2048);
+    expect(await readBeacon(beaconRequest(wide))).toBeNull();
+    let pulls = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulls++;
+        c.enqueue(new Uint8Array(1024).fill(32));
+      },
+    });
+    const streamed = new Request(`${ORIGIN}/_gs/e`, { method: "POST", body: endless, duplex: "half" } as RequestInit);
+    expect(await readBeacon(streamed)).toBeNull();
+    expect(pulls).toBeLessThan(10);
+  });
 });
 
 describe("a beacon's page address", () => {
@@ -105,6 +122,12 @@ describe("a beacon's page address", () => {
     const event = beaconEvent({ n: "page_view", p: "/?email=a%40b.c&utm_campaign=spring", r: "https://search.example/q?who=sam" }, { origin: ORIGIN, visitor: "0123456789abcdef0123456789abcdef", id: "e" });
     expect(event.url).toBe(`${ORIGIN}/?utm_campaign=spring`);
     expect(event.referrer).toBe("https://search.example/q");
+  });
+
+  it("sends a link's address without its query or fragment, and no address that isn't http(s)", () => {
+    const v = { origin: ORIGIN, visitor: "0123456789abcdef0123456789abcdef", id: "e" };
+    expect(beaconEvent({ n: "outbound", p: "/", h: "https://partner.example/join?email=sam%40example.com#token" }, v).href).toBe("https://partner.example/join");
+    expect(beaconEvent({ n: "outbound", p: "/", h: "mailto:sam@example.com" }, v).href).toBeUndefined();
   });
 
   it("names the base path once: the page's path already starts with it", () => {
@@ -147,6 +170,16 @@ describe("GA4", () => {
     expect(without.ip_override).toBeUndefined();
     expect(without.user_agent).toBeUndefined();
     expect(JSON.stringify(without)).not.toContain("Sam");
+  });
+
+  it("hashes email and phone as GA4 normalises them: no periods in a Gmail name, the phone in E.164", async () => {
+    const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const gmail = body(await ga4Request(lead({ user: { email: " Sam.Test@Gmail.com ", phone: "+1 (555) 010-0200" } }), GA4));
+    expect(gmail.user_data).toEqual({ sha256_email_address: [await sha("samtest@gmail.com")], sha256_phone_number: [await sha("+15550100200")] });
+    const other = body(await ga4Request(lead({ user: { email: "Sam.Test@Example.com" } }), GA4));
+    expect(other.user_data).toEqual({ sha256_email_address: [await sha("sam.test@example.com")] });
+    const google = body(await ga4Request(lead({ user: { email: "s.t@googlemail.com" } }), GA4));
+    expect(google.user_data).toEqual({ sha256_email_address: [await sha("st@googlemail.com")] });
   });
 
   it("names a purchase with its value and order", async () => {
