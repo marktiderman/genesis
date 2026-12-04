@@ -1,5 +1,27 @@
 # @marktiderman/genesis-sites
 
+## 0.8.0
+
+### Minor Changes
+
+- df41afa: An editable 404 page per site: the site's page at `/404` (`NOT_FOUND_PATH`), made in the editor's new Page not found section (from `notFoundPageDoc()`) and edited with the site's sections. With `unknownPath: "not-found"`, `handleSiteRequest` serves it for every unknown path, and at `/404` itself, with status 404, `noindex`, no canonical URL or structured data; a site without one keeps the built-in "Page not found" text. It stays out of the sitemap and the menu's suggestions. New exports: `NOT_FOUND_PATH`, `isNotFoundPage`, `notFoundPageDoc`, and `SiteRenderer`'s `notFound` prop. No other page can take `/404`: Add page and a new address refuse it (`pathProblems`, with `notFoundPage: true` for the 404 page itself). And a host can choose where landing pages go on a site that hasn't chosen: `SiteEditor`'s `landingDirectory` (and `defaultDirectory` on `createLandingPage`, `moveLandingPage` and `setLandingDirectory`, `landingDirectory(site, fallback)`); `/go` stays the default.
+- 2b3348d: A redirect can match everything under its old address (`match: "prefix"`, so `/people` takes `/people/ana`), optionally keeping the rest of the address (`keepRest`). A page or post under the prefix still shows, an exact redirect beats a prefix one, and the longest prefix wins. A redirect to a site path keeps the query string. The editor's redirect dialog gets a Matches choice and a "Keep the rest of the address" option. A release refuses a prefix redirect from `/`, one that points into its own prefix, and `keepRest` on an exact redirect. New exports: `matchPrefixRedirect`, `isUnderPrefix` and `RedirectMatch`.
+
+  A publish (and the Redirects editor) refuses redirects that loop through each other as the handler follows them, an address that grows on every hop included (`redirectLoops`). The rest of the address a prefix redirect keeps is escaped segment by segment, and the destination's own query and fragment stay after it.
+
+- fa026f5: A Redirects section in the site editor (Pages tab): list, add, edit and remove the site's redirects, permanent (301) or temporary (302). The destination comes from a picker of the site's pages and landing pages plus the places the host passes as `SiteEditor`'s new `destinations` prop (`{ group, label, path }`), or any other link. It refuses an address a page or another redirect has, the home page and reserved paths, and a destination that redirects again; adding one points earlier redirects to its address straight at its destination. Redirects already on a site show up there and stay editable. The publish check no longer warns that a redirect to a reserved path (the host app's, such as a form) goes to a missing page. New exports: `redirectDestinations`, `redirectFromProblems`, `redirectToProblems`, `upsertRedirect`, `removeRedirect`, `RedirectDestination`, `RedirectContext`.
+
+  - A redirect cannot start from `/404`, since that is the site's 404 page.
+
+- e00ad88: Section options. Eyebrows on `cta`, `faq`, `testimonials`, `gallery`, `logos`, `stats` and `rich-text`. A highlighted phrase in a heading (`headingAccent` on `hero`, `cta` and `rich-text`; `withAccent` and `HeadingAccent` for sections of your own). Figures in the hero (`stats`, two to five). A `split` variant of `rich-text` (heading left, copy right). Two `cta` variants: `image-bg` (over an image behind a scrim) and `sticky` (a bar fixed to the bottom on phones). Included and not-included lists on `features` (`compare`, with or instead of items), and an `anchor` per `features` item and `pricing` plan. Rich-text FAQ answers: `faq` is now version 2, and version 1's plain answers move on read (`answerToRichText`); a site saved by this version needs it to render. The header's `tagline`, `ctaShortLabel` and `drawerContact`; the footer's `cta` and a `{year}` token in `copyright`.
+- bb51a94: Structured data for a business and its questions. `seo.localBusiness` on a site (a schema.org LocalBusiness type, address, telephone, email, founding date, price range, geo, opening hours and the extra `pages` that carry it) adds that business's JSON-LD to the home page and those pages, with the organization's logo and `sameAs`. A page's visible `faq` sections become one `FAQPage`. New exports: `localBusinessJsonLd` and `faqPageJsonLd`.
+
+  The editor's Pages tab gets a Search and sharing section that edits all of `site.seo` but the share image (set per page in the Publish tab): the title pattern, the description, keeping the site out of search, the organization's name and profile links, and the business at an address with every field above and the pages that carry it. It keeps the organization's logo and the business's picture as they are.
+
+### Patch Changes
+
+- e871241: Importing posts: a post imported as a draft keeps its date and goes live under it when first published (migration `0003_genesis_sites_post_dates.sql` adds `site_posts.imported_published_at`, and `publish_post` uses it), in the database and the in-memory store alike. `import_posts` checks that a date is real and from 1970 on before it brings a later one back to now.
+
 ## 0.7.6
 
 ### Patch Changes
