@@ -218,3 +218,18 @@
     object-position: var(--gs-pos-phone) !important;
   }
 }
+
+/*
+ * The CTA's phone bar (cta, variant "sticky"), outside the layers so it wins over the bar's own
+ * utilities: the page keeps room for it at its very end, below the footer, so nothing on the page
+ * is ever hidden under it; and only a page's first one is fixed, later ones sit in the page.
+ */
+@media (max-width: 47.99rem) {
+  body:has(#main [data-gs-part="sticky-bar"]) {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  #main > :has([data-gs-part="sticky-bar"]) ~ * [data-gs-part="sticky-bar"] {
+    position: static;
+    box-shadow: none;
+  }
+}

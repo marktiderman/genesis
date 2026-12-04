@@ -205,6 +205,10 @@
           {
             "file": "migrations/0002_genesis_sites_posts.sql",
             "test": "migrations/tests/0002_genesis_sites_posts.test.sql"
+          },
+          {
+            "file": "migrations/0003_genesis_sites_post_dates.sql",
+            "test": "migrations/tests/0003_genesis_sites_post_dates.test.sql"
           }
         ],
         "install": [

@@ -47,6 +47,7 @@ import { LandingPanel } from "./landing-panel";
 import { PagesPanel, menuItemProblems, type NewPageRequest } from "./pages-panel";
 import { redirectDestinations, type RedirectDestination } from "../core/redirects";
 import { RedirectsPanel } from "./redirects-panel";
+import { SearchPanel } from "./search-panel";
 import { loadSiteCss, renderPreview, styleText } from "./preview";
 import { PublishPanel } from "./publish-panel";
 import { EditorServicesContext, type EditorAssets, type EditorServices, type PickedImage } from "./services";
@@ -513,6 +514,20 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
       if (!current || readOnly) return "This site can't be changed here.";
       const next = SiteDoc.safeParse({ ...current, redirects });
       if (!next.success) return `The redirects can't be saved: ${next.error.issues[0]?.message ?? "invalid"}`;
+      siteSaver.current?.update(next.data);
+      setSite(next.data);
+      return null;
+    },
+    [site, readOnly],
+  );
+
+  /** The Search and sharing section's change: saved with the site, or why it can't be. */
+  const onSeoChange = React.useCallback(
+    (seo: SiteDoc["seo"]): string | null => {
+      const current = siteSaver.current?.latest ?? site;
+      if (!current || readOnly) return "This site can't be changed here.";
+      const next = SiteDoc.safeParse({ ...current, seo });
+      if (!next.success) return `The settings can't be saved: ${next.error.issues[0]?.message ?? "invalid"}`;
       siteSaver.current?.update(next.data);
       setSite(next.data);
       return null;
@@ -1057,6 +1072,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
                         onChange={onRedirectsChange}
                       />
                     }
+                    search={<SearchPanel seo={site.seo} pages={pages} busy={busy || publishing} readOnly={readOnly} onChange={onSeoChange} />}
                   />
                 </TabsContent>
               </Tabs>

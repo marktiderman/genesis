@@ -74,6 +74,7 @@ export {
   upsertRedirect,
   type RedirectContext,
   type RedirectDestination,
+  type RedirectMatch,
 } from "./core/redirects";
 export {
   BUILT_IN_SECTION_TYPES,
@@ -108,8 +109,13 @@ export {
   absoluteUrl,
   articleJsonLd,
   breadcrumbJsonLd,
+  faqPageJsonLd,
+  localBusinessJsonLd,
   escapeXml,
+  isUnderPrefix,
+  matchPrefixRedirect,
   matchRedirect,
+  redirectLoops,
   organizationJsonLd,
   pageMeta,
   pageTitle,

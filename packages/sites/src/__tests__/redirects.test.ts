@@ -40,6 +40,18 @@ describe("where a redirect can be from", () => {
     expect(redirectFromProblems("/Bad Path", ctx).join(" ")).toMatch(/The old address starts with/);
     expect(redirectFromProblems("/feedback", ctx).join(" ")).toMatch(/already redirects/);
   });
+  it("checks a prefix redirect: a page at its address stays, it can't redirect into itself, and keeping the rest needs a site path", () => {
+    expect(redirectFromProblems("/about", ctx, { match: "prefix" })).toEqual([]);
+    expect(redirectToProblems("/people", "/people/all", ctx, { match: "prefix" }).join(" ")).toMatch(/under \/people itself/);
+    expect(redirectToProblems("/people", "/about", ctx, { match: "prefix", keepRest: true })).toEqual([]);
+    expect(redirectToProblems("/people", "https://x.example/team", ctx, { match: "prefix", keepRest: true }).join(" ")).toMatch(/needs a site path/);
+    expect(redirectToProblems("/people", "/about", ctx, { keepRest: true }).join(" ")).toMatch(/everything under/);
+    // Through another redirect: /a/q → /b/q, and everything under /b back to /a.
+    const loop = { ...ctx, redirects: [{ from: "/a/q", to: "/b/q", status: 301 as const }] };
+    expect(redirectToProblems("/b", "/a", loop, { match: "prefix", keepRest: true }).join(" ")).toMatch(/round in circles/);
+    expect(redirectToProblems("/b", "/about", loop, { match: "prefix", keepRest: true })).toEqual([]);
+  });
+
   it("lets the redirect being edited keep its address", () => expect(redirectFromProblems("/feedback", { ...ctx, editing: "/feedback" })).toEqual([]));
 });
 
@@ -58,6 +70,12 @@ describe("where a redirect can go", () => {
 });
 
 describe("changing the redirects", () => {
+  it("doesn't point a prefix redirect at an address under itself", () => {
+    const before: Redirect[] = [{ from: "/b", to: "/c", status: 301, match: "prefix", keepRest: true }];
+    const after = upsertRedirect(before, { from: "/c", to: "/b/new", status: 301 });
+    expect(after.find((r) => r.from === "/b")?.to).toBe("/c");
+  });
+
   it("adds one, and points redirects that went to its address straight at its destination", () => {
     const list: Redirect[] = [{ from: "/old", to: "/join", status: 301 }];
     expect(upsertRedirect(list, { from: "/join", to: "/lp/spring", status: 302 })).toEqual([

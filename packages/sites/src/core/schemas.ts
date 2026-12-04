@@ -215,6 +215,13 @@ export const Redirect = z.object({
   from: PagePath,
   to: Href,
   status: z.union([z.literal(301), z.literal(302)]),
+  /**
+   * `"prefix"`: also every address under `from` (`/people` takes
+   * `/people/ana`), where no page or post is: pages win. Unset: `from` only.
+   */
+  match: z.literal("prefix").optional(),
+  /** With `"prefix"` and a site path `to`: keep the rest of the address (`/people/ana` → `/team/ana`). */
+  keepRest: z.boolean().optional(),
 });
 export type Redirect = z.infer<typeof Redirect>;
 
@@ -248,6 +255,37 @@ export const SeoDefaults = z.object({
       name: z.string().trim().min(1).max(120),
       logo: z.string().max(MAX_URL_LENGTH).refine(isSafeImageSrc).optional(),
       sameAs: z.array(z.url({ protocol: /^https$/ }).max(MAX_URL_LENGTH)).max(10).optional(),
+    })
+    .optional(),
+  /**
+   * The business at an address, for JSON-LD on the home page (and `pages`):
+   * `type` is a schema.org LocalBusiness type (`LocalBusiness`, or a more
+   * specific one such as `Store`); its logo, links and URL come from the site.
+   */
+  localBusiness: z
+    .object({
+      type: z.string().regex(/^[A-Z][A-Za-z]{2,40}$/, "A schema.org type, such as LocalBusiness.").default("LocalBusiness"),
+      name: z.string().trim().min(1).max(120).optional(),
+      description: z.string().trim().max(300).optional(),
+      telephone: z.string().trim().regex(/^\+?[0-9 ().-]{5,30}$/).optional(),
+      email: z.email().max(254).optional(),
+      /** `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. */
+      foundingDate: z.string().regex(/^\d{4}(-\d{2}){0,2}$/).optional(),
+      priceRange: z.string().trim().max(20).optional(),
+      image: z.string().max(MAX_URL_LENGTH).refine(isSafeImageSrc).optional(),
+      address: z.object({
+        streetAddress: z.string().trim().min(1).max(200),
+        addressLocality: z.string().trim().min(1).max(100),
+        addressRegion: z.string().trim().max(100).optional(),
+        postalCode: z.string().trim().max(20).optional(),
+        /** ISO 3166-1 alpha-2, such as US. */
+        addressCountry: z.string().regex(/^[A-Z]{2}$/).optional(),
+      }),
+      geo: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).optional(),
+      /** schema.org opening hours: `"Mo-Fr 06:00-20:00"`, `"Sa 08:00-12:00"`. */
+      openingHours: z.array(z.string().regex(/^(Mo|Tu|We|Th|Fr|Sa|Su)(-(Mo|Tu|We|Th|Fr|Sa|Su))?(,(Mo|Tu|We|Th|Fr|Sa|Su)(-(Mo|Tu|We|Th|Fr|Sa|Su))?)* \d{2}:\d{2}-\d{2}:\d{2}$/)).max(14).optional(),
+      /** The pages that carry it besides the home page (a contact page). */
+      pages: z.array(z.string().max(200).regex(PAGE_PATH)).max(10).optional(),
     })
     .optional(),
   noindex: z.boolean().optional(),

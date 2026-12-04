@@ -57,6 +57,8 @@ export interface PagesPanelProps {
   landing?: React.ReactNode;
   /** The Redirects section, shown below the landing pages. */
   redirects?: React.ReactNode;
+  /** The Search and sharing section (the site's own search settings), shown below the redirects. */
+  search?: React.ReactNode;
 }
 
 function AddPageDialog({ open, onOpenChange, pages, reserved, onCreate }: { open: boolean; onOpenChange(open: boolean): void; pages: readonly PageMeta[]; reserved?: ReservedPaths | undefined; onCreate(r: NewPageRequest): Promise<void> }) {
@@ -435,6 +437,12 @@ export function PagesPanel(props: PagesPanelProps) {
         <>
           <Separator />
           {props.redirects}
+        </>
+      ) : null}
+      {props.search ? (
+        <>
+          <Separator />
+          {props.search}
         </>
       ) : null}
       <Separator />

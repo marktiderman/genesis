@@ -19,12 +19,13 @@ import {
 } from "@marktiderman/genesis-ui/alert-dialog";
 import { Badge } from "@marktiderman/genesis-ui/badge";
 import { Button } from "@marktiderman/genesis-ui/button";
+import { Checkbox } from "@marktiderman/genesis-ui/checkbox";
 import { Combobox } from "@marktiderman/genesis-ui/combobox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@marktiderman/genesis-ui/dialog";
 import { Input } from "@marktiderman/genesis-ui/input";
 import { Label } from "@marktiderman/genesis-ui/label";
 import { RadioGroup, RadioGroupItem } from "@marktiderman/genesis-ui/radio-group";
-import { redirectFromProblems, redirectToProblems, removeRedirect, upsertRedirect, type RedirectDestination } from "../core/redirects";
+import { redirectFromProblems, redirectToProblems, removeRedirect, upsertRedirect, type RedirectDestination, type RedirectMatch } from "../core/redirects";
 import type { PageMeta, Redirect } from "../core/schemas";
 import type { ReservedPaths } from "../core/urls";
 
@@ -63,6 +64,8 @@ function RedirectDialog({
   const [choice, setChoice] = React.useState<string | undefined>(undefined);
   const [other, setOther] = React.useState("");
   const [status, setStatus] = React.useState<"301" | "302">("301");
+  const [prefix, setPrefix] = React.useState(false);
+  const [keepRest, setKeepRest] = React.useState(false);
   const [touched, setTouched] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const id = React.useId();
@@ -73,6 +76,8 @@ function RedirectDialog({
     setChoice(editing ? (known ? editing.to : OTHER) : undefined);
     setOther(editing && !known ? editing.to : "");
     setStatus(editing?.status === 302 ? "302" : "301");
+    setPrefix(editing?.match === "prefix");
+    setKeepRest(Boolean(editing?.keepRest));
     setTouched(false);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,8 +85,9 @@ function RedirectDialog({
 
   const to = choice === OTHER ? other.trim() : (choice ?? "");
   const ctx = { redirects: props.redirects, pages: props.pages, reserved: props.reserved, editing: editing?.from };
-  const fromProblems = from ? redirectFromProblems(from, ctx) : [];
-  const toProblems = touched || to ? redirectToProblems(from, to, ctx) : [];
+  const how: RedirectMatch = prefix ? { match: "prefix", keepRest: keepRest || undefined } : {};
+  const fromProblems = from ? redirectFromProblems(from, ctx, how) : [];
+  const toProblems = touched || to ? redirectToProblems(from, to, ctx, how) : [];
   const options = [
     ...props.destinations.map((d) => ({ value: d.path, label: d.label, description: `${d.group} · ${d.path}` })),
     { value: OTHER, label: "Another address…", description: "A site path or a full https link" },
@@ -96,9 +102,10 @@ function RedirectDialog({
             e.preventDefault();
             setTouched(true);
             if (!from) return setError("Give the old address.");
-            const problems = [...redirectFromProblems(from, ctx), ...redirectToProblems(from, to, ctx)];
+            const problems = [...redirectFromProblems(from, ctx, how), ...redirectToProblems(from, to, ctx, how)];
             if (problems.length) return setError(problems.join(" "));
-            const failed = props.onChange(upsertRedirect(props.redirects, { from, to, status: status === "302" ? 302 : 301 }, editing?.from));
+            const next = { from, to, status: status === "302" ? 302 : 301, ...(how.match ? { match: how.match } : {}), ...(how.keepRest ? { keepRest: true } : {}) } as Redirect;
+            const failed = props.onChange(upsertRedirect(props.redirects, next, editing?.from));
             if (failed) return setError(failed);
             onClose();
           }}
@@ -122,6 +129,31 @@ function RedirectDialog({
               {fromProblems.length ? fromProblems.join(" ") : "A path on this site that has no page, like /feedback."}
             </p>
           </div>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">Matches</legend>
+            <RadioGroup value={prefix ? "prefix" : "exact"} onValueChange={(v) => setPrefix(v === "prefix")} className="flex flex-col gap-2">
+              <div className="flex items-start gap-2">
+                <RadioGroupItem id={`${id}-exact`} value="exact" className="mt-0.5" />
+                <Label htmlFor={`${id}-exact`} className="font-normal">
+                  Only this address
+                </Label>
+              </div>
+              <div className="flex items-start gap-2">
+                <RadioGroupItem id={`${id}-prefix`} value="prefix" className="mt-0.5" />
+                <Label htmlFor={`${id}-prefix`} className="font-normal">
+                  This address and everything under it ({from || "/old"}/…). Pages there still show.
+                </Label>
+              </div>
+            </RadioGroup>
+            {prefix ? (
+              <div className="flex items-start gap-2 pl-6">
+                <Checkbox id={`${id}-rest`} checked={keepRest} onCheckedChange={(v) => setKeepRest(v === true)} className="mt-0.5" />
+                <Label htmlFor={`${id}-rest`} className="font-normal">
+                  Keep the rest of the address ({from || "/old"}/ana goes to {(choice === OTHER ? other.trim() : choice) || "/new"}/ana)
+                </Label>
+              </div>
+            ) : null}
+          </fieldset>
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-to`}>Goes to</Label>
             <Combobox
@@ -200,12 +232,18 @@ export function RedirectsPanel(props: RedirectsPanelProps) {
         {props.redirects.map((r) => (
           <li key={r.from} className="flex flex-col gap-1 rounded-md border border-transparent p-2 hover:border-border">
             <span className="flex items-center gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate font-medium">{r.from}</span>
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {r.from}
+                {r.match === "prefix" ? <span className="font-normal text-muted-foreground"> and everything under it</span> : null}
+              </span>
               <Badge variant="secondary">{r.status === 301 ? "Permanent" : "Temporary"}</Badge>
             </span>
             <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
               <ArrowRight aria-label="goes to" className="h-3 w-3 shrink-0" />
-              <span className="min-w-0 break-all">{describe(r.to, props.destinations)}</span>
+              <span className="min-w-0 break-all">
+                {describe(r.to, props.destinations)}
+                {r.keepRest ? " (keeping the rest of the address)" : null}
+              </span>
             </span>
             {props.readOnly ? null : (
               <div className="flex flex-wrap gap-1">
