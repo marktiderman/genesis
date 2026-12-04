@@ -29,6 +29,6 @@
     "SiteImage",
     "SiteFormHeader"
   ],
-  "notYet": [],
+  "notYet": ["HeadingAccent"],
   "composed": []
 }
