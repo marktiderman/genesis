@@ -5,16 +5,18 @@
  */
 import { describe, expect, it } from "vitest";
 import "../sections/index";
-import { exampleBrands, isSafeImageSrc } from "../index";
+import { exampleBrands, isSafeImageSrc, type BrandInput } from "../index";
 import { handleSiteRequest } from "../web/index";
 import { seededStore } from "./fixtures";
+import { getSection, listSections } from "../core/registry";
+import { nodeToItem, presetComponentName } from "../editor/data";
 
 const ORIGIN = "https://riverside.example";
 
 describe("a release's brand", () => {
   it("is the one it was published with: a rollback brings back the old look", async () => {
     const store = await seededStore();
-    const render = async (brand: typeof exampleBrands.hilltop) =>
+    const render = async (brand: BrandInput) =>
       (await handleSiteRequest(new Request(`${ORIGIN}/`), { store, brand: { getBrand: () => brand }, siteId: "starter", origin: ORIGIN }))!.text();
     const first = await store.publish("starter", { brand: exampleBrands.hilltop });
     const before = await render(exampleBrands.riverside);
@@ -32,5 +34,17 @@ describe("an image's address", () => {
     expect(isSafeImageSrc("http://app.localhost:3000/a.jpg")).toBe(true);
     expect(isSafeImageSrc("http://cdn.example/a.jpg")).toBe(false);
     expect(isSafeImageSrc("https://cdn.example/a.jpg")).toBe(true);
+  });
+});
+
+describe("a section opened in the editor", () => {
+  it("opens as its variant's preset, so the Outline keeps its layout's name after a reload", () => {
+    const def = listSections().find((d) => d.presets.findIndex((p, i) => i > 0 && p.variant !== d.presets[0]!.variant) > 0)!;
+    const index = def.presets.findIndex((p, i) => i > 0 && p.variant !== def.presets[0]!.variant);
+    const preset = def.presets[index]!;
+    const node = { id: "n", type: def.type, v: def.version, variant: preset.variant, props: preset.props as Record<string, unknown> };
+    expect(nodeToItem(node).type).toBe(presetComponentName(def.type, index));
+    expect(nodeToItem({ ...node, variant: def.presets[0]!.variant }).type).toBe(def.type);
+    expect(getSection(def.type)).toBe(def);
   });
 });

@@ -76,6 +76,18 @@ function currentProps(node: SectionNode): { props: Record<string, unknown>; v: n
   return { props, v: def.version };
 }
 
+/**
+ * The Puck component a node opens as: its variant's first preset, so the
+ * Outline names it as the Add picker did ("Features: Cards") after a reload,
+ * not always as the section's first preset.
+ */
+function componentNameOf(node: SectionNode): string {
+  const def = getSection(node.type);
+  if (!def || !node.variant) return node.type;
+  const index = def.presets.findIndex((p) => p.variant === node.variant);
+  return index > 0 ? presetComponentName(node.type, index) : node.type;
+}
+
 /** A node as a Puck item, at its section's current version. Unknown types keep their props, so nothing is lost. */
 export function nodeToItem(node: SectionNode, slotKeys: SlotKeys = noSlots): PuckItem {
   const current = currentProps(node);
@@ -85,7 +97,7 @@ export function nodeToItem(node: SectionNode, slotKeys: SlotKeys = noSlots): Puc
     if (Array.isArray(nested)) props[key] = nested.map((n) => nodeToItem(n as SectionNode, slotKeys));
   }
   return {
-    type: node.type,
+    type: componentNameOf(node),
     props: {
       ...props,
       id: node.id,
