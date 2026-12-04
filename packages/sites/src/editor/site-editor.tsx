@@ -1211,6 +1211,7 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, checks, ass
                     blockedReason={blockedReason}
                     releases={releases}
                     liveReleaseId={liveId}
+                    brandHash={theme.brandHash}
                     previewUrl={previewUrl}
                     currentPageId={open.id}
                     readOnly={readOnly}

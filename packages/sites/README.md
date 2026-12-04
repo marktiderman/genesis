@@ -179,11 +179,18 @@ const editorStore = withCacheInvalidation(store, (tags, { action }) =>
 );
 ```
 
-Archiving a site, or editing its brand, doesn't go through the store: purge
-the tag there too (the database sends a `genesis_sites` notification on every
-publish, rollback and archive, for a listener). A page rendered with a brand
-that changed since the release was checked is served with a 5-minute cache
-and a warning until you publish again. A failed purge is logged and rethrown.
+Archiving a site doesn't go through the store: purge the tag there too (the
+database sends a `genesis_sites` notification on every publish, rollback and
+archive, for a listener). A failed purge is logged and rethrown.
+
+A release keeps the brand it was published with (`snapshot.brand`), and the
+live site renders with it: editing the brand changes the editor and the
+preview at once, and the live site with the next publish, so a brand edit
+needs no purge, and a rollback brings back the look the site had. The
+Publish panel says when the look changed since the live release. The brand
+is public, like the page it styles. A release from before releases kept
+their brand renders with the host's current brand, cached for 5 minutes
+with a warning when that brand changed since it was checked.
 
 A hidden section stays in the draft and is left out of the release, so it is
 never public. A stored page that no longer parses is left out of the site

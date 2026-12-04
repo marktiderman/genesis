@@ -396,7 +396,8 @@ describe("review hardening", () => {
     const res = (await handleSiteRequest(get("/about?utm_source=flyer"), o))!;
     expect(res.headers.get("location")).toBe("/our-story?utm_source=flyer");
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const bad = (await handleSiteRequest(get("/"), { ...o, brand: { getBrand: () => ({ name: "Hilltop", colors: { primary: "orange" } }) } }))!;
+    // The preview renders with the host's current brand, which here can't make a theme.
+    const bad = (await handleSiteRequest(get("/"), { ...o, mode: "preview", viewer: "user-1", brand: { getBrand: () => ({ name: "Hilltop", colors: { primary: "orange" } }) } }))!;
     expect(bad.status).toBe(200);
     expect(error.mock.calls.some((c) => String(c[0]).includes("can't make a theme"))).toBe(true);
     error.mockRestore();
@@ -477,14 +478,33 @@ describe("review hardening", () => {
     error.mockRestore();
   });
 
-  it("caches a page briefly, and warns, when the brand changed since the release was checked", async () => {
+  it("renders a release with the brand it was published with: a brand edit waits for the next publish", async () => {
+    const o = await opts({ brand: { getBrand: () => ({ ...brand, colors: { primary: "#1d4ed8" } }) } });
+    const res = (await handleSiteRequest(get("/"), o))!;
+    expect(res.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=31536000, stale-while-revalidate=86400");
+    const published = await (await handleSiteRequest(get("/"), await opts()))!.text();
+    expect(await res.text()).toBe(published);
+    // Published with the new brand, the site takes it.
+    await (o.store as Awaited<ReturnType<typeof seededStore>>).publish("landing", { brand: { ...brand, colors: { primary: "#1d4ed8" } } });
+    expect(await (await handleSiteRequest(get("/"), o))!.text()).not.toBe(published);
+  });
+
+  it("caches briefly, and warns, a release from before releases kept their brand when the brand changed", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const res = (await handleSiteRequest(get("/"), await opts({ brand: { getBrand: () => ({ ...brand, colors: { primary: "#1d4ed8" } }) } })))!;
+    const base = await opts();
+    const store = base.store;
+    const legacy = { ...store, getLive: async (id: string) => {
+      const r = await store.getLive(id);
+      if (!r) return r;
+      const { brand: _brand, ...snapshot } = r.snapshot;
+      return { ...r, snapshot };
+    } } as typeof store;
+    const res = (await handleSiteRequest(get("/"), { ...base, store: legacy, brand: { getBrand: () => ({ ...brand, colors: { primary: "#1d4ed8" } }) } }))!;
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=300, stale-while-revalidate=86400");
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
-    const same = (await handleSiteRequest(get("/"), await opts()))!;
+    const same = (await handleSiteRequest(get("/"), { ...base, store: legacy }))!;
     expect(same.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=31536000, stale-while-revalidate=86400");
   });
 });

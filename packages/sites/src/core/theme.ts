@@ -56,7 +56,7 @@ export interface SiteBrand {
 /** What a `BrandSource` may return: the minimal brand, or a full design-system brand (with an optional logo). */
 export type BrandInput = SiteBrand | (CanonicalBrand & { logo?: { src: string; alt?: string }; displayName?: string });
 
-/** The host's brand, read at render time. */
+/** The host's brand: the editor and preview use it as it is now; a publish stores it in the release. */
 export interface BrandSource {
   getBrand(siteId: string): Promise<BrandInput | null> | BrandInput | null;
 }

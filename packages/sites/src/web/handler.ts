@@ -27,7 +27,7 @@ import { ReleaseSnapshot, parseSnapshot, type Release, type ReleasePage } from "
 import { matchPrefixRedirect, matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
 import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
-import { brandDisplayName, siteTheme, type BrandSource, type SiteTheme } from "../core/theme";
+import { brandDisplayName, siteTheme, type BrandInput, type BrandSource, type SiteTheme } from "../core/theme";
 import { DEFAULT_RESERVED_PATHS, isLocalDevUrl, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
 import { ASSETS, FONT_FILES } from "./assets.generated";
 import { SiteRenderer, collectFormSlugs, pageStyleText } from "./document";
@@ -445,7 +445,9 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
   const notFound = !page || isNotFoundPage(page);
 
   // Everything the page needs before it renders: the brand and its forms.
-  const brand = await options.brand.getBrand(options.siteId);
+  // A release renders with the brand it was published with; the preview (drafts), and a release
+  // from before releases kept their brand, with the host's current one.
+  const brand = (!preview && snapshot.brand ? (snapshot.brand as unknown as BrandInput) : null) ?? (await options.brand.getBrand(options.siteId));
   if (!brand) {
     console.error(`[genesis-sites] the BrandSource has no brand for site ${options.siteId}; rendering with Genesis's default theme.`);
   }
