@@ -58,6 +58,15 @@ export {
 export { useResourceTable, type ResourceTableState } from "./use-resource-table";
 // A list screen from a genesis-core/resource-view view, mapped onto ResourcePage.
 export * from "./resource-view";
+// Declared actions (ADR 0030) on a surface: one runner, the confirm, the action's form, outcomes.
+export {
+  ActionButton,
+  canOfferAction,
+  useActionSurface,
+  type ActionFormProps,
+  type ActionSurface,
+  type ActionSurfaceOptions,
+} from "./action-surface";
 // Events on a month grid, 1–4 weeks, an agenda or lanes (ResourceView's calendar mode draws with it).
 export * from "./calendar";
 export {

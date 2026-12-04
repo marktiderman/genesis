@@ -119,15 +119,16 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    picks no vendor. It is pessimistic: the outcome is the server's. Hooks: `useAction(def)` gives
    `{ run(target, input?), pending, availability(target) }` for a drawer, a wizard or a button;
    `ActionRegistry` finds one by id for the palette and keyboard, which run it through the runner.
-   **Planned** (`view-actions`, stages b and c): genesis-ui and genesis-ui-native only draw it: the
-   web's `useListActions` and `NativeResourceView`'s runner are replaced by it, and the create, edit
-   and delete callbacks (ResourcePage, `use-native-resource-view`) become the default actions.
+   genesis-ui and genesis-ui-native only draw it: the web's `useListActions` runs on it (stage b);
+   **Planned** (`view-actions`, stage c): `NativeResourceView`'s runner is replaced by it, and the
+   create, edit and delete callbacks (ResourcePage, `use-native-resource-view`) become the default
+   actions.
    - The confirm is `ConfirmDialog` / `useConfirm` on the web and the system alert on the phone,
      behind one `confirm(spec) => Promise<boolean>` the runner takes.
    - A bulk run reports per item (`ItemOutcome`: ok, committed with a note, failed with why), and
      the surface shows them in `OutcomeList`, not two toasts that hide which items failed.
 
-4. **Planned** (`view-actions`, stages b and c): **surfaces render definitions.** ResourceView's row menu and bulk bar, RecordView's header,
+4. **Surfaces render definitions** (the web in stage b; **Planned** (`view-actions`, stage c): the phone). ResourceView's row menu and bulk bar, RecordView's header,
    NativeResourceView's swipe, long-press menu and screen-reader actions (ADR 0028's
    `useRowActions`) and `CommandPalette` all take the same list. `available` decides hidden, or
    disabled with its reason (ADR 0028's `reason`, which screen readers hear). The palette reads the
@@ -180,7 +181,11 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
 
 9. **Staged, beta**: (a) core: `defineAction`, `defineEvent`, `resourceActions`, `actionsOfView`,
    the runner, `useAction` and the `WriteEvent` fix (this change); (b) genesis-ui: ResourceView,
-   RecordView and CommandPalette on the runner, `useListActions` replaced, the input dialog;
+   RecordView and CommandPalette on the runner, `useListActions` replaced, the input dialog
+   (**done**: `actions` on ResourceView and RecordView, `ActionsProvider` for the palette,
+   `useActionSurface`, an action's `form` as its input dialog; the dialog generated from an
+   `input` schema, the board, calendar, inbox and sheet types, and create and edit running as the
+   default actions remain);
    (c) genesis-ui-native: NativeResourceView on the runner; (d) genesis-supabase: the events table
    and `audit-log`; (e) genesis-cli: `inventory` and the `client init` template. Each stage ships
    with its tests; an app adopts stage by stage.

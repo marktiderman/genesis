@@ -5,11 +5,11 @@
 // export. ResourceView composes these onto ResourcePage's own slots and props, so the engine stays
 // ResourcePage and DataTable; nothing here is a second list.
 
-import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { actionsOfView, viewActionId, type ActionRunner, type AnyActionDefinition, type ConfirmSpec, type ItemOutcome } from "@marktiderman/genesis-core/actions";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Filter, Images, Inbox, Kanban, LayoutGrid, List, Sheet, Table2, X, type LucideIcon } from "lucide-react";
 import {
-  encodeRecordKey,
   resourceKeys,
   useOptionalDataProvider,
   useViewer,
@@ -34,6 +34,8 @@ import { Input } from "../../ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
 import { toast } from "../../ui/sonner";
 import { cn } from "../../../utils";
+import { OutcomeDialog, useSurfaceRunner } from "../action-surface";
+import { outcomeCounts } from "../../patterns/outcome-list";
 import { fillMessage, useUiMessages } from "../../../messages";
 import type { SearchParamsAdapter } from "../../../navigation";
 import type { ResourceUrlStateOptions } from "../../../hooks/use-resource-url-state";
@@ -345,11 +347,23 @@ export interface ListActionsResult<T extends Row> {
    * row allows it, after its confirm, and not again while it's running. False when it wasn't run.
    */
   run: (name: string, row: T) => boolean;
+  /** The view's actions as definitions (`actionsOfView`), run by the screen's `onAction` when it gives one. */
+  definitions: readonly AnyActionDefinition[];
+  /** The runner they run through (core's `createActionRunner`). */
+  runner: ActionRunner;
+  /** A bulk run's outcome, item by item, when any weren't done: render beside the list. */
+  dialogs: ReactNode;
 }
 
 /**
  * The view's actions for a list: a row menu (edit, the actions, delete; refusals with their
- * reasons) and the bulk bar's actions, each run through the provider (or the action's own `run`).
+ * reasons) and the bulk bar's actions. Each runs as a definition (`actionsOfView`, ADR 0030)
+ * through one runner (`createActionRunner`): the provider's `runAction` at the row's version, or
+ * the screen's `onRun`; asked first in `confirming`; once per row and selection while it runs.
+ *
+ * @deprecated For one window: ResourceView offers a view's actions, and an app's own (`actions`),
+ * through core's runner; a screen of its own runs them with `useActionSurface` or `useAction`.
+ * Behaviour is unchanged for existing callers. @stability Deprecated
  */
 export function useListActions<T extends Row>(
   view: AnyView<T>,
@@ -357,10 +371,9 @@ export function useListActions<T extends Row>(
 ): ListActionsResult<T> {
   const m = useUiMessages();
   const viewer = useViewer();
-  const provider = useOptionalDataProvider();
-  const queryClient = useQueryClient();
   const { runnable, served, versionField } = useServedActions(view as AnyView);
-  const [confirming, setConfirming] = useState<Confirming | null>(null);
+  const [confirming, setConfirmingState] = useState<Confirming | null>(null);
+  const [outcome, setOutcome] = useState<{ label: string; items: readonly ItemOutcome[] } | null>(null);
   const hide = options.refusals === "hide";
 
   // An action is offered when something runs it: the screen's `onRun` (the app's executor, which
@@ -378,7 +391,76 @@ export function useListActions<T extends Row>(
       }),
     [view, options.onRun, providerRuns],
   );
-  // What's running: a second click (or key) while it is would submit it twice.
+
+  // The confirm step is `confirming` (the screen renders it): the runner asks through it, and
+  // closing it unanswered is a no.
+  const answer = useRef<((ok: boolean) => void) | null>(null);
+  const setConfirming = useCallback((c: Confirming | null) => {
+    if (c === null) {
+      const pending = answer.current;
+      answer.current = null;
+      pending?.(false);
+    }
+    setConfirmingState(c);
+  }, []);
+  const ask = useCallback(
+    (spec: ConfirmSpec, action: AnyActionDefinition) =>
+      new Promise<boolean>((resolve) => {
+        answer.current?.(false);
+        answer.current = resolve;
+        setConfirmingState({
+          title: spec.title,
+          label: spec.confirmLabel ?? action.label,
+          destructive: action.tone === "destructive",
+          run: () => {
+            const pending = answer.current;
+            answer.current = null;
+            pending?.(true);
+          },
+        });
+      }),
+    [],
+  );
+  const runner = useSurfaceRunner(ask);
+
+  // The view's actions as definitions. The provider runs each at the version the row was read at
+  // (a row changed since is a conflict); the screen's `onRun`, when it gives one, runs them instead.
+  const onRun = useRef(options.onRun);
+  useLayoutEffect(() => {
+    onRun.current = options.onRun;
+  });
+  const screenRuns = !!options.onRun;
+  const versionOf = useCallback(
+    (row: T) => {
+      const value = versionField ? (row as Record<string, unknown>)[versionField] : undefined;
+      return value == null ? undefined : String(value);
+    },
+    [versionField],
+  );
+  const definitions = useMemo(
+    () => actionsOfView(view as AnyView, { versionOf: versionOf as never, ...(screenRuns ? { run: (name: string, row: DataRow) => onRun.current!(name, row as unknown as T) } : {}) }),
+    [view, versionOf, screenRuns],
+  );
+  const definitionOf = useCallback(
+    (name: string, many = false) => {
+      const id = viewActionId(view as AnyView, name);
+      return id ? definitions.find((d) => d.id === (many ? `${id}Many` : id)) : undefined;
+    },
+    [view, definitions],
+  );
+
+  const runRow = useCallback(
+    async (action: ResolvedViewAction, row: T) => {
+      const def = definitionOf(action.name);
+      if (!def) return;
+      const result = await runner.run(def, row);
+      if (result.status === "failed") toast.error(result.message);
+    },
+    [definitionOf, runner],
+  );
+
+  // A "select all matching" run hands the app's bulk handler the list's query, not rows: it's no
+  // row action, so it asks and runs here, once while it runs.
   const running = useRef(new Set<string>());
   const once = useCallback((key: string, run: () => Promise<void> | void) => async () => {
     if (running.current.has(key)) return;
@@ -389,37 +471,14 @@ export function useListActions<T extends Row>(
       running.current.delete(key);
     }
   }, []);
+  const queryClient = useQueryClient();
   const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: resourceKeys(view.resource).all }), [queryClient, view.resource]);
-  const idOf = useCallback((row: T) => encodeRecordKey(view.contract, row as T & DataRow), [view]);
-  // The provider runs an action at the version the row was read at, so a row changed since is a conflict.
-  const atVersion = useCallback(
-    (row: T): { expectedVersion?: string } => {
-      const value = versionField ? (row as Record<string, unknown>)[versionField] : undefined;
-      return value == null ? {} : { expectedVersion: String(value) };
-    },
-    [versionField],
-  );
-
-  const runRow = useCallback(
-    async (action: ResolvedViewAction, row: T) => {
-      try {
-        if (options.onRun) await options.onRun(action.name, row);
-        else if (provider?.runAction) await provider.runAction(view.resource, { id: idOf(row), action: action.name, ...atVersion(row) });
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
-      } finally {
-        await refresh();
-      }
-    },
-    [options, provider, view.resource, idOf, atVersion, refresh],
-  );
-
   const start = useCallback(
     (title: string | undefined, label: string, destructive: boolean, run: () => Promise<void> | void) => {
       if (title) setConfirming({ title, label, destructive, run });
       else void run();
     },
-    [],
+    [setConfirming],
   );
 
   const rowMenu = useCallback(
@@ -439,20 +498,16 @@ export function useListActions<T extends Row>(
           label: a.label,
           destructive: a.destructive,
           reason: reasonOf(view.canAction(a.name, row as T & DataRow, viewer)),
-          onSelect: () => start(a.confirm, a.label, !!a.destructive, once(`row:${a.name}:${String(idOf(row))}`, () => runRow(a, row))),
+          onSelect: () => void runRow(a, row),
         });
       }
       if (builtIn.delete) add({ key: "delete", label: m.common.delete, destructive: true, onSelect: builtIn.delete, reason: refusal("delete", builtIn.refused?.delete) });
       return items;
     },
-    [hide, m, view, viewer, visible, start, runRow, once, idOf],
+    [hide, m, view, viewer, visible, runRow],
   );
 
   const bulkActions = useMemo(() => {
-    const report = (label: string, done: number, skipped: { count: number; reason: string | undefined }) => {
-      if (done > 0) toast.success(fillMessage(m.bulk.done, { label, done }));
-      if (skipped.count > 0) toast(fillMessage(m.bulk.skipped, { count: skipped.count, reason: skipped.reason ?? "" }));
-    };
     const out: ListActionsResult<T>["bulkActions"] = [];
     for (const a of bulkable) {
       if (!a.bulk) continue;
@@ -469,11 +524,11 @@ export function useListActions<T extends Row>(
         testId: `bulk-${a.name}`,
         reason: firstRefusal,
         onAction: (_ids, context) => {
-          const total = context.allMatching ? (context.query.total ?? context.rows.length) : context.rows.length;
-          const confirm = a.bulk!.confirm ? fillMessage(a.bulk!.confirm, { count: total }) : undefined;
-          start(confirm, a.bulk!.label, !!a.destructive, once(`bulk:${a.name}`, async () => {
-            try {
-              if (context.allMatching && a.bulk!.matching && run) {
+          if (context.allMatching && a.bulk!.matching && run) {
+            const total = context.query.total ?? context.rows.length;
+            const confirm = a.bulk!.confirm ? fillMessage(a.bulk!.confirm, { count: total }) : undefined;
+            start(confirm, a.bulk!.label, !!a.destructive, once(`bulk:${a.name}`, async () => {
+              try {
                 await run(
                   {
                     kind: "matching",
@@ -483,52 +538,44 @@ export function useListActions<T extends Row>(
                   },
                   viewer,
                 );
-                report(a.bulk!.label, total, { count: 0, reason: undefined });
-                return;
+                toast.success(fillMessage(m.bulk.done, { label: a.bulk!.label, done: total }));
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : String(error));
+              } finally {
+                await refresh();
               }
-              const allowed = context.rows.filter((r) => view.canAction(a.name, r as T & DataRow, viewer) === true);
-              const refused = context.rows.filter((r) => !allowed.includes(r));
-              const skipped = { count: refused.length, reason: refused[0] ? reasonOf(view.canAction(a.name, refused[0] as T & DataRow, viewer)) : undefined };
-              if (run) {
-                await run({ kind: "rows", rows: allowed as never }, viewer);
-                report(a.bulk!.label, allowed.length, skipped);
-                return;
-              }
-              let done = 0;
-              for (const r of allowed) {
-                try {
-                  if (options.onRun) await options.onRun(a.name, r);
-                  else if (provider?.runAction) await provider.runAction(view.resource, { id: idOf(r), action: a.name, ...atVersion(r) });
-                  done += 1;
-                } catch (error) {
-                  skipped.count += 1;
-                  skipped.reason ??= error instanceof Error ? error.message : String(error);
-                }
-              }
-              report(a.bulk!.label, done, skipped);
-            } catch (error) {
-              toast.error(error instanceof Error ? error.message : String(error));
-            } finally {
-              await refresh();
-            }
-          }));
+            }));
+            return;
+          }
+          // The loaded rows: the bulk form of the view's action (`<resource>.<name>Many`), which
+          // skips a row its guard refuses and reports each row's outcome.
+          const def = definitionOf(a.name, true);
+          if (!def) return;
+          void runner.run(def, context.rows).then((result) => {
+            if (result.status === "failed") toast.error(result.message);
+            if (result.status !== "done" || !result.outcomes) return;
+            const { done, failed } = outcomeCounts(result.outcomes);
+            if (done > 0) toast.success(fillMessage(m.bulk.done, { label: a.bulk!.label, done }));
+            if (failed > 0) setOutcome({ label: a.bulk!.label, items: result.outcomes });
+          });
         },
       });
     }
     return out;
-  }, [bulkable, view, viewer, m, options, provider, idOf, atVersion, refresh, start, once]);
+  }, [bulkable, view, viewer, m, refresh, start, once, definitionOf, runner]);
 
   const run = useCallback(
     (name: string, row: T) => {
       const a = visible.find((x) => x.name === name);
       if (!a || view.canAction(a.name, row as T & DataRow, viewer) !== true) return false;
-      start(a.confirm, a.label, !!a.destructive, once(`row:${a.name}:${String(idOf(row))}`, () => runRow(a, row)));
+      void runRow(a, row);
       return true;
     },
-    [visible, view, viewer, start, once, idOf, runRow],
+    [visible, view, viewer, runRow],
   );
 
-  return { rowMenu, bulkActions, confirming, setConfirming, run };
+  const dialogs = <OutcomeDialog outcome={outcome} onClose={() => setOutcome(null)} testID="bulk-outcome" />;
+  return { rowMenu, bulkActions, confirming, setConfirming, run, definitions, runner, dialogs };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

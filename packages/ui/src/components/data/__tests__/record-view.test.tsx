@@ -310,7 +310,8 @@ describe("RecordView", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     fireEvent.click(screen.getAllByTestId("resource-workspace-action-archive").at(-1)!);
     act(() => bump());
-    fireEvent.click(screen.getByTestId("resource-workspace-confirm"));
+    // The runner asks once it has checked the action (a microtask on): the row it runs on is the one pressed.
+    fireEvent.click(await screen.findByTestId("resource-workspace-confirm"));
     await waitFor(() => expect(p.runAction).toHaveBeenCalledWith("brands", { id: "b1", action: "archive", expectedVersion: "Northwind" }));
   });
 
@@ -347,7 +348,7 @@ describe("RecordView", () => {
     const archive = screen.getAllByTestId("resource-workspace-action-archive").at(-1)!;
     fireEvent.click(archive);
     expect(onAction).not.toHaveBeenCalled();
-    expect(screen.getByText("Archive this brand?")).toBeTruthy();
+    expect(await screen.findByText("Archive this brand?")).toBeTruthy();
     fireEvent.click(screen.getByTestId("resource-workspace-confirm"));
     await waitFor(() => expect(onAction).toHaveBeenCalledWith("archive", { ...brand, is_default: false }));
   });

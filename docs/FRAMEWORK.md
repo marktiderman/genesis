@@ -356,6 +356,10 @@ Apple's Human Interface Guidelines for navigation bars, tab bars and lists.
    actions. A view's `actions` say where they swipe (`swipe: "leading"`); any other list passes
    the same `RowSwipeAction` list to `NativeListItem`'s `actions` or `NativeRowActions`. The web
    lists every action in the row's menu.
+4. **An operation is declared once** ([ADR 0030](./adr/0030-actions.md)): `defineAction`, run by
+   core's one runner. On the web, `ResourceView` and `RecordView` take `actions` and draw them in
+   the row menu, the bulk bar, the toolbar and the record header, and `CommandPalette` lists them
+   inside an `ActionsProvider`; a screen never hand-builds a bulk action with `useMutation`.
 
 ---
 

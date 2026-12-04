@@ -1137,6 +1137,60 @@ export const tasksView = defineView(tasksContract, {
   keeps the confirm step, and `restoreKey`, which starts the page again with a restored saved
   view's search and sort. Spread the props whole and both work.
 
+### Declared actions (ADR 0030)
+
+<!-- api: ResourceViewProps, RecordViewProps, ActionSource, ActionSurface, ActionFormProps -->
+
+An operation declared once with `defineAction` (`@marktiderman/genesis-core/actions`) shows on
+every web surface with no screen code, under one id (`<resource>.<verb>`), and runs through
+core's one runner (`createActionRunner`): availability, the action's `form` for its input, the
+input's schema, the confirm (genesis-ui's `useConfirm`), run once, refresh, and a bulk run's
+outcome item by item (`OutcomeList`).
+
+```tsx
+import { defineAction } from "@marktiderman/genesis-core/actions";
+import { ResourceView, RecordView } from "@marktiderman/genesis-ui/data";
+import { ActionsProvider, CommandPalette } from "@marktiderman/genesis-ui";
+
+const flag = defineAction<"one", Task>({
+  id: "tasks.flag",
+  target: "one",
+  resource: "tasks",
+  label: "Flag",
+  available: (t) => (t.status === "done" ? "Done tasks aren't flagged." : true),
+  run: ({ target, provider }) => provider!.runAction!("tasks", { id: target.id, action: "flag" }),
+});
+
+<ResourceView view={tasksView} actions={[flag, closeMany, syncAll]} />;
+<RecordView view={taskPage} row={task} actions={[flag]} />;
+```
+
+- **Where each shows.** On a list, a `one` action is in each row's menu, a `many` action in the
+  bulk bar and a `none` action in the toolbar; on a record page, `one` and `none` actions are
+  header buttons. `available` hides one (`{ hidden: true }`) or disables it with its reason, which
+  the menu shows under the label and a button gives as its accessible description.
+- **One list.** The view's own (`resourceActions(view)` and `actionsOfView(view)`) and the app's
+  are merged by `withActions`: an action with a view action's id (`tasks.archive`, its bulk form
+  `tasks.archiveMany`) runs in that item's place, `tasks.delete` in Delete's, and a new id adds
+  one. `tasks.create` and `tasks.update` keep the page's own form; on a record page an app's
+  `tasks.update` with its `form` stands in for Edit.
+- **Input.** An action's `form` is its own dialog: a component that gets `{ action, target,
+  submit, cancel }` (`ActionFormProps`), shown before the confirm. An action with an `input`
+  schema and no `form` isn't offered on a button (run it from code with `useAction`).
+  **Planned** (`view-actions`): the dialog generated from the schema.
+- **The palette.** Inside an `ActionsProvider`, the screens on show register their actions and
+  `CommandPalette` lists them after its own commands: `none` actions always, `one` actions on the
+  record a page shows, each run by that screen's runner. `useActionCommands` gives the same list
+  to a palette of your own, `useRegisterActions` registers a screen of your own.
+- **A surface of your own.** `useActionSurface()` is the runner with the confirm, the input
+  dialog and the outcome list, and `ActionButton` draws one action as a button with its reason.
+- **The view's own actions** run through the same runner. `useListActions` keeps its shape, and
+  is deprecated for one window. A bulk run that skipped rows lists them, with why, in place of a
+  "skipped" toast.
+
+**Planned** (`view-actions`): the board, calendar, inbox and sheet types offering an app's
+`actions`, and stage (c) on the phone.
+
 One list state holds all of this on every platform: core's `useListState` (the URL both ways,
 text filters after a pause, filters on the viewer's clock), with `useSegmentCounts` for the
 counts. The phone draws the same state ([Native](#native)).

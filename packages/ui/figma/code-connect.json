@@ -123,6 +123,7 @@
     "WorkspaceSwitcher"
   ],
   "notYet": [
+    "ActionButton",
     "DocumentPage",
     "RowContextMenuItems",
     "RowMenuButton",
