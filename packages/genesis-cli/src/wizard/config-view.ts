@@ -148,6 +148,13 @@ export function managedByOf(dotted: string): "values" | "doctor" | undefined {
   return undefined;
 }
 
+/** An exception as the view lists it, whatever the file holds (a malformed one too): what Remove names it by. */
+function listedEntry(a: unknown): AllowEntry {
+  const o = isObj(a) ? a : {};
+  const s = (k: string) => (typeof o[k] === "string" && o[k] ? (o[k] as string) : undefined);
+  return { rule: s("rule") ?? (JSON.stringify(a) ?? String(a)).slice(0, 120), ...(s("file") ? { file: s("file")! } : {}), ...(s("match") ? { match: s("match")! } : {}), reason: s("reason") ?? "" };
+}
+
 /**
  * The exceptions as written in the file, for when the doctor's validator refuses the config (an
  * exception it won't take included): the Doctor view still lists them, so a bad one can be removed.
@@ -155,12 +162,7 @@ export function managedByOf(dotted: string): "values" | "doctor" | undefined {
 export function rawAllow(root: string): AllowEntry[] {
   try {
     const allow = at(readRaw(root).json, ["doctor", "allow"]).value;
-    if (!Array.isArray(allow)) return [];
-    return allow.map((a) => {
-      const o = isObj(a) ? a : {};
-      const s = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : undefined);
-      return { rule: s("rule") ?? JSON.stringify(a).slice(0, 120), ...(s("file") ? { file: s("file")! } : {}), ...(s("match") ? { match: s("match")! } : {}), reason: s("reason") ?? "" };
-    });
+    return Array.isArray(allow) ? allow.map(listedEntry) : [];
   } catch {
     return [];
   }
@@ -338,8 +340,9 @@ export function allowRemoveFix(index: number, expect: { rule: string; file?: str
     plan(ctx): FixPlanDraft {
       const { json, text } = readRaw(ctx.root);
       const allow = at(json, ["doctor", "allow"]).value;
-      const entry = Array.isArray(allow) ? allow[index] : undefined;
-      if (!isObj(entry) || entry.rule !== expect.rule || entry.file !== expect.file || entry.match !== expect.match) throw new ProposalError("doctor.allow changed since it was shown: reload and try again");
+      const entry = Array.isArray(allow) && index < allow.length ? listedEntry(allow[index]) : undefined;
+      // Compared as the view listed it, so a malformed entry (no rule, a typo) can be removed too.
+      if (!entry || entry.rule !== expect.rule || entry.file !== expect.file || entry.match !== expect.match) throw new ProposalError("doctor.allow changed since it was shown: reload and try again");
       const rest = (allow as unknown[]).filter((_, i) => i !== index);
       const next = edited(json, ["doctor", "allow"], rest.length ? { value: rest } : { remove: true });
       checkEdited(json, next);

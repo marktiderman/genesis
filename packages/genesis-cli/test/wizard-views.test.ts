@@ -240,6 +240,15 @@ describe("the Doctor view", () => {
     expect(managed).toMatchObject({ "doctor.allow": "doctor", settings: "values" });
   });
 
+  it("removes a malformed exception the doctor refuses", async () => {
+    const root = makeApp(null, { "genesis.config.json": CONFIG({ allow: [{ rul: "raw-tag", reason: "a typo in the key" }] }) });
+    const { call } = host(root, []);
+    const listed = (await call("state")).body.exceptions[0];
+    const res = await call("exception.remove.plan", { index: listed.index, rule: listed.rule });
+    expect(res.status).toBe(200);
+    expect(res.body.plan.files[0].diff).toContain("rul");
+  });
+
   it("refuses an exception to a rule about the config itself", async () => {
     const root = makeApp(null, { "genesis.config.json": CONFIG({}) });
     const { call } = host(root, []);
