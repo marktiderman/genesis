@@ -281,6 +281,11 @@ export interface GenesisRelease {
   previews?: { origin?: string; scheme?: string; branches?: string[]; everyPullRequest?: boolean; easEnvironment?: string };
 }
 
+/**
+ * A plain email address EAS accepts: dot-separated atoms before the @ (no leading, trailing or
+ * doubled dot) and dot-separated labels after it, ending in a letters-only top-level domain.
+ */
+export const EMAIL = /^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 const RELEASE_KEYS = ["trigger", "failureEmails", "approveBuilds", "approvalEmails", "approvalUsernames", "platforms", "environment", "paths", "sentry", "pushHook", "profile", "channel", "easEnvironment", "packageManager", "runtimeVersion", "previews"];
 const RELEASE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$/;
 const RELEASE_HOOK = /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,119}\.(?:mjs|cjs|js)$/;
@@ -301,7 +306,7 @@ export function validateRelease(raw: unknown, source = "config"): GenesisRelease
   if (raw.failureEmails !== undefined) {
     const list = raw.failureEmails;
     // Rendered into the workflow as a quoted list: plain addresses only.
-    if (!Array.isArray(list) || list.length > 20 || list.some((e) => typeof e !== "string" || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(e))) fail(`failureEmails must list email addresses, such as ["releases@example.com"] (got ${JSON.stringify(list)})`);
+    if (!Array.isArray(list) || list.length > 20 || list.some((e) => typeof e !== "string" || !EMAIL.test(e))) fail(`failureEmails must list email addresses, such as ["releases@example.com"] (got ${JSON.stringify(list)})`);
     out.failureEmails = [...new Set(list as string[])];
   }
   if (raw.approveBuilds !== undefined) {
@@ -310,7 +315,7 @@ export function validateRelease(raw: unknown, source = "config"): GenesisRelease
   }
   if (raw.approvalEmails !== undefined) {
     const list = raw.approvalEmails;
-    if (!Array.isArray(list) || list.length > 20 || list.some((e) => typeof e !== "string" || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(e))) fail(`approvalEmails must list email addresses, such as ["releases@example.com"] (got ${JSON.stringify(list)})`);
+    if (!Array.isArray(list) || list.length > 20 || list.some((e) => typeof e !== "string" || !EMAIL.test(e))) fail(`approvalEmails must list email addresses, such as ["releases@example.com"] (got ${JSON.stringify(list)})`);
     out.approvalEmails = [...new Set(list as string[])];
   }
   if (raw.approvalUsernames !== undefined) {

@@ -290,6 +290,20 @@ describe("rendering the templates", () => {
     expect(on).toContain('if [ "$head" != "$COMMIT_SHA" ]; then');
     expect(renderRelease("#@no-comments approveBuilds\n# a\nkeep: 1 # trailing stays\n  # b\n", ctx({ approveBuilds: true }))).toBe("keep: 1 # trailing stays\n");
     expect(renderRelease("#@no-comments approveBuilds\n# a\nkeep: 1\n", ctx())).toBe("# a\nkeep: 1\n");
+    // A #@no-comments inside a dropped #@if block is dropped with it.
+    expect(renderRelease("#@if sentry\n#@no-comments approveBuilds\n#@end\n# a\nkeep: 1\n", ctx({ approveBuilds: true }))).toBe("# a\nkeep: 1\n");
+    expect(renderRelease("#@if approveBuilds\n#@no-comments approveBuilds\n#@end\n# a\nkeep: 1\n", ctx({ approveBuilds: true }))).toBe("keep: 1\n");
+  });
+
+  it("an over-16 KiB render names what to shorten, the approval recipients included when set", () => {
+    const nativeApp = (files: Record<string, string> = {}) => makeApp({ "app.json": "{}", "pnpm-lock.yaml": "", ...files });
+    const paths = Array.from({ length: 400 }, (_, i) => `packages/shared-folder-${i}`);
+    const held = (release: Record<string, unknown>) => adoptTemplates(nativeApp({ "genesis.config.json": JSON.stringify({ release: { paths, ...release } }) }), ["release/deploy-production.yml"])[0]!;
+    expect(held({})).toMatchObject({ outcome: "held", detail: expect.stringContaining("release.paths") });
+    expect(held({}).detail).not.toContain("approveBuilds");
+    expect(held({ approveBuilds: true }).detail).toContain("turn off release.approveBuilds");
+    expect(held({ approveBuilds: true }).detail).not.toContain("approvalEmails");
+    expect(held({ approveBuilds: true, approvalUsernames: ["acme-releases"] }).detail).toContain("release.approvalEmails / release.approvalUsernames");
   });
 
   it("add template warns, without holding anything, when nobody would hear of a waiting build", async () => {
@@ -319,6 +333,11 @@ describe("rendering the templates", () => {
     expect([both.approvalEmails, both.approvalUsernames]).toEqual([["a@example.com"], ["acme-releases"]]);
     expect(validateRelease({ approvalEmails: ["a@example.com", "a@example.com"], approvalUsernames: ["acme_ops"] })).toEqual({ approvalEmails: ["a@example.com"], approvalUsernames: ["acme_ops"] });
     for (const bad of [{ approvalEmails: ["not an address"] }, { approvalEmails: "a@example.com" }, { approvalUsernames: ["a@example.com"] }, { approvalUsernames: ["has space"] }, { approvalUsernames: ["x".repeat(65)] }]) expect(() => validateRelease(bad), JSON.stringify(bad)).toThrow(GenesisConfigError);
+    // EAS refuses these, so the config must too (both lists share the rule).
+    for (const key of ["failureEmails", "approvalEmails"]) {
+      for (const e of ["a..b@example.com", ".x@example.com", "x.@example.com", "a@example..com", "a@.example.com", "a@-x.example.com"]) expect(() => validateRelease({ [key]: [e] }), `${key} ${e}`).toThrow(GenesisConfigError);
+      expect(validateRelease({ [key]: ["first.last+tag@mail.example.co"] })).toEqual({ [key]: ["first.last+tag@mail.example.co"] });
+    }
   });
 
   it("deploy-production releases only a commit on main, fail-closed, before anything else", () => {

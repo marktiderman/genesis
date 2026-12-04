@@ -257,7 +257,8 @@ export function renderRelease(text: string, ctx: ReleaseContext): string {
   for (const [i, line] of text.split("\n").entries()) {
     const quiet = NO_COMMENTS.exec(line);
     if (quiet) {
-      noComments = quiet[1]!.split(/\s+/).every((c) => holds(c, ctx));
+      // Inside a dropped #@if block the directive is dropped with it.
+      if (keeping()) noComments = quiet[1]!.split(/\s+/).every((c) => holds(c, ctx));
       continue;
     }
     const open = IF.exec(line);
