@@ -146,3 +146,34 @@ if (document.querySelector('[data-gs-island="form"]')) {
     console.error("[genesis-sites] the form couldn't load.", err);
   });
 }
+
+// Analytics: a page view, and clicks on links that name an event, leave the site or download a
+// file, sent to the site's own address. No cookie, nothing stored, no third-party script.
+const beacon = document.documentElement.dataset.gsBeacon;
+const CAMPAIGN_KEY = /^(utm_[a-z_]+|gclid|gbraid|wbraid)$/;
+if (beacon) {
+  // The address without its query, but for campaign tags: a query can carry a prefilled email or a
+  // token, which must not reach an analytics provider.
+  const query = new URLSearchParams();
+  new URLSearchParams(location.search).forEach((v, k) => CAMPAIGN_KEY.test(k) && query.append(k, v));
+  const page = location.pathname + (String(query) ? `?${query}` : "");
+  const send = (n: string, extra: Record<string, string> = {}) => {
+    const body = JSON.stringify({ n, p: page.slice(0, 512), ...extra });
+    if (!navigator.sendBeacon?.(beacon, body)) fetch(beacon, { method: "POST", body, keepalive: true, credentials: "omit" }).catch(() => {});
+  };
+  const referrer = document.referrer;
+  // Where the visitor came from, without its path's query (another site's address can carry theirs).
+  const from = referrer && !referrer.startsWith(location.origin) ? referrer.replace(/[?#].*$/, "") : "";
+  send("page_view", from ? { r: from.slice(0, 512) } : {});
+  document.addEventListener("click", (event) => {
+    const a = (event.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!a) return;
+    // The link's address without its query or fragment (they can carry an email or a token), and
+    // none for a link that isn't http(s): a mailto: or tel: address names a person.
+    const link = /^https?:$/.test(a.protocol) ? (a.origin + a.pathname).slice(0, 512) : "";
+    const h: Record<string, string> = link ? { h: link } : {};
+    if (a.dataset.gsEvent === "download") send("download", h);
+    else if (a.dataset.gsOutbound !== undefined) send("outbound", { ...h, ...(a.dataset.gsEvent ? { e: a.dataset.gsEvent } : {}) });
+    else if (a.dataset.gsEvent) send("click", { e: a.dataset.gsEvent, ...h });
+  });
+}

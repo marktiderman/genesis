@@ -498,6 +498,51 @@ visitor's query string. `matchPrefixRedirect` and `isUnderPrefix` are exported;
 a release refuses a prefix redirect from `/`, one into its own prefix (it would
 redirect again), and `keepRest` on an exact one.
 
+## Analytics
+
+First-party and server-side: no third-party script on the page, nothing
+stored on the visitor's device, and the Content-Security-Policy is unchanged.
+Pass `analytics` to `handleSiteRequest` and every live page loads the islands
+loader, which sends a small beacon to the site's own `/_gs/e`: a page view,
+and clicks on links with `data-gs-event`, links off the site, and downloads.
+`collect` gets each beacon with the request, but only from the site's own pages
+(a beacon whose `Origin` or `Sec-Fetch-Site` names another site, or that has
+neither, is answered 204 and dropped). A beacon's page address keeps only its
+campaign tags (`utm_*`, `gclid`, `gbraid`, `wbraid`) from the query, in the page
+and again in `beaconEvent`, so a prefilled email or a token never reaches a
+provider. The request waits for `collect`: forward after the response, with
+`waitUntil` or a queue, using `@marktiderman/genesis-sites/analytics`:
+
+```ts
+import { beaconEvent, forwardEvent, sendsGpc, visitorId } from "@marktiderman/genesis-sites/analytics";
+
+handleSiteRequest(request, {
+  ...options,
+  analytics: {
+    async collect(beacon, { request, siteId, origin }) {
+      const destinations = await destinationsFor(siteId); // { ga4?: { measurementId, apiSecret }, meta?: { pixelId, accessToken } }
+      if (!destinations) return;
+      const visitor = await visitorId({ salt: env.ANALYTICS_SALT, siteId, ip: clientIp(request), userAgent: request.headers.get("user-agent") ?? "" });
+      waitUntil(forwardEvent(beaconEvent(beacon, { origin, visitor, id: crypto.randomUUID(), gpc: sendsGpc(request) }), destinations));
+    },
+  },
+});
+```
+
+Your server records the conversions where they happen (`lead`, `sign_up`,
+`submit_form`, `schedule`, `start_trial`, `purchase`) as a `SiteEvent` and
+forwards them the same way. GA4 gets them through the Measurement Protocol,
+Meta through the Conversions API (`ga4Request` and `metaRequest` build the
+requests, for a queue of your own).
+
+Personal data: a visitor is a daily hash of a secret salt, the site, the day,
+the IP address and the browser, so a day's visits count once and nothing
+identifies the visitor. An event carries an email or phone (hashed), the IP
+address or the browser only with `consent.personalData`, which your server
+sets when the person agreed (a form's or an offer's consent tick); a beacon
+never has it. Meta gets only events with consent, and nothing from a browser
+that sends Global Privacy Control.
+
 ## Forms
 
 A `form-embed` section names a form by slug. Your `forms` resolver says what

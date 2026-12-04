@@ -1,7 +1,7 @@
 /**
  * SiteRenderer: one page of a release as a whole HTML document. Server-only
  * output: it is rendered to a string or stream and never hydrated. The only
- * script is the islands loader, and only on a page with a phone menu or a
+ * script is the islands loader, on a page with analytics (`beacon`), or with a phone menu or a
  * form.
  */
 import * as React from "react";
@@ -54,6 +54,11 @@ export interface SiteRendererProps {
   forms?: ReadonlyMap<string, ResolvedForm | null>;
   /** Asset URLs. */
   assets: SiteAssets;
+  /**
+   * Where the page sends its analytics beacon (`/_gs/e` under the base
+   * path), or none. Every page then loads the islands loader.
+   */
+  beacon?: string;
   /**
    * The blog, when the site has a post page: its path, the posts, the post
    * this page shows (`page` is then that post on the post page) and the
@@ -173,7 +178,8 @@ function hrefFor(basePath: string) {
  *
  * @stability Beta
  */
-export function SiteRenderer({ snapshot, page, notFound = !page || isNotFoundPage(page), theme, origin, basePath = "", mode = "live", logo, forms = new Map(), assets, posts, imageUrl = passThroughImageUrl }: SiteRendererProps) {
+export function SiteRenderer({ snapshot, page, notFound = !page || isNotFoundPage(page), theme, origin, basePath = "", mode = "live", logo, forms = new Map(), assets, posts, imageUrl = passThroughImageUrl, beacon: beaconPath }: SiteRendererProps) {
+  const beacon = mode === "live" ? beaconPath : undefined;
   const site = snapshot.site;
   const preview = mode === "preview";
   const path = page?.path ?? "/404";
@@ -226,7 +232,7 @@ export function SiteRenderer({ snapshot, page, notFound = !page || isNotFoundPag
   const fontPreloads = fontFaces(theme, assets.font).preload;
 
   return (
-    <html lang={site.lang} data-gs-site="" {...(theme.colorScheme === "dark" ? { className: "dark" } : {})}>
+    <html lang={site.lang} data-gs-site="" {...(beacon ? { "data-gs-beacon": beacon } : {})} {...(theme.colorScheme === "dark" ? { className: "dark" } : {})}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -252,7 +258,7 @@ export function SiteRenderer({ snapshot, page, notFound = !page || isNotFoundPag
           <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonForHtml(data) }} />
         ))}
         {posts ? <link rel="alternate" type="application/rss+xml" title={site.name} href={base.href("/rss.xml")} /> : null}
-        {hasMenu || hasForm || hasIsland ? <script type="module" src={assets.islands} /> : null}
+        {hasMenu || hasForm || hasIsland || beacon ? <script type="module" src={assets.islands} /> : null}
       </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <a
