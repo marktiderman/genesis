@@ -259,7 +259,8 @@ function idSegment(name: string, lead = "action"): string {
 }
 
 const at = (l: { file: string; line: number } | null) => (l ? `${l.file}${l.line ? `:${l.line}` : ""}` : "");
-const cell = (s: string) => s.replace(/\|/g, "\\|");
+/** A Markdown table cell: backslashes first, then pipes, so neither can end the cell early. */
+const cell = (s: string) => s.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 
 /** The Markdown report (`genesis inventory`, the default). */
 export function formatInventory(inv: Inventory): string {
