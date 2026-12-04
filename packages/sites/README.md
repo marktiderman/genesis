@@ -699,7 +699,16 @@ import { SiteEditor } from "@marktiderman/genesis-sites/editor";
 </div>;
 ```
 
-`SiteEditor` fills its parent, so give the parent a height. Props:
+`SiteEditor` fills its parent, so give the parent a height. On Vite, an app
+that leaves genesis-sites out of `optimizeDeps` (to keep its generated assets
+out of the pre-bundle) must pre-bundle its CommonJS dependencies itself, or
+the editor's preview fails in dev ("no export named renderToReadableStream"):
+
+```ts
+optimizeDeps: { exclude: ["@marktiderman/genesis-sites"], include: ["@puckeditor/core", "react-dom/server"] },
+```
+
+Props:
 
 | Prop | |
 |---|---|

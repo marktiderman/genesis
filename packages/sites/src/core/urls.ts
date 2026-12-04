@@ -35,11 +35,12 @@ export function isSafeHref(value: unknown): value is string {
   return true;
 }
 
-/** Is this a URL an image may load from: a site path or an `https:` URL? */
+/** Is this a URL an image may load from: a site path, an `https:` URL, or http on this computer (`isLocalDevUrl`)? */
 export function isSafeImageSrc(value: unknown): value is string {
   if (!isSafeHref(value)) return false;
   if (value.startsWith("/")) return true;
-  return value.startsWith("https://");
+  // A local stack's storage serves uploads over http on this computer: allowed, as for forms.
+  return value.startsWith("https://") || isLocalDevUrl(value);
 }
 
 /**

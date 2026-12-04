@@ -1,0 +1,36 @@
+/**
+ * @feat:sites-editor
+ * The second walk through the editor, pinned: a release keeps its brand,
+ * uploads from a local stack load, and the editor's own fixes.
+ */
+import { describe, expect, it } from "vitest";
+import "../sections/index";
+import { exampleBrands, isSafeImageSrc } from "../index";
+import { handleSiteRequest } from "../web/index";
+import { seededStore } from "./fixtures";
+
+const ORIGIN = "https://riverside.example";
+
+describe("a release's brand", () => {
+  it("is the one it was published with: a rollback brings back the old look", async () => {
+    const store = await seededStore();
+    const render = async (brand: typeof exampleBrands.hilltop) =>
+      (await handleSiteRequest(new Request(`${ORIGIN}/`), { store, brand: { getBrand: () => brand }, siteId: "starter", origin: ORIGIN }))!.text();
+    const first = await store.publish("starter", { brand: exampleBrands.hilltop });
+    const before = await render(exampleBrands.riverside);
+    await store.publish("starter", { brand: exampleBrands.riverside });
+    const after = await render(exampleBrands.hilltop);
+    expect(after).not.toBe(before);
+    await store.rollback("starter", first.id);
+    expect(await render(exampleBrands.riverside)).toBe(before);
+  });
+});
+
+describe("an image's address", () => {
+  it("may be http on this computer (a local stack's storage), never elsewhere", () => {
+    expect(isSafeImageSrc("http://127.0.0.1:54321/storage/v1/object/public/site-assets/a.jpg")).toBe(true);
+    expect(isSafeImageSrc("http://app.localhost:3000/a.jpg")).toBe(true);
+    expect(isSafeImageSrc("http://cdn.example/a.jpg")).toBe(false);
+    expect(isSafeImageSrc("https://cdn.example/a.jpg")).toBe(true);
+  });
+});
