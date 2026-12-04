@@ -165,15 +165,29 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    `"update"`, which is what the row underwent, so an `invalidates(event)` written against it keeps
    working; `onWrite` and `invalidates` can now tell which action committed.
 
-7. **Planned** (`view-actions`, stage e): **`genesis inventory`**, the app's own map, generated from code with no registry file: resources
-   → views and record views → actions (defaults and named, with their executor) → events → screens
-   (web and native) that render them. It reuses the doctor's scan, writes `--json` and an HTML
-   page, is an MCP tool (`inventory`), and with `--check` asks the provider's `describe()` whether
-   the server serves each declared action. `genesis client init` writes `actions.ts` (the derived
-   defaults, overrides as comments) beside `view.ts`.
+7. **`genesis inventory`** (`view-actions`, stage e), the app's own map, generated from code with no
+   registry file: resources (a migration's table, a contract, a view, a provider resource) → their
+   views → actions (`defineAction`, `resourceActions` defaults, a view's named actions, with their
+   executor and the database functions they reach) → the events they emit, and the places app code
+   writes around them. Each resource, action and declared function has a status: `declared`,
+   `written-around`, `no-access-rule-test`, `undeclared`, and with `--check` (a provider's
+   `describe()`) `not-served`. It reuses the doctor's scan, writes Markdown and `--json` (a stable
+   schema, exported from `@marktiderman/genesis-cli/inventory` with `buildInventory(root)` for the
+   setup wizard's tab), is an MCP tool (`inventory`), and never fails for what it finds
+   ([docs/INVENTORY.md](../INVENTORY.md)). **Planned**: the screens that render each view, an HTML
+   page, and `genesis client init` writing `actions.ts` (the derived defaults, overrides as
+   comments) beside `view.ts`.
 
-8. **Planned** (`view-actions`, with the doctor): **doctor rules, proposed here and built only once the maintainer
-   approves them.**
+8. **Doctor recommendations, shipped at `info`** (`view-actions`, with the doctor), read from the
+   inventory's scan. Always on and always `info`: they never fail a run, `--strict` included, and
+   `doctor.rules` can switch one off but can't raise it. Not guards: they block nothing.
+   - `actions/decouple`: a screen writes a table or calls `.rpc(fn)` itself; declare an action.
+   - `actions/combine`: two or more resources each repeat create, update and delete by hand with
+     no `resourceActions`; use the defaults.
+   - `actions/package-verbs`: the app calls a Genesis package client's write method the package
+     ships as an action (declared in its package.json `genesis.actions`); run that action.
+
+   **Planned**, proposed here and built only once the maintainer approves them (they would warn):
    - `actions/declared` (warn, `newOnly`): a screen that renders a view while running
      `useMutation`, a literal `bulkActions` array or a local confirm hook.
    - `actions/one-runner`: a screen that calls `provider.runAction` itself.

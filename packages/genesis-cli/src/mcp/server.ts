@@ -3,7 +3,7 @@
  * (config-layer design §8; Phase 3 spec §4).
  *
  * - **Read-only tools** (`readOnlyHint`): doctor_run, doctor_explain, settings_catalogue,
- *   settings_get, upgrades_status, catalog_search, fix_plan and settings_propose. A plan is data:
+ *   settings_get, upgrades_status, catalog_search, inventory, fix_plan and settings_propose. A plan is data:
  *   the files with the hash of the text each expects, the commands, the secrets by name, and a
  *   hash of the whole. Planning writes nothing.
  * - **One write tool, fix_apply {fixId, hash}.** It plans again and refuses a stale hash, then
@@ -164,7 +164,7 @@ function cliVersion(): string {
 
 const INSTRUCTIONS = [
   "Genesis's doctor, settings and fixes for this app.",
-  "Start with doctor_run; doctor_explain says what a rule means, catalog_search what to use for a need.",
+  "Start with doctor_run; doctor_explain says what a rule means, catalog_search what to use for a need, inventory what the app writes and how.",
   "Every change is a plan the person approves: fix_plan or settings_propose return a plan and its hash, writing nothing.",
   "Show the person the plan, then call fix_apply {fixId, hash}: the person is asked to approve it before anything is written.",
   "If the client can't ask, fix_apply returns the command the person runs. Secrets are never values here: settings_get says only whether each is set.",
@@ -397,6 +397,24 @@ export function createGenesisMcpServer(options: GenesisMcpOptions): Server {
       inputSchema: schema({ need: str("What you need, in a few words.", 300) }, ["need"]),
       readOnly: true,
       run: async (args) => catalogSearch(args.need as string, discoverPackages(root)),
+    },
+    {
+      name: "inventory",
+      title: "Map the app's resources and actions",
+      description:
+        "The app's inventory, read from its code with no registry: every resource (table, contract, view, provider resource) and action (defineAction, resourceActions defaults, a view's named actions), each with a status: declared, written-around, no-access-rule-test or undeclared. A report, not a gate. Writes nothing.",
+      inputSchema: schema({
+        status: strList("Only items with one of these statuses (declared, written-around, no-access-rule-test, not-served, undeclared)."),
+      }),
+      readOnly: true,
+      async run(args) {
+        const { buildInventory } = await import("../inventory/index.js");
+        const inv = buildInventory(root, options.configPath ? { configPath: options.configPath } : {});
+        const only = args.status as string[] | undefined;
+        if (!only?.length) return inv;
+        const keep = <T extends { statuses: string[] }>(items: T[]) => items.filter((i) => i.statuses.some((s) => only.includes(s)));
+        return { ...inv, resources: keep(inv.resources), actions: keep(inv.actions), functions: keep(inv.functions) };
+      },
     },
     {
       name: "fix_plan",

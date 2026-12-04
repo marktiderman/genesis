@@ -14,7 +14,7 @@ import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { loadConfig } from "./config.js";
 import { detectSurfaces } from "./surfaces.js";
-import { activePacks, NOTICE_RULES, POLICY_PACKS, REQUIRED_GUARDS, RULE_PACKS, SECURITY_PACKAGE_RULES, VALIDATION_RULES, type GuardSurface, type RequiredGuard } from "./guards.js";
+import { activePacks, NOTICE_RULES, RECOMMENDATION_RULES, POLICY_PACKS, REQUIRED_GUARDS, RULE_PACKS, SECURITY_PACKAGE_RULES, VALIDATION_RULES, type GuardSurface, type RequiredGuard } from "./guards.js";
 import { discoverPackages, preferRules } from "./package-rules.js";
 import type { AllowEntry, DoctorPack, RuleSetting } from "./types.js";
 
@@ -52,6 +52,8 @@ export interface GuardsReport {
   required: RequiredRow[];
   validation: string[];
   notices: string[];
+  /** Recommendation rules: always on, always info, never block (only `doctor.rules: "off"` changes them). */
+  recommendations: string[];
   packs: Array<{ pack: DoctorPack; on: boolean; rules: RuleRow[] }>;
   appRules: Array<{ rule: string; where: string }>;
   exceptions: AllowEntry[];
@@ -116,6 +118,7 @@ export function guardsReport(root: string, options: { configPath?: string } & Gu
     required,
     validation: [...VALIDATION_RULES],
     notices: [...NOTICE_RULES],
+    recommendations: [...RECOMMENDATION_RULES],
     packs: packList,
     appRules,
     exceptions: allow,
@@ -251,6 +254,7 @@ export function formatGuards(report: GuardsReport): string {
   }
   lines.push("", `Config validation (always on): ${report.validation.join(", ")}`);
   lines.push(`Notices (always on, info): ${report.notices.join(", ")}`);
+  lines.push(`Recommendations (always on, info, never block; doctor.rules can switch one off): ${report.recommendations.join(", ")}`);
   lines.push("", "Opt-in doctor rules, by pack (doctor.packs turns a pack on; doctor.rules sets one rule):");
   for (const p of report.packs) {
     const on = p.rules.filter((r) => r.level !== "off");

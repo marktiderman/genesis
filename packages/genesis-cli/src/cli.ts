@@ -11,6 +11,7 @@
  *   npx @marktiderman/genesis-cli setup [--step <id>] [--port <p>] [--no-open] [--yes --preset max|standard|min --without <switches>]
  *   npx @marktiderman/genesis-cli fix [rule|fixId] [--plan] [--yes] [--expect <hash>] [--json] [--offline]
  *   npx @marktiderman/genesis-cli primitives [--json]
+ *   npx @marktiderman/genesis-cli inventory [--json|--md] [--check --provider <module>] [-d <dir>]
  *   npx @marktiderman/genesis-cli agents [--check] [--hooks] [--mcp]
  *   npx @marktiderman/genesis-cli mcp [--offline]
  *   npx @marktiderman/genesis-cli features build|check|find [--registry <file>] [--flags-file <file>]
@@ -443,6 +444,37 @@ program
       else console.error(`✗ ${err.message}`);
       process.exitCode = 2;
     }
+  });
+
+program
+  .command("inventory")
+  .description("Map the app's resources and actions from its code (no registry): which are declared, written around, or missing an access-rule test. A report, not a gate: it never fails for what it finds")
+  .option("--json", "Print the inventory as JSON (a stable schema: the Inventory type in @marktiderman/genesis-cli/inventory)", false)
+  .option("--md", "Print it as Markdown (the default)", false)
+  .option("--check", "Ask the provider's describe() whether the server serves each resource (needs --provider)", false)
+  .option("--provider <module>", "With --check: an app module exporting the data provider (as `provider` or default)")
+  .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .action(async (opts: { json: boolean; md: boolean; check: boolean; provider?: string; config?: string; dir: string }) => {
+    const inventory = await import("./inventory/index.js");
+    const root = path.resolve(opts.dir);
+    let result = inventory.buildInventory(root, opts.config ? { configPath: opts.config } : {});
+    if (opts.check) {
+      let provider: unknown = null;
+      if (opts.provider) {
+        try {
+          const { createJiti } = await import("jiti");
+          const file = path.resolve(root, opts.provider);
+          const mod = (await createJiti(file, { moduleCache: false, jsx: true }).import(file)) as { provider?: unknown; default?: unknown };
+          provider = mod.provider ?? mod.default ?? null;
+        } catch (err) {
+          result = { ...result, notes: [...result.notes, `--check: couldn't load ${opts.provider}: ${(err as Error).message}`] };
+        }
+      }
+      result = await inventory.checkServed(result, provider as Parameters<typeof inventory.checkServed>[1]);
+    }
+    // A report, not a gate: exit 0 whatever it finds.
+    console.log(opts.json ? JSON.stringify(result, null, 2) : inventory.formatInventory(result).trimEnd());
   });
 
 program

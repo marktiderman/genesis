@@ -36,6 +36,7 @@ import { checkRemovedScopeNames, checkStudioServerImports, checkTreeViews } from
 import { checkAppParts } from "./custom-views.js";
 import { checkClientLayer } from "./client-layer.js";
 import { checkDataAccess } from "./data-access.js";
+import { checkRecommendations } from "./recommend.js";
 import { checkStabilityImports } from "./stability.js";
 import { discoverPackages, packageRuleIds, packageRulesPlugins, preferRules, unknownPackageRuleSettings } from "./package-rules.js";
 import { allowGrew, applyRatchet, changedSince, configAtBase, countFindings, countKey, extensionsAdded, isRatcheted, originsSince, rulesWeakened, snapshotAtBase, touched } from "./ratchet.js";
@@ -56,7 +57,7 @@ import { attachFixes } from "../fix/engine.js";
 import type { RegistryDeps } from "../upgrade/registry.js";
 import { existsSync } from "node:fs";
 import { detectSurfaces } from "./surfaces.js";
-import { activePacks, NOTICE_RULES, packOf, requiredFinding, requiredRule, VALIDATION_RULES, type GuardSurface } from "./guards.js";
+import { activePacks, NOTICE_RULES, packOf, RECOMMENDATION_RULES, requiredFinding, requiredRule, VALIDATION_RULES, type GuardSurface } from "./guards.js";
 import type { DoctorConfig, DoctorContext, DoctorPack, DoctorPlugin, DoctorResult, Finding, FindingInput, ExtensionEntry, GenesisFacts, Level } from "./types.js";
 
 /** Built-in rules ratcheted under --base without config (a deprecation, or a config Genesis now wants changed, lands on existing code). */
@@ -126,6 +127,7 @@ export {
   RULE_PACKS,
   VALIDATION_RULES,
   NOTICE_RULES,
+  RECOMMENDATION_RULES,
   POLICY_PACKS,
   DEFAULT_PACKS,
   type RequiredGuard,
@@ -381,6 +383,7 @@ export function builtinChecks(config: DoctorConfig, options: { contracts?: boole
     { name: "app-parts", check: checkAppParts },
     { name: "client-layer", check: checkClientLayer },
     { name: "data-access", check: checkDataAccess },
+    { name: "recommendations", check: checkRecommendations },
     { name: "stability-imports", check: checkStabilityImports },
     { name: "agent-guide", check: (ctx: DoctorContext) => { checkAgentGuide(ctx); checkAgentHooks(ctx); } },
     { name: "overlays", check: (ctx: DoctorContext) => checkOverlays(ctx) },
@@ -423,6 +426,8 @@ function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: Rea
     if (VALIDATION_RULES.has(input.rule) || META_RULES.has(input.rule)) return { level: reported, required: true };
     if (NOTICE_RULES.has(input.rule)) return { level: reported };
     const setting = setLevel(input.rule);
+    // A recommendation is info whatever config says: `off` drops it, and no level can make it fail.
+    if (RECOMMENDATION_RULES.has(input.rule)) return setting === "off" ? undefined : { level: "info" };
     if (setting === "off") return undefined;
     if (setting) return { level: setting };
     const pack = packOf(input.rule, gate.namespaces);
@@ -506,7 +511,9 @@ export function formatReport(result: DoctorResult, options: { verbose?: boolean 
     `Genesis doctor: ${g.uiPackage}@${g.uiVersion}, ${g.components.length} components, ${g.tokens.size} tokens, ` +
       `${result.ruleCount} app rules; raw tags checked: ${[...g.rawTags.keys()].join(", ") || "none"}`,
   ];
+  const opportunities = result.findings.filter((f) => RECOMMENDATION_RULES.has(f.rule));
   for (const f of result.findings) {
+    if (RECOMMENDATION_RULES.has(f.rule)) continue;
     lines.push(`${f.level.toUpperCase().padEnd(5)} ${f.file}${f.line ? `:${f.line}` : ""}  [${(f.rules ?? [f.rule]).join(", ")}] ${f.message}${f.fix?.command ? `  → ${f.fix.command}` : ""}`);
   }
   lines.push(options.verbose ? `Available but unused (${result.unused.length}): ${result.unused.join(", ") || "none"}` : `Available but unused: ${result.unused.length} (genesis doctor --verbose lists them)`);
@@ -517,6 +524,10 @@ export function formatReport(result: DoctorResult, options: { verbose?: boolean 
       ? `Missed value: ${missed.length} Genesis ${missed.length === 1 ? "feature" : "features"} unused or switched off: ${missed.join(", ")} (each is listed above with how to adopt it, or decline it in doctor.declined)`
       : "Missed value: none",
   );
+  if (opportunities.length) {
+    lines.push(`Opportunities (${opportunities.length}, info: never fail a run; genesis inventory maps them):`);
+    for (const f of opportunities) lines.push(`  ${f.file}${f.line ? `:${f.line}` : ""}  [${f.rule}] ${f.message}`);
+  }
   lines.push(`Primitives: ${result.primitives.rules} rules from ${result.primitives.packages} packages; see genesis catalog`);
   if (result.extensionsAdded?.length) {
     lines.push(`Extensions added on this branch (${result.extensionsAdded.length}); the pull request's review accepts each:`);

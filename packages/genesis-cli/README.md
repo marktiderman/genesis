@@ -1093,6 +1093,9 @@ Each rule's level below is the level it reports at once it runs (see [Guards](#g
 | `platform-admin-missing` | warn / info | The app has genesis-supabase's default platform-admin list (migration 0022's copy), no `private.genesis_platform_admin` hook of its own, and the list is empty, so nobody can change a setting or answer support tickets. Read with the database layer (`--database`, or a linked project when the network is on). **info**: the list couldn't be read. |
 | `migration-pending` | error | Required. A package migration of one of the app's blocks (`genesis.lock.json`) that isn't in the app yet, as `genesis migrate --dry-run` reports it: the database the app deploys lacks what the installed package needs. Fix: `migrate.copy` (`genesis migrate`). An app whose lock lists no blocks, or whose database files live in another app, isn't checked. |
 | `migration-drift` | warn | A copy of a package migration the app edited, one whose package text changed since it was copied, or a same-named file with other text (unless another file carries the migration's header: that one is the copy, and a same-named draft beside it is the app's own), with no forward migration carrying it. A copy that differs from the package only in SQL comments (`--`, `/* */`, outside strings and dollar-quoted bodies) and whitespace is current, not drift. An applied migration is never rewritten. Fix: `migrate.forward` (guided: `genesis migrate --forward` writes the stub, you fill it in); when several files hold the migration and their headers can't tell which is the copy, giving exactly one of them the migration's `genesis-migration` header clears it instead. |
+| `actions/decouple` | info | Always on, never fails (`doctor.rules` can only turn it off). A screen writes a table (`.from(t).insert/update/upsert/delete`) or calls `.rpc(fn)` itself: declare the write as an action and run it with `useAction` ([docs/INVENTORY.md](../../docs/INVENTORY.md)). |
+| `actions/combine` | info | Always on, never fails. Two or more resources each write two or more of create, update and delete by hand, with no `resourceActions(view)`: the defaults give each of them all three in one line. |
+| `actions/package-verbs` | info | Always on, never fails. The app calls a Genesis package client's write method that the package ships as an action (its package.json `genesis.actions`): run the package's action. |
 | `genesis-behind` | info / warn / error | The installed `@marktiderman/genesis` release against npm's latest, and the advisories published for the installed Genesis packages. See [genesis-behind](#genesis-behind). |
 | `lock-files` | warn / info | `genesis.lock.json` against the files on disk. **warn**: a file the lock owns is missing; `genesis upgrade` never brings a deleted owned file back, so a lock naming files that aren't there passes every upgrade silently. A file you deleted on purpose gets `"deleted": true` in its lock entry: the warning stops and upgrade still leaves it deleted. **info**: a locked file whose checksum differs from the lock's (an app edit, which upgrade three-way merges the next version into, or one waiting on its `.genesis-next`); a file marked deleted that is back; a locked block whose `starter.config.ts` switch is off (upgrade and migrate leave it out, and its files aren't checked); files under `supabase/` the lock still lists in an app whose database lives elsewhere (upgrade leaves them alone, so delete the entries). Also `bun.lock` (at or above the app, with or without `genesis.lock.json`), **warn**: a nested copy of a Genesis package at another version than the root's, when the root's version satisfies the range of the package it's nested under. Bun keeps it across installs, so the app runs two copies; the finding names the entry to delete, then reinstall (`genesis upgrade` does both). |
 | `ratchet-skipped` | warn / error | `--base` was given, but git couldn't compare (not a repository, or the ref isn't fetched). A warning when only the ratchet was skipped (every rule ran at its full level); an error when the config file holds `allow`, `rules` or `packageRules`, which then went uncompared. In CI, check out with `fetch-depth: 0`. |
@@ -1966,6 +1969,7 @@ secret's value.
 | `settings_get {keys?}` | yes | Each setting's resolved value and its source (default, preset, file, and a lock), the problems, and the secrets the settings need: name, store and `set`, `missing` or `unknown`, never a value. |
 | `upgrades_status {offline?}` | yes | The installed release, npm's latest, how far behind, and advisories (as [genesis-behind](#genesis-behind) reads them). |
 | `catalog_search {need}` | yes | What Genesis has for a need, from `genesis catalog`. |
+| `inventory {status?}` | yes | The app's inventory, as `genesis inventory --json` (only the items with one of `status`, when given). |
 | `fix_plan {fixId \| rule, file?, subject?}` | yes | The fix's plan (as `genesis fix --plan`: files with the hash of the text each expects and their new content, commands, secrets by name, what is left to a person) and its hash. Writes nothing. |
 | `setup_steps` | yes | The guided setup steps the settings name: the keys each configures and whether they are set, the secrets they need by name, and `genesis setup --step <id>`. |
 | `settings_propose {key, value}` | yes | A plan that sets one key in `genesis.config.json` (checked against the catalogue; a locked value stays locked), and its hash. Writes nothing. |
@@ -2011,6 +2015,31 @@ Logs go to stderr; stdout is the protocol's. While it serves, every child proces
 stdio (`fork` included, with its ipc channel): stdin ignored and stdout sent to stderr, so nothing
 a fix runs can write into the protocol; what the server and in-process commands write to stderr is
 scrubbed like the results.
+
+## genesis inventory
+
+`genesis inventory` maps the app's resources and actions from its code, with no registry file
+(ADR 0030, point 7): every resource (a migration's table, a contract, a view, a provider
+resource) and every action (`defineAction`, the defaults `resourceActions` gives a view, a view's
+named actions), each with a status: `declared`, `written-around` (a screen writes the table or
+calls `.rpc(fn)` itself), `no-access-rule-test` (a declared function no `accessRules` spec names),
+`undeclared`, and with `--check`, `not-served`. A report, not a gate: it exits 0 whatever it
+finds. [docs/INVENTORY.md](../../docs/INVENTORY.md) has what it reads and the JSON.
+
+| Option | |
+| --- | --- |
+| `--json` | The stable JSON (`schema: 1`; the `Inventory` type from `@marktiderman/genesis-cli/inventory`). |
+| `--md` | Markdown, the default. |
+| `--check --provider <module>` | Ask the provider's `describe()` for each resource; a refusal is `not-served`. |
+| `-d, --dir <dir>` / `-c, --config <path>` | The app's folder and doctor config, as for `genesis doctor`. |
+
+The MCP server serves it as the read-only tool `inventory {status?}`, and
+`@marktiderman/genesis-cli/inventory` exports `buildInventory(root)`, `checkServed`,
+`formatInventory` and the types, for a tool (the setup wizard's tab) to render.
+
+The doctor reads the same scan for three recommendations, `actions/decouple`, `actions/combine`
+and `actions/package-verbs`: always `info`, so they never fail a run, `--strict` included
+(`doctor.rules` can only switch one off). They are listed under "Opportunities" in the report.
 
 ## genesis figma:routes
 

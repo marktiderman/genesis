@@ -118,6 +118,10 @@ export const BUILTIN_RULES = [
   // the app's client layer (client-layer.ts)
   "client/layer",
   "client/one-view-per-resource",
+  // recommendations: always info, never failing (recommend.ts)
+  "actions/combine",
+  "actions/decouple",
+  "actions/package-verbs",
   // how the app reaches its database (data-access.ts)
   "data/declared-access",
   "data/access-rule-tests",
