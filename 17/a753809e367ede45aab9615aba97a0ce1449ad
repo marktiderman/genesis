@@ -1,0 +1,25 @@
+packages/extension/src/testing/index.ts
+  s_06bb21f4ddc573::t_1dd597d67901fa 144-154
+  s_06bb21f4ddc573::t_f20c8be5e225df 320
+packages/extension/src/tabs.ts
+  s_06bb21f4ddc573::t_1dd597d67901fa 66-68,80
+packages/extension/src/__tests__/tabs.test.tsx
+  s_06bb21f4ddc573::t_f20c8be5e225df 188-209
+  s_06bb21f4ddc573::t_1dd597d67901fa 76-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "17a753809e367ede45aab9615aba97a0ce1449ad",
+  "prompts": {},
+  "sessions": {
+    "s_06bb21f4ddc573": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "92e20c2a-09dd-4b93-a33a-338da76c272e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
