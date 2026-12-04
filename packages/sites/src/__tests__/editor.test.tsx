@@ -734,7 +734,7 @@ describe("pages", () => {
 
   it("offers blank, landing and starter pages that parse and use the title", async () => {
     const templates = pageTemplates();
-    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "not-found", "starter-about", "starter-contact"]));
+    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "not-found", "blog", "starter-about", "starter-contact"]));
     const store = createMemorySiteStore();
     const { siteId } = await store.createSite({ site: { schemaVersion: 1, name: "S" }, pages: [] });
     for (const t of templates) {

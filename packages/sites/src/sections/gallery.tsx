@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineSection } from "../core/registry";
+import { samplePath } from "../core/sample-images";
 import { Copy, Image, Line, Surface } from "../core/schemas";
 import { Anchor, HiddenTitle, SectionBand, SectionIntro, SiteImage, onAccent } from "./shared";
 
@@ -28,7 +29,7 @@ export const gallerySection = defineSection({
     {
       name: "Photo grid",
       variant: "grid",
-      props: { heading: "Inside", images: [{ src: "/photo-1.jpg", alt: "Describe the photo" }, { src: "/photo-2.jpg", alt: "Describe the photo" }, { src: "/photo-3.jpg", alt: "Describe the photo" }] },
+      props: { heading: "Inside", images: [{ src: samplePath("photo"), alt: "Describe the photo" }, { src: samplePath("photo"), alt: "Describe the photo" }, { src: samplePath("photo"), alt: "Describe the photo" }] },
     },
   ],
   render: ({ props, variant, node, ctx }) => {

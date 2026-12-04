@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cn } from "@marktiderman/genesis-ui/utils";
 import { defineSection } from "../core/registry";
+import { samplePath } from "../core/sample-images";
 import { isExternalHref } from "../core/urls";
 import { Copy, Href, Image, Line, Surface } from "../core/schemas";
 import { Anchor, HiddenTitle, SectionBand, SectionIntro, SiteImage, onAccent, resolveHref } from "./shared";
@@ -43,7 +44,7 @@ export const logosSection = defineSection({
     {
       name: "Logo row",
       variant: "row",
-      props: { heading: "Trusted by", items: [{ name: "Partner", image: { src: "/logo-partner.svg", alt: "Partner" } }] },
+      props: { heading: "Trusted by", items: [{ name: "Partner", image: { src: samplePath("logo"), alt: "Partner" } }] },
     },
     {
       name: "Trust bar",

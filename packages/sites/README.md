@@ -576,10 +576,41 @@ forms: (slug) =>
   same fields as an ordinary form.
 - A definition that needs the engine renders with forms-web's `<Form>`, and
   the form bundle loads on that page only.
-- `embed` shows an https URL in a sandboxed iframe.
+- `embed` shows an https URL in a sandboxed iframe. An http URL on this
+  computer (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) is framed too,
+  so a local stack's forms show while you build.
 
 Either way, your endpoint checks the answers again (`validateSubmission` from
 genesis-forms). An unknown slug renders nothing and logs.
+
+In the editor, give `<SiteEditor>` a `listForms` service
+(`() => Promise<{ slug, title }[]>`) and the form section's field becomes a
+picker of your forms. Pass `listForms` (and `forms`) to `checkSite` and
+`publishSite` too: a form section whose slug isn't on that list is flagged
+(`form-missing`), so the check agrees with the picker. Without
+`listForms`, the check asks the `forms` resolver, which must then return null
+for a slug you don't have (a resolver that embeds any slug passes them all).
+
+The Photo grid and Logo row start with sample pictures (`/_gs/sample/…`),
+drawn inline in the editor and the preview. The check (`sample-image`) names
+the section and the picture to replace.
+
+### Checks the app chooses
+
+Those two checks are yours to set, on `<SiteEditor checks>`, `checkSite` and
+`publishSite`. Each one blocks the publish, warns in the Publish panel, or is
+off; left out, it warns. A store's `publish` and `checkRelease` take
+`sampleImages` only: the forms check needs your forms, so it runs in
+`checkSite`.
+
+```tsx
+<SiteEditor checks={{ sampleImages: "block", missingForms: "warn" }} … />
+```
+
+| Key | Issue | Flags |
+| --- | --- | --- |
+| `sampleImages` | `sample-image` | a section still showing a starter sample picture |
+| `missingForms` | `form-missing` | a form section naming no form you have (off: the host isn't asked) |
 
 ## The blog
 

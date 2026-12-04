@@ -42,6 +42,22 @@ export function isSafeImageSrc(value: unknown): value is string {
   return value.startsWith("https://");
 }
 
+/**
+ * An http address on this computer (localhost, 127.0.0.1, [::1] or a `.localhost` name): what a
+ * local stack serves its forms from. Only a page on the same computer can reach it, so it is
+ * allowed beside https where a site frames a form.
+ */
+export function isLocalDevUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !isSafeHref(value)) return false;
+  try {
+    const u = new URL(value);
+    const host = u.hostname;
+    return u.protocol === "http:" && (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost"));
+  } catch {
+    return false;
+  }
+}
+
 /** Is this an external (absolute) link, opened with `rel="noopener noreferrer"`? */
 export function isExternalHref(href: string): boolean {
   return /^https?:\/\//i.test(href);

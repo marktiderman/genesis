@@ -6,6 +6,7 @@
  * them.
  */
 import * as React from "react";
+import { sampleImage } from "../core/sample-images";
 import { z } from "zod";
 import { Band, BandLead, Display, type BandProps } from "@marktiderman/genesis-ui/band";
 import { buttonVariants } from "@marktiderman/genesis-ui/button";
@@ -232,6 +233,11 @@ export function SiteImage({ image, className, sizes, large, eager, ctx }: SiteIm
   if (!isSafeImageSrc(image.src) || (image.phone && !isSafeImageSrc(image.phone.src))) {
     console.error(`[genesis-sites] refused an unsafe image source on ${ctx.pagePath}.`);
     return null;
+  }
+  const sample = sampleImage(image.src);
+  if (sample) {
+    // A preset's sample, drawn inline until the owner picks a picture (the `sample-image` check flags it).
+    return <img src={sample.src} alt={image.decorative ? "" : image.alt} width={sample.width} height={sample.height} className={className} data-gs-sample-image="" />;
   }
   const at = (src: string) => (src.startsWith("/") ? ctx.href(src) : src);
   const priority = claimPriority(ctx, large);

@@ -52,7 +52,8 @@ export interface PublishPanelProps {
   onPublish(note: string): Promise<boolean>;
   onRollback(releaseId: string): Promise<void>;
   onPreview(mode: "preview" | "live"): void;
-  onOpenPage(pageId: string): void;
+  /** Open a page; `sectionId`: a check's "Show" also selects this section once the page is open. */
+  onOpenPage(pageId: string, sectionId?: string): void;
   /** A check's "Show" selected this section: open its fields and scroll to it. */
   onShowSection(sectionId: string): void;
   currentPageId: string | null;
@@ -176,11 +177,11 @@ function ShowDates({ pagePath, readOnly }: { pagePath: string; readOnly: boolean
   );
 }
 
-function IssueList({ issues, currentPageId, onOpenPage, onShown }: { issues: SiteIssue[]; currentPageId: string | null; onOpenPage(id: string): void; onShown(sectionId: string): void }) {
+function IssueList({ issues, currentPageId, onOpenPage, onShown }: { issues: SiteIssue[]; currentPageId: string | null; onOpenPage(id: string, sectionId?: string): void; onShown(sectionId: string): void }) {
   const getSelectorForId = usePuck((s) => s.getSelectorForId);
   const dispatch = usePuck((s) => s.dispatch);
   const show = (issue: SiteIssue) => {
-    if (issue.pageId && issue.pageId !== currentPageId) return onOpenPage(issue.pageId);
+    if (issue.pageId && issue.pageId !== currentPageId) return onOpenPage(issue.pageId, issue.sectionId);
     if (!issue.sectionId) return;
     const selector = getSelectorForId(issue.sectionId);
     if (!selector) return;

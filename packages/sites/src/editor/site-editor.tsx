@@ -33,13 +33,13 @@ import { genesisBrand } from "@marktiderman/genesis-design-system";
 import type { FormsResolver, ResolvedForm } from "../core/forms";
 import { migratePage, migrateSite } from "../core/migrate";
 import { PageDoc, SiteDoc, type MenuItem, type Redirect, type PageKind, type PageMeta, type Release, type ReleaseMeta } from "../core/schemas";
-import type { SiteIssue } from "../core/a11y";
+import type { SiteCheckLevels, SiteIssue } from "../core/a11y";
 import { brandDisplayName, siteTheme, stableHash, themeCss, type BrandInput } from "../core/theme";
 import type { ReservedPaths } from "../core/urls";
 import { AssetPicker } from "./asset-picker";
 import { scrollCanvasTo } from "./canvas-dom";
 import { Autosaver, type AutosaveState } from "./autosave";
-import { createEditorConfig, type CanvasMetadata } from "./config";
+import { createEditorConfig, friendlyIssue, type CanvasMetadata } from "./config";
 import { countTypes, fromEditorData, h1SectionId, placeholderSnapshot, toEditorData, type EditorData } from "./data";
 import { EditorLockContext, genesisOverrides } from "./overrides";
 import { isLandingPage, landingDirectory } from "../core/landing";
@@ -50,7 +50,7 @@ import { RedirectsPanel } from "./redirects-panel";
 import { SearchPanel } from "./search-panel";
 import { loadSiteCss, renderPreview, styleText } from "./preview";
 import { PublishPanel } from "./publish-panel";
-import { EditorServicesContext, type EditorAssets, type EditorServices, type PickedImage } from "./services";
+import { EditorServicesContext, type EditorAssets, type EditorServices, type FormOption, type PickedImage } from "./services";
 import { LandingDirectoryError, checkSite, pathProblems, createLandingPage, moveLandingPage, movePageInList, publishSite, renamePage, setLandingDirectory, type EditorSiteStore } from "./site-actions";
 
 const usePuck = createUsePuck();
@@ -67,8 +67,16 @@ export interface SiteEditorProps {
   store: EditorSiteStore;
   /** The site's brand: the canvas theme, and what a publish checks contrast against. */
   brand: BrandInput;
-  /** Resolves form embeds' slugs, for the canvas and preview. */
+  /** Resolves form embeds' slugs, for the canvas and preview, and checks each one exists before a publish. */
   forms?: FormsResolver;
+  /** The forms a form section can show, for its picker; without it, the form's slug is typed in. */
+  listForms?: () => Promise<readonly FormOption[]>;
+  /**
+   * The publish checks the app chooses: sample pictures left in a section
+   * (`sampleImages`) and form sections naming no form the host has
+   * (`missingForms`). Each blocks, warns or is off; left out, it warns.
+   */
+  checks?: SiteCheckLevels;
   /** The asset library and upload, beside the store's `putAsset`. */
   assets?: EditorAssets;
   /** After each publish. */
@@ -119,11 +127,87 @@ interface OpenPage {
 }
 
 type Viewport = "desktop" | "tablet" | "phone";
-const VIEWPORTS: Record<Viewport, { width: number | "100%"; label: string }> = {
-  desktop: { width: "100%", label: "Desktop" },
+/** The width each device draws the page at; the canvas scales it down to fit the space it has. */
+const VIEWPORTS: Record<Viewport, { width: number; label: string }> = {
+  desktop: { width: 1280, label: "Desktop" },
   tablet: { width: 768, label: "Tablet" },
   phone: { width: 390, label: "Phone" },
 };
+
+/**
+ * The canvas at the chosen device's width. Puck's own canvas (which sizes and zooms the frame) isn't
+ * part of its composable API, so the frame is drawn here at the device's width and scaled down
+ * to the space beside the panels: a desktop page lays out as on a desktop, not at the ~700px left.
+ */
+function SizedCanvas({ viewport, children }: { viewport: Viewport; children: React.ReactNode }) {
+  const outer = React.useRef<HTMLDivElement>(null);
+  const [box, setBox] = React.useState<{ width: number; height: number } | null>(null);
+  React.useLayoutEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    const measure = () => setBox({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const width = VIEWPORTS[viewport].width;
+  const gutter = 16;
+  const scale = box && box.width > 0 ? Math.min(1, (box.width - gutter * 2) / width) : 1;
+  // Puck draws each section's toolbar inside the frame: keep it at its own size when the frame is scaled.
+  React.useEffect(() => {
+    const doc = outer.current?.querySelector("iframe")?.contentDocument;
+    doc?.documentElement?.style.setProperty("--gs-canvas-unzoom", String(1 / scale));
+  });
+  return (
+    <div ref={outer} className="absolute inset-0 overflow-hidden" data-gs-viewport={viewport} data-gs-canvas-scale={scale.toFixed(3)}>
+      <div
+        style={{
+          width,
+          height: box ? Math.max(0, box.height - gutter) / scale : "100%",
+          transform: scale === 1 ? undefined : `scale(${scale})`,
+          transformOrigin: "top left",
+          marginLeft: box ? Math.max(gutter, (box.width - width * scale) / 2) : undefined,
+          marginTop: gutter / 2,
+        }}
+        className="bg-background shadow-sm"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const token = (name: string) => `hsl(var(--${name}))`;
+/**
+ * Puck's own panels (the outline, list fields) on the app's theme tokens, light or dark: Puck
+ * ships light colours, so in a dark app its selected row drew white text on white.
+ */
+const PUCK_THEME = {
+  "--puck-color-surface": token("background"),
+  "--puck-color-surface-muted": token("muted"),
+  "--puck-color-surface-subtle": token("muted"),
+  "--puck-color-surface-inverse": token("foreground"),
+  "--puck-color-border": token("border"),
+  "--puck-color-border-hover": token("muted-foreground"),
+  "--puck-color-border-muted": token("border"),
+  "--puck-color-border-inverse": token("muted-foreground"),
+  "--puck-color-text": token("foreground"),
+  "--puck-color-text-secondary": token("muted-foreground"),
+  "--puck-color-text-muted": token("muted-foreground"),
+  "--puck-color-text-subtle": token("muted-foreground"),
+  "--puck-color-text-inverse": token("background"),
+  "--puck-color-interactive": token("primary"),
+  "--puck-color-interactive-hover": token("primary"),
+  "--puck-color-interactive-active": token("primary"),
+  "--puck-color-interactive-subtle": token("accent"),
+  "--puck-color-interactive-soft": token("accent"),
+  "--puck-color-interactive-soft-hover": token("accent"),
+  "--puck-color-interactive-neutral-hover": token("accent"),
+  "--puck-color-focus-ring": token("ring"),
+  "--puck-color-selection-border": token("ring"),
+} as React.CSSProperties;
 
 const LOCKED: Permissions = { drag: false, duplicate: false, delete: false, edit: false, insert: false };
 const UNLOCKED: Permissions = { drag: true, duplicate: true, delete: true, edit: true, insert: true };
@@ -183,7 +267,11 @@ function useCanvasFrame(css: string | null, href: string | undefined, theme: str
         const vars = document.createElement("style");
         vars.dataset.gsTheme = "";
         // Raised above the host app's own :root variables, which Puck copies into the frame (and may copy again later).
-        vars.textContent = styleText(theme.replace(/:root/g, "html:root"));
+        vars.textContent = styleText(
+          theme.replace(/:root/g, "html:root") +
+            // The section toolbar stays its own size when the canvas scales the frame down (SizedCanvas).
+            '\n[class*="DraggableComponent-actions"]{transform:scale(var(--gs-canvas-unzoom,1))!important;transform-origin:top right}',
+        );
         nodes.push(vars);
         for (const n of nodes) document.head.appendChild(n);
         // Puck copies the host app's stylesheets into the frame (its own canvas styles are among them) and copies
@@ -214,7 +302,7 @@ function Toolbar({ siteName, pageTitle, titleId, saveStatus, mode, viewport, onV
   const dispatch = usePuck((s) => s.dispatch);
   const choose = (v: Viewport) => {
     onViewport(v);
-    dispatch({ type: "setUi", ui: (ui) => ({ viewports: { ...ui.viewports, current: { width: VIEWPORTS[v].width, height: "auto" } } }) });
+    dispatch({ type: "setUi", ui: (ui) => ({ viewports: { ...ui.viewports, current: { width: VIEWPORTS[v].width, height: "auto" } } }), recordHistory: false });
   };
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-2">
@@ -265,6 +353,22 @@ function useSelectFooter() {
   };
 }
 
+/** After "Show" opened another page: select the section it was for, and bring it into view. */
+function PendingShow({ pending }: { pending: React.MutableRefObject<string | null> }) {
+  const dispatch = usePuck((s) => s.dispatch);
+  const getSelectorForId = usePuck((s) => s.getSelectorForId);
+  React.useEffect(() => {
+    const id = pending.current;
+    if (!id) return;
+    const selector = getSelectorForId(id);
+    if (!selector) return;
+    pending.current = null;
+    dispatch({ type: "setUi", ui: { itemSelector: selector, rightSideBarVisible: true } });
+    scrollCanvasTo(id);
+  });
+  return null;
+}
+
 /** Selecting a section on the canvas opens its fields. */
 function SelectionWatcher({ onSelect }: { onSelect(): void }) {
   const selected = usePuck((s) => s.selectedItem?.props.id as string | undefined);
@@ -293,7 +397,7 @@ function PagesTab(props: Omit<React.ComponentProps<typeof PagesPanel>, "onEditFo
  *
  * @stability Beta
  */
-export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
+export function SiteEditor({ siteId, store, brand, forms, listForms, checks, assets, onPublish, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [site, setSite] = React.useState<SiteDoc | null>(null);
   const [pages, setPages] = React.useState<PageMeta[]>([]);
@@ -320,6 +424,8 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
   const [picker, setPicker] = React.useState<{ current?: PickedImage; altElsewhere?: boolean; resolve(v: PickedImage | null): void } | null>(null);
   const [preview, setPreview] = React.useState<{ mode: "preview" | "live"; path: string; html: string | null; note?: string } | null>(null);
 
+  /** A section a check's "Show" asked for on another page: selected once that page is open. */
+  const pendingShow = React.useRef<string | null>(null);
   const siteSaver = React.useRef<Autosaver<SiteDoc> | null>(null);
   const pageSaver = React.useRef<Autosaver<PageDoc> | null>(null);
   /** The page `pageSaver` saves: a change from an editor still showing another page is never fed to it. */
@@ -477,8 +583,8 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
       const current = siteSaver.current?.latest ?? site;
       const nextSite = SiteDoc.safeParse({ ...current, header: result.header, footer: result.footer });
       const problems = [
-        ...(page.success ? [] : page.error.issues.map((i) => (i.path.join(".") === "root.props.title" ? "The page needs a title." : `${i.path.join(".")}: ${i.message}`))),
-        ...(nextSite.success ? [] : nextSite.error.issues.map((i) => `Site ${i.path.join(".")}: ${i.message}`)),
+        ...(page.success ? [] : page.error.issues.map((i) => (i.path.join(".") === "root.props.title" ? "The page needs a title." : friendlyIssue(i as never)))),
+        ...(nextSite.success ? [] : nextSite.error.issues.map((i) => `Site ${friendlyIssue(i as never)}`)),
       ];
       setInvalid(problems.length ? problems.join(" ") : null);
       if (page.success) {
@@ -616,14 +722,14 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
     if (!(await flushAll())) return;
     setChecking(true);
     try {
-      const result = await checkSite(store, siteId, { brand, ...(reserved ? { reserved } : {}) });
+      const result = await checkSite(store, siteId, { brand, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}), ...(checks ? { checks } : {}) });
       setIssues(result.issues);
     } catch (err) {
       setIssues([{ severity: "error", code: "check-failed", message: `The checks couldn't run: ${(err as Error).message}` }]);
     } finally {
       setChecking(false);
     }
-  }, [flushAll, store, siteId, brand, reserved]);
+  }, [flushAll, store, siteId, brand, reserved, forms, listForms, checks]);
 
   // Re-check a moment after the drafts settle, while the Publish tab is open.
   const settled = worst(siteState, pageState) === "saved" && !invalid;
@@ -800,7 +906,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
       for (const s of savers) s?.pause();
       held = true;
       published = await publishedDrafts();
-      const result = await publishSite(store, siteId, { brand, note, ...(reserved ? { reserved } : {}) });
+      const result = await publishSite(store, siteId, { brand, note, ...(reserved ? { reserved } : {}), ...(forms ? { forms } : {}), ...(listForms ? { listForms } : {}), ...(checks ? { checks } : {}) });
       if ("blocked" in result) {
         setIssues(result.blocked);
         setNotice({ tone: "error", text: "Not published: fix the problems the checks list." });
@@ -921,9 +1027,10 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
       siteId,
       store,
       ...(assets ? { assets } : {}),
+      ...(listForms ? { listForms } : {}),
       pickImage: (opts) => new Promise((resolve) => setPicker({ ...(opts?.current ? { current: opts.current } : {}), ...(opts?.altElsewhere ? { altElsewhere: true } : {}), resolve })),
     }),
-    [siteId, store, assets],
+    [siteId, store, assets, listForms],
   );
 
   const metadata = React.useMemo<CanvasMetadata>(
@@ -965,7 +1072,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
   return (
     <EditorServicesContext.Provider value={services}>
       <EditorLockContext.Provider value={locked}>
-      <div className={cn("flex h-full min-h-0 flex-col bg-background text-foreground", className)} data-gs-editor="">
+      <div className={cn("flex h-full min-h-0 flex-col bg-background text-foreground", className)} style={PUCK_THEME} data-gs-editor="">
         <Puck
           key={editorKey}
           config={editor.config}
@@ -978,12 +1085,13 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
           viewports={[
             { width: 390, label: "Phone", icon: "Smartphone" },
             { width: 768, label: "Tablet", icon: "Tablet" },
-            { width: "100%", label: "Desktop", icon: "Monitor" },
+            { width: 1280, label: "Desktop", icon: "Monitor" },
           ]}
           headerTitle={site.name}
         >
           <div className="flex h-full min-h-0 flex-col">
           <SelectionWatcher onSelect={() => setRightTab("edit")} />
+          <PendingShow pending={pendingShow} />
           <p role="status" className="sr-only">
             {announcement}
           </p>
@@ -1013,7 +1121,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
           {/* On a phone the panels stack above and below the canvas at their own height and the
               column scrolls, so the canvas never covers their tabs; side by side from lg. */}
           <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[17rem_minmax(0,1fr)_20rem] lg:overflow-visible" inert={busy || undefined} aria-busy={busy || undefined}>
-            <aside className="flex flex-col border-b border-border lg:min-h-0 lg:border-b-0 lg:border-r" aria-label="Sections and pages" onKeyDown={keepDeleteInPanel}>
+            <aside className="flex max-h-[45vh] flex-col border-b border-border lg:max-h-none lg:min-h-0 lg:border-b-0 lg:border-r" aria-label="Sections and pages" onKeyDown={keepDeleteInPanel}>
               <Tabs defaultValue="add" value={leftTab} onValueChange={setLeftTab} className="flex min-h-0 flex-1 flex-col">
                 <TabsList className={cn("m-2 grid", readOnly ? "grid-cols-2" : "grid-cols-3")}>
                   {readOnly ? null : <TabsTrigger value="add">Add</TabsTrigger>}
@@ -1079,7 +1187,9 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
             </aside>
             {/* A region, not <main>: the editor sits inside the host app's own main landmark. */}
             <section className="relative min-h-[28rem] min-w-0 bg-muted" aria-label="Page canvas" data-gs-canvas="">
-              <Puck.Preview />
+              <SizedCanvas viewport={viewport}>
+                <Puck.Preview />
+              </SizedCanvas>
             </section>
             <aside className="flex flex-col border-t border-border lg:min-h-0 lg:border-l lg:border-t-0" aria-label="Section settings and publishing" onKeyDown={keepDeleteInPanel}>
               <Tabs defaultValue="edit" value={rightTab} onValueChange={setRightTab} className="flex min-h-0 flex-1 flex-col">
@@ -1109,7 +1219,10 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
                     onPublish={publish}
                     onRollback={rollback}
                     onPreview={(mode) => void showPreview(mode)}
-                    onOpenPage={(id) => void openPage(id)}
+                    onOpenPage={(id, sectionId) => {
+                      pendingShow.current = sectionId ?? null;
+                      void openPage(id);
+                    }}
                     onShowSection={(id) => {
                       setRightTab("edit");
                       scrollCanvasTo(id);

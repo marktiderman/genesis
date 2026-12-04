@@ -7,6 +7,7 @@
  *   image picker, which asks for alt text;
  * - `x-genesis-kind: "rich-text"` → the Genesis rich text editor;
  * - `x-genesis-kind: "slot"` → a Puck slot (nested sections);
+ * - `x-genesis-kind: "form"` → a picker of the host's forms (`listForms`);
  * - an enum, or a union of constants → a select;
  * - a boolean → a yes/no radio; a number → a number input;
  * - a string → text, or a textarea when it may run past 160 characters;
@@ -24,7 +25,7 @@ import type { Field, Fields } from "@puckeditor/core";
 import type { AnySectionDefinition } from "../core/registry";
 import { sectionJsonSchema } from "../core/registry";
 import { NODE_KEYS } from "./data";
-import { ImageField, ImageSrcField, LinesField, RichTextField, UnsupportedField } from "./field-components";
+import { FormField, ImageField, ImageSrcField, LinesField, RichTextField, UnsupportedField } from "./field-components";
 
 type JsonSchema = Record<string, unknown> & {
   type?: string | string[];
@@ -136,6 +137,7 @@ export function fieldFor(key: string, schema: JsonSchema, required: boolean, ctx
     return { type: "slot", label, ...((schema["x-genesis-allow"] ?? ctx.slotAllow) ? { allow: schema["x-genesis-allow"] ?? ctx.slotAllow } : {}) };
   }
   if (kind === "rich-text") return { type: "custom", label, render: RichTextField };
+  if (kind === "form") return { type: "custom", label, render: FormField };
   if (isImageSchema(schema)) return { type: "custom", label, render: ImageField, metadata: { required } };
 
   const union = schema.anyOf ?? schema.oneOf;

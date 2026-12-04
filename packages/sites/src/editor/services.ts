@@ -24,8 +24,16 @@ export interface PickedImage {
   height?: number;
 }
 
+/** One form a form section can show: its slug (what the section stores) and its name. */
+export interface FormOption {
+  slug: string;
+  title: string;
+}
+
 export interface EditorServices {
   siteId: string;
+  /** The host's forms, for the form section's picker (without it, the slug is typed). */
+  listForms?: () => Promise<readonly FormOption[]>;
   store: Pick<SiteStore, "putAsset">;
   assets?: EditorAssets;
   /**

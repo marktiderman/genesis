@@ -29,7 +29,7 @@ import { matchPrefixRedirect, matchRedirect, postDescription, robotsTxt, rssXml,
 import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
 import { brandDisplayName, siteTheme, type BrandSource, type SiteTheme } from "../core/theme";
-import { DEFAULT_RESERVED_PATHS, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
+import { DEFAULT_RESERVED_PATHS, isLocalDevUrl, isReservedPath, normalizeRequestPath, type ReservedPaths } from "../core/urls";
 import { BEACON_PATH, readBeacon, type SiteBeacon } from "../analytics/index";
 import { ASSETS, FONT_FILES } from "./assets.generated";
 import { SiteRenderer, collectFormSlugs, pageStyleText } from "./document";
@@ -212,7 +212,7 @@ async function contentSecurityPolicy(styleText: string, forms: ReadonlyMap<strin
         formTargets.add(o);
       }
     } else if (form?.kind === "embed") {
-      const o = originOf(form.url);
+      const o = isLocalDevUrl(form.url) ? new URL(form.url).origin : originOf(form.url);
       if (o) frames.add(o);
     }
   }
