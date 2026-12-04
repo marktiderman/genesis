@@ -234,6 +234,8 @@ export interface SettingsConfigEntry {
   set: boolean;
   value?: unknown;
   editor: "text" | "boolean" | "list" | "choice" | "json";
+  /** Changed elsewhere, with its own checks: the Values tab (`settings`) or the Doctor view (`doctor.allow`). */
+  managedBy?: "values" | "doctor";
   options?: readonly string[];
 }
 

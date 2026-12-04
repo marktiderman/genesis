@@ -183,8 +183,8 @@ function notIgnored(root: string, files: string[]): string[] {
   return files.filter((f) => !ignored.has(f));
 }
 
-/** Folders a change in never re-runs the doctor. */
-const IGNORED = /(^|[/\\])(node_modules|\.git|\.claude|dist|build|out|tmp|\.turbo|\.next|\.expo|\.vercel|\.output|\.vinxi|\.tanstack|\.cache|coverage|ios|android)([/\\]|$)/;
+/** Folders a change in never re-runs the doctor. Generated output is left to git's ignore rules (`notIgnored`). */
+const IGNORED = /(^|[/\\])(node_modules|\.git|\.claude)([/\\]|$)/;
 
 /**
  * Call `onChange` (debounced) when a file the doctor reads changes. Returns a stop function. Where

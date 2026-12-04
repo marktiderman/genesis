@@ -229,6 +229,17 @@ describe("the Doctor view", () => {
     expect((await call("config.plan", { path: "doctor.network", value: true })).status).toBe(200);
   });
 
+  it("lists the exceptions as written when the doctor refuses the config, and says where the refused paths change", async () => {
+    const bad = { allow: [{ rule: "extension-invalid", file: "src/a.tsx", reason: "not allowed here" }] };
+    const root = makeApp(null, { "genesis.config.json": CONFIG(bad) });
+    const { call } = host(root, []);
+    const state = (await call("state")).body;
+    expect(state.exceptions).toMatchObject([{ index: 0, rule: "extension-invalid", file: "src/a.tsx" }]);
+    expect((await call("exception.remove.plan", { index: 0, rule: "extension-invalid", file: "src/a.tsx" })).status).toBe(200);
+    const managed = Object.fromEntries(state.config.entries.filter((e: { managedBy?: string }) => e.managedBy).map((e: { path: string; managedBy: string }) => [e.path, e.managedBy]));
+    expect(managed).toMatchObject({ "doctor.allow": "doctor", settings: "values" });
+  });
+
   it("refuses an exception to a rule about the config itself", async () => {
     const root = makeApp(null, { "genesis.config.json": CONFIG({}) });
     const { call } = host(root, []);

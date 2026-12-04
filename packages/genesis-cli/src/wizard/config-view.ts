@@ -51,6 +51,8 @@ export interface ConfigEntry extends ConfigDoc {
   value?: unknown;
   /** How the view edits it: a typed control, or the JSON text. */
   editor: "text" | "boolean" | "list" | "choice" | "json";
+  /** Changed elsewhere, with its own checks: the Values tab (`settings`) or the Doctor view (`doctor.allow`). */
+  managedBy?: "values" | "doctor";
   /** A `choice` editor's options. */
   options?: string[];
 }
@@ -138,6 +140,32 @@ function editorFor(doc: ConfigDoc): Pick<ConfigEntry, "editor" | "options"> {
   return { editor: "json" };
 }
 
+/** Where a setting the Config view can't write is changed instead (config.plan refuses these). */
+export function managedByOf(dotted: string): "values" | "doctor" | undefined {
+  const keys = dotted.split(".");
+  if (keys[0] === "settings") return "values";
+  if (keys[0] === "doctor" && (keys.length === 1 || keys[1] === "allow")) return "doctor";
+  return undefined;
+}
+
+/**
+ * The exceptions as written in the file, for when the doctor's validator refuses the config (an
+ * exception it won't take included): the Doctor view still lists them, so a bad one can be removed.
+ */
+export function rawAllow(root: string): AllowEntry[] {
+  try {
+    const allow = at(readRaw(root).json, ["doctor", "allow"]).value;
+    if (!Array.isArray(allow)) return [];
+    return allow.map((a) => {
+      const o = isObj(a) ? a : {};
+      const s = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : undefined);
+      return { rule: s("rule") ?? JSON.stringify(a).slice(0, 120), ...(s("file") ? { file: s("file")! } : {}), ...(s("match") ? { match: s("match")! } : {}), reason: s("reason") ?? "" };
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** The Config view's state for the app at `root`. */
 export async function configView(root: string): Promise<ConfigViewState> {
   const docs = await loadConfigDocs();
@@ -154,7 +182,8 @@ export async function configView(root: string): Promise<ConfigViewState> {
   const known = new Set(docs.map((d) => d.path));
   const entries: ConfigEntry[] = docs.map((d) => {
     const found = at(json, d.path.split("."));
-    return { ...d, set: found.found, ...(found.found ? { value: found.value } : {}), ...editorFor(d) };
+    const managedBy = managedByOf(d.path);
+    return { ...d, set: found.found, ...(found.found ? { value: found.value } : {}), ...editorFor(d), ...(managedBy ? { managedBy } : {}) };
   });
   // Keys the docs don't describe, two levels down (a described block's unknown key, an app's own block).
   const other: ConfigViewState["other"] = [];

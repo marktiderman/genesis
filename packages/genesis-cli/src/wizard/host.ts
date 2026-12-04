@@ -35,7 +35,7 @@ import { isLockedEntry, resolveSettings, SETTINGS_PRESETS, SettingsError, type S
 import { GenesisConfigError, loadConfig, readGenesisConfig } from "../doctor/config.js";
 import { FigmaConfigError } from "../figma/routes.js";
 import { LocalPackagesError } from "../blocks/local.js";
-import { ALLOW_ADD_ID, ALLOW_REMOVE_ID, allowAddFix, allowRemoveFix, checkAllowEntry, CONFIG_SET_ID, configSetFix, configView, parseConfigPath } from "./config-view.js";
+import { ALLOW_ADD_ID, ALLOW_REMOVE_ID, allowAddFix, allowRemoveFix, checkAllowEntry, CONFIG_SET_ID, configSetFix, configView, parseConfigPath, rawAllow } from "./config-view.js";
 import { appFile, DoctorViewError, exceptionsOf, isDismissed, openInEditor, readDismissed, rulesInfo, setDismissed } from "./doctor-view.js";
 import type { AllowEntry } from "../doctor/types.js";
 import { discoverPackages } from "../doctor/package-rules.js";
@@ -609,7 +609,8 @@ export function createWizardHost(options: WizardHostOptions): WizardHost {
     try {
       allow = loadConfig(root, options.configPath).config.allow;
     } catch {
-      allow = undefined;
+      // The doctor's validator refused the config: list the exceptions as written, so a bad one can be removed.
+      allow = rawAllow(root);
     }
     const settingsFindings = findingsOf(findings, cat, fixList).map((f, i) => {
       const src = findings[i]!;

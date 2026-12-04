@@ -52,6 +52,7 @@ function doctorState(overrides: Partial<SettingsState> = {}): SettingsState {
         { path: "preview", type: "object", optional: true, description: "Local previews.", set: false, editor: "json" },
         { path: "preview.port", type: "number", optional: true, description: "The proxy's port.", set: false, editor: "json", default: "3999" },
         { path: "name", type: "string", optional: true, description: "The app's name.", set: true, value: "acme", editor: "text" },
+        { path: "doctor.allow", type: "AllowEntry[]", optional: true, description: "Exceptions.", set: true, value: [], editor: "json", managedBy: "doctor" },
       ],
       other: [{ path: "client.views", value: "src/views" }],
     },
@@ -259,6 +260,13 @@ describe("GenesisSettings: Config", () => {
     fireEvent.change(screen.getByTestId("genesis-settings-config-filter"), { target: { value: "" } });
     // A key the host can't address is edited in the file.
     expect(screen.queryByTestId("genesis-settings-config-other-odd-key-remove")).toBeNull();
+  });
+
+  it("sends a setting with its own checks to where it changes", async () => {
+    const { client } = wizardClient(doctorState());
+    await renderDoctor(client, "config");
+    expect(screen.queryByTestId("genesis-settings-config-row-doctor.allow-edit")).toBeNull();
+    expect(screen.getByTestId("genesis-settings-config-row-doctor.allow-managed").textContent).toBe("Changed in Doctor");
   });
 
   it("moves focus into the editor and back to Edit", async () => {

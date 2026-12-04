@@ -280,6 +280,7 @@ export interface GenesisSettingsCopy {
   configJsonHint: string;
   configOther: string;
   configProblemBadge: string;
+  configManagedBy: Record<"values" | "doctor", string>;
   configEditInFile: string;
   configOtherDescription: string;
   configPlanTitle: (path: string) => string;
@@ -456,6 +457,7 @@ export const GENESIS_SETTINGS_COPY: GenesisSettingsCopy = {
   configJsonHint: "JSON.",
   configOther: "Other keys",
   configProblemBadge: "Problem",
+  configManagedBy: { values: "Changed in Values", doctor: "Changed in Doctor" },
   configEditInFile: "Edit this one in the file: its name isn't a plain key.",
   configOtherDescription: "Keys Genesis doesn't describe: the app's own, or a typo.",
   configPlanTitle: (path) => `Change ${path}`,
@@ -2126,7 +2128,7 @@ function ConfigTab({ view, caps, client, copy, testID, onChanged }: TabProps & {
                 variant="outline"
                 onClick={() => {
                   setFilter(problemPath);
-                  if (view.entries.some((e) => e.path === problemPath)) setEditing(problemPath);
+                  if (view.entries.some((e) => e.path === problemPath && !e.managedBy)) setEditing(problemPath);
                 }}
                 testID={tid(testID, "config-problem-go")}
               >
@@ -2261,7 +2263,11 @@ function ConfigRow({
           <span className={`max-w-[16rem] truncate text-sm ${entry.set ? "text-foreground" : "text-muted-foreground"}`} title={shown} data-testid={tid(rowId, "value")}>
             {shown}
           </span>
-          {canEdit ? (
+          {canEdit && entry.managedBy ? (
+            <span className="text-xs text-muted-foreground" data-testid={tid(rowId, "managed")}>
+              {copy.configManagedBy[entry.managedBy]}
+            </span>
+          ) : canEdit ? (
             <Button
               ref={editButton}
               size="sm"
