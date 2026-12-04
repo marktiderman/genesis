@@ -258,6 +258,14 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
     issues.push(...checkPage(page, lookup, options.reserved));
   }
   if (!paths.has("/")) issues.push({ severity: "error", code: "no-home", message: "The site has no home page (a page at /)." });
+  // A menu item on a page with show dates is a dead link on every other page while it's hidden.
+  const dated = new Set(snapshot.pages.filter((p) => p.doc.root.props.showFrom || p.doc.root.props.showUntil).map((p) => p.path));
+  for (const item of snapshot.site.nav) {
+    const target = item.href.startsWith("/") ? item.href.split(/[?#]/)[0]! : null;
+    if (target && dated.has(target)) {
+      issues.push({ severity: "warning", code: "menu-dated-page", path: target, message: `The menu's "${item.label}" goes to ${target}, which has show dates: outside them it's a broken link. Take it out of the menu, or link it from the page's content instead.` });
+    }
+  }
   issues.push(...checkBlog(snapshot, lookup));
   for (const r of snapshot.site.redirects) {
     // Redirects answer before pages, so the page there could never be reached.

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { handleSiteRequest } from "../web/index";
 import { exampleBrands, isPageShown, nextPageBoundary, pageWindowProblems } from "../index";
-import { checkPage } from "../core/a11y";
+import { checkPage, checkRelease } from "../core/a11y";
 import { seededStore } from "./fixtures";
 
 const ORIGIN = "https://riverside.example";
@@ -70,5 +70,14 @@ describe("serving a page with show dates", () => {
     const sale = { id: "b", path: "/sale", kind: "landing", doc: { schemaVersion: 1, root: { props: { title: "Sale", showFrom: UNTIL, showUntil: FROM } }, content: [] } };
     expect(checkPage(sale as never).some((i) => i.code === "show-dates")).toBe(true);
     expect(checkPage({ ...sale, doc: { ...sale.doc, root: { props: { title: "Sale", showFrom: FROM, showUntil: UNTIL } } } } as never).some((i) => i.code === "show-dates")).toBe(false);
+  });
+
+  it("warns when the menu links a page with show dates, which is a broken link outside them", () => {
+    const page = (path: string, props: Record<string, unknown> = {}) => ({ id: path, path, kind: "page", doc: { schemaVersion: 1, root: { props: { title: "T", ...props } }, content: [] } });
+    const snapshot = (nav: { label: string; href: string }[]) =>
+      ({ site: { name: "S", lang: "en", nav, header: [], footer: [], redirects: [] }, pages: [page("/"), page("/sale", { showUntil: UNTIL }), page("/about")] }) as never;
+    const menu = (nav: { label: string; href: string }[]) => checkRelease(snapshot(nav)).filter((i) => i.code === "menu-dated-page");
+    expect(menu([{ label: "Sale", href: "/sale#top" }, { label: "About", href: "/about" }]).map((i) => [i.severity, i.path])).toEqual([["warning", "/sale"]]);
+    expect(menu([{ label: "About", href: "/about" }])).toEqual([]);
   });
 });
