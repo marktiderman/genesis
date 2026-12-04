@@ -22,6 +22,7 @@ export const sitesBlock = defineBlock({
     migrations: [
       { package: PACKAGE, file: "migrations/0001_genesis_sites.sql", test: "migrations/tests/0001_genesis_sites.test.sql" },
       { package: PACKAGE, file: "migrations/0002_genesis_sites_posts.sql", test: "migrations/tests/0002_genesis_sites_posts.test.sql" },
+      { package: PACKAGE, file: "migrations/0003_genesis_sites_post_dates.sql", test: "migrations/tests/0003_genesis_sites_post_dates.test.sql" },
     ],
     privacy: {
       notes: [

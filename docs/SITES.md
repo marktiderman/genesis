@@ -447,7 +447,7 @@ packages/sites/                  @marktiderman/genesis-sites
   src/supabase/  createSupabaseSiteStore
   src/import/    importAssets (the SSRF guard, type by bytes), rewriteUrls; Node only
   src/blocks.ts  sitesBlock = defineBlock({ id: "sites", platforms: ["web", "server"], contributes: { migrations, privacy } })
-  migrations/    0001_genesis_sites.sql, 0002_genesis_sites_posts.sql (+ their pgTAP tests in tests/)
+  migrations/    0001_genesis_sites.sql, 0002_genesis_sites_posts.sql, 0003_genesis_sites_post_dates.sql (+ their pgTAP tests in tests/)
   src/editor/    SiteEditor: the Puck config from the registry, Genesis-styled overrides, the canvas,
                  autosave (Autosaver), the Pages and Publish panels, the image picker
   src/templates/ industry template content (`/templates`): presets and sample data, plain data only

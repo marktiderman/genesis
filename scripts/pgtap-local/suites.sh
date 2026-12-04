@@ -31,7 +31,7 @@ SUITES=(
   "collab|packages/collab/migrations/0001_genesis_collab.sql|packages/collab/migrations/tests/*.test.sql"
   "media|packages/media/migrations/0001_genesis_media.sql packages/media/migrations/0002_genesis_media_targets_key_grants.sql|packages/media/migrations/tests/*.test.sql"
   "notifications|packages/notifications/migrations/0001_genesis_notifications.sql|packages/notifications/migrations/tests/*.test.sql"
-  "sites|packages/sites/migrations/0001_genesis_sites.sql packages/sites/migrations/0002_genesis_sites_posts.sql|packages/sites/migrations/tests/*.test.sql"
+  "sites|packages/sites/migrations/0001_genesis_sites.sql packages/sites/migrations/0002_genesis_sites_posts.sql packages/sites/migrations/0003_genesis_sites_post_dates.sql|packages/sites/migrations/tests/*.test.sql"
 )
 
 # Every test file is in a suite.
