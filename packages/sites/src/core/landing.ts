@@ -13,9 +13,9 @@ export const DEFAULT_LANDING_DIRECTORY = "/go";
 /** A landing page's slug: one path segment of lowercase letters, digits and single hyphens. */
 export const LANDING_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** The site's landing page directory: `site.landing.directory`, or `/go`. */
-export function landingDirectory(site: Pick<SiteDoc, "landing"> | null | undefined): string {
-  return site?.landing?.directory ?? DEFAULT_LANDING_DIRECTORY;
+/** The site's landing page directory: `site.landing.directory`, else `fallback` (the host's default), else `/go`. */
+export function landingDirectory(site: Pick<SiteDoc, "landing"> | null | undefined, fallback?: string): string {
+  return site?.landing?.directory ?? fallback ?? DEFAULT_LANDING_DIRECTORY;
 }
 
 /** The path of the landing page `slug` under `directory`: `("/go", "spring")` → `/go/spring`. */

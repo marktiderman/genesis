@@ -12,6 +12,14 @@ describe("NativeListItem", () => {
     expect(screen.getByText("0000-long-id").getAttribute("data-selectable")).toBe("true");
   });
 
+  it("draws the title in iOS's Body (17/22) and the subtitle in Subheadline (15/20), as list cells do", () => {
+    render(<NativeListItem testID="sizes" title="Title" subtitle="Sub" />);
+    expect(screen.getByText("Title").className).toContain("text-[17px]");
+    expect(screen.getByText("Title").className).toContain("leading-[22px]");
+    expect(screen.getByText("Sub").className).toContain("text-[15px]");
+    expect(screen.getByText("Sub").className).toContain("leading-5");
+  });
+
   it("renders title + subtitle", () => {
     render(<NativeListItem testID="row" title="Title" subtitle="Sub" />);
     const node = screen.getByTestId("row");

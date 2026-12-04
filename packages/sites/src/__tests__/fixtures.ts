@@ -3,6 +3,7 @@
  * every built-in section, a forms resolver, and a seeded memory store.
  */
 import { passThroughImageUrl } from "@marktiderman/genesis-media";
+import { answerToRichText } from "../sections/faq";
 import { defineForm, f, when } from "@marktiderman/genesis-forms";
 import {
   createMemorySiteStore,
@@ -27,14 +28,26 @@ const img = (name: string, alt = `Photo of ${name}`) => ({ src: `/images/${name}
 
 /** Props for each built-in section, filled out so every variant has something to draw. */
 export const sectionProps: Record<string, Record<string, unknown>> = {
-  nav: { showName: true, cta: { label: "Join today", href: "#contact" } },
+  nav: {
+    showName: true,
+    tagline: "Riverside · Since 2012",
+    cta: { label: "Join today", href: "#contact" },
+    ctaShortLabel: "Join",
+    drawerContact: { phone: "+1 (555) 010-0200", email: "hello@riverside.example", address: "1 River Road\nRiverside" },
+  },
   hero: {
     eyebrow: "Workshops and studio time",
     heading: "Make things with people who know your name",
+    headingAccent: "know your name",
     body: "Small groups, real teaching and a community that shows up for you.",
     primaryCta: { label: "Book a free visit", href: "#contact" },
     secondaryCta: { label: "See the timetable", href: "/timetable" },
     image: img("studio-floor"),
+    stats: [
+      { value: "12", label: "years open" },
+      { value: "40+", label: "sessions a week" },
+      { value: "6", label: "hosts" },
+    ],
   },
   features: {
     eyebrow: "Why Riverside",
@@ -43,11 +56,16 @@ export const sectionProps: Record<string, Record<string, unknown>> = {
     items: [
       { title: "Guided sessions", body: "Every session has a host who helps you along.", icon: "users", image: img("session"), link: { label: "Sessions", href: "/sessions" } },
       { title: "Open studio", body: "Work on your own, six days a week.", icon: "clock", image: img("open-studio") },
-      { title: "Materials", body: "Simple supplies that last.", icon: "leaf", image: img("supplies") },
+      { title: "Materials", body: "Simple supplies that last.", icon: "leaf", image: img("supplies"), anchor: "materials" },
     ],
+    compare: {
+      included: { heading: "Included", items: ["Every hosted session", "Tools and benches"] },
+      excluded: { heading: "Not included", items: ["Take-home materials"] },
+    },
   },
-  cta: { heading: "Your first visit is free", body: "Come and see if it's for you.", primaryCta: { label: "Book now", href: "#contact" }, secondaryCta: { label: "Ask a question", href: "mailto:hello@riverside.example" } },
+  cta: { eyebrow: "Try it", heading: "Your first visit is free", headingAccent: "free", image: img("door"), body: "Come and see if it's for you.", primaryCta: { label: "Book now", href: "#contact" }, secondaryCta: { label: "Ask a question", href: "mailto:hello@riverside.example" } },
   testimonials: {
+    eyebrow: "From members",
     heading: "Members say",
     items: [
       { quote: "I never thought I'd enjoy making things. Now I don't miss a week.", name: "Sam Lee", role: "Member since 2022", avatar: img("sam", "Sam Lee") },
@@ -55,10 +73,14 @@ export const sectionProps: Record<string, Record<string, unknown>> = {
     ],
   },
   faq: {
+    eyebrow: "Before you come",
     heading: "Questions",
     items: [
-      { question: "Do I need experience to start?", answer: "No. Every session starts from the basics.\n\nStart where you are." },
-      { question: "What should I bring?", answer: "Old clothes and a notebook." },
+      { question: "Do I need experience to start?", answer: answerToRichText("No. Every session starts from the basics.\n\nStart where you are.") },
+      {
+        question: "What should I bring?",
+        answer: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Old clothes. Questions? " }, { type: "text", text: "Email us", marks: [{ type: "link", attrs: { href: "mailto:hello@example.com" } }] }] }] },
+      },
     ],
   },
   pricing: {
@@ -66,7 +88,7 @@ export const sectionProps: Record<string, Record<string, unknown>> = {
     body: "No joining fee.",
     tiers: [
       { name: "Two a week", price: "$89", period: "per month", features: ["Two sessions a week", "Open studio"], cta: { label: "Choose", href: "#contact" } },
-      { name: "Unlimited", price: "$139", period: "per month", description: "Most members pick this.", features: ["Every session", "Open studio", "Materials included"], cta: { label: "Choose", href: "#contact" }, highlighted: true },
+      { name: "Unlimited", price: "$139", period: "per month", description: "Most members pick this.", features: ["Every session", "Open studio", "Materials included"], cta: { label: "Choose", href: "#contact" }, highlighted: true, anchor: "unlimited" },
     ],
     note: "Prices include tax.",
   },
@@ -74,7 +96,9 @@ export const sectionProps: Record<string, Record<string, unknown>> = {
   stats: { heading: "In numbers", items: [{ value: "12", label: "years open" }, { value: "40+", label: "sessions a week" }, { value: "6", label: "hosts" }] },
   gallery: { heading: "Inside the studio", images: [{ ...img("bench"), caption: "The bench" }, img("shelves"), img("tools")] },
   "rich-text": {
-    heading: "Our story",
+    eyebrow: "About us",
+    heading: "Our story so far",
+    headingAccent: "story",
     body: {
       type: "doc",
       content: [
@@ -159,6 +183,7 @@ export const sectionProps: Record<string, Record<string, unknown>> = {
     columns: [{ heading: "Visit", links: [{ label: "Timetable", href: "/timetable" }, { label: "Contact", href: "/contact" }] }],
     links: [{ label: "Privacy", href: "/privacy" }, { label: "Instagram", href: "https://instagram.example/riverside", newTab: true }],
     copyright: "© 2026 Riverside Works",
+    cta: { label: "Book a free visit", href: "#contact" },
   },
 };
 

@@ -11,7 +11,8 @@ import type { PostsContext, RenderContext } from "../core/registry";
 import { getSection } from "../core/registry";
 import { migrateNode } from "../core/migrate";
 import type { ReleasePage, ReleaseSnapshot, SectionNode } from "../core/schemas";
-import { absoluteUrl, articleJsonLd, breadcrumbJsonLd, organizationJsonLd, pageMeta, safeJsonForHtml, websiteJsonLd } from "../core/seo";
+import { isNotFoundPage } from "../core/not-found";
+import { absoluteUrl, articleJsonLd, breadcrumbJsonLd, faqPageJsonLd, localBusinessJsonLd, organizationJsonLd, pageMeta, pageTitle, safeJsonForHtml, websiteJsonLd } from "../core/seo";
 import { fontFileKey, LATIN_UNICODE_RANGE } from "../core/fonts";
 import { themeCss, type FontInfo, type SiteTheme } from "../core/theme";
 import type { ResolvedForm } from "../core/forms";
@@ -34,8 +35,14 @@ export interface SiteAssets {
 
 export interface SiteRendererProps {
   snapshot: ReleaseSnapshot;
-  /** The page to render, or null for the site's "not found" page. */
+  /** The page to render, or null for the built-in "Page not found" text. */
   page: ReleasePage | null;
+  /**
+   * The page stands for an address the site doesn't have (the site's 404
+   * page): `noindex`, no canonical URL, Open Graph or structured data.
+   * Default: true when `page` is null or is the page at `/404`.
+   */
+  notFound?: boolean;
   theme: SiteTheme;
   /** The site's primary origin, for canonical and Open Graph URLs. */
   origin: string;
@@ -166,7 +173,7 @@ function hrefFor(basePath: string) {
  *
  * @stability Beta
  */
-export function SiteRenderer({ snapshot, page, theme, origin, basePath = "", mode = "live", logo, forms = new Map(), assets, posts, imageUrl = passThroughImageUrl }: SiteRendererProps) {
+export function SiteRenderer({ snapshot, page, notFound = !page || isNotFoundPage(page), theme, origin, basePath = "", mode = "live", logo, forms = new Map(), assets, posts, imageUrl = passThroughImageUrl }: SiteRendererProps) {
   const site = snapshot.site;
   const preview = mode === "preview";
   const path = page?.path ?? "/404";
@@ -194,7 +201,7 @@ export function SiteRenderer({ snapshot, page, theme, origin, basePath = "", mod
   const hasIsland = body.some((r) => getSection(r.type)?.islands === true);
   const post = posts?.current ?? null;
 
-  const meta = page
+  const meta = page && !notFound
     ? pageMeta({
         site,
         page,
@@ -203,10 +210,14 @@ export function SiteRenderer({ snapshot, page, theme, origin, basePath = "", mod
         preview,
         ...(post ? { article: { publishedTime: post.publishedAt, modifiedTime: post.updatedAt, ...(post.doc.author ? { author: post.doc.author.name } : {}), ...(post.doc.category ? { section: post.doc.category } : {}) } } : {}),
       })
-    : { title: `Page not found · ${site.name}`, canonical: "", robots: "noindex, nofollow", openGraph: {}, twitter: {} as Record<string, string> };
+    : { title: page ? pageTitle(site, page.doc, page.path) : `Page not found · ${site.name}`, canonical: "", robots: "noindex, nofollow", openGraph: {}, twitter: {} as Record<string, string> };
   const jsonLd: Record<string, unknown>[] = [];
-  if (page && !preview) {
+  if (page && !preview && !notFound) {
     if (page.path === "/") jsonLd.push(organizationJsonLd(site, origin, basePath), websiteJsonLd(site, origin, basePath));
+    const business = localBusinessJsonLd(site, page.path, origin, basePath);
+    if (business) jsonLd.push(business);
+    const faq = post ? null : faqPageJsonLd(page.doc);
+    if (faq) jsonLd.push(faq);
     if (post) jsonLd.push(articleJsonLd(site, post, meta.canonical || absoluteUrl(origin, basePath, page.path), origin, basePath));
     // A post's trail runs through the blog's index to the post itself.
     const crumbs = breadcrumbJsonLd(post ? [...snapshot.pages, page] : snapshot.pages, page, origin, basePath);

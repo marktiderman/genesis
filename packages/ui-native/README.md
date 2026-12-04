@@ -39,8 +39,9 @@ import { lucideIcons } from "@marktiderman/genesis-ui-native/icons/lucide";
 | `datePicker` | `@expo/ui` (`@expo/ui/community/datetime-picker`) | `NativeDatePicker`, `NativeTimePicker`: SwiftUI on iOS, a Jetpack Compose dialog on Android | `@react-native-community/datetimepicker`, else a read-only label |
 | `haptics` | `expo-haptics` (`import * as`) | `useHaptics`, `usePressFeedback`, `NativeButton haptic`, `NativeComposerBar` (a light tap on send) | no haptics |
 | `router` | `expo-router`: `{ useFocusEffect, StackScreen: Stack.Screen }` | `useHideTabBar` and `ScreenContainer tabBar` (per focus), `ScreenContainer header` (sets the native header). Set once, at the root | a screen never hides the tab bar (a development warning says why); `header` does nothing |
-| `menu` | `@expo/ui` (`MenuView` from `@expo/ui/community/menu`) | `NativeRowActions`, `NativeListItem actions`, `NativeResourceView` rows: a long press opens the system context menu | `NativeContextMenu`'s sheet |
+| `menu` | `@expo/ui` 58: `NativeSystemMenu` from `@marktiderman/genesis-ui-native/menus/expo-ui` (on iOS it lifts the row as a rounded preview; elsewhere it is `MenuView`), or `MenuView` from `@expo/ui/community/menu` | `NativeRowActions`, `NativeListItem actions`, `NativeResourceView` rows, `InboxPage`: a long press opens the system context menu | `NativeContextMenu`'s sheet |
 | `swipeable` | `react-native-gesture-handler` (`ReanimatedSwipeable`) | `NativeSwipeRow`, `NativeRowActions`, `InboxPage`, `NativeResourceView` rows | the actions on long press and as accessibility actions |
+| `gesture` | `react-native-gesture-handler` (`{ Gesture, GestureDetector }`) | `NativeSlider`, `NativeRangeSlider`: the drag is a native pan, which takes a sideways drag before the stack's full-width swipe back can and leaves a vertical one to the page | a `PanResponder` that claims a mostly sideways move (a vertical one still scrolls the page); the stack's swipe back can take it |
 
 Glass is drawn only on iOS when both `isLiquidGlassAvailable()` (built with the iOS 26 SDK, running
 iOS 26) and `isGlassEffectAPIAvailable()` (the API exists at run time) are true, and Reduce
@@ -50,10 +51,11 @@ meaning.
 `NativeIcon` takes a semantic name (`"settings"`, `"bell"`, `"trash"`: `NATIVE_ICON_NAMES`), never a
 library's own. It is decorative (hidden from screen readers) unless you give it a `label`.
 
-**Gesture handler.** Two things here need `react-native-gesture-handler`: `NativeSheet` when it
-draws with `@gorhom/bottom-sheet`, and swipe actions (`GenesisModules.swipeable`, its
-`ReanimatedSwipeable`: NativeSwipeRow, NativeRowActions, InboxPage and NativeResourceView rows).
-If you use either, install `react-native-gesture-handler` (2.21 or later for swipe actions: earlier
+**Gesture handler.** Three things here need `react-native-gesture-handler`: `NativeSheet` when it
+draws with `@gorhom/bottom-sheet`, swipe actions (`GenesisModules.swipeable`, its
+`ReanimatedSwipeable`: NativeSwipeRow, NativeRowActions, InboxPage and NativeResourceView rows),
+and the sliders' native pan (`GenesisModules.gesture`, its `{ Gesture, GestureDetector }`:
+NativeSlider and NativeRangeSlider). If you use any of them, install `react-native-gesture-handler` (2.21 or later for swipe actions: earlier
 versions name the open direction the other way, so a full swipe wouldn't run)
 as a direct dependency of your app (`npx expo install react-native-gesture-handler`) and wrap the
 root in its `GestureHandlerRootView`; don't rely on another package bringing it in. The drawer's
@@ -109,8 +111,11 @@ first screen to wherever the person came from: `createPlaceExit((path) => …)`,
 shape (`RowSwipeAction` from `@marktiderman/genesis-core/row-actions`), offered three ways: behind a
 swipe (`swipe: { side, full? } | false`, an `icon`, a `tone` for what it means or an `accent` for a
 system color by name, `indigo` among them; `appearance="round"` for iOS 26's round buttons, and
-`NativeSwipeRow roundLabels={false}` for the circles without labels under them, as Messages draws
-them, each still named for VoiceOver), in the long-press menu (the
+the circles icon only, as Messages and Mail draw them, each still named for VoiceOver, sized to a
+short row, and `NativeSwipeRow roundLabels` for a label under each; one row is open at a time,
+and a list closes it as it starts to scroll: NativeResourceView and InboxPage do, and an app's own
+list calls `closeOpenSwipeRow()` from its `onScrollBeginDrag`; an inset grouped row clips its swipe
+to the cell), in the long-press menu (the
 system context menu with `GenesisModules.menu`, else a sheet), and as VoiceOver's actions, a
 refused one with its `reason`. `NativeListItem` `actions`, `NativeRowActions`, InboxPage's rows and
 NativeResourceView's rows all build them the same way. `preview` puts a peek above the long-press

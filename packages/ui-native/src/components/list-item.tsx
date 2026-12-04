@@ -21,6 +21,7 @@ import { useThemeRoles } from "../hooks/use-theme-roles";
 import { useGenesisModules } from "../native-modules";
 import type { RowSwipeAction } from "@marktiderman/genesis-core/row-actions";
 import { NativeIcon } from "./icon";
+import { useInSwipePill } from "./swipe-row";
 import { useRowActions, type RowActionProps } from "./use-row-actions";
 
 export interface NativeListItemProps {
@@ -93,16 +94,19 @@ function ListItemRow({
   actionProps,
   ...rest
 }: Omit<NativeListItemProps, "actions" | "actionsAppearance"> & { pressable?: boolean; actionProps?: RowActionProps }) {
+  // Open as a round swipe's pill: the row goes clear, so the pill's color shows.
+  const pill = useInSwipePill();
   const inner = (
     <>
       {leading ? <View className="mr-3">{leading}</View> : null}
       <View className="flex-1">
-        <Text className="text-base text-foreground" numberOfLines={1}>
+        {/* iOS's Body (17/22) for the title and Subheadline (15/20) for the subtitle, as list cells draw them. */}
+        <Text className="text-[17px] leading-[22px] text-foreground" numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
           <Text
-            className="mt-0.5 text-xs text-muted-foreground"
+            className="mt-0.5 text-[15px] leading-5 text-muted-foreground"
             {...(subtitleLines === null ? {} : { numberOfLines: subtitleLines })}
             selectable={subtitleSelectable}
           >
@@ -130,7 +134,8 @@ function ListItemRow({
         className={cn(
           "min-h-[44px] flex-row items-center bg-background px-4 py-3",
           disabled && "opacity-50",
-          className
+          className,
+          pill && "bg-transparent"
         )}
       >
         {inner}
@@ -145,7 +150,8 @@ function ListItemRow({
       accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)}
       className={cn(
         "min-h-[44px] flex-row items-center bg-background px-4 py-3",
-        className
+        className,
+        pill && "bg-transparent"
       )}
     >
       {inner}
@@ -155,15 +161,17 @@ function ListItemRow({
 
 /**
  * The drill-in chevron: an SF Symbol on iOS or the app's icon set
- * (`modules.symbol` / `modules.icons`) when given, else a text "›".
+ * (`modules.symbol` / `modules.icons`) when given, else a text "›". InboxPage's rows use it too.
+ *
+ * @internal
  */
-function Chevron() {
+export function Chevron({ testID = "native-list-item-chevron" }: { testID?: string } = {}) {
   const { symbol, icons } = useGenesisModules();
   const roles = useThemeRoles();
   if ((Platform.OS === "ios" && symbol) || icons?.["chevron-right"]) {
     return (
       <View className="ml-2">
-        <NativeIcon name="chevron-right" size={14} weight="semibold" color={roles.tertiaryLabel} testID="native-list-item-chevron" />
+        <NativeIcon name="chevron-right" size={14} weight="semibold" color={roles.tertiaryLabel} testID={testID} />
       </View>
     );
   }

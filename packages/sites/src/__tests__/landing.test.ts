@@ -117,6 +117,16 @@ describe("landing pages on the memory store", () => {
     expect((await createLandingPage(store, siteId, { title: "Spring", slug: "spring", brand })).path).toBe("/offers/spring");
   });
 
+  it("uses the host's default directory on a site that hasn't chosen one, and the site's own over it", async () => {
+    expect(landingDirectory(SiteDoc.parse({ schemaVersion: 1, name: "Example" }), "/lp")).toBe("/lp");
+    const { store, siteId } = await site();
+    const meta = await createLandingPage(store, siteId, { title: "Spring", slug: "spring", brand, defaultDirectory: "/lp" });
+    expect(meta.path).toBe("/lp/spring");
+    expect((await moveLandingPage(store, meta.id, "summer", { defaultDirectory: "/lp" })).path).toBe("/lp/summer");
+    const own = await site({ landing: { directory: "/offers" } });
+    expect((await createLandingPage(own.store, own.siteId, { title: "Spring", slug: "spring", brand, defaultDirectory: "/lp" })).path).toBe("/offers/spring");
+  });
+
   it("refuses a bad slug, a reserved path and a taken address before asking the store", async () => {
     const { store, siteId } = await site();
     await store.createPage(siteId, { path: "/go/about", doc: page("Taken") });

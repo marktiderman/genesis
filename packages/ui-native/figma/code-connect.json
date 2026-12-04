@@ -107,6 +107,7 @@
     "NativeNoFeaturesFound",
     "NativeNoFeedbackFound",
     "NativeNoSearchResults",
-    "NativeRowActions"
+    "NativeRowActions",
+    "NativeSwitchLabel"
   ]
 }

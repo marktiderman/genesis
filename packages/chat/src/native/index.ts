@@ -164,7 +164,7 @@ export {
   type OpenAttachment,
 } from "./attachment-cards";
 export { ChatNativeProvider, useChatNative, initials, type ChatNativeProviderProps, type ChatNativeContextValue, type ChatPerson } from "./context";
-export { chatNativeCopy, resolveChatCopy, fill, type ChatNativeCopy, type ChatNativeCopyOverrides } from "./copy";
+export { chatNativeCopy, resolveChatCopy, fill, countText, type ChatNativeCopy, type ChatNativeCopyOverrides } from "./copy";
 export {
   composerReducer,
   emptyComposer,

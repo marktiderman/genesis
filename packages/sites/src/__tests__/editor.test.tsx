@@ -131,7 +131,8 @@ describe("createEditorConfig", () => {
     expect(hero.primaryCta).toMatchObject({ type: "object", label: "Primary CTA" });
     expect(hero.primaryCta!.objectFields!.newTab!.type).toBe("radio");
     const features = config.components.features!.fields as Record<string, { type: string; options?: { value: unknown }[]; arrayFields?: Record<string, { type: string }>; max?: number; min?: number }>;
-    expect(features.items).toMatchObject({ type: "array", min: 1, max: 12 });
+    expect(features.items).toMatchObject({ type: "array", max: 12 });
+    expect((config.components.faq!.fields as Record<string, { min?: number; max?: number }>).items).toMatchObject({ type: "array", min: 1, max: 30 });
     expect(features.items!.arrayFields!.icon!.type).toBe("select");
     expect(features.columns!.options!.map((o) => o.value)).toEqual(["", 2, 3, 4]);
     expect(features.surface!.type).toBe("select");
@@ -233,7 +234,7 @@ describe("createEditorConfig", () => {
     const render = config.components.hero!.render as (p: Record<string, unknown>) => React.ReactElement;
     const html = renderToStaticMarkup(render({ ...sectionProps.hero, id: "h1", _variant: "centered", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(html).toContain("<h1");
-    expect(html).toContain("Make things with people who know your name");
+    expect(html).toContain("Make things with people who <span data-gs-text=\"accent\" class=\"text-primary\">know your name</span>");
     const second = renderToStaticMarkup(render({ ...sectionProps.hero, id: "other", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(second).toContain("<h2");
   });
@@ -718,6 +719,13 @@ describe("pages", () => {
     expect(pathProblems("/auth", [], { reserved: ["/auth"] })[0]).toMatch(/reserved/);
   });
 
+  it("keeps /404 for the 404 page: no page takes it by Add page or a new address", async () => {
+    const { store, about } = await landingStore();
+    expect(pathProblems("/404", [])).toEqual(["/404 is the site's 404 page: make it under Page not found."]);
+    expect(pathProblems("/404", [], { notFoundPage: true })).toEqual([]);
+    await expect(renamePage(store, about, "/404")).rejects.toThrow(/404 page/);
+  });
+
   it("makes addresses from titles", () => {
     expect(slugify("Our Services & Prices")).toBe("/our-services-prices");
     expect(slugify("Café crème")).toBe("/cafe-creme");
@@ -726,7 +734,7 @@ describe("pages", () => {
 
   it("offers blank, landing and starter pages that parse and use the title", async () => {
     const templates = pageTemplates();
-    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "blog", "starter-about", "starter-contact"]));
+    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "not-found", "blog", "starter-about", "starter-contact"]));
     const store = createMemorySiteStore();
     const { siteId } = await store.createSite({ site: { schemaVersion: 1, name: "S" }, pages: [] });
     for (const t of templates) {
@@ -736,5 +744,8 @@ describe("pages", () => {
     }
     const landing = templates.find((t) => t.id === "landing")!.doc({ title: "Spring offer", brand });
     expect(landing.content.find((n) => n.type === "hero")!.props.heading).toBe("Spring offer");
+    const notFound = templates.find((t) => t.id === "not-found")!.doc({ title: "Lost?", brand });
+    expect(notFound.seo?.noindex).toBe(true);
+    expect(notFound.content.find((n) => n.type === "hero")!.props).toMatchObject({ heading: "Lost?", primaryCta: { href: "/" } });
   });
 });

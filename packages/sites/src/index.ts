@@ -65,6 +65,17 @@ export {
   landingSlugOf,
   landingSlugProblems,
 } from "./core/landing";
+export { NOT_FOUND_PATH, isNotFoundPage, notFoundPageDoc } from "./core/not-found";
+export {
+  redirectDestinations,
+  redirectFromProblems,
+  redirectToProblems,
+  removeRedirect,
+  upsertRedirect,
+  type RedirectContext,
+  type RedirectDestination,
+  type RedirectMatch,
+} from "./core/redirects";
 export {
   BUILT_IN_SECTION_TYPES,
   SECTION_CATEGORIES,
@@ -98,8 +109,13 @@ export {
   absoluteUrl,
   articleJsonLd,
   breadcrumbJsonLd,
+  faqPageJsonLd,
+  localBusinessJsonLd,
   escapeXml,
+  isUnderPrefix,
+  matchPrefixRedirect,
   matchRedirect,
+  redirectLoops,
   organizationJsonLd,
   pageMeta,
   pageTitle,

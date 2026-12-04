@@ -16,6 +16,7 @@ import { checkRelease } from "../core/a11y";
 import { isSampleImage, sampleImage, samplePath } from "../core/sample-images";
 import { isLocalDevUrl } from "../core/urls";
 import { handleSiteRequest } from "../web/handler";
+import { answerToRichText } from "../sections/faq";
 import { brand, testCtx } from "./fixtures";
 
 describe("sample pictures", () => {
@@ -60,7 +61,7 @@ describe("a list item still being filled in", () => {
   const node = (items: unknown[]) => ({ id: "f", type: "faq", v: faq.version, variant: faq.defaultVariant, props: { heading: "Questions", items } });
 
   it("is left out of the canvas, and the rest of the section still draws", () => {
-    const partial = withoutUnfinishedItems(faq, node([{ question: "Is parking free?", answer: "Yes." }, {}]));
+    const partial = withoutUnfinishedItems(faq, node([{ question: "Is parking free?", answer: answerToRichText("Yes.") }, {}]));
     expect(partial).not.toBeNull();
     expect((partial!.node.props.items as unknown[]).length).toBe(1);
     expect(partial!.unfinished).toEqual(["Items › 2"]);
@@ -70,9 +71,9 @@ describe("a list item still being filled in", () => {
     // The only item is unfinished: without it the list is below its minimum, so the section says what's wrong.
     expect(withoutUnfinishedItems(faq, node([{}]))).toBeNull();
     // A problem outside a list item.
-    expect(withoutUnfinishedItems(faq, { ...node([{ question: "Q?", answer: "A." }]), props: { heading: 7, items: [{ question: "Q?", answer: "A." }] } })).toBeNull();
+    expect(withoutUnfinishedItems(faq, { ...node([{ question: "Q?", answer: answerToRichText("A.") }]), props: { heading: 7, items: [{ question: "Q?", answer: answerToRichText("A.") }] } })).toBeNull();
     // Nothing wrong at all.
-    expect(withoutUnfinishedItems(faq, node([{ question: "Q?", answer: "A." }]))).toBeNull();
+    expect(withoutUnfinishedItems(faq, node([{ question: "Q?", answer: answerToRichText("A.") }]))).toBeNull();
   });
 
   it("is told in words: what to fill in, not what zod expected", () => {

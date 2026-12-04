@@ -5,6 +5,7 @@ import { Copy, Image, Line, Surface } from "../core/schemas";
 import { Anchor, HiddenTitle, SectionBand, SectionIntro, SiteImage, onAccent } from "./shared";
 
 const schema = z.object({
+  eyebrow: Line(60).optional(),
   heading: Line(90).optional(),
   body: Copy(320).optional(),
   images: z.array(Image.extend({ caption: Line(140).optional() })).min(1).max(24),
@@ -32,7 +33,7 @@ export const gallerySection = defineSection({
     },
   ],
   render: ({ props, variant, node, ctx }) => {
-    const intro = props.heading ? <SectionIntro ctx={ctx} heading={props.heading} body={props.body} tone={onAccent(props.surface) ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>Gallery</HiddenTitle>;
+    const intro = props.heading ? <SectionIntro ctx={ctx} eyebrow={props.eyebrow} heading={props.heading} body={props.body} tone={onAccent(props.surface) ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>Gallery</HiddenTitle>;
     const masonry = variant === "masonry";
     return (
       <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface}>

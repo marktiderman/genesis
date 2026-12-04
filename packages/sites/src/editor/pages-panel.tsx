@@ -1,10 +1,11 @@
 /**
  * The Pages panel: the site's pages (open, add from a template, change an
- * address, delete, reorder), its landing pages (the `landing` slot), and its
- * menu. Landing pages are listed in their own section, not among the pages.
+ * address, delete, reorder), its 404 page, its landing pages (the `landing`
+ * slot), its redirects (the `redirects` slot), and its menu. The 404 page and the landing pages are listed in their
+ * own sections, not among the pages.
  */
 import * as React from "react";
-import { ArrowDown, ArrowUp, FileText, Home, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FileQuestion, FileText, Home, Plus, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +25,7 @@ import { Separator } from "@marktiderman/genesis-ui/separator";
 import { Switch } from "@marktiderman/genesis-ui/switch";
 import { cn } from "@marktiderman/genesis-ui/utils";
 import { isLandingPage } from "../core/landing";
+import { NOT_FOUND_PATH, isNotFoundPage } from "../core/not-found";
 import type { MenuItem, PageMeta } from "../core/schemas";
 import { isSafeHref, type ReservedPaths } from "../core/urls";
 import { pageTemplates, pathProblems, slugify, type PageTemplate } from "./site-actions";
@@ -53,13 +55,17 @@ export interface PagesPanelProps {
   onEditFooter(): void;
   /** The Landing pages section, shown below the pages. */
   landing?: React.ReactNode;
+  /** The Redirects section, shown below the landing pages. */
+  redirects?: React.ReactNode;
+  /** The Search and sharing section (the site's own search settings), shown below the redirects. */
+  search?: React.ReactNode;
 }
 
 function AddPageDialog({ open, onOpenChange, pages, reserved, onCreate }: { open: boolean; onOpenChange(open: boolean): void; pages: readonly PageMeta[]; reserved?: ReservedPaths | undefined; onCreate(r: NewPageRequest): Promise<void> }) {
-  // Landing pages are made under Landing pages (in the landing directory, out of the menu), not here.
+  // Landing pages are made under Landing pages (in the landing directory, out of the menu), and the 404 page under Page not found.
   // A site has one post page: the Blog template goes once it exists.
   const hasBlog = pages.some((p) => p.kind === "post");
-  const templates = React.useMemo(() => pageTemplates().filter((t) => t.kind !== "landing" && !(t.kind === "post" && hasBlog)), [hasBlog]);
+  const templates = React.useMemo(() => pageTemplates().filter((t) => t.kind !== "landing" && t.id !== "not-found" && !(t.kind === "post" && hasBlog)), [hasBlog]);
   const [title, setTitle] = React.useState("");
   const [path, setPath] = React.useState("");
   const [pathEdited, setPathEdited] = React.useState(false);
@@ -263,8 +269,8 @@ function MenuEditor({ nav, pages, busy, onChange }: { nav: readonly MenuItem[]; 
       (same && !same.disabled ? same : list.current?.querySelector<HTMLButtonElement>(`[data-menu-move="${j}:${-by}"]`))?.focus();
     });
   };
-  // Landing pages are campaign pages: the menu doesn't suggest them.
-  const unlinked = pages.filter((p) => !isLandingPage(p) && !items.some((i) => i.href === p.path));
+  // Landing pages are campaign pages, and the 404 page is for missing addresses: the menu suggests neither.
+  const unlinked = pages.filter((p) => !isLandingPage(p) && !isNotFoundPage(p) && !items.some((i) => i.href === p.path));
   return (
     <div className="flex flex-col gap-3">
       {items.length === 0 ? <p className="text-sm text-muted-foreground">The menu is empty.</p> : null}
@@ -323,7 +329,22 @@ export function PagesPanel(props: PagesPanelProps) {
   const [adding, setAdding] = React.useState(false);
   const [renaming, setRenaming] = React.useState<PageMeta | null>(null);
   const [deleting, setDeleting] = React.useState<PageMeta | null>(null);
-  const ordinary = props.pages.filter((p) => !isLandingPage(p));
+  const ordinary = props.pages.filter((p) => !isLandingPage(p) && !isNotFoundPage(p));
+  const notFoundPage = props.pages.find(isNotFoundPage) ?? null;
+  const notFoundTemplate = React.useMemo(() => pageTemplates().find((t) => t.id === "not-found")!, []);
+  const [makingNotFound, setMakingNotFound] = React.useState(false);
+  const [notFoundError, setNotFoundError] = React.useState<string | null>(null);
+  const makeNotFound = async () => {
+    setNotFoundError(null);
+    setMakingNotFound(true);
+    try {
+      await props.onCreate({ title: "Page not found", path: NOT_FOUND_PATH, template: notFoundTemplate, addToMenu: false });
+    } catch (err) {
+      setNotFoundError((err as Error).message);
+    } finally {
+      setMakingNotFound(false);
+    }
+  };
   return (
     <div className="flex flex-col gap-4 p-3">
       <div className="flex items-center justify-between">
@@ -376,10 +397,54 @@ export function PagesPanel(props: PagesPanelProps) {
           );
         })}
       </ul>
+      <Separator />
+      <section aria-labelledby="gs-not-found-heading" className="flex flex-col gap-2">
+        <h2 id="gs-not-found-heading" className="text-sm font-semibold">
+          Page not found
+        </h2>
+        <p className="text-sm text-muted-foreground">What a visitor sees at an address the site doesn't have. {notFoundPage ? null : "Without one, they see a short built-in message."}</p>
+        {notFoundPage ? (
+          <div className={cn("flex items-center gap-1 rounded-md border p-2", notFoundPage.id === props.currentId ? "border-primary bg-muted" : "border-transparent hover:border-border")}>
+            <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring" aria-current={notFoundPage.id === props.currentId ? "page" : undefined} onClick={() => props.onOpen(notFoundPage.id)} disabled={props.busy}>
+              <FileQuestion aria-hidden className="h-4 w-4 shrink-0" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{notFoundPage.title}</span>
+                <span className="truncate text-xs text-muted-foreground">{notFoundPage.path}</span>
+              </span>
+            </button>
+            {props.readOnly ? null : (
+              <Button type="button" size="icon" variant="ghost" disabled={props.busy} aria-label={`Delete ${notFoundPage.title}`} onClick={() => setDeleting(notFoundPage)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        ) : props.readOnly ? null : (
+          <Button type="button" size="sm" variant="outline" className="self-start" loading={makingNotFound} disabled={props.busy} onClick={() => void makeNotFound()}>
+            <Plus className="mr-1 h-4 w-4" /> Make a 404 page
+          </Button>
+        )}
+        {notFoundError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {notFoundError}
+          </p>
+        ) : null}
+      </section>
       {props.landing ? (
         <>
           <Separator />
           {props.landing}
+        </>
+      ) : null}
+      {props.redirects ? (
+        <>
+          <Separator />
+          {props.redirects}
+        </>
+      ) : null}
+      {props.search ? (
+        <>
+          <Separator />
+          {props.search}
         </>
       ) : null}
       <Separator />

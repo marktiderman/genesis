@@ -405,6 +405,8 @@ interface MemPost {
   status: PostStatus;
   published: { doc: PostDoc; at: string } | null;
   publishedAt: string | null;
+  /** A draft import's own date, kept for its first publish (as `imported_published_at`). */
+  importedPublishedAt: string | null;
   updatedAt: string;
   deleted: boolean;
 }
@@ -645,7 +647,7 @@ export function createMemorySiteStore(options: MemoryStoreOptions = {}): MemoryS
       if (!input.id) {
         if (sitePosts(siteId).some((p) => p.slug === input.slug)) throw new Error(`A post is already at ${input.slug}.`);
         const postId = id("post");
-        posts.set(postId, { id: postId, siteId, slug: input.slug, doc, rev: 1, status: "draft", published: null, publishedAt: null, updatedAt: at, deleted: false });
+        posts.set(postId, { id: postId, siteId, slug: input.slug, doc, rev: 1, status: "draft", published: null, publishedAt: null, importedPublishedAt: null, updatedAt: at, deleted: false });
         return { id: postId, rev: 1 };
       }
       const p = editablePost(input.id);
@@ -671,7 +673,7 @@ export function createMemorySiteStore(options: MemoryStoreOptions = {}): MemoryS
       const at = now().toISOString();
       p.published = { doc: clone(p.doc), at };
       p.status = "published";
-      p.publishedAt ??= at;
+      p.publishedAt ??= p.importedPublishedAt ?? at;
       p.updatedAt = at;
       return postMeta(p);
     },
@@ -710,7 +712,7 @@ export function createMemorySiteStore(options: MemoryStoreOptions = {}): MemoryS
         const postId = id("post");
         const at = now().toISOString();
         const published = prepared.status === "published" ? { doc: clone(prepared.doc), at: prepared.publishedAt } : null;
-        posts.set(postId, { id: postId, siteId, slug: item.slug, doc: prepared.doc, rev: 1, status: prepared.status, published, publishedAt: published ? prepared.publishedAt : null, updatedAt: at, deleted: false });
+        posts.set(postId, { id: postId, siteId, slug: item.slug, doc: prepared.doc, rev: 1, status: prepared.status, published, publishedAt: published ? prepared.publishedAt : null, importedPublishedAt: published || !item.publishedAt ? null : prepared.publishedAt, updatedAt: at, deleted: false });
         result.imported.push({ slug: item.slug, id: postId, status: prepared.status, ...(prepared.issues.length ? { issues: prepared.issues } : {}) });
       }
       return result;

@@ -1,6 +1,6 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { TabBarVisibilityProvider } from "@marktiderman/genesis-ui-native/layouts";
-import { workbenchExit } from "@/workbench/screens/place-exit";
+import { workbenchExit } from "@/workbench/place-exit-path";
 
 /**
  * The showcase: one tab per section, each a stack of the section's screens. No sign-in: every
@@ -13,7 +13,7 @@ export default function AppLayout() {
   return (
     <TabBarVisibilityProvider>
       {(hidden) => (
-        <NativeTabs hidden={hidden} minimizeBehavior="onScrollDown">
+        <NativeTabs hidden={hidden}>
           <NativeTabs.Trigger name="standards">
             <NativeTabs.Trigger.Label>Standards</NativeTabs.Trigger.Label>
             <NativeTabs.Trigger.Icon sf={{ default: "checkmark.seal", selected: "checkmark.seal.fill" }} md="verified" />
