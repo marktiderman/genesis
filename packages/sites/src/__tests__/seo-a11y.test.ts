@@ -18,6 +18,8 @@ import {
   landingPage,
   matchRedirect,
   onePageSite,
+  faqPageJsonLd,
+  localBusinessJsonLd,
   organizationJsonLd,
   pageMeta,
   redirectsAfterMove,
@@ -103,6 +105,22 @@ describe("JSON-LD", () => {
   it("describes the Organization and WebSite", () => {
     expect(organizationJsonLd(snap.site, ORIGIN)).toEqual({ "@context": "https://schema.org", "@type": "Organization", name: "Riverside Works", url: "https://riverside.example/" });
     expect(websiteJsonLd(snap.site, ORIGIN)).toMatchObject({ "@type": "WebSite", name: "Riverside Works", inLanguage: "en" });
+  });
+
+  it("describes the business at its address on the home page and the pages it names", () => {
+    const site = { ...snap.site, seo: { ...snap.site.seo, organization: { name: "Riverside Works", logo: "/logo.png", sameAs: ["https://social.example/riverside"] }, localBusiness: { type: "Store", telephone: "+1 555 0100", foundingDate: "2010", address: { streetAddress: "1 Mill St", addressLocality: "Riverside", addressCountry: "US" }, openingHours: ["Mo-Fr 06:00-20:00"], pages: ["/contact"] } } };
+    const home = localBusinessJsonLd(site as never, "/", ORIGIN)!;
+    expect(home).toMatchObject({ "@type": "Store", name: "Riverside Works", telephone: "+1 555 0100", foundingDate: "2010", logo: "https://riverside.example/logo.png", image: "https://riverside.example/logo.png", sameAs: ["https://social.example/riverside"], address: { "@type": "PostalAddress", streetAddress: "1 Mill St" }, openingHours: ["Mo-Fr 06:00-20:00"] });
+    expect(localBusinessJsonLd(site as never, "/contact", ORIGIN)).not.toBeNull();
+    expect(localBusinessJsonLd(site as never, "/about", ORIGIN)).toBeNull();
+    expect(localBusinessJsonLd(snap.site, "/", ORIGIN)).toBeNull();
+  });
+
+  it("makes one FAQPage from a page's visible faq sections", () => {
+    const faq = (items: object[], hidden = false) => ({ id: Math.random().toString(36).slice(2), type: "faq", props: { heading: "Q", items }, ...(hidden ? { hidden } : {}) });
+    const ld = faqPageJsonLd({ content: [faq([{ question: "Open Sundays?", answer: "Yes, 8 to noon." }]), faq([{ question: "Hidden?", answer: "No." }], true), faq([{ question: "Parking?", answer: "Behind the building." }])] as never }) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+    expect(ld.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual([["Open Sundays?", "Yes, 8 to noon."], ["Parking?", "Behind the building."]]);
+    expect(faqPageJsonLd({ content: [] })).toBeNull();
   });
 
   it("builds a BreadcrumbList through ancestor pages", () => {

@@ -108,6 +108,8 @@ export {
   absoluteUrl,
   articleJsonLd,
   breadcrumbJsonLd,
+  faqPageJsonLd,
+  localBusinessJsonLd,
   escapeXml,
   matchRedirect,
   organizationJsonLd,
