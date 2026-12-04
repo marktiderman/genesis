@@ -56,6 +56,22 @@ describe("serving a page with show dates", () => {
     expect(after.headers.get("cache-control")).toContain("stale-while-revalidate");
   });
 
+  it("lets a prefix redirect over it answer only until the page's start", async () => {
+    const store = await seededStore();
+    const sale = await store.createPage("starter", { path: "/offers/sale", kind: "page", doc: { schemaVersion: 1, root: { props: { title: "Sale", showFrom: FROM, showUntil: UNTIL } }, content: [] } });
+    const draft = (await store.getDraft("starter"))!;
+    await store.saveSiteDraft("starter", draft.rev, { ...draft.site, redirects: [...draft.site.redirects, { from: "/offers", to: "/about", status: 302, match: "prefix" }] });
+    await store.publish("starter", { brand: exampleBrands.hilltop });
+    expect(sale.id).toBeTruthy();
+    const before = await at(store, "/offers/sale", "2026-11-26T23:00:00-05:00");
+    expect(before.status).toBe(302);
+    // An hour to its start: cached for that hour, never served stale past it.
+    expect(before.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=3600");
+    expect((await at(store, "/offers/sale", "2026-11-27T00:00:00-05:00")).status).toBe(200);
+    // Elsewhere under the prefix, no page comes back: cached as usual.
+    expect((await at(store, "/offers/old", "2026-11-26T23:00:00-05:00")).headers.get("cache-control")).toContain("stale-while-revalidate");
+  });
+
   it("leaves it out of the sitemap outside its window, and shows it in the editor's preview", async () => {
     const store = await site();
     const sitemap = await at(store, "/sitemap.xml", "2026-12-03T00:00:00Z");

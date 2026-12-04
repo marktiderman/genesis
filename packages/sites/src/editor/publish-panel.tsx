@@ -25,7 +25,7 @@ import { Separator } from "@marktiderman/genesis-ui/separator";
 import { Switch } from "@marktiderman/genesis-ui/switch";
 import { Textarea } from "@marktiderman/genesis-ui/textarea";
 import type { SiteIssue } from "../core/a11y";
-import type { ReleaseMeta, Seo } from "../core/schemas";
+import type { PageKind, ReleaseMeta, Seo } from "../core/schemas";
 import { NOT_FOUND_PATH } from "../core/not-found";
 import { pageWindowProblems } from "../core/schedule";
 import { isSafeImageSrc } from "../core/urls";
@@ -36,6 +36,8 @@ const usePuck = createUsePuck();
 
 export interface PublishPanelProps {
   pagePath: string;
+  /** The open page's kind: the blog's post page is always shown, so it has no show dates. */
+  pageKind?: PageKind;
   pageTitle: string;
   siteName: string;
   issues: SiteIssue[] | null;
@@ -284,7 +286,7 @@ export function PublishPanel(props: PublishPanelProps) {
 
       <Separator />
       <SeoFields siteName={props.siteName} pagePath={props.pagePath} pageTitle={props.pageTitle} readOnly={props.readOnly === true || props.publishing} />
-      {props.pagePath !== "/" && props.pagePath !== NOT_FOUND_PATH ? <ShowDates pagePath={props.pagePath} readOnly={props.readOnly === true || props.publishing} /> : null}
+      {props.pagePath !== "/" && props.pagePath !== NOT_FOUND_PATH && props.pageKind !== "post" ? <ShowDates pagePath={props.pagePath} readOnly={props.readOnly === true || props.publishing} /> : null}
 
       <Separator />
       <section aria-labelledby={`${id}-history`} className="flex flex-col gap-2">

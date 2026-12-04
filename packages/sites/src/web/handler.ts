@@ -450,7 +450,8 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     const prefix = matchPrefixRedirect(snapshot.site.redirects, path);
     if (prefix) {
       const location = redirectLocation(prefix.to, basePath) + (prefix.to.startsWith("/") && !prefix.to.includes("?") ? url.search : "");
-      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status) } });
+      // A dated page here, outside its window, comes back at its start: the redirect is cached only until then.
+      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status, cacheUntil(LIVE_CACHE, boundary, now)) } });
     }
   }
   // One address per page: lowercase, no trailing slash, and the home page under a base path

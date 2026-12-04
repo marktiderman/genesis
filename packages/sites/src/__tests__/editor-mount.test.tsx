@@ -385,6 +385,15 @@ describe("SiteEditor redirects", () => {
 
 
 describe("SiteEditor show dates", () => {
+  it("doesn't offer them on the blog's post page, which is always shown", async () => {
+    const { store, siteId } = await publishableSite();
+    const blog = await store.createPage(siteId, { path: "/blog", kind: "post", doc: { schemaVersion: 1, root: { props: { title: "Blog" } }, content: [] } });
+    const el = await mount({ siteId, store, initialPageId: blog.id });
+    await openTab(el, "Publish");
+    await waitFor(() => el.querySelector("[data-gs-search-fields], h3"), "the Publish tab");
+    expect(el.querySelector("[data-gs-show-dates]")).toBeNull();
+  });
+
   it("sets a page's show dates from its Publish tab, never the home page's", async () => {
     const { store, siteId } = await publishableSite();
     const sale = await store.createPage(siteId, { path: "/lp/sale", kind: "landing", doc: { schemaVersion: 1, root: { props: { title: "Sale" } }, content: [] } });
