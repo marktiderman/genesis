@@ -12,6 +12,7 @@ import { readLock } from "./lock.js";
 import { pinnedVersion } from "./pm.js";
 import { adoptTemplates, competingReleaseWorkflows, folderInRepository, githubLaneInPlace, previewsInReleaseEnvironment, LANE_DISPATCH_TARGET, lookupPin, missingTemplateSets, OPT_IN_SETS, releaseContext, resolveTemplateNames, setIsMissing, TEMPLATE_SETS, type AdoptResult, type ReleasePin } from "./release.js";
 
+
 export interface AddTemplateOptions {
   list?: boolean;
   dryRun?: boolean;
@@ -127,6 +128,13 @@ export async function addTemplates(root: string, names: string[], options: AddTe
     if (results.some((x) => x.path === ".github/workflows/native-release.yml" && x.outcome === "removed")) steps.push("JavaScript-only updates now wait for an EAS worker (minutes on a paid plan's priority queue, longer on the free plan) instead of a GitHub runner.");
     const rivals = competingReleaseWorkflows(root, ctxNow.appFolder).filter((rel) => rel !== LANE_DISPATCH_TARGET);
     if (rivals.length) steps.push(`Remove ${rivals.join(", ")} in the same change, before it merges: beside deploy-production.yml's push trigger a release would go out twice (genesis doctor fails with release-lane-twice until then).`);
+  }
+  // With approvals, the approval email needs someone to go to: a warning, never a block.
+  if (results.some((r) => r.path === LANE_DISPATCH_TARGET && r.outcome !== "held")) {
+    const r = releaseContext(root, planned).release;
+    if (r.approveBuilds && !r.approvalEmails.length && !r.approvalUsernames.length) {
+      log(`! Nobody is emailed when a build waits for approval: list Expo account usernames in genesis.config.json release.approvalUsernames (["your-expo-username"]) or addresses in release.approvalEmails, then run genesis add template release again (docs/NATIVE-RELEASE.md, "Approving a build").`);
+    }
   }
   if (results.some((r) => r.outcome === "next")) steps.push("Merge each .genesis-next into its file and delete it; or move your edits into genesis.config.json `release` and run again with --replace.");
   if (steps.length) {

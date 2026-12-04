@@ -105,7 +105,7 @@ describe("the recipe: required guards, everything else opt-in", () => {
 describe("genesis guards", () => {
   it("lists the required set, the packs, exceptions and what blocks outside the doctor", () => {
     const root = makeApp(null, {
-      "genesis.config.json": JSON.stringify({ doctor: { packs: ["design"], rules: { "iso-date-slice": "warn" }, allow: [{ rule: "raw-color", file: "src/x.ts", reason: "a test" }] } }),
+      "genesis.config.json": JSON.stringify({ doctor: { packs: ["design"], rules: { "iso-date-slice": "warn" }, allow: [{ rule: "raw-color", file: "src/x.ts", reason: "a test" }] }, release: { approveBuilds: true } }),
       ".github/workflows/ci.yml": "on: push\njobs:\n  test:\n    name: Build and test\n    runs-on: ubuntu-latest\n    steps: []\n",
       ".claude/settings.json": JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Edit", hooks: [{ type: "command", command: "node check.mjs" }] }] }, permissions: { deny: ["Read(./.env)"] } }),
       "vite.config.ts": "import { genesisDoctor } from '@marktiderman/genesis-cli/vite';\nexport default { plugins: [genesisDoctor()] };\n",
@@ -134,6 +134,7 @@ describe("genesis guards", () => {
       "claude-hook PreToolUse (Edit)",
       "claude-deny Read(./.env)",
       "vite-plugin genesisDoctor()",
+      "release a store build waits for approval on expo.dev (updates never wait)",
       "vercel buildCommand",
     ]);
     expect(report.notes).toContain("rulesets not read (--offline)");
@@ -141,5 +142,6 @@ describe("genesis guards", () => {
     expect(text).toContain("Required by Genesis");
     expect(text).toContain("Native apps (not this app)");
     expect(text).toContain("design: on");
+    expect(text).toContain("Native release:\n  a store build waits for approval on expo.dev (updates never wait)  (genesis.config.json release.approveBuilds;");
   });
 });

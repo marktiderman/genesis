@@ -207,6 +207,9 @@ export function releaseContext(root: string, planned?: Record<string, unknown>):
         // trigger is the app's choice (release.trigger "eas"), never a side effect of an upgrade.
         ...(set.trigger ? { trigger: set.trigger } : githubLaneInPlace(root, config?.appFolder ?? null) ? { trigger: "github" as const } : {}),
         ...(set.failureEmails ? { failureEmails: set.failureEmails } : {}),
+        ...(set.approveBuilds !== undefined ? { approveBuilds: set.approveBuilds } : {}),
+        ...(set.approvalEmails ? { approvalEmails: set.approvalEmails } : {}),
+        ...(set.approvalUsernames ? { approvalUsernames: set.approvalUsernames } : {}),
         ...(set.platforms ? { platforms: set.platforms } : {}),
         ...(set.environment ? { environment: set.environment } : {}),
         ...(set.paths ? { paths: set.paths } : {}),
@@ -577,7 +580,7 @@ export function adoptTemplates(root: string, templates: readonly string[], optio
     const text = renderTemplate(target, raw, { release: ctx, substitutions: lock.substitutions, pin: options.pin ?? null });
     // EAS refuses a workflow file over 16 KiB: never write one it would refuse.
     if (target.startsWith(".eas/workflows/") && Buffer.byteLength(text) > EAS_WORKFLOW_MAX_BYTES) {
-      results.push({ template, path: target, location: target, outcome: "held", detail: `not written: it renders to ${Buffer.byteLength(text)} bytes, over EAS's 16 KiB limit for a workflow file. Shorten genesis.config.json release.paths or release.runtimeVersion's command` });
+      results.push({ template, path: target, location: target, outcome: "held", detail: `not written: it renders to ${Buffer.byteLength(text)} bytes, over EAS's 16 KiB limit for a workflow file. Shorten genesis.config.json release.paths or release.runtimeVersion's command${ctx.release.approveBuilds ? `, or turn off release.approveBuilds (its approval jobs take about 1.4 KB)${ctx.release.approvalEmails.length || ctx.release.approvalUsernames.length ? " or shorten release.approvalEmails / release.approvalUsernames" : ""}` : ""}` });
       continue;
     }
     const where = ownedDir(root, target, appFolder);

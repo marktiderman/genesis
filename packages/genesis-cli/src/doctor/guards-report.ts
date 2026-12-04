@@ -5,14 +5,15 @@
  * It reads the doctor config and packs, the required set (guards.ts), the app's own rules, and,
  * outside the doctor: `.github/workflows/*` jobs, the repository's rulesets (through `gh`, when
  * online), `.claude/settings*.json` hooks and deny rules, git hooks, the Vite plugin and
- * `vercel.json`'s build and ignore commands. Workflow jobs aren't classified; they are listed so
+ * `vercel.json`'s build and ignore commands, and the release lane's approval before a store build
+ * (`release.approveBuilds`). Workflow jobs aren't classified; they are listed so
  * nothing that can block a merge is hidden.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
-import { loadConfig } from "./config.js";
+import { loadConfig, readGenesisConfig } from "./config.js";
 import { detectSurfaces } from "./surfaces.js";
 import { activePacks, NOTICE_RULES, RECOMMENDATION_RULES, POLICY_PACKS, REQUIRED_GUARDS, RULE_PACKS, SECURITY_PACKAGE_RULES, VALIDATION_RULES, type GuardSurface, type RequiredGuard } from "./guards.js";
 import { discoverPackages, preferRules } from "./package-rules.js";
@@ -41,7 +42,7 @@ export interface RuleRow {
 }
 
 export interface OtherGuard {
-  kind: "workflow" | "ruleset" | "claude-hook" | "claude-deny" | "git-hook" | "vite-plugin" | "vercel";
+  kind: "workflow" | "ruleset" | "claude-hook" | "claude-deny" | "git-hook" | "vite-plugin" | "vercel" | "release";
   name: string;
   where: string;
   detail?: string;
@@ -224,6 +225,15 @@ function otherGuards(root: string, run: NonNullable<GuardsDeps["run"]>, network:
     }
   }
 
+  // The release lane's approval before a store build: an opt-in gate the app set.
+  try {
+    if (readGenesisConfig(root)?.release?.approveBuilds) {
+      out.push({ kind: "release", name: "a store build waits for approval on expo.dev (updates never wait)", where: "genesis.config.json release.approveBuilds", detail: "set it false to build without asking (docs/NATIVE-RELEASE.md, \"Approving a build\")" });
+    }
+  } catch {
+    // An unreadable genesis.config.json: genesis doctor reports it.
+  }
+
   // Vercel's build and ignore commands.
   const vercel = path.join(root, "vercel.json");
   if (existsSync(vercel)) {
@@ -278,6 +288,7 @@ export function formatGuards(report: GuardsReport): string {
     ["git-hook", "Git hooks"],
     ["vite-plugin", "Vite"],
     ["vercel", "Vercel"],
+    ["release", "Native release"],
   ];
   for (const [kind, title] of kinds) {
     const items = report.other.filter((o) => o.kind === kind);

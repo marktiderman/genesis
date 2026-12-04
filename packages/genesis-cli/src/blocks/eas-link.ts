@@ -122,4 +122,3 @@ export async function checkEasEnvironment(root: string, name: string, options: {
     return { state: "unknown", why: `couldn't reach Expo's API (${error instanceof Error ? error.message : String(error)})` };
   }
 }
-

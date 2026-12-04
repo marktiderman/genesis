@@ -8,6 +8,8 @@
  * - `#@if <cond> [<cond>…]` … `#@end`: the lines between are kept only when every condition holds
  *   (nesting allowed). A condition is `ios`, `android`, `sentry`, `pushHook`, `appFolder`,
  *   `githubTrigger` (`release.trigger` is `"github"`), `failureEmails` (`release.failureEmails` lists someone),
+ *   `approveBuilds` (`release.approveBuilds`: a store build waits on an approval job),
+ *   `approvalEmails` / `approvalUsernames` (`release.approvalEmails` / `approvalUsernames` lists someone),
  *   `previewsEveryPr` (`release.previews.everyPullRequest`),
  *   `fingerprint` (the runtime version is Expo's fingerprint), a package manager (`pnpm`, `bun`,
  *   `npm`, `yarn`), or one of these with `!` in front; `a|b` holds when either does.
@@ -20,6 +22,9 @@
  *   nothing for an app at the root.
  * - `#@preview-branches`: replaced by `release.previews.branches` as YAML list items.
  * - `#@hook-secrets`: replaced by `NAME: ${{ secrets.NAME }}` for each of `pushHook.secrets`.
+ * - `#@no-comments <cond>…`: from that line on, when every condition holds, the render keeps no
+ *   whole-line comments (`# …`), to leave room under EAS's 16 KiB (deploy-production.yml with
+ *   `approveBuilds`).
  * - `GENESIS_RELEASE_<NAME>` tokens: replaced by the settings' values (see {@link releaseTokens}).
  *
  * The marker lines themselves never reach the app. Rendering with the defaults gives the default
@@ -48,6 +53,11 @@ export interface ResolvedRelease {
   runtimeCommand: string | null;
   /** Who EAS emails when a release run fails (an `email` job); empty for none. */
   failureEmails: string[];
+  /** A store build waits on a `require-approval` job; updates never do. */
+  approveBuilds: boolean;
+  /** Who EAS emails when a build starts waiting for approval: addresses, and Expo account usernames. */
+  approvalEmails: string[];
+  approvalUsernames: string[];
   /** What a preview's links open: the web origin (universal link) and the app's scheme (QR). */
   previews: { origin: string; scheme: string; branches: string[]; everyPullRequest: boolean; easEnvironment: string };
 }
@@ -63,6 +73,10 @@ export const RELEASE_DEFAULTS: Readonly<Omit<ResolvedRelease, "easEnvironment" |
   // Expo's documented lane: EAS Workflows starts each release itself (docs/adr/0026).
   trigger: "eas",
   failureEmails: [],
+  // Off for an app that doesn't set it, so an upgrade never adds a wait; new apps write it true.
+  approveBuilds: false,
+  approvalEmails: [],
+  approvalUsernames: [],
   runtimeCommand: null,
   // Label-only, in an EAS environment of their own: a pull request's code runs in them before review.
   previews: { origin: "", scheme: "", branches: [], everyPullRequest: false, easEnvironment: "preview-release" },
@@ -84,6 +98,9 @@ export function resolveRelease(
   return {
     trigger: set.trigger ?? RELEASE_DEFAULTS.trigger,
     failureEmails: [...(set.failureEmails ?? RELEASE_DEFAULTS.failureEmails)],
+    approveBuilds: set.approveBuilds ?? RELEASE_DEFAULTS.approveBuilds,
+    approvalEmails: [...(set.approvalEmails ?? RELEASE_DEFAULTS.approvalEmails)],
+    approvalUsernames: [...(set.approvalUsernames ?? RELEASE_DEFAULTS.approvalUsernames)],
     platforms: set.platforms?.length ? [...set.platforms] : [...RELEASE_DEFAULTS.platforms],
     environment: set.environment ?? RELEASE_DEFAULTS.environment,
     paths: [...(set.paths ?? RELEASE_DEFAULTS.paths)],
@@ -144,6 +161,8 @@ export function releaseTokens(ctx: ReleaseContext): Record<string, string> {
     GENESIS_RELEASE_PREVIEW_EAS_ENVIRONMENT: r.previews.easEnvironment,
     // A YAML flow list, quoted.
     GENESIS_RELEASE_FAILURE_EMAILS: JSON.stringify(r.failureEmails),
+    GENESIS_RELEASE_APPROVAL_EMAILS: JSON.stringify(r.approvalEmails),
+    GENESIS_RELEASE_APPROVAL_USERNAMES: JSON.stringify(r.approvalUsernames),
   };
 }
 
@@ -172,6 +191,15 @@ function holds(cond: string, ctx: ReleaseContext): boolean {
     case "failureEmails":
       value = r.failureEmails.length > 0;
       break;
+    case "approveBuilds":
+      value = r.approveBuilds;
+      break;
+    case "approvalEmails":
+      value = r.approvalEmails.length > 0;
+      break;
+    case "approvalUsernames":
+      value = r.approvalUsernames.length > 0;
+      break;
     case "githubTrigger":
       value = r.trigger === "github";
       break;
@@ -197,6 +225,9 @@ const EXTRA_PATHS = /^(\s*)#@extra-paths\s*$/;
 const ROOT_INSTALL_PATHS = /^(\s*)#@root-install-paths\s*$/;
 const PREVIEW_BRANCHES = /^(\s*)#@preview-branches\s*$/;
 const HOOK_SECRETS = /^(\s*)#@hook-secrets\s*$/;
+const NO_COMMENTS = /^\s*#@no-comments\s+(.+?)\s*$/;
+/** A whole-line comment: YAML's, or a shell comment in a script. */
+const COMMENT = /^\s*#(?:\s|$)/;
 /** The token the release hook reads GitHub with: the run's own on GitHub, an EAS secret of this name on EAS. */
 export const RELEASE_GITHUB_TOKEN = "RELEASE_GITHUB_TOKEN";
 /** The comment on a path item `#@extra-paths` writes: app-folder.ts leaves these as they are. */
@@ -208,7 +239,7 @@ const TOKEN = /\bGENESIS_RELEASE_[A-Z_]*[A-Z]\b/g;
 
 /** True when the text holds release markup (a template, not a rendered copy). */
 export function hasReleaseMarkup(text: string): boolean {
-  return /^\s*#@(?:if|end|paths|extra-paths|root-install-paths|preview-branches|hook-secrets)\b/m.test(text) || /\bGENESIS_RELEASE_[A-Z_]*[A-Z]\b/.test(text);
+  return /^\s*#@(?:if|end|paths|extra-paths|root-install-paths|preview-branches|hook-secrets|no-comments)\b/m.test(text) || /\bGENESIS_RELEASE_[A-Z_]*[A-Z]\b/.test(text);
 }
 
 /**
@@ -222,7 +253,14 @@ export function renderRelease(text: string, ctx: ReleaseContext): string {
   const stack: boolean[] = [];
   const keeping = () => stack.every(Boolean);
   let dropped = false;
+  let noComments = false;
   for (const [i, line] of text.split("\n").entries()) {
+    const quiet = NO_COMMENTS.exec(line);
+    if (quiet) {
+      // Inside a dropped #@if block the directive is dropped with it.
+      if (keeping()) noComments = quiet[1]!.split(/\s+/).every((c) => holds(c, ctx));
+      continue;
+    }
     const open = IF.exec(line);
     if (open) {
       // Every condition must hold; one written `a|b` holds when either does.
@@ -234,7 +272,7 @@ export function renderRelease(text: string, ctx: ReleaseContext): string {
       stack.pop();
       continue;
     }
-    if (!keeping()) {
+    if (!keeping() || (noComments && COMMENT.test(line))) {
       dropped = true;
       continue;
     }

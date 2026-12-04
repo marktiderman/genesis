@@ -133,6 +133,10 @@ describe("genesis init --template native", () => {
     expect(files[".github/workflows/native-release.yml"]).toBeUndefined();
     expect(files[".eas/workflows/deploy-production.yml"]).toMatch(/^on:\n  push:\n    branches: \[main\]/m);
     expect(files[".eas/workflows/deploy-production.yml"]).not.toMatch(/^\s*#@|GENESIS_RELEASE_/m);
+    // A new app asks before every store build (release.approveBuilds), written where it can turn it off.
+    expect(JSON.parse(files["genesis.config.json"]!).release.approveBuilds).toBe(true);
+    expect(files[".eas/workflows/deploy-production.yml"]).toContain("  approve_ios_build:\n    name: Approve iOS build\n");
+    expect(files[".eas/workflows/deploy-production.yml"]).toContain("    needs: [source, get_android_build, approve_android_build]\n");
     expect(files["fingerprint.config.js"]).toContain('configPluginSourceType: "files"');
     expect(Object.keys(files).filter((f) => f === "vercel.json" || f.startsWith("scripts/vercel") || f.startsWith("vercel/"))).toEqual([]);
     const lock = readLock(target);
