@@ -46,5 +46,9 @@ Then, as `genesis add` prints:
   (`landing.directory`, `/go` by default), made in the editor's Landing pages section or with
   `createLandingPage`; it is a page like any other, edited and published in the same editor and
   release, never a second builder.
+- A site's 404 page is its page at `/404` (`NOT_FOUND_PATH`), made in the editor's Page not found
+  section and edited with the site's sections. With `unknownPath: "not-found"`, an unknown path
+  shows it with status 404 and `noindex`; a site without one shows the built-in text. A host that
+  answers a miss in its own reserved paths can serve it too: `handleSiteRequest` on `/404`.
 
 Details: the package README and [docs/SITES.md](https://github.com/marktiderman/genesis/blob/main/docs/SITES.md).

@@ -102,7 +102,11 @@ export async function handle(request: Request) {
 `handleSiteRequest` answers `GET` and `HEAD` and returns `null` for anything it
 doesn't own: another method, a reserved path (`/api`, `/_server`, `/auth`, and
 `/_gs`, where it serves its own assets), an unknown path (or the site's 404 page
-with `unknownPath: "not-found"`), or a site that isn't published. In order, it
+with `unknownPath: "not-found"`), or a site that isn't published. The 404 page
+is the site's page at `/404` (`NOT_FOUND_PATH`), made in the editor's Page not
+found section from `notFoundPageDoc()` and edited like any page; it answers 404
+with `noindex` at every unknown address and at `/404` itself, and stays out of
+the sitemap. A site without one shows a built-in "Page not found". In order, it
 serves:
 
 1. its own content-hashed assets under `/_gs/` (immutable);

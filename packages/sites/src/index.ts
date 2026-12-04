@@ -65,6 +65,7 @@ export {
   landingSlugOf,
   landingSlugProblems,
 } from "./core/landing";
+export { NOT_FOUND_PATH, isNotFoundPage, notFoundPageDoc } from "./core/not-found";
 export {
   BUILT_IN_SECTION_TYPES,
   SECTION_CATEGORIES,

@@ -726,7 +726,7 @@ describe("pages", () => {
 
   it("offers blank, landing and starter pages that parse and use the title", async () => {
     const templates = pageTemplates();
-    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "starter-about", "starter-contact"]));
+    expect(templates.map((t) => t.id)).toEqual(expect.arrayContaining(["blank", "landing", "not-found", "starter-about", "starter-contact"]));
     const store = createMemorySiteStore();
     const { siteId } = await store.createSite({ site: { schemaVersion: 1, name: "S" }, pages: [] });
     for (const t of templates) {
@@ -736,5 +736,8 @@ describe("pages", () => {
     }
     const landing = templates.find((t) => t.id === "landing")!.doc({ title: "Spring offer", brand });
     expect(landing.content.find((n) => n.type === "hero")!.props.heading).toBe("Spring offer");
+    const notFound = templates.find((t) => t.id === "not-found")!.doc({ title: "Lost?", brand });
+    expect(notFound.seo?.noindex).toBe(true);
+    expect(notFound.content.find((n) => n.type === "hero")!.props).toMatchObject({ heading: "Lost?", primaryCta: { href: "/" } });
   });
 });

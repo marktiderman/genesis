@@ -9,6 +9,7 @@
 import type { LivePost, PostSummary } from "./posts";
 import { richTextPlain } from "./posts";
 import type { Image, PageDoc, Redirect, ReleasePage, SiteDoc } from "./schemas";
+import { isNotFoundPage } from "./not-found";
 import { isSafeHref } from "./urls";
 
 export interface PageMetaInput {
@@ -290,7 +291,8 @@ export function sitemapXml({ site, pages, origin, basePath = "", lastModified, p
   const urls = site.seo.noindex
     ? []
     : pages
-        .filter((p) => !p.doc.seo?.noindex && !p.doc.seo?.canonical)
+        // The 404 page is never a page to index.
+        .filter((p) => !p.doc.seo?.noindex && !p.doc.seo?.canonical && !isNotFoundPage(p))
         .sort((a, b) => (a.path === "/" ? -1 : b.path === "/" ? 1 : a.path.localeCompare(b.path)))
         .map((p) => {
           const loc = `<loc>${escapeXml(absoluteUrl(origin, basePath, p.path))}</loc>`;

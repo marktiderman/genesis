@@ -8,6 +8,7 @@ import type { SiteIssue } from "../core/a11y";
 import type { PageDoc, PageKind, PageMeta, Release } from "../core/schemas";
 import { exampleBrands } from "../core/examples";
 import { landingDirectory, landingDirectoryProblems, landingMoves, landingPath, landingSlugProblems } from "../core/landing";
+import { notFoundPageDoc } from "../core/not-found";
 import { landingPage, starterSite } from "../core/templates";
 import type { BrandInput } from "../core/theme";
 import { DEFAULT_RESERVED_PATHS, pagePathProblems, type ReservedPaths } from "../core/urls";
@@ -117,9 +118,10 @@ export interface PageTemplate {
 const blank = (title: string): PageDoc => ({ schemaVersion: 1, root: { props: { title } }, content: [] });
 
 /**
- * The templates the Add page dialog offers: a blank page, the one-click
- * landing page from the brand, and each page of the starter site (about,
- * contact) after its home page.
+ * The page templates: a blank page, the one-click landing page from the
+ * brand, the 404 page, and each page of the starter site (about, contact)
+ * after its home page. The Add page dialog offers all but the landing page
+ * (made under Landing pages) and the 404 page (made under Page not found).
  *
  * @stability Beta
  */
@@ -135,6 +137,13 @@ export function pageTemplates(): PageTemplate[] {
         const doc = landingPage({ brand, message: { headline: title } }).pages[0]!.doc;
         return { ...doc, root: { props: { ...doc.root.props, title } } };
       },
+    },
+    {
+      id: "not-found",
+      label: "404 page",
+      description: "What a visitor sees at an address the site doesn't have.",
+      kind: "page",
+      doc: ({ title }) => notFoundPageDoc({ title }),
     },
   ];
   const starter = starterSite({ brand: exampleBrands.riverside, message: { headline: "Your headline" } });
