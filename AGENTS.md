@@ -7,12 +7,18 @@ web reference app (`apps/sample`), the Expo starter new native apps are made fro
 - Build before you test or typecheck: `pnpm build:packages`, then `pnpm test` and `pnpm typecheck`.
   `pnpm lint:genesis` runs the repo's own rules.
 - Every package change needs a changeset (`pnpm changeset`). Releases follow `docs/RELEASING.md`.
-- A PR that adds or changes a component, layout or screen a package exports for React Native adds or updates its screen and flow in `apps/native-workbench`, runs `pnpm --filter native-workbench workbench:prove`, and pastes the run's `summary.md` result into the PR body (`apps/native-workbench/README.md`). `pnpm check:workbench-coverage` fails on a native component with neither a screen nor a `notYet` line.
+- A PR that adds or changes a component, layout or screen a package exports for React Native adds or updates its screen and flow in `apps/native-workbench`, runs `pnpm --filter native-workbench workbench:prove`, and pastes the run's `summary.md` result into the PR body (`apps/native-workbench/README.md`).
 - `docs/component-reference.md` and `apps/sample/app/data/primitives.json` (with `story-ids.json`
   beside it) are generated, and the version PR refreshes them (`pnpm version:packages`). A feature
   PR doesn't regenerate or commit them; on a merge conflict in either, take main's version
   (`git checkout --theirs <file>`).
 - Docs name only API the packages export: `pnpm check:docs-match-exports` (CI) type-checks every TS example and the prose under `<!-- api: … -->`; write anything not built yet as `**Planned**` with its features.ts id.
+- Guards: what Genesis requires of every app is `REQUIRED_GUARDS` in
+  `packages/genesis-cli/src/doctor/guards.ts`, each with its harm; anything else that blocks an
+  app's work is opt-in by pack. A new guard joins the required set only against a concrete harm
+  (a security hole, production data loss, a broken production release), and only in a major
+  release; a rule added to a pack ships at warn or info. `genesis guards` in an app lists what is
+  on there, and where it is set.
 - Merge, never rebase or force-push.
 - Genesis is public: never name an app or customer built on it, anywhere (code, tests, docs,
   changelogs, commits, PRs). Write "a consumer app"; use neutral sample names (Acme, sample-app).
