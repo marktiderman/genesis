@@ -16,6 +16,7 @@ import { messagesChatTour } from "./screens/chat-tour";
 import { componentsForms } from "./screens/forms";
 import { layoutsResourceList } from "./screens/lists";
 import { componentsNotifications } from "./screens/notifications";
+import { componentsPush } from "./screens/push";
 import { standardsTheme } from "./screens/theme";
 import { messagesBubbles, messagesChatDetails, messagesChatInbox, messagesInbox, messagesLook } from "./screens/messages";
 import { placeExit } from "./screens/place-exit";
@@ -59,6 +60,7 @@ export const workbenchScreens: readonly WorkbenchScreen[] = [
   componentsBoard,
   componentsForms,
   componentsNotifications,
+  componentsPush,
   layoutsSettingsPage,
   layoutsDetailPage,
   layoutsResourceList,

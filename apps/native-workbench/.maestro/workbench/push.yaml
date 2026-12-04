@@ -1,0 +1,34 @@
+# Components: push notifications with no backend. Opens the screen and shows the permission, the
+# token and the send buttons; it never taps "Allow notifications", so no system dialog is involved.
+appId: com.streamlineddigital.genesis.dev
+tags:
+  - workbench
+  - components
+---
+- runFlow: ../subflows/open-workbench.yaml
+- tapOn: "Components"
+- scrollUntilVisible:
+    element:
+      id: "workbench-open-push"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+- tapOn:
+    id: "workbench-open-push"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-push"
+    timeout: 15000
+- assertVisible:
+    id: "workbench-push-status"
+- assertVisible:
+    id: "workbench-push-token"
+- waitForAnimationToEnd
+- takeScreenshot: push
+- scrollUntilVisible:
+    element:
+      id: "workbench-push-local"
+    direction: DOWN
+    centerElement: true
+    timeout: 5000
+- takeScreenshot: push-send
