@@ -1,0 +1,55 @@
+.changeset/ui-component-gaps.md
+  s_0d40ca14096e94::t_98615ba4201f86 1-13
+packages/design-system/src/tokens/component-tokens.ts
+  s_0d40ca14096e94::t_21146e32407883 94
+packages/design-system/src/tokens/theme-parts.ts
+  s_0d40ca14096e94::t_03496d46d8f0ce 43
+packages/ui/src/__tests__/relative-time.test.tsx
+  s_0d40ca14096e94::t_2938bbc2ce1c44 28-36,124-151
+packages/ui/src/components/data/resource-view/display.tsx
+  s_0d40ca14096e94::t_de83822000292c 94,97-123,126-127,130-145,149-151,153,155-165,169-170
+packages/ui/src/components/data/resource-view/index.ts
+  s_0d40ca14096e94::t_1bc0db43ffb46e 11
+packages/ui/src/components/resource/__tests__/chip.test.tsx
+  s_0d40ca14096e94::t_269b22c00255da 14-29
+packages/ui/src/components/resource/chip.tsx
+  s_c8232417b94d17::t_8fd482393dee86 2,23-29,34-35,37,39,44-54
+packages/ui/src/components/ui/__tests__/tabs.test.tsx
+  s_0d40ca14096e94::t_e73ff3402fe016 166-187
+packages/ui/src/components/ui/__tests__/toggle-group.test.tsx
+  s_0d40ca14096e94::t_c7725fab566abc 1-35
+packages/ui/src/components/ui/card.tsx
+  s_0d40ca14096e94::t_1afe29a98227a8 27-31,45,66-91,112
+packages/ui/src/components/ui/tabs.tsx
+  s_0d40ca14096e94::t_896cc644c37241 7-12
+packages/ui/src/index.ts
+  s_0d40ca14096e94::t_fc5f6c1c659663 11
+packages/ui/src/messages-en.ts
+  s_0d40ca14096e94::t_c12535b2522606 42-45
+packages/ui/src/utils.ts
+  s_0d40ca14096e94::t_cb2f351937497e 56,79-84,117,119,128-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f6085984575fc65cd3fff0a653e52fd1e2e5df0e",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    },
+    "s_c8232417b94d17": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2b15439-5967-4cb6-8db6-1173bb311222",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

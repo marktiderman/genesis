@@ -1,0 +1,32 @@
+packages/genesis-cli/src/preview/command.ts
+  s_0d40ca14096e94::t_2b6a5551665399 1-298
+packages/genesis-cli/src/preview/router.ts
+  s_0d40ca14096e94::t_497045f7397e70 1-289,295-388
+  s_0d40ca14096e94::t_e486f6364def57 290-294
+packages/genesis-cli/test/preview.test.ts
+  s_0d40ca14096e94::t_c75871e5662edc 1-293
+  s_0d40ca14096e94::t_0f614b3efb7a57 294-298
+packages/genesis-cli/src/preview/supervisor.ts
+  s_0d40ca14096e94::t_b6a5495a99c659 105-119
+  s_0d40ca14096e94::t_365cbb67a50be2 305,309,311
+  s_0d40ca14096e94::t_83a67912b9f386 25
+  s_0d40ca14096e94::t_d08437c2ce8e33 1-24,26-104,120-304,306-308,310,312-434
+packages/genesis-cli/src/cli.ts
+  s_0d40ca14096e94::t_aed1cd6efc3301 23-24,744-807
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8505bf8e0ff4aea21383e774247175a0b44e5b67",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

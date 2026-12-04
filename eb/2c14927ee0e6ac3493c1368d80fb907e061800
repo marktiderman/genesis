@@ -1,0 +1,56 @@
+packages/ui/src/__tests__/class-merge.test.ts
+  s_0d40ca14096e94::t_54f84aefc867cf 1-48
+  s_0d40ca14096e94::t_a465567693b2d6 49-59
+.changeset/app-brand-extras.md
+  s_0d40ca14096e94::t_a395a372519f78 1-9
+.changeset/doctor-app-brands-page-headers.md
+  s_0d40ca14096e94::t_208debff116074 1-8
+.changeset/ui-server-safe-cn.md
+  s_0d40ca14096e94::t_97a3eec96be228 1-10
+packages/genesis-cli/README.md
+  s_0d40ca14096e94::t_05cbbb6444daaf 984,1543
+packages/genesis-cli/src/doctor/config.ts
+  s_0d40ca14096e94::t_d4930a5ee9441c 499
+packages/genesis-cli/src/doctor/rules.ts
+  s_0d40ca14096e94::t_f289770333c44b 6,255-302,304,325
+packages/genesis-cli/src/doctor/structure.ts
+  s_0d40ca14096e94::t_5021f2ba447895 194-201,217-227,229-234,241-254,259
+packages/genesis-cli/src/doctor/types.ts
+  s_0d40ca14096e94::t_5ec1dcdc20ef7b 207-214
+packages/genesis-cli/test/doctor-structure.test.ts
+  s_0d40ca14096e94::t_30089514a87732 36-37,406-422
+packages/genesis-cli/test/doctor.test.ts
+  s_0d40ca14096e94::t_3290cbbb531b4a 144-169
+packages/ui/package.json
+  s_0d40ca14096e94::t_dbe5391369b0c0 71-74
+packages/ui/scripts/gen-exports.mjs
+  s_0d40ca14096e94::t_984fa347c7f3da 196-202
+packages/ui/src/index.ts
+  s_0d40ca14096e94::t_f4c24e27577ac3 215
+packages/ui/src/messages-en.ts
+  s_0d40ca14096e94::t_66d793f84369b5 571-581
+packages/ui/src/messages.tsx
+  s_0d40ca14096e94::t_a9245e210f88bc 50-51
+packages/ui/src/themes/appearance.tsx
+  s_0d40ca14096e94::t_3f38864019ffef 1-2
+packages/ui/src/utils.ts
+  s_0d40ca14096e94::t_5c156689b1b570 2,6-30,33
+packages/ui/tsup.config.ts
+  s_0d40ca14096e94::t_33562d353e056a 47-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb2c14927ee0e6ac3493c1368d80fb907e061800",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

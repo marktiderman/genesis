@@ -1,0 +1,21 @@
+packages/sites/src/__tests__/seo-a11y.test.ts
+  s_4711bff22704d7::t_b2b580d3444339 126-138
+packages/sites/src/core/seo.ts
+  s_4711bff22704d7::t_b83d0e0995eb3b 157-177,185-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a92c1bf4b7e90bca96c0f39fb7774110565f7d59",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

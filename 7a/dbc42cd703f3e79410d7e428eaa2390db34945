@@ -1,0 +1,21 @@
+.changeset/ui-component-gaps.md
+  s_0d40ca14096e94::t_7281c5cd088408 15
+packages/ui/src/components/ui/alert-dialog.tsx
+  s_0d40ca14096e94::t_0c07b1f7b30517 110,126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7adbc42cd703f3e79410d7e428eaa2390db34945",
+  "prompts": {},
+  "sessions": {
+    "s_0d40ca14096e94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ecb1df-cc10-434c-808f-587e337a012e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

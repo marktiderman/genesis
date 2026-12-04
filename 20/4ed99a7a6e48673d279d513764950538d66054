@@ -1,0 +1,21 @@
+packages/core/src/actions/__tests__/actions.test.ts
+  s_54d3ec24579e88::t_0afd1b1b7a894a 245-257
+packages/core/src/actions/index.ts
+  s_54d3ec24579e88::t_544a00fff792be 447-448,451,454
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "204ed99a7a6e48673d279d513764950538d66054",
+  "prompts": {},
+  "sessions": {
+    "s_54d3ec24579e88": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_54d3ec24579e88",
+        "model": "unknown"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

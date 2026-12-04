@@ -1,0 +1,51 @@
+.changeset/chat-details-captions-and-reaction-words.md
+  s_4ce53122b30ab8::t_34d9df1674bdfc 7
+.changeset/stat-trend-tone-and-adjustable-controls.md
+  s_4ce53122b30ab8::t_680ea1d7995469 21-24
+apps/native-workbench/__tests__/components/detail-page.test.tsx
+  s_4ce53122b30ab8::t_9cecc75ac2ff2a 1-25
+apps/native-workbench/src/workbench/screens/layouts.tsx
+  s_4ce53122b30ab8::t_02c95dca68d826 142-143,145,149,164,180-182,184,186,193,204-205,215
+apps/native-workbench/src/workbench/screens/preview-screen.tsx
+  s_4ce53122b30ab8::t_2c30c6702b35eb 29-30,87,90,104
+packages/chat/src/native/__tests__/messages-look.test.tsx
+  s_4ce53122b30ab8::t_e338591009577d 443-447
+packages/chat/src/native/details-screen.tsx
+  s_4ce53122b30ab8::t_298acd50cfc6b0 289-292,303-322
+packages/chat/src/native/message-menu.tsx
+  s_4ce53122b30ab8::t_358f820ec3dd3a 151-152,168,176
+packages/ui-native/src/components/__tests__/checkbox-radio.test.tsx
+  s_4ce53122b30ab8::t_486a5c93f2d926 48-54
+packages/ui-native/src/components/__tests__/inline-alert-dismiss.test.tsx
+  s_4ce53122b30ab8::t_410cb17dba1b80 1-23
+packages/ui-native/src/components/__tests__/slider.test.tsx
+  s_4ce53122b30ab8::t_09fc3882f0cd09 289-328
+packages/ui-native/src/components/checkbox.tsx
+  s_4ce53122b30ab8::t_94a78dc307069e 14,16,44,66,68
+packages/ui-native/src/components/inline-alert.tsx
+  s_4ce53122b30ab8::t_edc9cdcb8240b3 34,36-40,65-85,112,144,157,190
+packages/ui-native/src/components/settings-row.tsx
+  s_4ce53122b30ab8::t_5e3998a6b1e26d 15,36-40,46-84,87-88,100,105-112
+packages/ui-native/src/components/slider.tsx
+  s_4ce53122b30ab8::t_01d789a6133e05 59-60,249-262,264-275,281-282
+packages/ui-native/src/layouts/__tests__/settings-page.test.tsx
+  s_4ce53122b30ab8::t_b7a65a25e0aaf3 2,202-248
+packages/ui-native/src/layouts/settings-page.tsx
+  s_4ce53122b30ab8::t_5aa288d195382a 43,62-66,296-297,316,318-328
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "897db705771317ac1a75e22a5925881c42f5064f",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

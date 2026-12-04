@@ -1,0 +1,21 @@
+packages/chat/src/native/__tests__/messages-look.test.tsx
+  s_4ce53122b30ab8::t_95681a8dc120b7 257-258
+packages/chat/src/native/messages-look.tsx
+  s_4ce53122b30ab8::t_95681a8dc120b7 493-494
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7d29f4974edd15c28e9e26c5c3555a33d6a849bd",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+packages/chat/src/native/details-screen.tsx
+  s_4ce53122b30ab8::t_9acea26058fc00 234,236
+packages/ui-native/src/components/slider.tsx
+  s_4ce53122b30ab8::t_c43d509acde3b3 263-266,286,289,335,338,352,355
+packages/chat/src/native/__tests__/messages-look.test.tsx
+  s_4ce53122b30ab8::t_010bdc1019b43f 497-507
+  s_4ce53122b30ab8::t_35230f33939762 23,529-548
+  s_4ce53122b30ab8::t_27649d603e2a07 549
+packages/ui-native/src/components/__tests__/parity-display.test.tsx
+  s_4ce53122b30ab8::t_daa35325a6e980 88-91
+packages/ui-native/src/components/__tests__/slider.test.tsx
+  s_4ce53122b30ab8::t_bcf6e55b31150f 222-233
+  s_4ce53122b30ab8::t_843db131299fd2 400-410
+.changeset/stat-trend-tone-and-adjustable-controls.md
+  s_4ce53122b30ab8::t_daa35325a6e980 17,27
+packages/chat/src/native/messages-look.tsx
+  s_4ce53122b30ab8::t_6a25fb58e90354 412-426,473-474,489,492
+  s_4ce53122b30ab8::t_1d7ad6a2077613 411
+packages/ui-native/src/components/switch.tsx
+  s_4ce53122b30ab8::t_daa35325a6e980 46-47
+.changeset/chat-details-captions-and-reaction-words.md
+  s_4ce53122b30ab8::t_7c83c5f1311c91 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "26d19ed201e3a2c8cb1136c993178b09d0c99356",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

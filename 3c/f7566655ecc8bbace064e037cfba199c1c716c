@@ -1,0 +1,25 @@
+.changeset/site-redirects-editor.md
+  s_4711bff22704d7::t_35f38221d900a7 5
+packages/sites/src/__tests__/seo-a11y.test.ts
+  s_4711bff22704d7::t_3873475d486db7 331-337
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_46d546254e168c 261-263
+packages/sites/src/editor/redirects-panel.tsx
+  s_4711bff22704d7::t_c44ffa66b0677f 138,201-208,211,218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3cf7566655ecc8bbace064e037cfba199c1c716c",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

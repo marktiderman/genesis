@@ -1,0 +1,39 @@
+packages/sites/src/core/redirects.ts
+  s_4711bff22704d7::t_082ae10a136032 1-96
+packages/sites/src/editor/redirects-panel.tsx
+  s_4711bff22704d7::t_73b40e43b33cf8 1-250
+.changeset/site-redirects-editor.md
+  s_4711bff22704d7::t_5bedb9f7724b1a 1-5
+packages/sites/README.md
+  s_4711bff22704d7::t_041882701b842d 428-439
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_7819e86d0ce643 53-55
+packages/sites/src/__tests__/editor-mount.test.tsx
+  s_4711bff22704d7::t_17ec140304f817 330-380
+packages/sites/src/__tests__/redirects.test.ts
+  s_4711bff22704d7::t_0102bc07d0cfbc 1-75
+packages/sites/src/editor/index.ts
+  s_4711bff22704d7::t_a3eb650edbd9e9 42
+packages/sites/src/editor/pages-panel.tsx
+  s_4711bff22704d7::t_4ef719f59454c9 4,58-59,434-439
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_d239bbca5d3edc 35,48-49,83-88,293,507-520,1045-1055
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_d0d923f3fb5cab 69-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fa026f57a35442f46a47fa3390768c957ea7d6ff",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
