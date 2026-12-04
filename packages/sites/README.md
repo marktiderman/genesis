@@ -485,7 +485,11 @@ published post, `/rss.xml` is the feed, and every page links to it.
 Moving a blog in: `importPosts(siteId, posts)` takes up to 500 posts once,
 each with its slug and its old `publishedAt`. A slug the site already has is
 skipped, and a post that fails a check comes in as a draft with its
-`issues`, so nothing goes live unchecked. Re-host its pictures first (see
+`issues`, so nothing goes live unchecked. A date must be a real one from
+1970 on, and a later one than now becomes now. A post imported as a draft
+keeps its date (`imported_published_at`, migration
+`0003_genesis_sites_post_dates.sql`) and goes live under it when first
+published. Re-host its pictures first (see
 Importing a site) and run `rewriteUrls` over each document.
 
 Anon reads posts only through `genesis_sites.live_posts(site_id)` (the
