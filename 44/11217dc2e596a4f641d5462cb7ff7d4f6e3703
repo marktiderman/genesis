@@ -1,0 +1,85 @@
+.github/workflows/ci.yml
+  s_3208ef2c3cd599::t_1a476a5eb097cf 169
+.github/workflows/claude-review.yml
+  s_3208ef2c3cd599::t_95882ee88ddbd4 66-67,80-81
+.github/workflows/tarball-integrity.yml
+  s_3208ef2c3cd599::t_2343fd5b59dac8 59
+AGENTS.md
+  s_3208ef2c3cd599::t_d47f2388990b68 10,191
+CONTRIBUTING.md
+  s_4711bff22704d7::t_8f9ac372c8d586 56
+apps/native-workbench/README.md
+  s_3208ef2c3cd599::t_62d3372975e738 48
+apps/native-workbench/workbench-coverage.json
+  s_3208ef2c3cd599::t_3421937311b999 2
+apps/sample/conformance/allow.json
+  s_3208ef2c3cd599::t_71086a2029b3fc 2
+apps/sample/scripts/check-demo-coverage.ts
+  s_3208ef2c3cd599::t_6dc180bdc40586 11
+docs/FRAMEWORK.md
+  s_3208ef2c3cd599::t_f92d3f7453f777 157-161,268,270-271
+docs/RELEASING.md
+  s_3208ef2c3cd599::t_390b02104b9b1f 20
+docs/SITES.md
+  s_3208ef2c3cd599::t_63906924562c73 426,459
+features.json
+  s_3208ef2c3cd599::t_f545092087f300 479,533,3383,5436,5442,9339,9352,9354,9372
+features.ts
+  s_3208ef2c3cd599::t_bdeb656166572f 223,2392,4088,4093,4095,4102
+package.json
+  s_3208ef2c3cd599::t_3cb2d048788ec9 26
+packages/sites/README.md
+  s_3208ef2c3cd599::t_6703355f8784d0 414
+packages/sites/src/__tests__/fixtures.ts
+  s_3208ef2c3cd599::t_b8e4e37b5b337f 25
+packages/sites/src/sections/schedule.tsx
+  s_3208ef2c3cd599::t_dea002cf776313 28
+packages/ui-native/README.md
+  s_3208ef2c3cd599::t_899be5a3862bf9 363
+packages/ui/EXTENDING.md
+  s_3208ef2c3cd599::t_dd026f92461bfb 202
+scripts/__tests__/check-package-layers.test.mjs
+  s_3208ef2c3cd599::t_0ba5c088a6e45c 12,107-109
+scripts/__tests__/color-literals.test.mjs
+  s_3208ef2c3cd599::t_8e7038ac5db885 1
+scripts/check-code-connect.mjs
+  s_3208ef2c3cd599::t_0d3ede10385b46 77
+scripts/check-package-layers.mjs
+  s_3208ef2c3cd599::t_113c19d76eeadf 3-4,22-24,114-118,135-142,145
+scripts/lib/color-literals.mjs
+  s_3208ef2c3cd599::t_838771f92ed424 2-3
+scripts/lib/native-primitives.mjs
+  s_3208ef2c3cd599::t_60fe3a73877dc0 2-4
+scripts/pgtap-local/README.md
+  s_3208ef2c3cd599::t_1377fa27865e51 14-16
+scripts/pgtap-local/suites.sh
+  s_3208ef2c3cd599::t_ef72481afe926c 4-8,39,42,44-45,47-50
+scripts/verify-tarball-integrity.mjs
+  s_3208ef2c3cd599::t_62aa66650557ae 110
+ui-parity.json
+  s_3208ef2c3cd599::t_b2c7f4a477731d 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4411217dc2e596a4f641d5462cb7ff7d4f6e3703",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    },
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
