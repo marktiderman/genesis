@@ -849,8 +849,8 @@ export function validateConfig(raw: unknown, source = "config"): DoctorConfig {
         if (entry[k] !== undefined && typeof entry[k] !== "string") fail(`allow[${i}].${k} must be a string`);
       }
       // A required guard is excepted one finding at a time: a subject, or one file, never the whole app.
-      if (requiredRule(entry.rule as string) && entry.match === undefined && (typeof entry.file !== "string" || /[*?[\]{}]/.test(entry.file))) {
-        fail(`allow[${i}] (${entry.rule}): Genesis requires this rule, so its exception names one finding: a "match" or one "file" (not a glob)`);
+      if (requiredRule(entry.rule as string) && entry.match === undefined && (typeof entry.file !== "string" || /[*?[\]{}]/.test(entry.file) || entry.file.endsWith("/"))) {
+        fail(`allow[${i}] (${entry.rule}): Genesis requires this rule, so its exception names one finding: a "match" or one "file" (not a glob or a folder)`);
       }
     });
   }

@@ -48,9 +48,23 @@ describe("the recipe: required guards, everything else opt-in", () => {
   it("excepts a required guard one finding at a time, never with a broad entry", () => {
     expect(() => validateConfig({ allow: [{ rule: "migration-rls", reason: "x" }] })).toThrow(/names one finding/);
     expect(() => validateConfig({ allow: [{ rule: "migration-rls", file: "**", reason: "x" }] })).toThrow(/names one finding/);
+    expect(() => validateConfig({ allow: [{ rule: "migration-rls", file: "supabase/migrations/", reason: "x" }] })).toThrow(/names one finding/);
     expect(() => validateConfig({ allow: [{ rule: "migration-rls", file: "supabase/migrations/0001.sql", reason: "x" }] })).not.toThrow();
     expect(() => validateConfig({ allow: [{ rule: "raw-tag", reason: "x" }] })).not.toThrow();
     expect(() => validateConfig({ allow: [{ rule: "invalid-setting", match: "x", reason: "x" }] })).toThrow(/checks the config itself/);
+  });
+
+  it("refuses a one-file exception that covers several findings of a required guard", async () => {
+    const root = makeApp("supabase");
+    writeFileSync(path.join(root, "supabase", "migrations", "0099_two_tables.sql"), "create table public.one (id int);\ncreate table public.two (id int);\n");
+    const all = (await runDoctor({ root })).findings.filter((f) => f.rule === "migration-rls");
+    const byFile = new Map<string, number>();
+    for (const f of all) byFile.set(f.file, (byFile.get(f.file) ?? 0) + 1);
+    const [file] = [...byFile].find(([, n]) => n > 1) ?? [];
+    expect(file).toBeDefined();
+    const r = await runDoctor({ root, config: { allow: [{ rule: "migration-rls", file: file!, reason: "a test" }] } });
+    expect(r.findings.filter((f) => f.rule === "migration-rls" && f.file === file)).toHaveLength(byFile.get(file!)!);
+    expect(r.findings.some((f) => f.rule === "invalid-setting" && f.level === "error" && /covers \d+ of its findings/.test(f.message))).toBe(true);
   });
 
   it("never ratchets a required guard", async () => {

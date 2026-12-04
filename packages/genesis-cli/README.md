@@ -987,7 +987,8 @@ its work unless Genesis requires it of every app or the app chose it.
   genesis-ui-native installed, or the native pack is listed), whatever `packs` says. Config can't
   lower or switch one off: a `rules` or `packageRules` entry for it is refused. One finding can
   still be excepted with an `allow` entry and its reason; the entry names that finding (a
-  `match`, or one `file`, not a glob), and the ratchet never lowers a required finding.
+  `match`, or one `file`, not a glob or a folder; a file entry that covers several of its findings
+  covers none and is reported as `invalid-setting`), and the ratchet never lowers a required finding.
   `genesis guards` lists every exception. Some rules are required only for their errors (`genesis-behind`'s high or critical
   advisories, not how far behind the app is); their other findings follow the rule's pack. The
   list also names the guards outside the doctor (the AI package's consent and caller reads, the

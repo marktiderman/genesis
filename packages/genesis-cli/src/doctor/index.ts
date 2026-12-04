@@ -429,6 +429,7 @@ function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: Rea
     if (pack !== "app" && !gate.packs.has(pack)) return undefined;
     return { level: reported };
   };
+  const resolvedFindings: Array<{ finding: Finding; exception: (typeof allow)[number] | undefined }> = [];
   for (const input of raw) {
     const resolved = resolve(input);
     if (!resolved) continue;
@@ -444,7 +445,29 @@ function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: Rea
     const exception = allow.find(
       (a) => !META_RULES.has(finding.rule) && !VALIDATION_RULES.has(finding.rule) && a.entry.rule === finding.rule && (!a.file || a.file.test(finding.file)) && (a.entry.match === undefined || a.entry.match === finding.subject),
     );
-    if (exception) {
+    resolvedFindings.push({ finding, exception });
+  }
+  // A required guard is excepted one finding at a time: an entry that would cover more than one of its
+  // findings (a folder, or a file that holds several) covers none, and says so.
+  const requiredCovered = new Map<(typeof allow)[number], number>();
+  for (const { finding, exception } of resolvedFindings) {
+    if (exception && finding.required && requiredRule(finding.rule)) requiredCovered.set(exception, (requiredCovered.get(exception) ?? 0) + 1);
+  }
+  for (const [a, count] of requiredCovered) {
+    if (count < 2) continue;
+    a.used = true;
+    out.push({
+      rule: "invalid-setting",
+      level: "error",
+      required: true,
+      file: a.entry.file ?? "genesis config",
+      line: 0,
+      subject: a.entry.rule,
+      message: `the allow entry for ${a.entry.rule} covers ${count} of its findings; Genesis requires this rule, so an exception names one finding: add its "match"`,
+    });
+  }
+  for (const { finding, exception } of resolvedFindings) {
+    if (exception && !((requiredCovered.get(exception) ?? 0) > 1 && finding.required && requiredRule(finding.rule))) {
       exception.used = true;
       continue;
     }
