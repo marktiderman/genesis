@@ -1,0 +1,33 @@
+.changeset/chat-actions.md
+  s_03fa1c1b4604fc::t_430ad433004edb 7,12-13
+docs/FRAMEWORK.md
+  s_03fa1c1b4604fc::t_f63ad817ac282f 335-336
+docs/adr/0030-actions.md
+  s_03fa1c1b4604fc::t_6135ca6a57d29f 131,206-223
+packages/chat/README.md
+  s_03fa1c1b4604fc::t_bc5e32ede0196f 9-10,620,655-656
+packages/chat/package.json
+  s_03fa1c1b4604fc::t_6c426d7b92c028 51-56,217-244
+packages/chat/src/__tests__/chat-actions.test.tsx
+  s_03fa1c1b4604fc::t_9cffae26b0f42a 13-14
+packages/chat/src/index.ts
+  s_03fa1c1b4604fc::t_332df503802596 17-18
+packages/chat/tsup.config.ts
+  s_03fa1c1b4604fc::t_dddbb6ef5d3568 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fda0f56ccb9da0c0c55e06737bdc4e503acfe1df",
+  "prompts": {},
+  "sessions": {
+    "s_03fa1c1b4604fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c119ea65-7778-454f-b346-6e23b9a4db9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
