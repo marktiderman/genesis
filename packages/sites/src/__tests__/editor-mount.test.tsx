@@ -472,3 +472,17 @@ describe("SiteEditor's Pages tab", () => {
     expect(look?.textContent).toBe("Change the brand's look");
   });
 });
+
+describe("SiteEditor's Outline", () => {
+  it("names the page's areas in words, in the order the page shows them", async () => {
+    const { store, siteId } = await publishableSite();
+    const el = await mount({ siteId, store });
+    await openTab(el, "Outline");
+    const titles = await waitFor(() => {
+      const t = [...el.querySelectorAll<HTMLElement>("[data-gs-area]")];
+      return t.length === 3 ? t : null;
+    }, "the Outline's areas");
+    const byOrder = [...titles].sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((t) => t.textContent?.trim());
+    expect(byOrder).toEqual(["Header", "Page", "Footer"]);
+  });
+});

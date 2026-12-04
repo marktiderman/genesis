@@ -274,7 +274,7 @@ function useCanvasFrame(css: string | null, href: string | undefined, theme: str
             // The section toolbar stays its own size when the canvas scales the frame down (SizedCanvas).
             '\n[class*="DraggableComponent-actions"]{transform:scale(var(--gs-canvas-unzoom,1))!important;transform-origin:top right}' +
             // A section's toolbar sits above it; room above the first section (the header) keeps it off the header's buttons.
-            "\n[data-puck-entry]{padding-top:calc(44px * var(--gs-canvas-unzoom,1))}",
+            "\n[data-puck-entry]{padding-top:calc(52px * var(--gs-canvas-unzoom,1))}",
         );
         nodes.push(vars);
         for (const n of nodes) document.head.appendChild(n);

@@ -13,3 +13,6 @@ Site builder, second walk:
 - The menu's add buttons say what they do.
 - A new Look section in the Pages tab links to the host's brand settings (`brandSettingsHref`).
 - A section in the Add list is no longer a button inside a button.
+- A section's toolbar on the header sits above it, off the header's buttons; a section at its limit in the Add list keeps readable text.
+- The Outline names the page's areas Header, Page and Footer, in that order.
+- The editor's Preview draws drafts again: the editor is the viewer.

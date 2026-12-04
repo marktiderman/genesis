@@ -48,3 +48,13 @@ describe("a section opened in the editor", () => {
     expect(getSection(def.type)).toBe(def);
   });
 });
+
+describe("the editor's preview", () => {
+  it("draws the page's draft: the editor is the viewer", async () => {
+    const { renderPreview } = await import("../editor/preview");
+    const store = await seededStore();
+    const result = await renderPreview({ store, siteId: "starter", brand: exampleBrands.riverside, path: "/", mode: "preview" });
+    expect(result.status).toBe(200);
+    expect(result.html).toContain("<html");
+  });
+});
