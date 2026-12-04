@@ -1,0 +1,25 @@
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_4711bff22704d7::t_c84282d9aebf9a 715-725
+.changeset/doctor-config-toml-schemas.md
+  s_4711bff22704d7::t_33b9e0a829c192 1-5
+packages/genesis-cli/README.md
+  s_4711bff22704d7::t_dc90c416942c1f 1228-1230
+packages/genesis-cli/src/doctor/supabase.ts
+  s_4711bff22704d7::t_119896e5c39957 261-265,343-351,368-369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "66535be67bb445e24f6f9bbb837fd7493c3c665a",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
