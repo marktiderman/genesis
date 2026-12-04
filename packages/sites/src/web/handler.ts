@@ -23,7 +23,8 @@ import type { FormsResolver, ResolvedForm } from "../core/forms";
 import { migrateNode, migratePage, migrateSite } from "../core/migrate";
 import { PostSlug, postSummary, type LivePost, type PostSummary } from "../core/posts";
 import { getSection, type PostsContext } from "../core/registry";
-import { ReleaseSnapshot, parseSnapshot, type Release, type ReleasePage } from "../core/schemas";
+import { ReleaseSnapshot, parseSnapshot, type PageDoc, type Release, type ReleasePage } from "../core/schemas";
+import { isPageShown, nextPageBoundary } from "../core/schedule";
 import { matchPrefixRedirect, matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
 import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
@@ -103,11 +104,29 @@ export interface SiteRequestOptions {
    * the URLs it builds must be on an asset origin, or the policy blocks them.
    */
   imageUrl?: ImageUrlBuilder;
+  /** The clock for pages' show dates (`showFrom`, `showUntil`); tests set it. Default: now. */
+  now?: () => Date;
 }
 
 const LIVE_CACHE = "public, max-age=0, s-maxage=31536000, stale-while-revalidate=86400";
 const MISS_CACHE = "public, max-age=0, s-maxage=300, stale-while-revalidate=86400";
 const PREVIEW_CACHE = "private, no-store";
+const ONE_YEAR = 31536000;
+
+/** The soonest show date after `now` among the pages (the sitemap changes then). */
+function nextBoundary(pages: readonly { doc: PageDoc }[], now: Date): number | null {
+  const next = pages.map((p) => nextPageBoundary(p.doc, now)).filter((t): t is number => t !== null);
+  return next.length ? Math.min(...next) : null;
+}
+
+/** A shared cache that lasts no longer than `boundary` (a page's show date), and isn't served stale past it. */
+function cacheUntil(cache: string, boundary: number | null, now: Date): string {
+  if (boundary === null) return cache;
+  const seconds = Math.max(1, Math.ceil((boundary - now.getTime()) / 1000));
+  if (seconds >= ONE_YEAR) return cache;
+  const current = Number(/s-maxage=(\d+)/.exec(cache)?.[1] ?? ONE_YEAR);
+  return `public, max-age=0, s-maxage=${Math.min(current, seconds)}`;
+}
 const ASSET_CACHE = "public, max-age=31536000, immutable";
 
 const enc = new TextEncoder();
@@ -374,6 +393,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
 
   const origin = (options.origin ?? url.origin).replace(/\/+$/, "");
   const tags = [siteCacheTag(options.siteId)];
+  const now = options.now?.() ?? new Date();
   const cacheHeaders = (status: number, cache = LIVE_CACHE): Record<string, string> => {
     if (preview) return { "cache-control": PREVIEW_CACHE, "x-robots-tag": "noindex, nofollow" };
     options.onPublishedTags?.(tags, { siteId: options.siteId, releaseId: release?.id ?? null, path, status });
@@ -394,10 +414,10 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     if (preview) return textResponse("Not found\n", 404, "text/plain; charset=utf-8", cacheHeaders(404), head);
     const items = postTemplate ? ((await blogPosts(options.store, options.siteId, false)) ?? []) : [];
     return textResponse(
-      sitemapXml({ site: snapshot.site, pages: snapshot.pages, origin, basePath, lastModified: release?.publishedAt ?? null, ...(postTemplate ? { posts: { path: postTemplate.path, items } } : {}) }),
+      sitemapXml({ site: snapshot.site, pages: snapshot.pages.filter((p) => isPageShown(p.doc, now)), origin, basePath, lastModified: release?.publishedAt ?? null, ...(postTemplate ? { posts: { path: postTemplate.path, items } } : {}) }),
       200,
       "application/xml; charset=utf-8",
-      cacheHeaders(200),
+      cacheHeaders(200, cacheUntil(LIVE_CACHE, nextBoundary(snapshot.pages, now), now)),
       head,
     );
   }
@@ -416,6 +436,9 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     return new Response(null, { status: redirect.status, headers: { location, ...cacheHeaders(redirect.status) } });
   }
   let page = snapshot.pages.find((p) => p.path === path) ?? null;
+  // A page outside its show dates is as if it weren't there (the editor's preview shows it).
+  const boundary = page ? nextPageBoundary(page.doc, now) : null;
+  if (page && !preview && !isPageShown(page.doc, now)) page = null;
   // A post: `<post page>/<slug>`, where no page is.
   let currentPost: LivePost | null = null;
   if (!page && postTemplate && path.startsWith(`${postTemplate.path === "/" ? "" : postTemplate.path}/`)) {
@@ -430,7 +453,8 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     const prefix = matchPrefixRedirect(snapshot.site.redirects, path);
     if (prefix) {
       const location = redirectLocation(prefix.to, basePath) + (prefix.to.startsWith("/") && !prefix.to.includes("?") ? url.search : "");
-      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status) } });
+      // A dated page here, outside its window, comes back at its start: the redirect is cached only until then.
+      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status, cacheUntil(LIVE_CACHE, boundary, now)) } });
     }
   }
   // One address per page: lowercase, no trailing slash, and the home page under a base path
@@ -537,7 +561,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     "content-type": "text/html; charset=utf-8",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    ...cacheHeaders(status, !notFound && !brandChanged ? LIVE_CACHE : MISS_CACHE),
+    ...cacheHeaders(status, cacheUntil(!notFound && !brandChanged ? LIVE_CACHE : MISS_CACHE, boundary, now)),
   };
   if (options.csp !== false) headers["content-security-policy"] = await contentSecurityPolicy(pageStyleText(theme, fontUrl), forms, imageSources(snapshot, [options.store.assetOrigin, ...(options.assetOrigins ?? [])]), sectionFrames);
   return new Response(head ? null : stream, { status, headers });
