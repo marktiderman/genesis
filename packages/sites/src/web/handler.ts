@@ -138,13 +138,19 @@ function nextBoundary(pages: readonly { doc: PageDoc }[], now: Date): number | n
   return next.length ? Math.min(...next) : null;
 }
 
-/** A shared cache that lasts no longer than `boundary` (a page's show date), and isn't served stale past it. */
+/**
+ * A shared cache that lasts no longer than `boundary` (a page's show date), and isn't served stale past it.
+ * `now` is read when the response goes out, so the time spent rendering doesn't stretch it past the boundary.
+ */
 function cacheUntil(cache: string, boundary: number | null, now: Date): string {
   if (boundary === null) return cache;
-  const seconds = Math.max(1, Math.ceil((boundary - now.getTime()) / 1000));
-  if (seconds >= ONE_YEAR) return cache;
-  const current = Number(/s-maxage=(\d+)/.exec(cache)?.[1] ?? ONE_YEAR);
-  return `public, max-age=0, s-maxage=${Math.min(current, seconds)}`;
+  // Whole seconds, never past the boundary: 0 when it's under a second away.
+  const seconds = Math.max(0, Math.floor((boundary - now.getTime()) / 1000));
+  const fresh = Number(/s-maxage=(\d+)/.exec(cache)?.[1] ?? ONE_YEAR);
+  const stale = Number(/stale-while-revalidate=(\d+)/.exec(cache)?.[1] ?? 0);
+  // The header stands only when its freshness and its stale allowance both end before the boundary.
+  if (fresh + stale <= seconds) return cache;
+  return `public, max-age=0, s-maxage=${Math.min(fresh, seconds)}`;
 }
 const ASSET_CACHE = "public, max-age=31536000, immutable";
 
@@ -441,7 +447,8 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
 
   const origin = (options.origin ?? url.origin).replace(/\/+$/, "");
   const tags = [siteCacheTag(options.siteId)];
-  const now = options.now?.() ?? new Date();
+  const clock = () => options.now?.() ?? new Date();
+  const now = clock();
   const cacheHeaders = (status: number, cache = LIVE_CACHE): Record<string, string> => {
     if (preview) return { "cache-control": PREVIEW_CACHE, "x-robots-tag": "noindex, nofollow" };
     options.onPublishedTags?.(tags, { siteId: options.siteId, releaseId: release?.id ?? null, path, status });
@@ -465,7 +472,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
       sitemapXml({ site: snapshot.site, pages: snapshot.pages.filter((p) => isPageShown(p.doc, now)), origin, basePath, lastModified: release?.publishedAt ?? null, ...(postTemplate ? { posts: { path: postTemplate.path, items } } : {}) }),
       200,
       "application/xml; charset=utf-8",
-      cacheHeaders(200, cacheUntil(LIVE_CACHE, nextBoundary(snapshot.pages, now), now)),
+      cacheHeaders(200, cacheUntil(LIVE_CACHE, nextBoundary(snapshot.pages, now), clock())),
       head,
     );
   }
@@ -502,7 +509,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     if (prefix) {
       const location = redirectLocation(prefix.to, basePath) + (prefix.to.startsWith("/") && !prefix.to.includes("?") ? url.search : "");
       // A dated page here, outside its window, comes back at its start: the redirect is cached only until then.
-      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status, cacheUntil(LIVE_CACHE, boundary, now)) } });
+      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status, cacheUntil(LIVE_CACHE, boundary, clock())) } });
     }
   }
   // One address per page: lowercase, no trailing slash, and the home page under a base path
@@ -608,7 +615,7 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     "content-type": "text/html; charset=utf-8",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    ...cacheHeaders(status, cacheUntil(!notFound && !brandChanged ? LIVE_CACHE : MISS_CACHE, boundary, now)),
+    ...cacheHeaders(status, cacheUntil(!notFound && !brandChanged ? LIVE_CACHE : MISS_CACHE, boundary, clock())),
   };
   if (options.csp !== false) headers["content-security-policy"] = await contentSecurityPolicy(pageStyleText(theme, fontUrl), forms, imageSources(snapshot, [options.store.assetOrigin, ...(options.assetOrigins ?? [])]), sectionFrames);
   return new Response(head ? null : stream, { status, headers });
