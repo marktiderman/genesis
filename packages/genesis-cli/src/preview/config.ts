@@ -44,7 +44,11 @@ export interface GenesisPreview {
    * secret per preview). Default none.
    */
   env?: Record<string, string>;
-  /** Refuse an `env` value that names any host but this computer (localhost, 127.0.0.1, ::1, *.localhost). Default true. */
+  /**
+   * Refuse an `env` value whose URLs name any host but this computer (localhost, 127.0.0.1, ::1,
+   * *.localhost). It reads URLs only: a libpq keyword string (`host=evil.com dbname=x`) or a bare
+   * host (`DB_HOST=evil.com`) isn't read. Default true.
+   */
   localOnly?: boolean;
   /** The local stack the previews talk to. */
   stack?: GenesisPreviewStack;
@@ -349,23 +353,116 @@ export function isLocalHost(host: string): boolean {
 }
 
 /**
- * Every host an env value's `scheme://…` URLs name (user info and port left out), read two ways so
- * `localOnly` sees each host either reading finds: as a URL parser reads it (`new URL`, which is
- * what the dev server's own client does with the value), and from the authority text itself, where
- * user info can't hold `/`, `\`, `?` or `#`. A value such as `https://abc.supabase.co?x=a@localhost`
- * therefore names `abc.supabase.co`, never `localhost` alone.
+ * Ahead of the next URL in a list: `postgresql://localhost/db,postgresql://evil.com/db` is two URLs,
+ * each read on its own, so the first one's path can't swallow the second.
+ */
+const NOT_NEXT_URL = String.raw`(?![a-z][a-z0-9+.-]*:\/\/)`;
+/** The schemes read as libpq and MongoDB read them, a driver suffix included (`postgresql+psycopg`). */
+const DB_SCHEME = String.raw`(?:postgres(?:ql)?(?:\+[a-z0-9_]+)?|mongodb(?:\+srv)?)`;
+
+/**
+ * The hosts in a URL's host list (`localhost:5432,evil.com:5432`), ports left out: decoded first,
+ * then split on commas, as libpq does, so `%2Ftmp%2Cevil.com` is `/tmp` and `evil.com`. With
+ * `sockets`, a host that is a path (a Unix socket, `/tmp`) is this computer and isn't listed.
+ */
+function hostList(raw: string, sockets: boolean): string[] {
+  let text = raw;
+  try {
+    text = decodeURIComponent(raw);
+  } catch {
+    // Left as written.
+  }
+  const out: string[] = [];
+  for (const part of text.split(",")) {
+    const h = part.trim();
+    if (!h || (sockets && h.startsWith("/"))) continue;
+    out.push(h.startsWith("[") ? h.replace(/\].*$/, "]") : h.replace(/:.*$/, ""));
+  }
+  return out;
+}
+
+/**
+ * The hosts a Postgres (libpq) or MongoDB URL names, as those clients read it: the hosts are a
+ * comma-separated list (`localhost:5432,evil.com:5432`), and libpq's `host=` and `hostaddr=` query
+ * parameters override them. A host that is a path (a Unix socket, `host=/tmp`) is this computer and
+ * isn't listed.
+ *
+ * - User info: libpq ends it at the first `@` and a URL parser at the last, so the hosts after both
+ *   count (`u@evil.com,x@localhost` names `evil.com`). A second raw `@` reads as part of a host,
+ *   which isn't local, so such a URL is refused: failing closed.
+ * - A parameter's key counts once decoded (`hos%74=evil.com`, `%68ostaddr=…`), in any case.
+ * - The authority ends where the next URL in a list starts (`…/db,postgresql://evil.com/db`), but the
+ *   `host=` and `hostaddr=` scan reads the whole run to the next whitespace, so a parameter value
+ *   holding a URL (`?application_name=ftp://x/&host=evil.com`) can't hide a later `host=`.
+ */
+function multiHosts(text: string): string[] {
+  const out: string[] = [];
+  const url = new RegExp(String.raw`(?<![a-z0-9])${DB_SCHEME}:\/\/((?:${NOT_NEXT_URL}[^\s/])*)`, "gi");
+  for (const m of text.matchAll(url)) {
+    const authority = m[1]!;
+    const hostsAfter = (at: number) => hostList(authority.slice(at + 1).split(/[?#]/)[0]!, true);
+    out.push(...hostsAfter(authority.indexOf("@")), ...hostsAfter(authority.lastIndexOf("@")));
+    const run = text.slice(m.index! + m[0].length - authority.length).match(/^\S*/)![0];
+    // Each parameter's key is decoded on its own, as libpq does, so `hos%74=` is `host=`.
+    for (const param of run.split(/[?&]/).slice(1)) {
+      const eq = param.indexOf("=");
+      if (eq < 0) continue;
+      let key = param.slice(0, eq);
+      try {
+        key = decodeURIComponent(key);
+      } catch {
+        // Left as written.
+      }
+      if (/^host(?:addr)?$/i.test(key)) out.push(...hostList(param.slice(eq + 1).split("#")[0]!, true));
+    }
+  }
+  return out;
+}
+
+/**
+ * Every other scheme's `scheme://` authority, its user info (to the last `@`) and ports left out,
+ * each host in a comma-separated list (`mysql://localhost:3306,evil.com:3306/db`,
+ * `redis+sentinel://localhost:26379,evil.com:26379`) read on its own.
+ */
+const AUTHORITY = new RegExp(String.raw`(?<![a-z0-9+.-])(?!${DB_SCHEME}:\/\/)[a-z][a-z0-9+.-]*:\/\/((?:${NOT_NEXT_URL}[^/\\\s?#])*)`, "gi");
+
+/** A hostname a client could connect to: a name or an IPv6 literal, not `*` or `,https`. */
+const HOSTNAME = /^(?:\[[0-9a-f:.]+\]|(?=.*[a-z0-9])[a-z0-9_.-]+)$/i;
+
+/**
+ * Every host an env value's URLs name (user info and port left out), read two ways so `localOnly`
+ * sees each host either reading finds: as a URL parser reads it (`new URL`, which is what the dev
+ * server's own client does with the value), and from the authority text itself, where user info
+ * can't hold `/`, `\`, `?` or `#`. A value such as `https://abc.supabase.co?x=a@localhost` therefore
+ * names `abc.supabase.co`, never `localhost` alone. Tabs and newlines are dropped first, as a URL
+ * parser drops them, so `http://localhost<tab>.evil.com` names `localhost.evil.com`.
+ *
+ * The parser also reads a special scheme (http, https, ws, wss, ftp, file) with any run of `/` and
+ * `\` after its colon, or none: `http:evil.com`, `http:\\evil.com`, `https:/evil.com` and
+ * `file:\\evil.com\share` all name `evil.com`.
+ *
+ * Every host in a comma-separated host list counts (`mysql://localhost:3306,evil.com:3306/db`), and
+ * each URL in a list ends where the next one starts. Only URLs are read: a libpq keyword string
+ * (`host=evil.com dbname=x`) or a bare host name isn't.
  */
 export function hostsIn(value: string): string[] {
+  const text = value.replace(/[\t\n\r]/g, "");
   const out = new Set<string>();
-  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/(?:[^@/\\\s?#]*@)?(\[[^\]\s]+\]|[^/\\:\s?#@]+)/gi)) out.add(m[1]!);
-  for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi)) {
+  // Postgres and MongoDB URLs are read as their own clients read them (multiHosts).
+  for (const m of text.matchAll(AUTHORITY)) for (const host of hostList(m[1]!.slice(m[1]!.lastIndexOf("@") + 1), false)) out.add(host);
+  for (const host of multiHosts(text)) out.add(host);
+  // The no-slash forms' authority text too, its host ended at punctuation that would end the URL
+  // in a list, JSON or quotes (`http:evil.com,…`, `"http:evil.com"`), so the parser's reading of the
+  // whole run can't hide it. `file:` counts with two separators and a host (`file:///path` names none).
+  for (const m of text.matchAll(/\b(?:(?:https?|wss?|ftp):[/\\]*|file:[/\\]{2})(?:[^@/\\\s?#,;'"()<>|]*@)?(\[[^\]\s]+\]|[a-z0-9][^/\\:\s?#@,;'"()<>|]*)/gi)) out.add(m[1]!);
+  for (const m of text.matchAll(/\b(?:[a-z][a-z0-9+.-]*:\/\/|(?:https?|wss?|ftp|file):)\S+/gi)) {
     let url: URL;
     try {
       url = new URL(m[0]);
     } catch {
       continue;
     }
-    if (url.hostname) out.add(url.hostname);
+    if (HOSTNAME.test(url.hostname)) out.add(url.hostname);
   }
   return [...out];
 }

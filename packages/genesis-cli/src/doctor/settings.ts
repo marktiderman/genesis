@@ -71,6 +71,7 @@ export const GENESIS_CONFIG_KEYS: readonly string[] = [
   "notifications",
   "observability",
   "preset",
+  "preview",
   "privacy",
   "release",
   "repo",
