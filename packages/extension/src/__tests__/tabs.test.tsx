@@ -73,6 +73,9 @@ describe("matchesUrl", () => {
       true,
     );
     expect(matchesUrl("http://localhost:3000/a", "http://*:3000/*")).toBe(true);
+    expect(matchesUrl("http://localhost:3000/a", "http://localhost:*/*")).toBe(
+      true,
+    );
     // A RegExp matches anywhere unless anchored, as documented.
     expect(matchesUrl("https://evil.test/?q=example.com", /example\.com/)).toBe(
       true,
@@ -180,6 +183,28 @@ describe("with host access only (no tabs permission)", () => {
     await expect(fake.tabs!.query({ url: "bad" })).rejects.toThrow(
       /Invalid url pattern/,
     );
+  });
+
+  it("tabs.query refuses what Chrome refuses, even with no tabs open", async () => {
+    for (const bad of [
+      "https://*example.com/*",
+      "https://ex*ample.com/*",
+      "https://*.*.example.com/*",
+      "https:///*",
+      "https://example.com:8x/*",
+    ])
+      await expect(fake.tabs!.query({ url: bad })).rejects.toThrow(
+        /Invalid url pattern/,
+      );
+    for (const good of [
+      "<all_urls>",
+      "*://*/*",
+      "https://*.example.com/*",
+      "http://localhost:8080/*",
+      "http://localhost:*/*",
+      "file:///*",
+    ])
+      expect(await fake.tabs!.query({ url: good })).toEqual([]);
   });
 
   it("onActiveTabUrl reports such a tab with url null, never the previous address", async () => {

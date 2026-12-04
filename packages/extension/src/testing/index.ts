@@ -141,6 +141,17 @@ export interface ChromeFakeOptions {
   hostAccess?: UrlPattern[];
 }
 
+// Chrome's match pattern grammar: a host is `*`, `*.` and a name, or a name
+// (no other `*`), with an optional `:port` or `:*`; only file:// may omit it.
+function validPattern(pattern: string): boolean {
+  if (pattern === "<all_urls>") return true;
+  const found = /^(\*|[a-z][a-z0-9+.-]*):\/\/([^/]*)\/.*$/i.exec(pattern);
+  if (!found) return false;
+  const [, scheme, host] = found as unknown as [string, string, string];
+  if (host === "") return scheme.toLowerCase() === "file";
+  return /^(\*|(\*\.)?[^*:]+)(:(\d+|\*))?$/.test(host);
+}
+
 export function installChromeFake({
   id = "testextensionid",
   hostAccess,
@@ -306,11 +317,7 @@ export function installChromeFake({
         // As Chrome: every pattern must be valid; an empty list filters nothing.
         const list = patterns === undefined ? [] : [patterns].flat();
         for (const p of list)
-          if (
-            p !== "<all_urls>" &&
-            !/^(\*|[a-z][a-z0-9+.-]*):\/\/[^/]*\/.*$/i.test(p)
-          )
-            throw new Error(`Invalid url pattern '${p}'`);
+          if (!validPattern(p)) throw new Error(`Invalid url pattern '${p}'`);
         const url = list.length ? list : undefined;
         return [...tabs.values()].map(seen).filter(
           (t) =>
