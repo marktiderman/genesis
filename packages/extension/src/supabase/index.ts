@@ -41,28 +41,66 @@ function area(name: SessionArea) {
   return store;
 }
 
+export interface SessionStorageOptions {
+  area?: SessionArea;
+  /**
+   * Keep content scripts out of the area the session is in (default true):
+   * before its first read or write, the area's access level is set to
+   * `TRUSTED_CONTEXTS`, so only the extension's own pages and its service
+   * worker can read the refresh token. If that can't be done, reads and
+   * writes fail rather than use an area content scripts can read. Content scripts run in pages a site
+   * controls, and `chrome.storage.local` is open to them by default. This
+   * covers the whole area: a content script of yours that reads other keys
+   * in `local` loses them too (send it what it needs by message instead), or
+   * pass `false` and keep the session in `area: "session"` (closed to
+   * content scripts already, but gone when the browser closes).
+   */
+  trustedOnly?: boolean;
+}
+
 /** supabase-js `auth.storage` on `chrome.storage.local` (or `.session`). */
 export function chromeSessionStorage({
   area: name = "local",
-}: { area?: SessionArea } = {}): SessionStorage {
+  trustedOnly = true,
+}: SessionStorageOptions = {}): SessionStorage {
+  let closed: Promise<void> | undefined;
+  // `session` is closed to content scripts already. For `local`, the session
+  // is never read or written until the area is closed: if Chrome can't close
+  // it (no setAccessLevel, or a refusal), every call fails, and tries again
+  // next time, rather than keep the token where content scripts can read it.
+  const open = async () => {
+    const store = area(name);
+    if (!trustedOnly || name === "session") return store;
+    if (!store.setAccessLevel)
+      throw new Error(
+        "genesis-extension: chrome.storage.local can't be closed to content scripts here (Chrome 102+); pass trustedOnly: false to keep the session there anyway.",
+      );
+    closed ??= store
+      .setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })
+      .catch((error: unknown) => {
+        closed = undefined;
+        throw error;
+      });
+    await closed;
+    return store;
+  };
   return {
     async getItem(key) {
-      const value = (await area(name).get(key))[key];
+      const value = (await (await open()).get(key))[key];
       if (value == null) return null;
       return typeof value === "string" ? value : JSON.stringify(value);
     },
     async setItem(key, value) {
-      await area(name).set({ [key]: value });
+      await (await open()).set({ [key]: value });
     },
     async removeItem(key) {
-      await area(name).remove(key);
+      await (await open()).remove(key);
     },
   };
 }
 
-export interface ExtensionAuthOptions {
+export interface ExtensionAuthOptions extends SessionStorageOptions {
   storageKey?: string;
-  area?: SessionArea;
 }
 
 /**
@@ -76,9 +114,10 @@ export interface ExtensionAuthOptions {
 export function extensionAuthOptions({
   storageKey = DEFAULT_SESSION_KEY,
   area: name = "local",
+  trustedOnly = true,
 }: ExtensionAuthOptions = {}) {
   return {
-    storage: chromeSessionStorage({ area: name }),
+    storage: chromeSessionStorage({ area: name, trustedOnly }),
     storageKey,
     flowType: "pkce" as const,
     persistSession: true,

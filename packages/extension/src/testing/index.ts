@@ -77,11 +77,19 @@ export interface SidePanelOptions {
 function storageArea(
   name: string,
   fire: (changes: Record<string, StorageChange>, area: string) => void,
-): StorageArea {
+): StorageArea & { accessLevel: string } {
   const data = new Map<string, unknown>();
   const copy = (v: unknown) =>
     v === undefined ? undefined : structuredClone(v);
   return {
+    // Chrome's default for each area; content scripts aren't modelled.
+    accessLevel:
+      name === "session"
+        ? "TRUSTED_CONTEXTS"
+        : "TRUSTED_AND_UNTRUSTED_CONTEXTS",
+    async setAccessLevel({ accessLevel }) {
+      this.accessLevel = accessLevel;
+    },
     async get(keys) {
       const list =
         keys == null ? [...data.keys()] : Array.isArray(keys) ? keys : [keys];
@@ -131,6 +139,17 @@ export interface ChromeFakeOptions {
    * `tabs.query` and the events), as in Chrome. Default: every address.
    */
   hostAccess?: UrlPattern[];
+}
+
+// Chrome's match pattern grammar: a host is `*`, `*.` and a name, or a name
+// (no other `*`), with an optional `:port` or `:*`; only file:// may omit it.
+function validPattern(pattern: string): boolean {
+  if (pattern === "<all_urls>") return true;
+  const found = /^(\*|[a-z][a-z0-9+.-]*):\/\/([^/]*)\/.*$/i.exec(pattern);
+  if (!found) return false;
+  const [, scheme, host] = found as unknown as [string, string, string];
+  if (host === "") return scheme.toLowerCase() === "file";
+  return /^(\*|(\*\.)?[^*:]+)(:(\d+|\*))?$/.test(host);
 }
 
 export function installChromeFake({
@@ -294,15 +313,20 @@ export function installChromeFake({
         if (!tab) throw new Error(`No tab with id: ${tabId}.`);
         return seen(tab);
       },
-      async query({ active, windowId, currentWindow }) {
-        return [...tabs.values()]
-          .filter(
-            (t) =>
-              (active === undefined || t.active === active) &&
-              (windowId === undefined || t.windowId === windowId) &&
-              (!currentWindow || t.windowId === 1),
-          )
-          .map(seen);
+      async query({ active, windowId, currentWindow, url: patterns }) {
+        // As Chrome: every pattern must be valid; an empty list filters nothing.
+        const list = patterns === undefined ? [] : [patterns].flat();
+        for (const p of list)
+          if (!validPattern(p)) throw new Error(`Invalid url pattern '${p}'`);
+        const url = list.length ? list : undefined;
+        return [...tabs.values()].map(seen).filter(
+          (t) =>
+            (active === undefined || t.active === active) &&
+            (windowId === undefined || t.windowId === windowId) &&
+            (!currentWindow || t.windowId === 1) &&
+            // As Chrome: a tab whose address it can't read never matches.
+            (url === undefined || (!!t.url && matchesUrl(t.url, url))),
+        );
       },
       onUpdated: onUpdated.event,
       onActivated: onActivated.event,

@@ -95,6 +95,42 @@ describe("chromeSessionStorage", () => {
     expect(await fake.storage.session!.get("k")).toEqual({ k: "v" });
   });
 
+  it("closes chrome.storage.local to content scripts before it holds the session, unless told not to", async () => {
+    const level = () =>
+      (fake.storage.local as unknown as { accessLevel: string }).accessLevel;
+    expect(level()).toBe("TRUSTED_AND_UNTRUSTED_CONTEXTS");
+    await chromeSessionStorage({ trustedOnly: false }).setItem("k", "v");
+    expect(level()).toBe("TRUSTED_AND_UNTRUSTED_CONTEXTS");
+    await chromeSessionStorage().getItem("k");
+    expect(level()).toBe("TRUSTED_CONTEXTS");
+  });
+
+  it("refuses to read or write the session where it can't close the area, and tries again", async () => {
+    const local = fake.storage.local as unknown as {
+      setAccessLevel?: (o: unknown) => Promise<void>;
+    };
+    const real = local.setAccessLevel!;
+    local.setAccessLevel = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("not allowed"));
+    const store = chromeSessionStorage();
+    await expect(store.setItem("k", "v")).rejects.toThrow("not allowed");
+    expect(await fake.storage.local.get("k")).toEqual({});
+    local.setAccessLevel = real;
+    await store.setItem("k", "v");
+    expect(await store.getItem("k")).toBe("v");
+    delete local.setAccessLevel;
+    await expect(chromeSessionStorage().getItem("k")).rejects.toThrow(
+      /trustedOnly: false/,
+    );
+    expect(
+      await chromeSessionStorage({ trustedOnly: false }).getItem("k"),
+    ).toBe("v");
+    expect(
+      await chromeSessionStorage({ area: "session" }).getItem("k"),
+    ).toBeNull();
+  });
+
   it("gives createClient PKCE options that never read the page's address", () => {
     expect(extensionAuthOptions()).toMatchObject({
       storageKey: DEFAULT_SESSION_KEY,
