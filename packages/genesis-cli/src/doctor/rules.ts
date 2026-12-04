@@ -67,6 +67,9 @@ export const BUILTIN_RULES = [
   "migration-testing-kit",
   "migration-view-rls",
   "exposed-schema-created-later",
+  // security pack (supabase.ts)
+  "data-api-schemas",
+  "security-skipped",
   // packages pack
   "package-app-import",
   "package-undeclared-dependency",
