@@ -87,8 +87,8 @@ export interface PublishOptions {
    * where images load from. A store adds its own `assetOrigin`.
    */
   assetOrigins?: readonly string[];
-  /** The checks the app chooses (sample pictures): each blocks, warns (the default) or is off. */
-  checks?: SiteCheckLevels;
+  /** The sample-pictures check the app chooses: blocks, warns (the default) or is off. Missing forms are `checkSite`'s. */
+  checks?: Pick<SiteCheckLevels, "sampleImages">;
 }
 
 export interface NewPage {

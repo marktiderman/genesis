@@ -295,8 +295,8 @@ export interface CheckReleaseOptions {
   logo?: string;
   lookup?: Lookup;
   reserved?: ReservedPaths;
-  /** The checks the app chooses (sample pictures): each blocks, warns (the default) or is off. */
-  checks?: SiteCheckLevels;
+  /** The sample-pictures check the app chooses: blocks, warns (the default) or is off. Missing forms are `checkSite`'s. */
+  checks?: Pick<SiteCheckLevels, "sampleImages">;
 }
 
 /**

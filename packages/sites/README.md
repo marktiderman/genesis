@@ -535,9 +535,11 @@ the section and the picture to replace.
 
 ### Checks the app chooses
 
-Those two checks are yours to set, on `<SiteEditor checks>`, `checkSite`,
-`publishSite`, a store's `publish` and `checkRelease`. Each one blocks the
-publish, warns in the Publish panel, or is off; left out, it warns.
+Those two checks are yours to set, on `<SiteEditor checks>`, `checkSite` and
+`publishSite`. Each one blocks the publish, warns in the Publish panel, or is
+off; left out, it warns. A store's `publish` and `checkRelease` take
+`sampleImages` only: the forms check needs your forms, so it runs in
+`checkSite`.
 
 ```tsx
 <SiteEditor checks={{ sampleImages: "block", missingForms: "warn" }} … />
