@@ -467,9 +467,13 @@ root props (ISO times with an offset), set in the editor's Publish tab under
 the published page is as if it weren't there: an unknown path (its 404 page
 with `unknownPath: "not-found"`), and out of the sitemap. The editor's preview
 always shows it. A sale's landing page that ends at midnight needs no publish
-and no purge job: the page, its 404 answer and the sitemap are cached no longer
-than the next boundary (`s-maxage` up to it, and no `stale-while-revalidate`),
-so the CDN asks again then. `handleSiteRequest`'s `now` sets the clock for
+and no purge job: the page, its 404 answer, a prefix redirect over it and the
+sitemap are cached no longer than the next boundary (`s-maxage` up to it, and
+no `stale-while-revalidate`), so the CDN asks again then. That holds for what
+the package answers: with the default `unknownPath: "fall-through"` a hidden
+page returns `null`, and the host serves its own 404 and owns its cache, so
+keep that 404 out of the shared cache (or use `"not-found"`) for the page to
+appear on time. `handleSiteRequest`'s `now` sets the clock for
 tests. A publish refuses an end before its start, and dates on the home page,
 the 404 page or the blog's post page. `isPageShown`, `nextPageBoundary`,
 `pageWindow` and `pageWindowProblems` are exported.
