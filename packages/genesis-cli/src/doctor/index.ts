@@ -27,7 +27,7 @@ import {
 import { checkNativePack } from "./native.js";
 import { scanFiles } from "./scan.js";
 import { checkPackagesPack } from "./packages.js";
-import { checkSupabasePack } from "./supabase.js";
+import { checkSecurityPack, checkSupabasePack } from "./supabase.js";
 import { checkVersionSkew } from "./versions.js";
 import { checkDuplicatePackages, checkPeerRanges } from "./installs.js";
 import { checkHandRolledSubNav, checkLocalGenesisCopies, checkPageLayouts, checkRecordViews } from "./structure.js";
@@ -333,6 +333,7 @@ export function builtinChecks(config: DoctorConfig, options: { contracts?: boole
     native: { name: "native", check: checkNativePack },
     supabase: { name: "supabase", check: checkSupabasePack },
     packages: { name: "packages", check: checkPackagesPack },
+    security: { name: "security", check: checkSecurityPack },
   };
   return [
     { name: "layout", check: checkProjectLayout },

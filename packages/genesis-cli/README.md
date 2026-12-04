@@ -1208,7 +1208,7 @@ pull request.
 
 ### Rule packs
 
-Three packs are opt-in, so a web app is unaffected until it lists them. Turn them on explicitly
+Four packs are opt-in, so a web app is unaffected until it lists them. Turn them on explicitly
 (they are not auto-detected, so adding `expo` or a `supabase/` folder never changes a build's
 result on its own):
 
@@ -1282,6 +1282,24 @@ migrations never fail a build. In CI, check out with full history and fetch the 
   with: { fetch-depth: 0 }
 - run: git fetch origin main
 ```
+
+**`security`**, opt-in security rules an app chooses to enforce. Each one is set with
+`rules.<rule>` (`error`, `warn`, `info` or `off`) and silenced per finding with `allow`, like any
+other rule. It reads the supabase pack's settings (`migrations`, `base`, `since`,
+`exposedSchemas`), which need that pack listed; on its own it uses their defaults.
+
+```json
+{
+  "doctor": {
+    "packs": ["supabase", "security"],
+    "security": { "allMigrations": false }
+  }
+}
+```
+
+| Rule | Level | What it flags |
+| --- | --- | --- |
+| `data-api-schemas` | error | When `supabase.exposedSchemas` isn't set: the schemas `supabase/config.toml` `[api] schemas` serves (beside the migrations folder, when the Data API is on and lists any) get the supabase pack's row level security and view checks (`migration-rls`, `migration-view-rls`), reported under this id. With the supabase pack on, that's the served schemas it doesn't already check (anything but `public`); without it, every served schema, and the grant check (`migration-grants`) against the served list too. Only new or changed migrations are reported, told apart as the supabase pack does (`base`, `since`); a finding counts where it points, so a table created in an applied migration and only moved into a served schema later isn't reported until `allMigrations` is on. `"security": { "allMigrations": true }` reports every migration. Without git or the base ref, and with no `since`, it's skipped with one warning. Quiet when `exposedSchemas` is set (the app's word on what is served), when the Data API is off, and when there's no config.toml or migrations folder. |
 
 **`packages`**, for the app's [local packages](#local-packages). Each one is held to a
 Genesis package's standard. The change rules compare against a base ref, given as

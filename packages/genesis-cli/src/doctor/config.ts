@@ -529,6 +529,7 @@ const KNOWN = new Set<string>([
   "native",
   "supabase",
   "packages",
+  "security",
   "routesDir",
   "packageRules",
   "ratchet",
@@ -551,12 +552,13 @@ export const EXTENSION_REASON_MIN = { chars: 40, words: 6 } as const;
 const PATTERN_KEYS = new Set(["id", "level", "files", "exclude", "forbid", "require", "path", "message", "newOnly"]);
 const PACKAGE_RULE_KEYS = new Set(["level", "files", "exclude", "reason"]);
 const CONTRACT_KEYS = new Set(["out", "schemas", "databaseEnv"]);
-const PACKS = new Set(["native", "supabase", "packages"]);
+const PACKS = new Set(["native", "supabase", "packages", "security"]);
 /** Each pack's settings: key → "string", "path" (app-relative folder, normalized), "list" or "boolean". */
 const PACK_KEYS: Record<string, Record<string, "string" | "path" | "list" | "boolean">> = {
   native: { routerRoot: "path" },
   supabase: { migrations: "path", base: "string", exposedSchemas: "list", since: "string", automaticBranching: "boolean" },
   packages: { base: "string" },
+  security: { allMigrations: "boolean" },
 };
 
 /** An app-relative folder in POSIX form (`./app/` → `app`); absolute paths and paths leaving the app are rejected. */
