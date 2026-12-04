@@ -6,7 +6,7 @@ replies, threads, reactions, read state, live updates and push.
 
 | Entry | What it is |
 |---|---|
-| `@marktiderman/genesis-chat` | The headless core: types, `createChatClient`, the send outbox, thread logic, media rules. No React. |
+| `@marktiderman/genesis-chat` | The headless core: types, `createChatClient`, the send outbox, thread logic, media rules, and the client's verbs as genesis-core actions (`chatActions`, see Actions). No React. |
 | `/react` | Hooks for web and native: `ChatProvider`, `useInbox`, `useInboxActions`, `useConversation`, `useMessageActions`, and for 0002 `useTopics`, `useScheduled`, `useAvailability`, `useBroadcast`, `useSearch`, `useLinkPreviews`. |
 | `/web` | Renderers on genesis-ui: inbox, thread, composer (text, photos, voice, video, emoji, scheduled send), media, topics, search, availability, broadcast, and the chat dock. |
 | `/native` | Beta: screens and parts on genesis-ui-native (inbox, thread, search, availability), voice notes, photos and video, and the push block's glue. See "On native" below. |
@@ -612,6 +612,71 @@ by clients and never stored.
 A message queues a `push` effect, a voice note or video a `transcribe` effect, a deleted file a
 `storage.remove` effect. `createChatRunner` (from `/server`) claims and settles them; nothing is sent
 from a trigger.
+
+## Actions
+
+Every write the client makes is also a genesis-core action ([ADR 0030](https://github.com/marktiderman/genesis/blob/main/docs/adr/0030-actions.md)):
+`chatActions(client, options?)` returns one `defineAction` definition per verb, each running
+exactly the client's call, with its id, words and confirmation, and the keys its hooks read that go
+stale. The chat hooks run them through genesis-core's runner (`createActionRunner`), so a screen of
+your own, a command palette or a keyboard shortcut runs the same thing.
+
+| Id | Target | Input |
+|---|---|---|
+| `chat.startConversation` | none | `{ kind, memberIds, options? }` |
+| `chat.send` | none | the message, and `files` through an outbox |
+| `chat.edit` | a message | `{ body, mentions? }` |
+| `chat.remove` | a message (destructive, asks) | |
+| `chat.react` | a message | `{ emoji, on? }` |
+| `chat.pin`, `chat.save` | a message | `{ on? }` (`save` also `note?`) |
+| `chat.report` | a message | `{ reason, note? }` |
+| `chat.markRead` | a conversation | `{ seq? }` |
+| `chat.deleteForMe` | a conversation (destructive, asks) | `{ seq? }` |
+| `chat.setMySettings`, `chat.updateConversation` | a conversation | the settings |
+| `chat.addMembers`, `chat.removeMember` (destructive) | a conversation | `{ userIds }`, `{ userId? }` |
+| `chat.setStatus`, `chat.setTopic` | a conversation | `{ status, assigneeId? }`, `{ topic, input? }` |
+| `chat.schedule`, `chat.cancelScheduled` (destructive) | none, a scheduled message | the message, nothing |
+| `chat.setAvailability`, `chat.broadcast` | none | your hours, `{ conversationIds, body }` |
+
+A target is `{ id }` (a `ChatMessage` or a `ScheduledMessage` is one; give a message its
+`conversationId` so its conversation's lists go stale). Only `chat.remove` and `chat.deleteForMe`
+ask first, as the screens always have, in `chatActionWords`' English; `options.confirm` gives your
+own words or `false`, and with `options.userId` the delete question says when the message is
+someone else's. An action never makes a message list stale (its pages would drop): the
+conversation's live hint updates it, and `useMessageActions` puts the changed message in at once.
+With `options.outbox`, `chat.send` queues through the outbox (shown at once, retried safely) and
+resolves with the client id; without one it calls `client.send`. `client` may be a function, read
+at each run.
+
+```tsx
+import { createActionRunner, ActionRegistry } from "@marktiderman/genesis-core/actions";
+import { useAction } from "@marktiderman/genesis-core/hooks";
+import { chatActions, type ChatClient, type ChatMessage } from "@marktiderman/genesis-chat";
+import { useChatActions } from "@marktiderman/genesis-chat/react";
+
+declare const client: ChatClient;
+declare const message: ChatMessage;
+
+// Anywhere: run one, or list them all for a palette.
+const actions = chatActions(client);
+const runner = createActionRunner({ confirm: async () => window.confirm("Delete this message?") });
+await runner.run(actions.pin, message, { on: true });
+new ActionRegistry().register(...Object.values(actions));
+
+// Under ChatProvider: the provider's own, sending through its outbox.
+function PinButton({ m }: { m: ChatMessage }) {
+  const pin = useAction(useChatActions().pin);
+  return <button onClick={() => void pin.run(m, { on: true })}>Pin</button>;
+}
+```
+
+`ChatProvider`'s `onActionEvent` hears every action a chat hook runs (`{ id, phase, targetCount,
+durationMs? }` at start, success and error), for your analytics. `useMessageActions({ confirm })`
+and `useInboxActions({ confirm, labels })` ask through the runner's confirm, as the web thread and
+inbox (their dialogs) and the native inbox (the system alert) do; with a confirm, `useInboxActions`
+sets `confirmsDelete` and `inboxRowActions` leaves the question to the action. Without one they run
+at once, as before, for a screen that has asked already (the native message menu does);
+`withoutConfirm(action)` is that form of any action.
 
 ## Topics, scheduled send, availability, broadcast, search, previews (migration 0002)
 

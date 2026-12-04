@@ -314,7 +314,7 @@ they open it:
 
 | Prefix | Means | Example |
 | --- | --- | --- |
-| `define*` | A checked, frozen declaration, made once at module scope | `defineView`, `defineTask`, `defineBlock` |
+| `define*` | A checked, frozen declaration, made once at module scope | `defineView`, `defineTask`, `defineBlock`, `defineAction` |
 | `create*` | A runtime instance: a client, a store, a handler, a provider | `createSupabaseProvider`, `createAiHandler` |
 | `use*` | A React hook | `useResourceForm`, `useWorkspace` |
 | `with*` | A wrapper that returns the same kind of thing it takes | `withGenesis` |
@@ -327,6 +327,13 @@ instance `create*`, a pure result `to*` or `resolve*`. Factory suffixes follow t
 `…Handler` (Request → Response), `…Provider`, `…Adapter`, `…Store`, `…Client`, `…Runner`,
 `…Sink`. The check (`pnpm check:export-prefixes`, CI on pull requests) reads only exports a pull
 request adds, so nothing existing is renamed; an old name moves only through a deprecated alias.
+
+A package's writes are actions ([ADR 0030](./adr/0030-actions.md)): each verb a person runs is a
+`defineAction` definition, run through genesis-core's one runner (`createActionRunner`,
+`useAction`), so its screens, an app's own screens, the palette and AI tools run the same thing.
+A resource's are `resourceActions(view)` and `actionsOfView(view)`; genesis-chat's are
+`chatActions(client)` (`chat.send`, `chat.pin`, `chat.deleteForMe`…), which its own web and native
+screens run.
 
 ## Native screens follow iOS
 

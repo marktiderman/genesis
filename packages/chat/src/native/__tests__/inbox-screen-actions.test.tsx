@@ -114,7 +114,10 @@ describe("ChatInboxScreen's row actions", () => {
 
   it("Delete asks first, then deletes for you only, up to the last message the row showed", async () => {
     const { client, qc, byId } = await renderWith(row(0));
+    const before = alerts.length;
     byId("delete").onPress();
+    // chat.deleteForMe asks through genesis-core's runner, with the system alert.
+    await waitFor(() => expect(alerts.length).toBe(before + 1));
     expect(client.deleteConversationForMe).not.toHaveBeenCalled();
     expect(alerts.at(-1)!.body).toMatch(/removed for you/);
     const confirm = alerts.at(-1)!.buttons.find((b) => b.text === "Delete")!;
@@ -136,7 +139,9 @@ describe("ChatInboxScreen's row actions", () => {
     });
     failing.byId("unread").onPress();
     await waitFor(() => expect(alerts.at(-1)).toMatchObject({ title: "That didn't work", body: "You aren't in this conversation" }));
+    const before = alerts.length;
     failing.byId("delete").onPress();
+    await waitFor(() => expect(alerts.length).toBe(before + 1));
     alerts.at(-1)!.buttons.find((b) => b.text === "Delete")!.onPress!();
     await waitFor(() => expect(alerts.at(-1)).toMatchObject({ title: "That didn't work", body: "Offline" }));
     // A failed delete leaves the cached thread alone.

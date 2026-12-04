@@ -25,6 +25,7 @@ import { rowActionLabel, type RowSwipeAction } from "@marktiderman/genesis-core/
 import { renderSlot, type SlotPropsFor, type Slots } from "@marktiderman/genesis-core/slots";
 import { isNativeIconName, NativeEmptyState, NativeLoadingState, NativeRowActions, NativeSwipeRow, NativeText, useGenesisModules, type NativeIconName, type RowActionsMenuProps } from "@marktiderman/genesis-ui-native/components";
 import { composeHeaderOptions, InboxPage, useHideTabBar, type InboxItem, type InboxPageProps, type InboxPageSlotMap } from "@marktiderman/genesis-ui-native/layouts";
+import type { ConfirmSpec } from "@marktiderman/genesis-core/actions";
 import type { ChatInboxItem } from "../core/types";
 import { inboxRowActions, useChat, useInbox, useInboxActions, usePeople, usePerson, type ChatAttachmentKind, type ChatConfirm } from "../react/index";
 import { attachmentPreview } from "./attachment-cards";
@@ -284,8 +285,10 @@ const NO_SLOT_PROPS: SlotPropsFor<ChatInboxSlotMap> = Object.freeze({});
 export function ChatInboxScreen(props: ChatInboxScreenProps) {
   const { onOpen, onStart, kind, kinds, excludeKinds, archived = false, rowActions, search = true, pinned: showPinned = true, nativeHeader = true, slots = NO_SLOTS, slotProps = NO_SLOT_PROPS, pageProps, testID = "chat-inbox" } = props;
   const { userId, attachmentKinds } = useChat();
-  const act = useInboxActions();
   const { copy, person: known } = useChatNative();
+  // Delete for me runs as chat.deleteForMe through genesis-core's runner, which asks with the system alert.
+  const askAction = useCallback((spec: ConfirmSpec) => alertConfirm(copy.cancel)(spec.title, spec.body ?? "", spec.confirmLabel ?? copy.deleteConversation), [copy]);
+  const act = useInboxActions({ confirm: askAction, labels: copy });
   const c = useChatColors();
   // The header and the tab bar are set through the app's router module; without it, the app's own.
   const hasRouter = Boolean(useGenesisModules().router?.StackScreen);

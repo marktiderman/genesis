@@ -26,6 +26,7 @@ import {
   type Ref,
 } from "react";
 import { ArrowLeft, ImagePlus, MessageSquare, Pin, Search } from "lucide-react";
+import type { ConfirmSpec } from "@marktiderman/genesis-core/actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -354,7 +355,6 @@ export function ChatThread({
   const [chosenTopic, setChosenTopic] = useState<string | null>(null);
   const topic = topicProp ?? chosenTopic ?? undefined;
   const state = useConversation(conversationId, { threadRootId, topic, markRead });
-  const actions = useMessageActions();
   const pinIds = usePins(conversationId);
   const { items, messages, members, role, canPost, conversation, activity } = state;
 
@@ -368,7 +368,24 @@ export function ChatThread({
 
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<ChatMessage | null>(null);
+  // Delete's question, asked by genesis-core's runner (chat.remove's confirmation) and answered by the dialog below.
+  const [confirmDelete, setConfirmDelete] = useState<{ spec: ConfirmSpec; answer: (ok: boolean) => void } | null>(null);
+  // Closed with the question open (the thread went away): answer it no, so the run settles.
+  const openDelete = useRef(confirmDelete);
+  openDelete.current = confirmDelete;
+  useEffect(() => () => openDelete.current?.answer(false), []);
+  const askDelete = useCallback(
+    (spec: ConfirmSpec) =>
+      new Promise<boolean>((answer) =>
+        setConfirmDelete((open) => {
+          // A second ask answers the first one no.
+          open?.answer(false);
+          return { spec, answer };
+        }),
+      ),
+    [],
+  );
+  const actions = useMessageActions({ confirm: askDelete });
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [dragging, setDragging] = useState(false);
   const composer = useRef<ChatComposerHandle | null>(null);
@@ -601,7 +618,7 @@ export function ChatThread({
         throw e;
       }
     },
-    askDelete: setConfirmDelete,
+    askDelete: (m) => void run(actions.remove(m)),
     askReport: setReporting,
     react: (m, emoji, on) => void run(actions.react(m, emoji, on)),
     pin: (m, on) => void run(actions.pin(m, on), on ? "Pinned" : "Unpinned"),
@@ -756,26 +773,31 @@ export function ChatThread({
         </Sheet>
       ) : null}
 
-      <AlertDialog open={confirmDelete !== null} onOpenChange={(o) => !o && setConfirmDelete(null)}>
+      <AlertDialog
+        open={confirmDelete !== null}
+        onOpenChange={(o) => {
+          if (o || !confirmDelete) return;
+          setConfirmDelete(null);
+          confirmDelete.answer(false);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this message?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirmDelete?.senderId === me ? "It's deleted for everyone in the conversation." : "It's deleted for everyone in the conversation, including the person who sent it."}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{confirmDelete?.spec.title}</AlertDialogTitle>
+            <AlertDialogDescription>{confirmDelete?.spec.body}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
-                const m = confirmDelete;
+                const asked = confirmDelete;
                 setConfirmDelete(null);
-                if (m) void run(actions.remove(m));
+                asked?.answer(true);
               }}
               data-testid="genesis-chat-confirm-delete"
             >
-              Delete
+              {confirmDelete?.spec.confirmLabel ?? "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

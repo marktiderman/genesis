@@ -13,5 +13,8 @@ export * from "./core/transfer";
 export * from "./core/availability";
 export * from "./core/extras";
 export * from "./core/inbox";
+export * from "./core/keys";
+// Chat's verbs as genesis-core actions (ADR 0030).
+export * from "./core/actions";
 // The in-memory client (demos, a showcase, tests): platform-neutral, so a native app reaches it here too.
 export { createMemoryChatClient, type MemoryChatClient, type MemoryChatOptions, type MemoryConversationSeed } from "./web/memory-client";
