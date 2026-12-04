@@ -185,6 +185,10 @@ export const PageDoc = z.object({
       title: z.string().trim().min(1).max(120),
       /** Leave out the site's header and footer (a focused landing page). */
       hideSiteChrome: z.boolean().optional(),
+      /** Shown from this time (ISO, with an offset); before it, as if the page weren't there. */
+      showFrom: z.iso.datetime({ offset: true }).optional(),
+      /** Shown until this time (ISO, with an offset); from it, as if the page weren't there. */
+      showUntil: z.iso.datetime({ offset: true }).optional(),
     }),
   }),
   content: z.array(SectionNode).max(60),

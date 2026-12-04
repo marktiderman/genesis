@@ -25,7 +25,9 @@ import { Separator } from "@marktiderman/genesis-ui/separator";
 import { Switch } from "@marktiderman/genesis-ui/switch";
 import { Textarea } from "@marktiderman/genesis-ui/textarea";
 import type { SiteIssue } from "../core/a11y";
-import type { ReleaseMeta, Seo } from "../core/schemas";
+import type { PageKind, ReleaseMeta, Seo } from "../core/schemas";
+import { NOT_FOUND_PATH } from "../core/not-found";
+import { pageWindowProblems } from "../core/schedule";
 import { isSafeImageSrc } from "../core/urls";
 import type { EditorRootProps } from "./data";
 import { useEditorServices } from "./services";
@@ -34,6 +36,8 @@ const usePuck = createUsePuck();
 
 export interface PublishPanelProps {
   pagePath: string;
+  /** The open page's kind: the blog's post page is always shown, so it has no show dates. */
+  pageKind?: PageKind;
   pageTitle: string;
   siteName: string;
   issues: SiteIssue[] | null;
@@ -122,6 +126,51 @@ function SeoFields({ siteName, pagePath, pageTitle, readOnly }: { siteName: stri
       <div className="flex items-center gap-2">
         <Switch id={`${id}-noindex`} checked={seo?.noindex === true} disabled={readOnly} onCheckedChange={(on) => set({ noindex: on || undefined })} />
         <Label htmlFor={`${id}-noindex`}>Hide this page from search engines</Label>
+      </div>
+    </section>
+  );
+}
+
+/** An ISO time as a datetime-local value, in the editor's time zone. */
+function toLocalInput(iso: unknown): string {
+  if (typeof iso !== "string") return "";
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "";
+  const local = new Date(t.getTime() - t.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+/** This page's show dates: before the first and from the second, it's as if the page weren't there. */
+function ShowDates({ pagePath, readOnly }: { pagePath: string; readOnly: boolean }) {
+  const root = usePuck((s) => s.appState.data.root);
+  const dispatch = usePuck((s) => s.dispatch);
+  const id = React.useId();
+  const props = (root.props ?? {}) as Record<string, unknown>;
+  const set = (key: "showFrom" | "showUntil", value: string) => {
+    const next = { ...props };
+    const t = value ? new Date(value) : null;
+    if (t && !Number.isNaN(t.getTime())) next[key] = t.toISOString();
+    else delete next[key];
+    dispatch({ type: "replaceRoot", root: { ...root, props: next as never } });
+  };
+  const problems = pageWindowProblems({ root: { props: props as never } }, pagePath);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (
+    <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3" data-gs-show-dates="">
+      <h3 id={`${id}-h`} className="text-sm font-semibold">
+        Show dates for {pagePath}
+      </h3>
+      <p className="text-sm text-muted-foreground">Before the start and from the end, visitors get the page-not-found page and the page leaves the sitemap. It switches on time, with no publish. Times are in {zone}.</p>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-from`}>Show from</Label>
+        <Input id={`${id}-from`} type="datetime-local" value={toLocalInput(props.showFrom)} disabled={readOnly} onChange={(e) => set("showFrom", e.currentTarget.value)} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-until`}>Show until</Label>
+        <Input id={`${id}-until`} type="datetime-local" value={toLocalInput(props.showUntil)} disabled={readOnly} aria-describedby={`${id}-until-hint`} onChange={(e) => set("showUntil", e.currentTarget.value)} />
+        <p id={`${id}-until-hint`} className={problems.length ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+          {problems.length ? problems.join(" ") : "Leave either empty: no start, or no end."}
+        </p>
       </div>
     </section>
   );
@@ -237,6 +286,7 @@ export function PublishPanel(props: PublishPanelProps) {
 
       <Separator />
       <SeoFields siteName={props.siteName} pagePath={props.pagePath} pageTitle={props.pageTitle} readOnly={props.readOnly === true || props.publishing} />
+      {props.pagePath !== "/" && props.pagePath !== NOT_FOUND_PATH && props.pageKind !== "post" ? <ShowDates pagePath={props.pagePath} readOnly={props.readOnly === true || props.publishing} /> : null}
 
       <Separator />
       <section aria-labelledby={`${id}-history`} className="flex flex-col gap-2">
