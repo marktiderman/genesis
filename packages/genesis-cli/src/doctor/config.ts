@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { SETTING_KEY, SETTINGS_PRESETS, isLockedEntry, type SettingsPreset } from "@marktiderman/genesis-config/settings";
 import { checkPreview, type GenesisPreview } from "../preview/config.js";
 import type { DoctorConfig } from "./types.js";
+import { isFullyRequired, POLICY_PACKS, requiredRule, VALIDATION_RULES } from "./guards.js";
 
 export type { GenesisPreview };
 
@@ -540,19 +541,18 @@ const KNOWN = new Set<string>([
 ]);
 const LEVELS = new Set(["error", "warn", "info", "off"]);
 /**
- * The rules that guard `allow`, `rules` and `packageRules` themselves under `--base`. Config can't
- * lower or allow them (an entry for one would switch its own check off), and the ratchet never lowers them.
+ * Rules config can't lower or allow: `extension-invalid` checks the config's own `extend` entries
+ * (an entry for it would switch its own check off). The ratchet rules (`allow-grew`,
+ * `rules-weakened`, `ratchet-skipped`) are ordinary rules of the `process` pack.
  */
-export const META_RULES: ReadonlySet<string> = new Set(["allow-grew", "rules-weakened", "ratchet-skipped", "extension-invalid"]);
+export const META_RULES: ReadonlySet<string> = new Set(["extension-invalid"]);
 /** Rules about the config's own entries: an extension can't cover them. */
 const CONFIG_RULES = new Set(["stale-exception", "stale-extension", "package-rule-override"]);
 const EXTENSION_KEYS = new Set(["rule", "file", "buildsOn", "reason", "upstream"]);
-/** A declared extension's reason is a sentence a reviewer can check, not a word. */
-export const EXTENSION_REASON_MIN = { chars: 40, words: 6 } as const;
 const PATTERN_KEYS = new Set(["id", "level", "files", "exclude", "forbid", "require", "path", "message", "newOnly"]);
 const PACKAGE_RULE_KEYS = new Set(["level", "files", "exclude", "reason"]);
 const CONTRACT_KEYS = new Set(["out", "schemas", "databaseEnv"]);
-const PACKS = new Set(["native", "supabase", "packages", "security"]);
+const PACKS = new Set(["native", "supabase", "packages", "security", ...POLICY_PACKS]);
 /** Each pack's settings: key → "string", "path" (app-relative folder, normalized), "list" or "boolean". */
 const PACK_KEYS: Record<string, Record<string, "string" | "path" | "list" | "boolean">> = {
   native: { routerRoot: "path" },
@@ -832,7 +832,8 @@ export function validateConfig(raw: unknown, source = "config"): DoctorConfig {
     if (!isObject(c.rules)) fail(`"rules" must be an object of rule → level`);
     for (const [rule, level] of Object.entries(c.rules as object)) {
       if (!LEVELS.has(level as string)) fail(`rules.${rule} must be "error", "warn", "info" or "off"`);
-      if (META_RULES.has(rule)) fail(`rules can't set ${rule}: it guards the config itself`);
+      if (META_RULES.has(rule) || VALIDATION_RULES.has(rule)) fail(`rules can't set ${rule}: it checks the config itself`);
+      if (isFullyRequired(rule)) fail(`rules can't set ${rule}: Genesis requires it (${requiredRule(rule)!.harm}). Except one finding with an allow entry and its reason`);
     }
   }
   if (c.allow !== undefined) {
@@ -856,16 +857,12 @@ export function validateConfig(raw: unknown, source = "config"): DoctorConfig {
       if (!isObject(e)) return fail(`${where} must be an object`);
       for (const k of Object.keys(e)) if (!EXTENSION_KEYS.has(k)) fail(`${where}: unknown key "${k}" (known: ${[...EXTENSION_KEYS].join(", ")})`);
       for (const k of ["rule", "file", "buildsOn", "reason"]) if (typeof e[k] !== "string" || !(e[k] as string).trim()) fail(`${where} needs "${k}"`);
-      const { rule, file, buildsOn, reason } = e as Record<string, string>;
+      const { rule, file, buildsOn } = e as Record<string, string>;
       if (META_RULES.has(rule!) || CONFIG_RULES.has(rule!)) fail(`${where} can't extend ${rule}: it is about the config, not the app's code`);
       if (!rule!.includes("/")) fail(`${where} can't extend ${rule}: only package rules declare extension points (a built-in rule's findings are fixed, or recorded as allow debt)`);
       if (/[*?[\]{}]/.test(file!)) fail(`${where}.file must be one file, not a glob: each extension is reviewed on its own`);
       e.file = appPath(file, `${where}.file`, fail);
       if (!/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(buildsOn!)) fail(`${where}.buildsOn must name a Genesis export, or a part of one ("FormBuilder", "ResourceView.slots")`);
-      const text = reason!.trim();
-      if (text.length < EXTENSION_REASON_MIN.chars || text.split(/\s+/).length < EXTENSION_REASON_MIN.words) {
-        fail(`${where} (${rule}) needs a reason of at least ${EXTENSION_REASON_MIN.words} words and ${EXTENSION_REASON_MIN.chars} characters: why the rule's primitive doesn't fit this file`);
-      }
       if (e.upstream !== undefined && (typeof e.upstream !== "string" || !e.upstream.trim())) fail(`${where}.upstream must be a link to the gap's write-up`);
       const key = `${rule}\0${e.file as string}`;
       if (seen.has(key)) fail(`${where} extends ${rule} in ${e.file as string} twice`);
@@ -894,6 +891,7 @@ export function validateConfig(raw: unknown, source = "config"): DoctorConfig {
       const setting = v as Record<string, unknown>;
       for (const k of Object.keys(setting)) if (!PACKAGE_RULE_KEYS.has(k)) fail(`${where}: unknown key "${k}" (known: level, files, exclude, reason)`);
       if (typeof setting.reason !== "string" || !setting.reason.trim()) fail(`${where} needs a "reason": a package rule is never changed silently`);
+      if (isFullyRequired(id)) fail(`${where}: Genesis requires ${id} (${requiredRule(id)!.harm}); it can't be changed here. Except one finding with an allow entry and its reason`);
       if (setting.level !== undefined && !LEVELS.has(setting.level as string)) fail(`${where}.level must be "error", "warn", "info" or "off"`);
       for (const k of ["files", "exclude"]) if (setting[k] !== undefined && !isStringList(setting[k])) fail(`${where}.${k} must be a list of globs`);
     }

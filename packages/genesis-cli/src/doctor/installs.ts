@@ -241,7 +241,8 @@ export function checkDuplicatePackages(ctx: DoctorContext): void {
     if (!(shipping.length === 1 && copies.every((c) => c === shipping[0] || c.devOnly))) {
       ctx.report({
         rule: "duplicate-genesis-package",
-        level: "warn",
+        // Required (guards.ts): two shipping copies split the app's contexts at run time.
+        level: "error",
         file: "package.json",
         subject: name,
         message:
