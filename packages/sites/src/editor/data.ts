@@ -8,6 +8,16 @@
  * and come back out on save. A page's header and footer (site parts) are
  * slots on Puck's root, so the canvas shows and edits the whole page.
  *
+ * A placeholder (sample content) carries the props it started with in
+ * `_placeholder`, so it stays one, wherever it came from (a template, or a
+ * `sample` preset added in the editor), until its props change.
+ *
+ * Puck draws an item over its component's `defaultProps` (the first preset's
+ * props), not only on insert. So an item from a document names every key of
+ * those defaults, set to `undefined` when the node doesn't have it: the canvas
+ * then draws what the document holds, as the live site does, never a preset's
+ * copy the page doesn't have.
+ *
  * The editor's Add picker offers each section's presets: a preset after the
  * first is its own Puck component, `type__n`, and turns back into `type` on
  * save, so stored documents only ever name registered types.
@@ -96,16 +106,20 @@ export function nodeToItem(node: SectionNode, slotKeys: SlotKeys = noSlots): Puc
     const nested = props[key];
     if (Array.isArray(nested)) props[key] = nested.map((n) => nodeToItem(n as SectionNode, slotKeys));
   }
+  // Every key of the component's defaults (the first preset's props) the node lacks, as unset: see the top of this file.
+  const unset: Record<string, undefined> = {};
+  for (const key of Object.keys(getSection(node.type)?.presets[0]?.props ?? {})) if (!(key in props)) unset[key] = undefined;
   return {
     type: componentNameOf(node),
     props: {
+      ...unset,
       ...props,
       id: node.id,
       _v: current.v,
-      ...(node.variant ? { _variant: node.variant } : {}),
+      _variant: node.variant,
       _hidden: node.hidden === true,
       _hideOn: node.hideOn?.length ? hideOnValue(node.hideOn) : "none",
-      ...(node.placeholder ? { _placeholder: true } : {}),
+      _placeholder: node.placeholder ? structuredClone(current.props) : undefined,
     },
   };
 }
@@ -164,8 +178,10 @@ export interface FromItemOptions {
   slotKeys?: SlotKeys;
   /**
    * A hash of the props each template placeholder had when the editor
-   * opened it (`placeholderSnapshot`), by section id. A placeholder stays one only while its props are unchanged:
-   * editing it clears the flag.
+   * opened it (`placeholderSnapshot`), by section id, for an item whose
+   * `_placeholder` is `true` (an item from `nodeToItem` carries its own
+   * starting props instead). A placeholder stays one only while its props
+   * are unchanged: editing it clears the flag.
    */
   placeholders?: ReadonlyMap<string, string>;
 }
@@ -186,8 +202,7 @@ export function itemToNode(item: PuckItem, options: FromItemOptions = {}): Secti
   }
   const hideOn: ("mobile" | "desktop")[] | undefined =
     _hideOn === "both" ? ["mobile", "desktop"] : _hideOn === "mobile" || _hideOn === "desktop" ? [_hideOn] : undefined;
-  const original = options.placeholders?.get(String(id));
-  const placeholder = _placeholder === true && original !== undefined && original === placeholderHash(props);
+  const placeholder = isSample(_placeholder, props, options.placeholders?.get(String(id)));
   return {
     id: safeSectionId(String(id)),
     type,
@@ -202,6 +217,22 @@ export function itemToNode(item: PuckItem, options: FromItemOptions = {}): Secti
 
 /** A placeholder's props as `itemToNode` sees them (empty values out), in any key order. */
 const placeholderHash = (props: Record<string, unknown>) => stableHash(stripArrayIds(pruneEmpty(props)) ?? {});
+
+/** Are these props still the sample they started as? `marker` is the item's `_placeholder`: its starting props, or `true` with a `snapshot` hash. */
+function isSample(marker: unknown, props: Record<string, unknown>, snapshot: string | undefined): boolean {
+  if (marker && typeof marker === "object" && !Array.isArray(marker)) return placeholderHash(marker as Record<string, unknown>) === placeholderHash(props);
+  return marker === true && snapshot !== undefined && snapshot === placeholderHash(props);
+}
+
+/**
+ * Is this Puck item a placeholder nobody has edited yet (sample content, as
+ * it came from its template or preset)? Its text fields then show their
+ * values as hints, so typing replaces the sample rather than adding to it.
+ */
+export function isUneditedSample(item: { type: string; props: Record<string, unknown> } | null | undefined, options: Pick<FromItemOptions, "placeholders"> = {}): boolean {
+  if (!item?.props._placeholder) return false;
+  return itemToNode(item as PuckItem, options).placeholder === true;
+}
 
 /** A hash of every placeholder node's props, to tell later whether it was edited. */
 export function placeholderSnapshot(nodes: readonly SectionNode[], into = new Map<string, string>()): Map<string, string> {

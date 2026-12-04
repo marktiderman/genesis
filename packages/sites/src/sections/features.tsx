@@ -60,6 +60,7 @@ export const featuresSection = defineSection({
   presets: [
     {
       name: "Three features",
+      sample: true,
       variant: "grid",
       props: {
         heading: "What you get",
@@ -72,11 +73,13 @@ export const featuresSection = defineSection({
     },
     {
       name: "Feature list",
+      sample: true,
       variant: "list",
       props: { heading: "Why people choose us", columns: 2, items: [{ title: "A reason", body: "In a sentence.", icon: "check" }, { title: "Another reason", body: "In a sentence.", icon: "check" }] },
     },
     {
       name: "Numbered steps",
+      sample: true,
       variant: "steps",
       props: {
         heading: "How to start",
@@ -89,6 +92,7 @@ export const featuresSection = defineSection({
     },
     {
       name: "Included and not included",
+      sample: true,
       variant: "grid",
       props: {
         heading: "What's in it",

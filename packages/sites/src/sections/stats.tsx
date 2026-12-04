@@ -33,6 +33,7 @@ export const statsSection = defineSection({
   presets: [
     {
       name: "Three numbers",
+      sample: true,
       variant: "row",
       props: { items: [{ value: "12", label: "years open" }, { value: "500+", label: "people served" }, { value: "6", label: "on the team" }] },
     },

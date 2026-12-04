@@ -83,6 +83,7 @@ export const pricingSection = defineSection({
   presets: [
     {
       name: "Plan groups",
+      sample: true,
       variant: "cards",
       props: {
         heading: "Plans and prices",
@@ -94,6 +95,7 @@ export const pricingSection = defineSection({
     },
     {
       name: "Three plans",
+      sample: true,
       variant: "cards",
       props: {
         heading: "Plans",

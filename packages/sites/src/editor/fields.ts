@@ -227,7 +227,7 @@ function objectFields(schema: JsonSchema, ctx: FieldContext): Record<string, Fie
 function imageItemFields(schema: JsonSchema, ctx: FieldContext): Record<string, Field> {
   const out: Record<string, Field> = {
     src: { type: "custom", label: "Image", render: ImageSrcField },
-    alt: { type: "textarea", label: "Alt text (what the image shows)" },
+    alt: { type: "textarea", label: "Alt text (what the image shows)", placeholder: "Describe what the photo shows" },
     decorative: {
       type: "radio",
       label: "Decorative (no alt text needed)",

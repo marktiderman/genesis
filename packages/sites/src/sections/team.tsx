@@ -94,6 +94,7 @@ export const teamSection = defineSection({
   presets: [
     {
       name: "Team cards",
+      sample: true,
       variant: "cards",
       props: {
         heading: "Meet the team",
@@ -105,6 +106,7 @@ export const teamSection = defineSection({
     },
     {
       name: "Team list",
+      sample: true,
       variant: "list",
       props: { heading: "The team", members: [{ name: "Person's name", credentials: "Their qualifications", bio: "Their story, in a few short paragraphs." }] },
     },

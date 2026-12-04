@@ -48,6 +48,7 @@ export const logosSection = defineSection({
     },
     {
       name: "Trust bar",
+      sample: true,
       variant: "trust-bar",
       props: { claim: "Why people trust us", items: [{ name: "Friendly people" }, { name: "Fair prices" }, { name: "Free first visit" }], surface: "inverse" },
     },

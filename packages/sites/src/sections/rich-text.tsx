@@ -30,6 +30,7 @@ export const richTextSection = defineSection({
   presets: [
     {
       name: "Text",
+      sample: true,
       variant: "narrow",
       props: {
         body: {

@@ -29,7 +29,7 @@ export const gallerySection = defineSection({
     {
       name: "Photo grid",
       variant: "grid",
-      props: { heading: "Inside", images: [{ src: samplePath("photo"), alt: "Describe the photo" }, { src: samplePath("photo"), alt: "Describe the photo" }, { src: samplePath("photo"), alt: "Describe the photo" }] },
+      props: { heading: "Inside", images: [{ src: samplePath("photo") }, { src: samplePath("photo") }, { src: samplePath("photo") }] },
     },
   ],
   render: ({ props, variant, node, ctx }) => {
