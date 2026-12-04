@@ -1,0 +1,31 @@
+packages/features/src/__tests__/settings-react-doctor.test.tsx
+  s_76ec7f6da8d25e::t_8eec4fdb0d8082 55,265-271
+packages/features/src/settings-protocol.ts
+  s_76ec7f6da8d25e::t_c65aae45595d5e 237-238
+packages/features/src/settings-react.tsx
+  s_76ec7f6da8d25e::t_2915be39bc2c85 283,460,2131,2266-2270
+packages/genesis-cli/src/wizard/config-view.ts
+  s_76ec7f6da8d25e::t_9ad2195c38c19c 54-55,143-168,185-186
+packages/genesis-cli/src/wizard/doctor-view.ts
+  s_76ec7f6da8d25e::t_d928f725a56f2d 186-187
+packages/genesis-cli/src/wizard/host.ts
+  s_76ec7f6da8d25e::t_e3480247315e64 38,612-613
+packages/genesis-cli/test/wizard-views.test.ts
+  s_76ec7f6da8d25e::t_644b9b4bfc221a 232-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ef40668cc1bd5b73dcf47585fd20bc42abcf1936",
+  "prompts": {},
+  "sessions": {
+    "s_76ec7f6da8d25e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e64c8977-adce-4cb3-b9e8-809f6b7ae1eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
