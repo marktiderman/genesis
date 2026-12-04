@@ -215,6 +215,13 @@ export const Redirect = z.object({
   from: PagePath,
   to: Href,
   status: z.union([z.literal(301), z.literal(302)]),
+  /**
+   * `"prefix"`: also every address under `from` (`/people` takes
+   * `/people/ana`), where no page or post is: pages win. Unset: `from` only.
+   */
+  match: z.literal("prefix").optional(),
+  /** With `"prefix"` and a site path `to`: keep the rest of the address (`/people/ana` → `/team/ana`). */
+  keepRest: z.boolean().optional(),
 });
 export type Redirect = z.infer<typeof Redirect>;
 

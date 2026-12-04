@@ -341,7 +341,32 @@ export function redirectsAfterMove(redirects: readonly Redirect[], from: string,
   return next;
 }
 
-/** The redirect for a request path, if any (exact match on the normalised path). */
+/** Is `path` under the prefix redirect's `from` (`/people/ana` under `/people`)? */
+export function isUnderPrefix(path: string, from: string): boolean {
+  return path === from || path.startsWith(`${from}/`);
+}
+
+/**
+ * The exact redirect for a request path, if any (on the normalised path).
+ * Prefix redirects apply only where no page is: `matchPrefixRedirect`.
+ */
 export function matchRedirect(redirects: readonly Redirect[], path: string): Redirect | undefined {
-  return redirects.find((r) => r.from === path && isSafeHref(r.to));
+  return redirects.find((r) => r.match !== "prefix" && r.from === path && isSafeHref(r.to));
+}
+
+/**
+ * The prefix redirect for a path with no page, the longest `from` first, and
+ * where it goes: `to`, plus the rest of the path when it keeps it.
+ */
+export function matchPrefixRedirect(redirects: readonly Redirect[], path: string): { redirect: Redirect; to: string } | undefined {
+  let best: Redirect | undefined;
+  for (const r of redirects) {
+    if (r.match !== "prefix" || !isSafeHref(r.to) || !isUnderPrefix(path, r.from)) continue;
+    if (!best || r.from.length > best.from.length) best = r;
+  }
+  if (!best) return undefined;
+  const rest = path.slice(best.from.length);
+  if (!best.keepRest || !rest || !best.to.startsWith("/")) return { redirect: best, to: best.to };
+  const [base, tail = ""] = best.to.split(/(?=[?#])/, 2) as [string, string?];
+  return { redirect: best, to: `${base === "/" ? "" : base.replace(/\/+$/, "")}${rest}${tail}` };
 }

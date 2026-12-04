@@ -329,6 +329,16 @@ describe("redirect checks", () => {
     expect(issues.find((i) => i.code === "redirect-to-missing-page")).toMatchObject({ severity: "warning", path: "/team" });
   });
 
+  it("lets a prefix redirect start at a page's path (pages win) and refuses one that loops or takes the whole site", () => {
+    const snap = snapshotOf(starterSite({ brand, message: { headline: "Come and see us" } }));
+    const at = (redirects: object[]) => checkRelease({ ...snap, site: { ...snap.site, redirects: redirects as never } }).map((i) => i.code);
+    expect(at([{ from: "/about", to: "/contact", status: 301, match: "prefix" }])).not.toContain("redirect-shadows-page");
+    expect(at([{ from: "/old", to: "/old/new", status: 301, match: "prefix" }])).toContain("redirect-loop");
+    expect(at([{ from: "/", to: "/about", status: 301, match: "prefix" }])).toContain("redirect-prefix-home");
+    expect(at([{ from: "/old", to: "/about", status: 301, keepRest: true }])).toContain("redirect-keep-rest");
+    expect(at([{ from: "/old", to: "/gone", status: 301, match: "prefix", keepRest: true }])).not.toContain("redirect-to-missing-page");
+  });
+
   it("doesn't warn about a redirect to the host app's own path, such as a form", () => {
     const snap = snapshotOf(starterSite({ brand, message: { headline: "Come and see us" } }));
     const site = { ...snap.site, redirects: [{ from: "/book", to: "/f/class", status: 301 as const }] };

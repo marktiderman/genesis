@@ -40,6 +40,14 @@ describe("where a redirect can be from", () => {
     expect(redirectFromProblems("/Bad Path", ctx).join(" ")).toMatch(/The old address starts with/);
     expect(redirectFromProblems("/feedback", ctx).join(" ")).toMatch(/already redirects/);
   });
+  it("checks a prefix redirect: a page at its address stays, it can't redirect into itself, and keeping the rest needs a site path", () => {
+    expect(redirectFromProblems("/about", ctx, { match: "prefix" })).toEqual([]);
+    expect(redirectToProblems("/people", "/people/all", ctx, { match: "prefix" }).join(" ")).toMatch(/under \/people itself/);
+    expect(redirectToProblems("/people", "/about", ctx, { match: "prefix", keepRest: true })).toEqual([]);
+    expect(redirectToProblems("/people", "https://x.example/team", ctx, { match: "prefix", keepRest: true }).join(" ")).toMatch(/needs a site path/);
+    expect(redirectToProblems("/people", "/about", ctx, { keepRest: true }).join(" ")).toMatch(/everything under/);
+  });
+
   it("lets the redirect being edited keep its address", () => expect(redirectFromProblems("/feedback", { ...ctx, editing: "/feedback" })).toEqual([]));
 });
 

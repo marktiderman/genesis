@@ -347,6 +347,10 @@ describe("SiteEditor redirects", () => {
     await type(field(dialog, "Old address"), "/");
     expect(dialog.textContent).toContain("The home page can't redirect.");
     await type(field(dialog, "Old address"), "/join");
+    // Everything under /join too.
+    const prefixLabel = [...dialog.querySelectorAll("label")].find((l) => l.textContent?.startsWith("This address and everything under it"))!;
+    await act(async () => (dialog.querySelector(`#${CSS.escape(prefixLabel.htmlFor)}`) as HTMLButtonElement).click());
+    expect(dialog.textContent).toContain("Keep the rest of the address");
     const picker = field(dialog, "Goes to") as unknown as HTMLButtonElement;
     await act(async () => picker.click());
     const options = await waitFor(() => (document.querySelectorAll('[role="option"]').length ? [...document.querySelectorAll<HTMLElement>('[role="option"]')] : null), "the destinations");
@@ -355,6 +359,7 @@ describe("SiteEditor redirects", () => {
     await settle();
     await act(async () => dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     await waitFor(() => section.textContent?.includes("Join form (/f/join)"), "the redirect to be added");
+    expect(section.textContent).toContain("/join and everything under it");
 
     await act(async () => [...section.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Edit the redirect from /feedback")!.click());
     const edit = await waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]'), "the Edit redirect dialog");
@@ -374,7 +379,7 @@ describe("SiteEditor redirects", () => {
     mounted!.el.remove();
     mounted = null;
     await settle();
-    expect((await store.getDraft(siteId))!.site.redirects).toEqual([{ from: "/join", to: "/f/join", status: 301 }]);
+    expect((await store.getDraft(siteId))!.site.redirects).toEqual([{ from: "/join", to: "/f/join", status: 301, match: "prefix" }]);
   });
 });
 

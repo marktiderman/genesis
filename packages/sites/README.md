@@ -111,8 +111,9 @@ serves:
 
 1. its own content-hashed assets under `/_gs/` (immutable);
 2. `robots.txt` and `sitemap.xml`;
-3. the site's redirects, then a 308 to the one address of a page (lowercase, no
-   trailing slash);
+3. the site's exact redirects, then a 308 to the one address of a page
+   (lowercase, no trailing slash), then, where no page or post is, its prefix
+   redirects;
 4. the page: streamed HTML from `renderToReadableStream`, with no hydration, an
    inline theme `<style>`, a Content-Security-Policy, `Cache-Control: public,
    max-age=0, s-maxage=31536000, stale-while-revalidate=86400` and
@@ -436,6 +437,16 @@ earlier redirects to its address straight at its destination. The same rules
 are exported for your own screens: `redirectFromProblems`,
 `redirectToProblems`, `upsertRedirect`, `removeRedirect` and
 `redirectDestinations`.
+
+A redirect matches its old address only, or, with `match: "prefix"`, every
+address under it too (`/people` takes `/people/ana`, never `/peoplex`): an
+old section of a site, or tag and category archives. Pages and posts under it
+still show, an exact redirect beats a prefix one, and the longest prefix wins.
+With `keepRest: true` the rest of the address goes along
+(`/blog/old/2019/post` → `/blog/2019/post`). A redirect to a site path keeps the
+visitor's query string. `matchPrefixRedirect` and `isUnderPrefix` are exported;
+a release refuses a prefix redirect from `/`, one into its own prefix (it would
+redirect again), and `keepRest` on an exact one.
 
 ## Forms
 
