@@ -1,0 +1,50 @@
+apps/native-workbench/.maestro/workbench/notifications.yaml
+  s_9538c14f383c95::t_c700d2ce658e2c 1-38
+apps/native-workbench/src/workbench/screens/forms.tsx
+  s_9538c14f383c95::t_4c096bacd48f7b 441
+  s_9538c14f383c95::t_63ec0c9ce07a94 134,138,140,142
+  s_9538c14f383c95::t_2573c6f8f78e5b 1-133,135-137,139,141,143-440,442-444
+apps/native-workbench/.maestro/workbench/chat.yaml
+  s_9538c14f383c95::t_6c5c7329ad5f41 1-47
+apps/native-workbench/src/workbench/screens/theme.tsx
+  s_9538c14f383c95::t_0aebea4685b6ae 1-78,82-83,87-281
+  s_9538c14f383c95::t_1e822ccf79e4d6 79-81,84-86
+apps/native-workbench/.maestro/workbench/forms.yaml
+  s_9538c14f383c95::t_c700d2ce658e2c 1-46
+apps/native-workbench/.maestro/workbench/theme.yaml
+  s_9538c14f383c95::t_c700d2ce658e2c 1-30
+apps/native-workbench/src/workbench/registry.ts
+  s_9538c14f383c95::t_8b6a2826158cbf 16-19,55,60-61,64
+  s_9538c14f383c95::t_3a0d5edbb2fd24 15,65
+apps/native-workbench/src/workbench/screens/lists.tsx
+  s_9538c14f383c95::t_3b95e0223ce155 1-164
+apps/native-workbench/src/workbench/screens/notifications.tsx
+  s_9538c14f383c95::t_6e34cc1ad1b184 37
+  s_9538c14f383c95::t_355d9b143c8fa8 1-36,38-256
+apps/native-workbench/.maestro/workbench/resource-list.yaml
+  s_9538c14f383c95::t_c700d2ce658e2c 1-28,30-31
+  s_9538c14f383c95::t_2e1d6d0037e056 29
+apps/native-workbench/workbench-coverage.json
+  s_9538c14f383c95::t_2e1d6d0037e056 108
+apps/native-workbench/src/workbench/screens/chat-tour.tsx
+  s_9538c14f383c95::t_e2e83d17208271 11
+  s_9538c14f383c95::t_f93bd2586c96fe 147-152,154,243,246,255
+  s_9538c14f383c95::t_af9238ed37c38e 301
+  s_9538c14f383c95::t_ae5e89e50c3c3e 1-10,12-146,153,155-242,244-245,247-254,256-300,302-325
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5cd601befd82b4bc340c46f15bdd38a42d4ba1ec",
+  "prompts": {},
+  "sessions": {
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
