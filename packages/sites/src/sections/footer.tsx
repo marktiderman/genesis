@@ -3,7 +3,7 @@ import { Band } from "@marktiderman/genesis-ui/band";
 import { cn } from "@marktiderman/genesis-ui/utils";
 import { defineSection } from "../core/registry";
 import { Copy, Line, Link, Surface } from "../core/schemas";
-import { TextLink, bandAttrs } from "./shared";
+import { ButtonLink, TextLink, bandAttrs, onAccent } from "./shared";
 
 const schema = z.object({
   tagline: Copy(200).optional(),
@@ -12,7 +12,10 @@ const schema = z.object({
     .max(4)
     .default([]),
   links: z.array(Link).max(12).default([]),
+  /** `{year}` becomes the current year ("© {year} Your business"). */
   copyright: Line(120).optional(),
+  /** A button under the line about you. */
+  cta: Link.optional(),
   surface: Surface.default("inverse"),
 });
 
@@ -39,7 +42,8 @@ export const footerSection = defineSection({
     const attrs = bandAttrs(node, ctx, undefined, false);
     const quiet = props.surface === "base" || props.surface === "muted" ? "text-muted-foreground" : undefined;
     const name = <p className="font-display text-lg font-bold">{ctx.site.name}</p>;
-    const copyright = props.copyright ? <p className={cn("text-sm", quiet)}>{props.copyright}</p> : null;
+    const copyright = props.copyright ? <p className={cn("text-sm", quiet)}>{props.copyright.replace(/\{year\}/g, String(new Date().getFullYear()))}</p> : null;
+    const button = props.cta ? <ButtonLink link={props.cta} ctx={ctx} tone={onAccent(props.surface) ? "inverse" : "primary"} className="self-start" /> : null;
     const row = (links: z.output<typeof schema>["links"]) =>
       links.length ? (
         <nav aria-label="Footer">
@@ -58,6 +62,7 @@ export const footerSection = defineSection({
         <Band {...attrs} as="footer" surface={props.surface} spacing="sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             {copyright ?? name}
+            {button}
             {row(props.links)}
           </div>
         </Band>
@@ -70,6 +75,7 @@ export const footerSection = defineSection({
             <div className="flex flex-col gap-3">
               {name}
               {props.tagline ? <p className={cn("max-w-sm", quiet)}>{props.tagline}</p> : null}
+              {button}
             </div>
             {props.columns.map((col, i) => (
               <nav key={i} aria-label={col.heading} className="flex flex-col gap-3">
@@ -97,6 +103,7 @@ export const footerSection = defineSection({
           <div className="flex flex-col gap-2">
             {name}
             {props.tagline ? <p className={cn("max-w-md", quiet)}>{props.tagline}</p> : null}
+            {button}
           </div>
           {row(props.links)}
         </div>

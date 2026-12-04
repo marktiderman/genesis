@@ -12,6 +12,7 @@ const Quote = z.object({
 });
 
 const schema = z.object({
+  eyebrow: Line(60).optional(),
   heading: Line(90).optional(),
   body: Copy(320).optional(),
   items: z.array(Quote).min(1).max(12),
@@ -47,7 +48,7 @@ export const testimonialsSection = defineSection({
         </span>
       </figcaption>
     );
-    const intro = props.heading ? <SectionIntro ctx={ctx} heading={props.heading} body={props.body} tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>Testimonials</HiddenTitle>;
+    const intro = props.heading ? <SectionIntro ctx={ctx} eyebrow={props.eyebrow} heading={props.heading} body={props.body} tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>Testimonials</HiddenTitle>;
 
     if (variant === "single") {
       const item = props.items[0]!;

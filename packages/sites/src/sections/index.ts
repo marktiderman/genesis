@@ -81,5 +81,6 @@ export {
 export { formatTime, WEEKDAYS, CHIP_TONES, type ScheduleSession, type Weekday } from "./schedule";
 export { formatPostDate } from "./blog-list";
 export { MAP_PROVIDERS, mapEmbedUrl, mapPageUrl, type MapProvider } from "./map";
-export { ICONS, IconName, Anchor, ButtonLink, TextLink, SiteImage, SectionBand, SectionIntro, SectionTitle, ItemTitle, HiddenTitle, resolveHref, linkAttrs, fileDescription, fileHref, titleId } from "./shared";
+export { answerToRichText } from "./faq";
+export { ICONS, IconName, Anchor, HeadingAccent, withAccent, ButtonLink, TextLink, SiteImage, SectionBand, SectionIntro, SectionTitle, ItemTitle, HiddenTitle, resolveHref, linkAttrs, fileDescription, fileHref, titleId } from "./shared";
 export { SiteFormHeader, siteFormSlots } from "./form-header";

@@ -51,12 +51,12 @@ describe("the axe harness", () => {
 });
 
 describe("the built-in catalog", () => {
-  it("registers every built-in section, each with 2 to 4 variants and a preset", () => {
+  it("registers every built-in section, each with 2 to 5 variants and a preset", () => {
     expect(builtInSections.map((d) => d.type).sort()).toEqual([...BUILT_IN_SECTION_TYPES].sort());
     for (const def of builtInSections) {
       expect(getSection(def.type), def.type).toBe(def);
       expect(def.variants.length, def.type).toBeGreaterThanOrEqual(2);
-      expect(def.variants.length, def.type).toBeLessThanOrEqual(4);
+      expect(def.variants.length, def.type).toBeLessThanOrEqual(5);
       expect(def.presets.length, def.type).toBeGreaterThanOrEqual(1);
     }
   });

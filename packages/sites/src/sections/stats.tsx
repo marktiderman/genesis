@@ -5,6 +5,7 @@ import { Copy, Line, Surface } from "../core/schemas";
 import { Anchor, HiddenTitle, SectionBand, SectionIntro, onAccent } from "./shared";
 
 const schema = z.object({
+  eyebrow: Line(60).optional(),
   heading: Line(90).optional(),
   body: Copy(320).optional(),
   items: z
@@ -38,7 +39,7 @@ export const statsSection = defineSection({
   ],
   render: ({ props, variant, node, ctx }) => {
     const inverted = onAccent(props.surface);
-    const intro = props.heading ? <SectionIntro ctx={ctx} heading={props.heading} body={props.body} tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>In numbers</HiddenTitle>;
+    const intro = props.heading ? <SectionIntro ctx={ctx} eyebrow={props.eyebrow} heading={props.heading} body={props.body} tone={inverted ? "inherit" : "muted"} /> : <HiddenTitle ctx={ctx}>In numbers</HiddenTitle>;
     const cards = variant === "cards";
     return (
       <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface}>

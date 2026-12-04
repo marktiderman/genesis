@@ -131,7 +131,8 @@ describe("createEditorConfig", () => {
     expect(hero.primaryCta).toMatchObject({ type: "object", label: "Primary CTA" });
     expect(hero.primaryCta!.objectFields!.newTab!.type).toBe("radio");
     const features = config.components.features!.fields as Record<string, { type: string; options?: { value: unknown }[]; arrayFields?: Record<string, { type: string }>; max?: number; min?: number }>;
-    expect(features.items).toMatchObject({ type: "array", min: 1, max: 12 });
+    expect(features.items).toMatchObject({ type: "array", max: 12 });
+    expect((config.components.faq!.fields as Record<string, { min?: number; max?: number }>).items).toMatchObject({ type: "array", min: 1, max: 30 });
     expect(features.items!.arrayFields!.icon!.type).toBe("select");
     expect(features.columns!.options!.map((o) => o.value)).toEqual(["", 2, 3, 4]);
     expect(features.surface!.type).toBe("select");
@@ -233,7 +234,7 @@ describe("createEditorConfig", () => {
     const render = config.components.hero!.render as (p: Record<string, unknown>) => React.ReactElement;
     const html = renderToStaticMarkup(render({ ...sectionProps.hero, id: "h1", _variant: "centered", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(html).toContain("<h1");
-    expect(html).toContain("Make things with people who know your name");
+    expect(html).toContain("Make things with people who <span data-gs-text=\"accent\" class=\"text-primary\">know your name</span>");
     const second = renderToStaticMarkup(render({ ...sectionProps.hero, id: "other", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(second).toContain("<h2");
   });

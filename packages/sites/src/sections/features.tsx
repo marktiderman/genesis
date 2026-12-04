@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { ReactNode } from "react";
+import { Check, Minus } from "lucide-react";
 import { cn } from "@marktiderman/genesis-ui/utils";
 import { defineSection } from "../core/registry";
 import { Copy, Image, Line, Link, Surface } from "../core/schemas";
@@ -14,13 +16,21 @@ const Item = z.object({
   cta: Link.optional(),
   /** A short aside under the copy ("When: Saturdays at 8 am"). */
   note: Copy(300).optional(),
+  /** An id for links straight to this item (`/services#evenings`). */
+  anchor: Anchor,
 });
 
-const schema = z.object({
+/** One side of a comparison: a heading and its lines. */
+const CompareList = z.object({ heading: Line(60), items: z.array(Line(160)).min(1).max(20) });
+
+const schema = z
+  .object({
   eyebrow: Line(60).optional(),
   heading: Line(90),
   body: Copy(320).optional(),
-  items: z.array(Item).min(1).max(12),
+  items: z.array(Item).max(12).default([]),
+  /** Two lists side by side: what's included, and what isn't. */
+  compare: z.object({ included: CompareList, excluded: CompareList }).optional(),
   columns: z.union([z.literal(2), z.literal(3), z.literal(4)]).default(3),
   /** Number the items (01, 02, …) in place of their icons: an ordered list. The `steps` variant always is. */
   numbered: z.boolean().default(false),
@@ -28,7 +38,8 @@ const schema = z.object({
   cta: Link.optional(),
   surface: Surface.default("base"),
   anchor: Anchor,
-});
+  })
+  .refine((p) => p.items.length > 0 || p.compare, { message: "Add an item, or a comparison.", path: ["items"] });
 
 const COLUMNS = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4" } as const;
 
@@ -76,6 +87,17 @@ export const featuresSection = defineSection({
         ],
       },
     },
+    {
+      name: "Included and not included",
+      variant: "grid",
+      props: {
+        heading: "What's in it",
+        compare: {
+          included: { heading: "Included", items: ["A first thing", "A second thing"] },
+          excluded: { heading: "Not included", items: ["Something people ask about"] },
+        },
+      },
+    },
   ],
   render: ({ props, variant, node, ctx }) => {
     const inverted = onAccent(props.surface);
@@ -98,6 +120,32 @@ export const featuresSection = defineSection({
       </div>
     ) : null;
     const List = (props.numbered ? "ol" : "ul") as "ol" | "ul";
+    const itemId = (item: (typeof props.items)[number]) => (item.anchor ? { id: item.anchor } : {});
+    const anchored = (item: (typeof props.items)[number]) => (item.anchor ? "scroll-mt-20" : undefined);
+    const compare = props.compare ? (
+      <div data-gs-part="compare" className={cn("grid gap-6 md:grid-cols-2", props.items.length ? "mt-12" : "mt-10")}>
+        {(["included", "excluded"] as const).map((side) => {
+          const list = props.compare![side];
+          const Glyph = side === "included" ? Check : Minus;
+          return (
+            <div key={side} className="flex flex-col gap-4 rounded-xl border border-border bg-background p-6 text-foreground sm:p-8">
+              <ItemTitle ctx={ctx} className="text-xl">
+                {list.heading}
+              </ItemTitle>
+              <ul className="flex flex-col gap-3">
+                {list.items.map((line, i) => (
+                  <li key={i} className="flex gap-3">
+                    <Glyph aria-hidden="true" className={cn("mt-1 size-4 shrink-0", side === "included" ? "text-primary" : "text-muted-foreground")} />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    ) : null;
+    const items = (list: ReactNode) => (props.items.length ? list : null);
     const Icon = (name?: keyof typeof ICONS) => {
       if (!name) return null;
       const Glyph = ICONS[name];
@@ -112,9 +160,9 @@ export const featuresSection = defineSection({
       return (
         <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface}>
           {intro}
-          <ol className={cn("mt-12 grid gap-6", props.items.length > 3 ? "md:grid-cols-2" : "", props.items.length === 3 && "lg:grid-cols-3")}>
+          {items(<ol className={cn("mt-12 grid gap-6", props.items.length > 3 ? "md:grid-cols-2" : "", props.items.length === 3 && "lg:grid-cols-3")}>
             {props.items.map((item, i) => (
-              <li key={i} className="flex flex-col gap-4 rounded-xl border border-border bg-background p-6 text-foreground sm:p-8">
+              <li key={i} {...itemId(item)} className={cn("flex flex-col gap-4 rounded-xl border border-border bg-background p-6 text-foreground sm:p-8", anchored(item))}>
                 <span aria-hidden="true" className="font-display text-4xl font-bold leading-none">
                   {String(i + 1).padStart(2, "0")}
                 </span>
@@ -128,7 +176,8 @@ export const featuresSection = defineSection({
                 {item.cta ? <ButtonLink link={item.cta} ctx={ctx} tone="primary" className="mt-auto self-start" /> : null}
               </li>
             ))}
-          </ol>
+          </ol>)}
+          {compare}
           {sectionCta}
         </SectionBand>
       );
@@ -137,9 +186,9 @@ export const featuresSection = defineSection({
       return (
         <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface}>
           {intro}
-          <List className="mt-12 flex flex-col gap-12 md:gap-16">
+          {items(<List className="mt-12 flex flex-col gap-12 md:gap-16">
             {props.items.map((item, i) => (
-              <li key={i} className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+              <li key={i} {...itemId(item)} className={cn("grid items-center gap-8 md:grid-cols-2 md:gap-12", anchored(item))}>
                 <div className={cn("flex flex-col gap-3", i % 2 === 1 && "md:order-2")}>
                   {props.numbered ? numberBadge(i) : Icon(item.icon)}
                   <ItemTitle ctx={ctx} className="text-2xl">
@@ -155,7 +204,8 @@ export const featuresSection = defineSection({
                 )}
               </li>
             ))}
-          </List>
+          </List>)}
+          {compare}
           {sectionCta}
         </SectionBand>
       );
@@ -164,9 +214,9 @@ export const featuresSection = defineSection({
       return (
         <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface}>
           {intro}
-          <List className={cn("mt-12 grid gap-x-10 gap-y-8", props.columns >= 2 && "sm:grid-cols-2", props.columns >= 3 && "lg:grid-cols-3")}>
+          {items(<List className={cn("mt-12 grid gap-x-10 gap-y-8", props.columns >= 2 && "sm:grid-cols-2", props.columns >= 3 && "lg:grid-cols-3")}>
             {props.items.map((item, i) => (
-              <li key={i} className="flex gap-4">
+              <li key={i} {...itemId(item)} className={cn("flex gap-4", anchored(item))}>
                 {props.numbered ? numberBadge(i) : Icon(item.icon ?? "check")}
                 <div className="flex flex-col gap-1">
                   <ItemTitle ctx={ctx}>{item.title}</ItemTitle>
@@ -175,7 +225,8 @@ export const featuresSection = defineSection({
                 </div>
               </li>
             ))}
-          </List>
+          </List>)}
+          {compare}
           {sectionCta}
         </SectionBand>
       );
@@ -183,9 +234,9 @@ export const featuresSection = defineSection({
     return (
       <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface}>
         {intro}
-        <List className={cn("mt-12 grid gap-6", COLUMNS[props.columns])}>
+        {items(<List className={cn("mt-12 grid gap-6", COLUMNS[props.columns])}>
           {props.items.map((item, i) => (
-            <li key={i} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-6 text-foreground">
+            <li key={i} {...itemId(item)} className={cn("flex flex-col gap-3 rounded-xl border border-border bg-background p-6 text-foreground", anchored(item))}>
               {item.image ? <SiteImage image={item.image} ctx={ctx} sizes="(min-width: 1280px) 400px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="aspect-video w-full rounded-lg object-cover" /> : null}
               {props.numbered ? numberBadge(i) : item.image ? null : Icon(item.icon)}
               <ItemTitle ctx={ctx}>{item.title}</ItemTitle>
@@ -195,7 +246,8 @@ export const featuresSection = defineSection({
               {item.cta ? <ButtonLink link={item.cta} ctx={ctx} tone="outline" className={cn("self-start", !item.link && "mt-auto")} /> : null}
             </li>
           ))}
-        </List>
+        </List>)}
+        {compare}
         {sectionCta}
       </SectionBand>
     );

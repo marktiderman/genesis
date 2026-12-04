@@ -202,15 +202,15 @@ renders an empty list (or, for one post, not found) instead of failing the page.
 |---|---|---|
 | `nav` | simple, centered, minimal | Header with menu; Centred header; Landing page header |
 | `hero` | centered, split, image-bg | Centred hero; Hero with image |
-| `features` | grid, list, alternating | Three features; Feature list |
-| `cta` | banner, card, split | Banner; Card |
+| `features` | grid, list, alternating | Three features; Feature list; Included and not included |
+| `cta` | banner, card, split, image-bg, sticky | Banner; Card; Phone bar |
 | `testimonials` | grid, single | Quotes; One quote |
 | `faq` | accordion, list | FAQ |
 | `pricing` | cards, compact | Three plans |
 | `logos` | row, grid | Logo row |
 | `stats` | row, cards | Three numbers |
 | `gallery` | grid, masonry | Photo grid |
-| `rich-text` | narrow, wide | Text |
+| `rich-text` | narrow, wide, split | Text |
 | `form-embed` | card, split | Contact form; Form card |
 | `footer` | simple, columns, minimal | Footer; Footer with columns |
 | `schedule` | grid, agenda | Weekly timetable; Day by day |
@@ -226,6 +226,35 @@ a button and a note per step) and `numbered`; `pricing` takes plan `groups`
 (each with its heading, anchor and up to 12 plans) beside or instead of
 `tiers`; `logos` has a `trust-bar` variant (a short claim and badges), and an
 item without an image is a text badge.
+
+Section options:
+
+- **Eyebrows**: a short line above the heading on every section with an
+  intro, `cta`, `faq`, `testimonials`, `gallery`, `logos`, `stats` and
+  `rich-text` included.
+- **A highlighted phrase**: `headingAccent` on `hero`, `cta` and `rich-text`
+  sets the first place the heading contains it (any case) in the brand's
+  accent colour, or underlines it on an accent or inverse band. A phrase
+  the heading doesn't contain changes nothing. `withAccent` does the same in
+  a section of your own.
+- **`hero`**: `stats`, two to five value and label pairs under the buttons.
+- **`rich-text`**: `split` puts the eyebrow and heading in one column and the
+  copy in the other.
+- **`cta`**: `image-bg` puts the band over an image behind a scrim (as the
+  hero's does; without an image it is the banner); `sticky` is a bar fixed to
+  the bottom of the screen on phones (heading and the first button, above the
+  safe area) and a band in the page on wider screens. Put it last on the page.
+- **`features`**: `compare`, two lists side by side (`included`, with a tick,
+  and `excluded`, with a dash), with or instead of the items; and an `anchor`
+  per item for links straight to it. `pricing` plans take an `anchor` too.
+- **`faq`**: answers are rich text (links, emphasis, lists). Version 1's
+  plain answers move on read: a blank line starts a paragraph and a single
+  line break stays a break (`answerToRichText`).
+- **`nav`**: `tagline` under the site's name; `ctaShortLabel`, the button's
+  label below wide screens (the phone menu keeps the full one); and
+  `drawerContact` (phone, email, address) at the foot of the phone menu.
+- **`footer`**: `cta`, a button under the line about you; `{year}` in
+  `copyright` is the current year.
 
 - **`schedule`**: the week's sessions by time and day, with a host ("with …";
   documents saved before version 2 keep an older key for it, which still
