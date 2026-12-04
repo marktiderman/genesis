@@ -8,7 +8,7 @@
  * page's address or a reserved one, and no chains.
  */
 import { isLandingPage } from "./landing";
-import { isNotFoundPage } from "./not-found";
+import { isNotFoundPage, NOT_FOUND_PATH } from "./not-found";
 import type { PageMeta, Redirect } from "./schemas";
 import { DEFAULT_RESERVED_PATHS, isSafeHref, pagePathProblems, type ReservedPaths } from "./urls";
 
@@ -53,6 +53,7 @@ export interface RedirectContext {
 export function redirectFromProblems(from: string, ctx: RedirectContext): string[] {
   const problems = pagePathProblems(from, ctx.reserved ?? DEFAULT_RESERVED_PATHS).map((p) => p.replace(/^A page path/, "The old address"));
   if (from === "/") problems.push("The home page can't redirect.");
+  if (from === NOT_FOUND_PATH) problems.push(`${NOT_FOUND_PATH} is the site's 404 page and can't redirect.`);
   if (ctx.pages.some((p) => p.path === from)) problems.push(`A page is at ${from}; a redirect there would hide it.`);
   if (from !== ctx.editing && ctx.redirects.some((r) => r.from === from)) problems.push(`${from} already redirects.`);
   return problems;

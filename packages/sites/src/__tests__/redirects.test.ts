@@ -34,6 +34,8 @@ describe("where a redirect can be from", () => {
   it("refuses a page's address, the home page, a reserved path, a bad path and a second redirect", () => {
     expect(redirectFromProblems("/about", ctx).join(" ")).toMatch(/A page is at \/about/);
     expect(redirectFromProblems("/", ctx).join(" ")).toMatch(/home page/);
+    expect(redirectFromProblems("/404", ctx).join(" ")).toMatch(/404 page and can't redirect/);
+    expect(redirectFromProblems("/404", { ...ctx, pages: [] }).join(" ")).toMatch(/404 page and can't redirect/);
     expect(redirectFromProblems("/f/x", ctx).join(" ")).toMatch(/reserved/);
     expect(redirectFromProblems("/Bad Path", ctx).join(" ")).toMatch(/The old address starts with/);
     expect(redirectFromProblems("/feedback", ctx).join(" ")).toMatch(/already redirects/);
