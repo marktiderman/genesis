@@ -56,6 +56,23 @@ describe("matchesUrl", () => {
     expect(matchesUrl("https://example.com/A", "https://example.com/a")).toBe(
       false,
     );
+    // An explicit port matches only that port (a default port when the address has none); no port, any port.
+    expect(
+      matchesUrl("http://localhost:8080/a", "http://localhost:8080/*"),
+    ).toBe(true);
+    expect(
+      matchesUrl("http://localhost:3000/a", "http://localhost:8080/*"),
+    ).toBe(false);
+    expect(matchesUrl("http://localhost/a", "http://localhost:8080/*")).toBe(
+      false,
+    );
+    expect(
+      matchesUrl("https://example.com/a", "https://example.com:443/*"),
+    ).toBe(true);
+    expect(matchesUrl("http://localhost:3000/a", "http://localhost/*")).toBe(
+      true,
+    );
+    expect(matchesUrl("http://localhost:3000/a", "http://*:3000/*")).toBe(true);
     // A RegExp matches anywhere unless anchored, as documented.
     expect(matchesUrl("https://evil.test/?q=example.com", /example\.com/)).toBe(
       true,

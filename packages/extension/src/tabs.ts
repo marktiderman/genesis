@@ -62,7 +62,21 @@ function matchPattern(pattern: string, url: string): boolean {
   )
     return false;
   const host = parsed.hostname;
-  if (wantHost !== "*") {
+  // A pattern with a port matches only that port (the scheme's default when
+  // the address has none); without one, any port, as in Chrome.
+  const port = /:(\d+)$/.exec(wantHost)?.[1];
+  if (port !== undefined) {
+    const defaults: Record<string, string> = {
+      http: "80",
+      https: "443",
+      ws: "80",
+      wss: "443",
+      ftp: "21",
+    };
+    if (Number(parsed.port || defaults[scheme] || NaN) !== Number(port))
+      return false;
+  }
+  if (wantHost !== "*" && !wantHost.startsWith("*:")) {
     const hostOnly = wantHost.replace(/:\d+$/, "");
     if (hostOnly.startsWith("*.")) {
       const base = hostOnly.slice(2);
