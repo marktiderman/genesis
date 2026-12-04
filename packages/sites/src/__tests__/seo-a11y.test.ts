@@ -328,4 +328,11 @@ describe("redirect checks", () => {
     expect(issues.find((i) => i.code === "redirect-shadows-page")?.severity).toBe("error");
     expect(issues.find((i) => i.code === "redirect-to-missing-page")).toMatchObject({ severity: "warning", path: "/team" });
   });
+
+  it("doesn't warn about a redirect to the host app's own path, such as a form", () => {
+    const snap = snapshotOf(starterSite({ brand, message: { headline: "Come and see us" } }));
+    const site = { ...snap.site, redirects: [{ from: "/book", to: "/f/class", status: 301 as const }] };
+    expect(checkRelease({ ...snap, site }, { reserved: ["/f"] }).some((i) => i.code === "redirect-to-missing-page")).toBe(false);
+    expect(checkRelease({ ...snap, site }).some((i) => i.code === "redirect-to-missing-page")).toBe(true);
+  });
 });

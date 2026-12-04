@@ -135,6 +135,7 @@ function RedirectDialog({
               placeholder="Choose a page, a landing page or another place"
               searchPlaceholder="Search"
               emptyText="Nothing matches."
+              contentClassName="w-[var(--radix-popover-trigger-width)]"
             />
             {choice === OTHER ? (
               <Input aria-label="Other address" value={other} placeholder="https://example.com/page or /about" onChange={(e) => setOther(e.currentTarget.value)} />
@@ -197,24 +198,24 @@ export function RedirectsPanel(props: RedirectsPanelProps) {
       {props.redirects.length === 0 ? <p className="text-sm text-muted-foreground">No redirects yet.</p> : null}
       <ul className="flex flex-col gap-1" aria-label="Redirects">
         {props.redirects.map((r) => (
-          <li key={r.from} className="flex items-center gap-2 rounded-md border border-transparent p-2 hover:border-border">
-            <span className="flex min-w-0 flex-1 flex-col text-sm">
-              <span className="truncate font-medium">{r.from}</span>
-              <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                <ArrowRight aria-label="goes to" className="h-3 w-3 shrink-0" />
-                <span className="truncate">{describe(r.to, props.destinations)}</span>
-              </span>
+          <li key={r.from} className="flex flex-col gap-1 rounded-md border border-transparent p-2 hover:border-border">
+            <span className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate font-medium">{r.from}</span>
+              <Badge variant="secondary">{r.status === 301 ? "Permanent" : "Temporary"}</Badge>
             </span>
-            <Badge variant="secondary">{r.status === 301 ? "Permanent" : "Temporary"}</Badge>
+            <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+              <ArrowRight aria-label="goes to" className="h-3 w-3 shrink-0" />
+              <span className="min-w-0 break-all">{describe(r.to, props.destinations)}</span>
+            </span>
             {props.readOnly ? null : (
-              <>
+              <div className="flex flex-wrap gap-1">
                 <Button type="button" size="sm" variant="ghost" disabled={props.busy} aria-label={`Edit the redirect from ${r.from}`} onClick={() => setEditing(r)}>
                   Edit
                 </Button>
                 <Button type="button" size="icon" variant="ghost" disabled={props.busy} aria-label={`Remove the redirect from ${r.from}`} onClick={() => setRemoving(r)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
-              </>
+              </div>
             )}
           </li>
         ))}
