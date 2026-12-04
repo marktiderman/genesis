@@ -106,9 +106,12 @@ export function nodeToItem(node: SectionNode, slotKeys: SlotKeys = noSlots): Puc
     const nested = props[key];
     if (Array.isArray(nested)) props[key] = nested.map((n) => nodeToItem(n as SectionNode, slotKeys));
   }
-  // Every key of the component's defaults (the first preset's props) the node lacks, as unset: see the top of this file.
+  // Every key of any preset's props the node lacks, as unset: see the top of this file. Every
+  // preset, not the first: a node opens as its variant's preset, whose defaults Puck draws over.
   const unset: Record<string, undefined> = {};
-  for (const key of Object.keys(getSection(node.type)?.presets[0]?.props ?? {})) if (!(key in props)) unset[key] = undefined;
+  for (const preset of getSection(node.type)?.presets ?? []) {
+    for (const key of Object.keys(preset.props ?? {})) if (!(key in props)) unset[key] = undefined;
+  }
   return {
     type: componentNameOf(node),
     props: {

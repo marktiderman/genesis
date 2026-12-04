@@ -47,6 +47,19 @@ describe("a section opened in the editor", () => {
     expect(nodeToItem({ ...node, variant: def.presets[0]!.variant }).type).toBe(def.type);
     expect(getSection(def.type)).toBe(def);
   });
+
+  it("unsets every key of any preset the node lacks, so a cleared field doesn't show its preset's sample", () => {
+    for (const def of listSections()) {
+      def.presets.forEach((preset, index) => {
+        const node = { id: "n", type: def.type, v: def.version, variant: preset.variant, props: {} };
+        const item = nodeToItem(node);
+        for (const key of Object.keys(preset.props ?? {})) {
+          expect(key in item.props, `${def.type} preset ${index}: ${key}`).toBe(true);
+          expect((item.props as Record<string, unknown>)[key]).toBeUndefined();
+        }
+      });
+    }
+  });
 });
 
 describe("the editor's preview", () => {
