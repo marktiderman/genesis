@@ -35,7 +35,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { RenderContext } from "../core/registry";
-import { opensInNewTab, type FileRef, type Image, type Link, type SectionNode, type Surface } from "../core/schemas";
+import { Line, opensInNewTab, type FileRef, type Image, type Link, type SectionNode, type Surface } from "../core/schemas";
 import { isExternalHref, isSafeHref, isSafeImageSrc } from "../core/urls";
 
 // ── Props shared by section schemas ─────────────────────────────────────────
@@ -351,11 +351,37 @@ export function SectionBand({
   );
 }
 
+/** A phrase inside a heading to set in the accent colour ("Strong <em>together</em>"). */
+export const HeadingAccent = Line(60).optional().meta({ title: "Highlight (a phrase in the heading)", description: "Words from the heading, set in the accent colour." });
+
+/**
+ * A heading with its accent phrase highlighted: the first place the phrase
+ * appears (any case). A phrase the heading doesn't contain changes nothing.
+ * On an accent or inverse band the brand colour would vanish, so the phrase
+ * is underlined there instead.
+ */
+export function withAccent(heading: string, accent: string | undefined, onAccentBand = false): React.ReactNode {
+  const phrase = accent?.trim();
+  if (!phrase) return heading;
+  const at = heading.toLowerCase().indexOf(phrase.toLowerCase());
+  if (at < 0) return heading;
+  return (
+    <>
+      {heading.slice(0, at)}
+      <span data-gs-text="accent" className={onAccentBand ? "underline decoration-2 underline-offset-[0.2em]" : "text-primary"}>
+        {heading.slice(at, at + phrase.length)}
+      </span>
+      {heading.slice(at + phrase.length)}
+    </>
+  );
+}
+
 /** A section's heading block: an eyebrow, the title and a lead, centred or left. */
 export function SectionIntro({
   ctx,
   eyebrow,
   heading,
+  accent,
   body,
   align = "center",
   tone = "muted",
@@ -364,6 +390,8 @@ export function SectionIntro({
   ctx: RenderContext;
   eyebrow?: string | undefined;
   heading?: string | undefined;
+  /** A phrase of the heading to highlight. */
+  accent?: string | undefined;
   body?: string | undefined;
   align?: "center" | "left";
   tone?: "muted" | "inherit";
@@ -375,7 +403,7 @@ export function SectionIntro({
       {eyebrow ? <p data-gs-text="eyebrow" className="text-sm font-semibold uppercase tracking-wider">{eyebrow}</p> : null}
       {heading ? (
         <SectionTitle ctx={ctx} id={titleId(ctx)} size={size}>
-          {heading}
+          {withAccent(heading, accent, tone === "inherit")}
         </SectionTitle>
       ) : null}
       {body ? <BandLead data-gs-text="lead" tone={tone}>{body}</BandLead> : null}
