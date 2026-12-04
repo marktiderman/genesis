@@ -801,7 +801,8 @@ describe("security pack: data-api-schemas", () => {
     "grant execute on function api.g() to anon;",
   ].join("\n");
   const SECURITY: DoctorConfig = { packs: ["supabase", "security"], supabase: { since: "0" } };
-  const subjects = (findings: Finding[], rule = RULE) => findings.filter((f) => f.rule === rule).map((f) => f.subject);
+  // A finding folded into another on the same line (a required migration-* one, say) still counts: `rules` lists both.
+  const subjects = (findings: Finding[], rule = RULE) => findings.filter((f) => (f.rules ?? [f.rule]).includes(rule)).map((f) => f.subject);
 
   it("validates the pack and its setting", () => {
     expect(validateConfig({ packs: ["security"], security: { allMigrations: true } }).security).toEqual({ allMigrations: true });
@@ -838,7 +839,8 @@ describe("security pack: data-api-schemas", () => {
     const r = await run(null, { packs: ["security"], security: { allMigrations: true } }, { ...TOML, [M]: SQL });
     // private.f isn't served, so granting it to anon is flagged; api.g is served, so it isn't.
     expect(subjects(r.findings)).toEqual(["public.a", "api.b", "api.v", "private.f"]);
-    expect(subjects(r.findings, "migration-rls")).toEqual([]);
+    // migration-rls is required in an app with migrations, so it reports public.a too, folded into the same finding.
+    expect(subjects(r.findings, "migration-rls")).toEqual(["public.a"]);
   });
 
   it("is quiet when exposedSchemas is set, the API is off, there's no config.toml or no migrations folder", async () => {

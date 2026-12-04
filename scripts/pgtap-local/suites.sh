@@ -4,7 +4,8 @@
 # database with its migrations in the order an app applies them. Test files are found by glob: one
 # that no suite below lists runs in an automatic suite of its own package, over that package's
 # migrations in file-name order (list it in a suite when it needs another package's migrations or
-# a particular order). Exits non-zero when a suite can't be set up, a test fails, or a suite name is
+# a particular order). A migration no suite lists is added to its package's suites the same way.
+# Exits non-zero when a suite can't be set up, a test fails, or a suite name is
 # unknown.
 #   PGHOST=… scripts/pgtap-local/suites.sh [suite …]     (no names: all of them)
 # In CI, and on a machine without Postgres: scripts/pgtap-local/docker.sh
@@ -36,6 +37,26 @@ SUITES=(
   "sites|packages/sites/migrations/0001_genesis_sites.sql packages/sites/migrations/0002_genesis_sites_posts.sql packages/sites/migrations/0003_genesis_sites_post_dates.sql|packages/sites/migrations/tests/*.test.sql"
 )
 
+# Every migration is applied: one no suite lists joins its package's own suite (the suite named for
+# the package), or else every suite that applies that package's migrations, upgrade suites aside
+# (they replay a release as it shipped).
+applied=" $(for s in "${SUITES[@]}"; do IFS='|' read -r _ migrations _ <<<"$s"; echo "$migrations"; done | tr '\n' ' ') "
+for m in packages/*/migrations/*.sql; do
+  [ -e "$m" ] || continue
+  case "$applied" in *" $m "*) continue ;; esac
+  p=${m#packages/}; pkg=${p%%/*}
+  own=""
+  for i in "${!SUITES[@]}"; do case "${SUITES[$i]}" in "$pkg|"*) own=$i ;; esac; done
+  for i in "${!SUITES[@]}"; do
+    IFS='|' read -r name migrations tests <<<"${SUITES[$i]}"
+    if [ -n "$own" ]; then [ "$i" = "$own" ] || continue
+    else case "$name" in *upgrade*) continue ;; esac; case " $migrations " in *" packages/$pkg/migrations/"*) ;; *) continue ;; esac
+    fi
+    echo "Not in a suite, so applied in $name: $m"
+    SUITES[$i]="$name|$migrations $m|$tests"
+  done
+done
+
 # Every test file runs: one no suite lists gets an automatic suite of its own package.
 listed=" $(for s in "${SUITES[@]}"; do IFS='|' read -r _ _ tests <<<"$s"; eval "echo $tests"; done | tr '\n' ' ') "
 failed=0
@@ -47,7 +68,9 @@ done
 for pkg in $(for t in $unlisted; do p=${t#packages/}; echo "${p%%/*}"; done | sort -u); do
   tests=$(for t in $unlisted; do case $t in packages/"$pkg"/*) printf '%s ' "$t" ;; esac; done)
   echo "Not in a suite, so run over $pkg's own migrations: $tests"
-  SUITES+=("$pkg-auto|$(echo packages/"$pkg"/migrations/*.sql)|${tests% }")
+  migrations=""
+  for m in packages/"$pkg"/migrations/*.sql; do [ -e "$m" ] && migrations="$migrations $m"; done
+  SUITES+=("$pkg-auto|${migrations# }|${tests% }")
 done
 for want in "$@"; do
   case " ${SUITES[*]%%|*} " in *" $want "*) ;; *) echo "NO SUCH SUITE: $want"; failed=1 ;; esac

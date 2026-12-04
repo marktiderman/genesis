@@ -56,7 +56,7 @@ import { attachFixes } from "../fix/engine.js";
 import type { RegistryDeps } from "../upgrade/registry.js";
 import { existsSync } from "node:fs";
 import { detectSurfaces } from "./surfaces.js";
-import { activePacks, NOTICE_RULES, packOf, requiredFinding, VALIDATION_RULES, type GuardSurface } from "./guards.js";
+import { activePacks, NOTICE_RULES, packOf, requiredFinding, requiredRule, VALIDATION_RULES, type GuardSurface } from "./guards.js";
 import type { DoctorConfig, DoctorContext, DoctorPack, DoctorPlugin, DoctorResult, Finding, FindingInput, ExtensionEntry, GenesisFacts, Level } from "./types.js";
 
 /** Built-in rules ratcheted under --base without config (a deprecation, or a config Genesis now wants changed, lands on existing code). */
@@ -343,7 +343,7 @@ async function runChecks(ctx: DoctorContext, checks: DoctorPlugin[]): Promise<vo
 export function builtinChecks(config: DoctorConfig, options: { contracts?: boolean; figma?: boolean; behind?: RegistryDeps; settings?: SettingsCheckOptions; surfaces?: ReadonlyMap<GuardSurface, string> } = {}): DoctorPlugin[] {
   const listed = new Set(config.packs ?? []);
   // A surface the app didn't list as a pack runs for its required rules only (applyConfig drops the
-  // rest), and stays quiet if the app isn't set up for the pack after all.
+  // rest). If the app isn't set up for the pack after all, it says the required guards didn't run, as a warning.
   const detected = (name: string, check: (ctx: DoctorContext) => void): DoctorPlugin => ({
     name,
     check: (ctx) => {
@@ -351,6 +351,7 @@ export function builtinChecks(config: DoctorConfig, options: { contracts?: boole
         check(ctx);
       } catch (err) {
         if (!(err instanceof DoctorConfigError)) throw err;
+        ctx.report({ rule: "invalid-setting", level: "warn", file: "genesis config", subject: name, message: `the ${name} guards Genesis requires didn't run: ${err.message}` });
       }
     },
   });
@@ -441,7 +442,7 @@ function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: Rea
       ...(resolved.required ? { required: true as const } : {}),
     };
     const exception = allow.find(
-      (a) => !META_RULES.has(finding.rule) && a.entry.rule === finding.rule && (!a.file || a.file.test(finding.file)) && (a.entry.match === undefined || a.entry.match === finding.subject),
+      (a) => !META_RULES.has(finding.rule) && !VALIDATION_RULES.has(finding.rule) && a.entry.rule === finding.rule && (!a.file || a.file.test(finding.file)) && (a.entry.match === undefined || a.entry.match === finding.subject),
     );
     if (exception) {
       exception.used = true;
@@ -451,8 +452,18 @@ function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: Rea
   }
   // stale-exception is a rule of the process pack: on with it, or when `rules` sets its level.
   const staleLevel = config.rules?.["stale-exception"] ?? (gate.packs.has("process") ? undefined : "off");
+  // Whether a rule runs at all here: an exception for a rule that doesn't run isn't stale, only idle.
+  const runs = (rule: string) => {
+    const g = requiredRule(rule);
+    if (g && gate.surfaces.has(g.surface)) return true;
+    const setting = setLevel(rule);
+    if (setting) return setting !== "off";
+    if (g) return false;
+    const pack = packOf(rule, gate.namespaces);
+    return pack === "app" || gate.packs.has(pack);
+  };
   for (const a of allow) {
-    if (staleLevel === "off" || a.used || setLevel(a.entry.rule) === "off") continue;
+    if (staleLevel === "off" || a.used || !runs(a.entry.rule)) continue;
     out.push({
       rule: "stale-exception",
       level: staleLevel ?? "warn",

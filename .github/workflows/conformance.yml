@@ -5,8 +5,8 @@ name: Conformance
 # zoom, with touch on phones and tablets. It fails on sideways scroll (WCAG 1.4.10), axe WCAG 2.2
 # A/AA violations (target-size included), hit areas under 44px on touch, focus hidden under a fixed
 # bar (2.4.11), more than one floating control on a phone, and a viewport meta missing its parts.
-# Known findings live in apps/sample/conformance/allow.json and only shrink: a full run warns on
-# an entry that covered nothing, and conformance-allow.yml fails a PR that grows the list.
+# Known findings live in apps/sample/conformance/allow.json: a full run warns on an entry that
+# covered nothing.
 #
 # Pull requests and pushes to main run the per-PR scope (one page per route pattern; stories in
 # Chromium and WebKit at 320, 768 and 1280), with the stale-entry check for what they visited. The

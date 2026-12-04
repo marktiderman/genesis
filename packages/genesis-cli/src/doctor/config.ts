@@ -844,8 +844,13 @@ export function validateConfig(raw: unknown, source = "config"): DoctorConfig {
       if (typeof entry.rule !== "string" || !entry.rule) fail(`allow[${i}] needs a "rule"`);
       if (typeof entry.reason !== "string" || !entry.reason.trim()) fail(`allow[${i}] (${entry.rule}) needs a "reason"`);
       if (META_RULES.has(entry.rule as string)) fail(`allow[${i}] can't allow ${entry.rule}: it guards the allow list itself`);
+      if (VALIDATION_RULES.has(entry.rule as string)) fail(`allow[${i}] can't allow ${entry.rule}: it checks the config itself; fix the config`);
       for (const k of ["file", "match"]) {
         if (entry[k] !== undefined && typeof entry[k] !== "string") fail(`allow[${i}].${k} must be a string`);
+      }
+      // A required guard is excepted one finding at a time: a subject, or one file, never the whole app.
+      if (requiredRule(entry.rule as string) && entry.match === undefined && (typeof entry.file !== "string" || /[*?[\]{}]/.test(entry.file))) {
+        fail(`allow[${i}] (${entry.rule}): Genesis requires this rule, so its exception names one finding: a "match" or one "file" (not a glob)`);
       }
     });
   }

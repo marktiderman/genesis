@@ -540,7 +540,7 @@ describe("the real package declarations", () => {
     ]);
   });
 
-  it("an app still on the old genesis-studio-server name keeps the handler-on-server warning", async () => {
+  it("an app still on the old genesis-studio-server name keeps handler-on-server, a required error", async () => {
     const root = makeApp(null, {
       ...install("studio-server", "genesis-studio-server"),
       "src/components/Admin.tsx": 'import { createStudioHandler } from "@marktiderman/genesis-studio-server";\nexport const A = () => null;\n',
@@ -551,6 +551,9 @@ describe("the real package declarations", () => {
     const rulesOn = (file: string) => result.findings.filter((f) => f.file === file).flatMap((f) => f.rules ?? [f.rule]);
     expect(rulesOn("src/components/Admin.tsx")).toContain("studio-server/handler-on-server");
     expect(rulesOn("src/routes/studio.tsx")).not.toContain("studio-server/handler-on-server");
+    // Required by Genesis: escalated to an error, and the merged finding stays required.
+    const admin = result.findings.find((f) => f.file === "src/components/Admin.tsx" && (f.rules ?? [f.rule]).includes("studio-server/handler-on-server"))!;
+    expect(admin).toMatchObject({ level: "error", required: true });
   });
 });
 

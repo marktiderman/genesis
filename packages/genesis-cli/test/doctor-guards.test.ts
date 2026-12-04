@@ -45,6 +45,39 @@ describe("the recipe: required guards, everything else opt-in", () => {
     expect(() => validateConfig({ rules: { "genesis-behind": "off", "release-lane-live": "info" } })).not.toThrow();
   });
 
+  it("excepts a required guard one finding at a time, never with a broad entry", () => {
+    expect(() => validateConfig({ allow: [{ rule: "migration-rls", reason: "x" }] })).toThrow(/names one finding/);
+    expect(() => validateConfig({ allow: [{ rule: "migration-rls", file: "**", reason: "x" }] })).toThrow(/names one finding/);
+    expect(() => validateConfig({ allow: [{ rule: "migration-rls", file: "supabase/migrations/0001.sql", reason: "x" }] })).not.toThrow();
+    expect(() => validateConfig({ allow: [{ rule: "raw-tag", reason: "x" }] })).not.toThrow();
+    expect(() => validateConfig({ allow: [{ rule: "invalid-setting", match: "x", reason: "x" }] })).toThrow(/checks the config itself/);
+  });
+
+  it("never ratchets a required guard", async () => {
+    const { isRatcheted } = await import("../src/doctor/ratchet.js");
+    expect(isRatcheted("migration-rls", { ratchet: true }, new Set())).toBe(false);
+    expect(isRatcheted("ai/ai-server-on-server", {}, new Set(["ai/ai-server-on-server"]))).toBe(false);
+    expect(isRatcheted("raw-tag", { ratchet: true }, new Set())).toBe(true);
+  });
+
+  it("keeps a merged finding required when a required one folds into an opt-in one", async () => {
+    const { dedupeFindings } = await import("../src/doctor/extensions.js");
+    const base = { file: "src/a.tsx", line: 3, subject: "X", message: "m" };
+    const [merged] = dedupeFindings([
+      { ...base, rule: "app/own", level: "error" },
+      { ...base, rule: "studio-server/handler-on-server", level: "error", required: true },
+    ]);
+    expect(merged).toMatchObject({ rule: "studio-server/handler-on-server", required: true });
+  });
+
+  it("calls an exception stale only when its rule runs", async () => {
+    const root = makeApp("raw-tag");
+    const off = await runDoctor({ root, config: { packs: ["process"], allow: [{ rule: "raw-color", file: "src/nowhere.ts", reason: "a test" }] } });
+    expect(off.findings.filter((f) => f.rule === "stale-exception")).toEqual([]);
+    const on = await runDoctor({ root, config: { packs: ["process", "design"], allow: [{ rule: "raw-color", file: "src/nowhere.ts", reason: "a test" }] } });
+    expect(on.findings.filter((f) => f.rule === "stale-exception")).toHaveLength(1);
+  });
+
   it("classifies every built-in rule: required, validation, a notice or a pack", () => {
     const required = new Set(REQUIRED_GUARDS.filter((g) => g.enforcedBy === "doctor").map((g) => g.id));
     const unclassified = BUILTIN_RULES.filter((r) => !required.has(r) && !VALIDATION_RULES.has(r) && !NOTICE_RULES.has(r) && !RULE_PACKS[r]);

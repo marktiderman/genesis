@@ -11,13 +11,44 @@ This file is appended to (never rewritten) at every release. Newest version on t
 
 ---
 
+## Doctor guards are a recipe — `@marktiderman/genesis-cli` (**major**)
+
+🔴 **List the packs you want, or only the required guards run.** `doctor.packs` left out now
+means no opt-in pack. To keep the checks you had, add them to genesis.config.json:
+
+```json
+{ "doctor": { "packs": ["recommended", "design", "process", "security"] } }
+```
+
+Add your surface packs (`supabase`, `native`, `packages`) as before. Run `genesis guards` to see
+what runs and why.
+
+🔴 **`vite build` can fail where it didn't.** `genesisDoctor()` now fails a build on a required
+guard's error, and the required database guards (`migration-grants`, `migration-rls`,
+`migration-view-rls`, `migration-definer-search-path`, `migration-testing-kit`, `migration-edited`)
+run in any app with a `supabase/migrations` folder, listed pack or not. The native ones
+(`release-lane-twice`, `release-lane-live`, `preview-environment`, `eas-workflow-size`,
+`expo-native-deps`) run in any app with `eas.json` and genesis-ui-native. `migration-pending` and a
+shipped `duplicate-genesis-package` are errors now. Fix the finding, or except that one finding
+with an `allow` entry that names it (a `match`, or one file) and gives a reason. A required rule
+can't be set in `rules` or `packageRules`, and the ratchet never lowers it.
+
+🟢 **Everything else prints as a warning in the build** unless `strict: true`.
+
+🟡 **Removed rules and settings.** `starter-leftover`, `resource-workspace`, `scope-practice-id`,
+`beta-import`, `genesis-eslint-config`, `repo-protection` (and the `repo` option),
+`overlay-age`, `overlay-version`, `package-rule-override`, `release-trigger-github`,
+`package-unregistered`, `package-unversioned-change`, `package-untagged-tests`. Delete `rules`
+and `allow` entries that name them. The reusable workflow `genesis-lint.yml` is gone: drop the job
+that calls it; `genesis doctor` in the app's CI covers it.
+
 ## The native release trigger: EAS Workflows by default (ADR 0026) — `@marktiderman/genesis-cli` (**minor**)
 
 🟢 **An app on GitHub's release trigger keeps it.** `genesis upgrade` writes
 `"release": { "trigger": "github" }` into genesis.config.json when the app has
 `.github/workflows/native-release.yml` and names no trigger. Nothing about its releases changes.
-A blocked GitHub Actions account would stop its releases silently, so the move below is worth
-making.
+`genesis doctor` then warns (`release-trigger-github`) that a blocked GitHub Actions account would
+stop its releases silently, and names the move.
 
 🟡 **Moving to EAS's trigger is recommended, and is your call.** Before you run it:
 
@@ -449,7 +480,8 @@ The umbrella `@marktiderman/genesis` takes a **minor** for the same break (it is
   - A `scopeTimeZone` the runtime doesn't know throws in development and is reported
     (`reportError`) in production, before the viewer's clock is used.
   - `genesis doctor`'s `removed-scope-name` rule (error) lists every one left, so `doctor
-    --strict` fails in CI until the codemod has run.
+    --strict` fails in CI until the codemod has run; `scope-practice-id` (info) notes an untyped
+    `scope.practiceId` read.
 - **New:** `ViewerScope`'s `scopeTimeZone` (`useViewerScope().scopeTimeZone`) is the scope's clock.
   `timeZone: "scope"` columns read on it on the web as well; before, the web drew a practice-clock
   column on the viewer's clock.
