@@ -1,0 +1,23 @@
+packages/genesis-cli/README.md
+  s_3208ef2c3cd599::t_8daec2d3bd95c7 1302
+packages/genesis-cli/src/doctor/ratchet.ts
+  s_3208ef2c3cd599::t_69480c6890a2c6 216-218
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_3208ef2c3cd599::t_fa0fc582b240e0 938-940
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e22a68eb0e62383a4425149c95d5ab52de8c6900",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
