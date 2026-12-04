@@ -1,0 +1,79 @@
+.changeset/doctor-security-pack.md
+  s_4711bff22704d7::t_b49b44285a4a90 1-13
+.changeset/site-analytics.md
+  s_4711bff22704d7::t_3346ba1770fd6b 1-5
+.changeset/sites-editor-add-button-target.md
+  s_4711bff22704d7::t_3d7197f4b80546 1-5
+.changeset/sites-show-dates-cache-fixes.md
+  s_4711bff22704d7::t_d6bc2c03358bdc 1-5
+AGENTS.md
+  s_4711bff22704d7::t_557cea21e59d45 191
+apps/sample/conformance/allow.json
+  s_4711bff22704d7::t_c6bfd6bf06c71a 11140-11175
+features.json
+  s_4711bff22704d7::t_34249961cecc15 2805-2861
+features.ts
+  s_4711bff22704d7::t_1920c3dc15554d 1237-1260
+packages/genesis-cli/README.md
+  s_4711bff22704d7::t_e698ec7bdede6f 1211,1286-1304
+packages/genesis-cli/src/doctor/config.ts
+  s_4711bff22704d7::t_43999bf9859beb 532,555,561,927-931
+packages/genesis-cli/src/doctor/index.ts
+  s_4711bff22704d7::t_bdfc17b6359f9f 30,336
+packages/genesis-cli/src/doctor/ratchet.ts
+  s_4711bff22704d7::t_7cb67c5e19d58c 216-218
+packages/genesis-cli/src/doctor/rules.ts
+  s_4711bff22704d7::t_72047465f2f093 70-72
+packages/genesis-cli/src/doctor/supabase.ts
+  s_4711bff22704d7::t_359945ed068b41 212-213,249,259,338-436,453-454,619-621,630,641,648,660,679-681,690-691,697-700,709,718
+packages/genesis-cli/src/doctor/types.ts
+  s_4711bff22704d7::t_4163e7eaf5e0de 141,149-157,188,193
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_4711bff22704d7::t_f0025aaecd87be 791-958
+packages/genesis-cli/test/fix-engine.test.ts
+  s_4711bff22704d7::t_765dbfb6d2a40d 232
+packages/sites/README.md
+  s_4711bff22704d7::t_55829fa0ab7de0 455-461,505-549
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_903a9634b3cc4f 61-63
+packages/sites/package.json
+  s_4711bff22704d7::t_7486ed8cd4be05 60-63
+packages/sites/src/__tests__/analytics-loader.test.ts
+  s_4711bff22704d7::t_5ef84ad676c290 1-79
+packages/sites/src/__tests__/analytics.test.ts
+  s_4711bff22704d7::t_f94d6ad03c000e 1-228
+packages/sites/src/__tests__/schedule.test.ts
+  s_4711bff22704d7::t_cfe03d5afc8b79 98-140
+packages/sites/src/analytics/index.ts
+  s_4711bff22704d7::t_aa4cfca2a82618 1-411
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_c03c41ca3b0236 35,326-327
+packages/sites/src/editor/overrides.tsx
+  s_4711bff22704d7::t_aa29cd11ecd24c 197
+packages/sites/src/islands/loader.ts
+  s_4711bff22704d7::t_834d10d461d8ec 149-179
+packages/sites/src/web/document.tsx
+  s_4711bff22704d7::t_9d9bf3d40a4407 4,57-61,181-182,235,261
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_a094c9c833a3bd 33,105-113,118-129,141-144,147-153,369-396,406-408,450-451,475,512,601,618
+packages/sites/src/web/index.ts
+  s_4711bff22704d7::t_53a75cb28e4cd2 7
+packages/sites/tsup.config.ts
+  s_4711bff22704d7::t_2ca9b1a2c3bbb8 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "faf730758fdc028631f409872ddd406fe2715bd2",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
