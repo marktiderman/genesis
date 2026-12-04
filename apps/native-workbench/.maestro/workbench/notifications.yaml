@@ -1,5 +1,5 @@
 # Components: the notifications feed and channel preferences on an in-memory client. Sends a new
-# one, marks everything read, then opens the preferences.
+# one, marks everything read from the header, then opens the preferences.
 appId: com.streamlineddigital.genesis.dev
 tags:
   - workbench
@@ -7,9 +7,11 @@ tags:
 ---
 - runFlow: ../subflows/open-workbench.yaml
 - tapOn: "Components"
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: "workbench-open-notifications"
+    direction: DOWN
+    centerElement: true
     timeout: 10000
 - tapOn:
     id: "workbench-open-notifications"
@@ -24,7 +26,7 @@ tags:
     visible: "Edsger Dijkstra sent a message"
     timeout: 5000
 - tapOn:
-    id: "workbench-notifications-mark-all"
+    id: "notifications-mark-all-read"
 - extendedWaitUntil:
     visible: "All caught up"
     timeout: 5000

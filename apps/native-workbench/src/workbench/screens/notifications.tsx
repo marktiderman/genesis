@@ -5,11 +5,12 @@
  * and an in-memory NotificationsClient: no Supabase. "Send one" adds a notification and tells the
  * provider through `subscribe`, as the realtime broadcast would.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Stack } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { defineNotifications, type Channel, type ChannelChoices, type NotificationRow } from "@marktiderman/genesis-notifications";
-import { ChannelPreferences, NotificationsFeed } from "@marktiderman/genesis-notifications/native";
-import { NotificationsProvider, useNotifications, useUnreadCount, type NotificationsClient } from "@marktiderman/genesis-notifications/react";
+import { ChannelPreferences, NotificationsFeed, useNotificationsFeedHeader } from "@marktiderman/genesis-notifications/native";
+import { NotificationsProvider, useUnreadCount, type NotificationsClient } from "@marktiderman/genesis-notifications/react";
 import { NativeButton, NativeSegmentedControl, NativeText } from "@marktiderman/genesis-ui-native";
 import { ScreenContainer } from "@marktiderman/genesis-ui-native/layouts";
 import { WorkbenchTry } from "../try-line";
@@ -167,33 +168,24 @@ const TABS = [
   { value: "preferences", label: "Preferences" },
 ];
 
-function Toolbar({ onSend, say }: { onSend: () => void; say: (what: string) => void }) {
-  const { markAllRead } = useNotifications({ limit: 100 });
+function Toolbar({ onSend }: { onSend: () => void }) {
   const unread = useUnreadCount();
   return (
     <View className="flex-row items-center justify-between gap-2 px-5 pb-2">
       <NativeText preset="body-sm" className="text-muted-foreground" testID="workbench-notifications-unread">
         {unread ? `${unread} unread` : "All caught up"}
       </NativeText>
-      <View className="flex-row gap-2">
-        <NativeButton size="sm" variant="outline" onPress={onSend} testID="workbench-notifications-send">
-          Send one
-        </NativeButton>
-        <NativeButton
-          size="sm"
-          variant="secondary"
-          disabled={!unread}
-          onPress={async () => {
-            await markAllRead();
-            say("Marked all read");
-          }}
-          testID="workbench-notifications-mark-all"
-        >
-          Mark all read
-        </NativeButton>
-      </View>
+      <NativeButton size="sm" variant="outline" onPress={onSend} testID="workbench-notifications-send">
+        Send one
+      </NativeButton>
     </View>
   );
+}
+
+/** The shipped feed header: its title, and "Mark all read" while anything is unread. */
+function FeedHeader() {
+  const options = useNotificationsFeedHeader({ headerTitle: "Notifications" });
+  return <Stack.Screen options={options} />;
 }
 
 function Section({ title, footnote, children }: { title: string; footnote?: string; children: ReactNode }) {
@@ -213,21 +205,21 @@ function Section({ title, footnote, children }: { title: string; footnote?: stri
 }
 
 function Notifications() {
-  const header = useMemo(() => ({ headerTitle: "Notifications", large: false }), []);
   // One client for the screen's life: what's read stays read while it's open.
   const [client] = useState(memoryClient);
   const [tab, setTab] = useState("feed");
   const [last, setLast] = useState("");
   return (
-    <ScreenContainer header={header} testID="workbench-notifications">
+    <ScreenContainer testID="workbench-notifications">
       <NotificationsProvider client={client} registry={registry} userId={USER}>
+        <FeedHeader />
         <WorkbenchTry last={last} lastTestID="workbench-notifications-last" reserve />
         <View className="px-5 pb-3">
           <NativeSegmentedControl options={TABS} value={tab} onChange={setTab} testID="workbench-notifications-tab" />
         </View>
         {tab === "feed" ? (
           <>
-            <Toolbar onSend={() => setLast(`New: ${client.send()}`)} say={setLast} />
+            <Toolbar onSend={() => setLast(`New: ${client.send()}`)} />
             <View style={{ flex: 1 }}>
               <NotificationsFeed onOpen={(item) => setLast(`Opened “${item.title}”`)} testID="workbench-notifications-feed" />
             </View>
@@ -251,6 +243,6 @@ export const componentsNotifications: WorkbenchScreen = {
   summary: "Tap one to read it, send a new one, mark all read; then set your channels.",
   section: "Components",
   package: "genesis-notifications",
-  covers: ["NotificationsFeed", "ChannelPreferences", "NotificationsPage", "NativeSegmentedControl"],
+  covers: ["NotificationsFeed", "useNotificationsFeedHeader", "ChannelPreferences", "NotificationsPage", "NativeSegmentedControl"],
   screen: Notifications,
 };

@@ -1,8 +1,10 @@
 /**
  * Components: forms on the phone. "New client" is genesis-ui-native's input family laid out as a
- * real form: a search for an existing client, text fields, an input group with a prefix and a
+ * sample form: a search for an existing client, text fields, an input group with a prefix and a
  * suffix, a select, a searchable combobox, a date, a long note, a password with Show / Hide and a
- * one-time code. Save checks every field at once and says what's wrong under each.
+ * one-time code. Save checks every field at once and says what's wrong under each. That checking
+ * is this screen's own `useState`, there to show the inputs' error states: an app's forms are
+ * built on genesis-forms, not on this.
  *
  * "Questionnaire" is a short Genesis Forms definition shown by genesis-forms-native's FormFocus:
  * one question per step, the same engine the web's `<Form>` runs. Nothing is sent anywhere.

@@ -1,5 +1,5 @@
-# Components: forms. Saves the empty "New client" form to see every check at once, fills in a
-# field, then opens the questionnaire (Genesis Forms, one question per step).
+# Components: forms. Types a company name and saves the otherwise empty "New client" form to see
+# every other check at once, then opens the questionnaire (Genesis Forms, one question per step).
 appId: com.streamlineddigital.genesis.dev
 tags:
   - workbench
@@ -7,9 +7,11 @@ tags:
 ---
 - runFlow: ../subflows/open-workbench.yaml
 - tapOn: "Components"
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: "workbench-open-forms"
+    direction: DOWN
+    centerElement: true
     timeout: 10000
 - tapOn:
     id: "workbench-open-forms"

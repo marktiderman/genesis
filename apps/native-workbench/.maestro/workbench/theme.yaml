@@ -6,6 +6,12 @@ tags:
   - standards
 ---
 - runFlow: ../subflows/open-workbench.yaml
+- scrollUntilVisible:
+    element:
+      id: "workbench-open-theme"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
 - tapOn:
     id: "workbench-open-theme"
 - extendedWaitUntil:
