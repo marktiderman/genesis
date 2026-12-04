@@ -75,15 +75,6 @@ const featuresRenamed = codemodFix({
   codemod: async () => (await import("../upgrade/rename-features.js")).featuresRenamedConfig,
 });
 
-const eslintConfig = codemodFix({
-  id: "codemod.eslint-config",
-  title: "load Genesis's lint rules in the app's eslint config (genesis codemod genesis-cli-eslint-config)",
-  rules: ["genesis-eslint-config"],
-  // "listed but not installed" needs an install, which is the person's (nothing to write).
-  appliesTo: (f) => !/isn't installed/.test(f.message),
-  codemod: async () => (await import("../upgrade/codemods.js")).genesisEslintConfig,
-});
-
 const agentGuide: Fix = {
   id: "agents.guide",
   kind: "auto",
@@ -482,7 +473,8 @@ function repoProtectFix(deps: BuiltinDeps): Fix {
   return {
     id: "repo.protect",
     kind: "guided",
-    rules: ["repo-protection"],
+    // No doctor rule reports a repository's protection; the setup step and `genesis fix repo.protect` run it.
+    rules: [],
     title: "put the repository on the Genesis branch-protection standard (genesis repo protect)",
     step: "github.branch-protection",
     async plan(ctx) {
@@ -523,5 +515,5 @@ const expoInstallFix: Fix = {
 
 /** Every built-in fix, in the order the engine tries them for a rule. */
 export function builtinFixes(deps: BuiltinDeps = {}): Fix[] {
-  return [scopeNames, featuresRenamed, eslintConfig, agentGuide, agentHooks, contractsFix(deps), migrateCopyFix(deps), migrateForwardFix(deps), upgradeFix(deps), removeUnknownSettings, resetBadSettings, adoptMissed, reviewSettings, settingRequires, settingSetup, firstAdmin, setSecrets(), repoProtectFix(deps), expoInstallFix];
+  return [scopeNames, featuresRenamed, agentGuide, agentHooks, contractsFix(deps), migrateCopyFix(deps), migrateForwardFix(deps), upgradeFix(deps), removeUnknownSettings, resetBadSettings, adoptMissed, reviewSettings, settingRequires, settingSetup, firstAdmin, setSecrets(), repoProtectFix(deps), expoInstallFix];
 }

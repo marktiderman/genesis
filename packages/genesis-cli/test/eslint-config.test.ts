@@ -5,8 +5,6 @@ import { describe, expect, it } from "vitest";
 import { genesis, rntlAwaitSelectors, testing, TEST_FILES } from "../src/eslint.js";
 import { codemodById, codemodsFor, CODEMODS, genesisEslintConfig } from "../src/upgrade/codemods.js";
 import { addGenesisLint, TESTING_LIBRARY_RANGE } from "../src/upgrade/eslint-config.js";
-import { checkEslintConfig } from "../src/doctor/eslint-config.js";
-import type { DoctorContext, FindingInput } from "../src/doctor/types.js";
 import { makeApp, PACKAGES, read } from "./blocks-helpers.js";
 
 const plugin = { rules: {} };
@@ -199,34 +197,5 @@ describe("genesis-cli-eslint-config", () => {
     expect(await genesisEslintConfig.run({ root: web, dryRun: false, log: () => {} })).toEqual(["eslint.config.js"]);
     expect(read(web, "eslint.config.js")).toBe(`import { genesis } from "@marktiderman/genesis-cli/eslint";\nexport default [...genesis("web")];\n`);
     expect(await genesisEslintConfig.run({ root: makeApp({ ".eslintrc.json": "{}" }), dryRun: false, log: () => {} })).toEqual([]);
-  });
-});
-
-describe("doctor: genesis-eslint-config", () => {
-  const check = (root: string) => {
-    const found: FindingInput[] = [];
-    checkEslintConfig({ root, config: {}, report: (f) => found.push(f) } as unknown as DoctorContext);
-    return found;
-  };
-
-  it("warns a native app whose config doesn't load the export, with the fix", () => {
-    const [finding, ...rest] = check(makeApp({ "eslint.config.js": PLAIN, "package.json": nativePackage() }));
-    expect(rest).toEqual([]);
-    expect(finding).toMatchObject({ rule: "genesis-eslint-config", level: "warn", file: "eslint.config.js" });
-    expect(finding!.message).toContain("genesis codemod genesis-cli-eslint-config");
-    expect(finding!.message).toContain('...genesis("native")');
-  });
-
-  it("warns when the config loads it without the plugin installed", () => {
-    const migrated = read(path.join(PACKAGES, "..", "apps", "genesis-rn-starter"), "eslint.config.js");
-    expect(check(makeApp({ "eslint.config.js": migrated, "package.json": nativePackage() }))).toMatchObject([{ rule: "genesis-eslint-config", file: "package.json", subject: "eslint-plugin-testing-library" }]);
-    // Listed but not installed (the codemod edits package.json, nothing more): the lint can't load yet.
-    expect(check(makeApp({ "eslint.config.js": migrated, "package.json": nativePackage({ "eslint-plugin-testing-library": "^7.16.2" }), "pnpm-lock.yaml": "" }))).toMatchObject([{ rule: "genesis-eslint-config", file: "package.json", message: expect.stringContaining("run pnpm install") }]);
-    expect(check(makeApp({ "eslint.config.js": migrated, "package.json": nativePackage({ "eslint-plugin-testing-library": "^7.16.2" }), "node_modules/eslint-plugin-testing-library/package.json": "{}" }))).toEqual([]);
-  });
-
-  it("leaves web apps and apps without a flat config alone", () => {
-    expect(check(makeApp({ "eslint.config.js": PLAIN }))).toEqual([]);
-    expect(check(makeApp({ "package.json": nativePackage() }))).toEqual([]);
   });
 });

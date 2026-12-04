@@ -169,13 +169,13 @@ export const AGENTS_END = "<!-- genesis-primitives:end -->";
 const RULES = [
   `Use the Genesis primitive for the need first: reuse, then extend, then invent (G1 to G6 in ${GENESIS_DOCS}/FRAMEWORK.md).`,
   "Before deciding Genesis lacks a piece, look at all of it (the catalog below, `genesis features find <term>`) and check the installed packages are current (`genesis upgrade --dry-run`). An old install hides pieces that exist; upgrade before building around a gap that is already closed.",
-  "Never copy an older screen as a template. Old screens predate the primitives; the doctor flags what they did.",
+  "Never copy an older screen as a template. Old screens predate the primitives (the doctor's design pack flags what they did, when the app turns it on).",
   "A list screen is a view (`defineView`) rendered by `ResourceView`; a record view is `RecordView`; on the phone, `NativeResourceView`.",
   "Screens never call the database client (`supabase.from`, `.rpc`) directly: reads go through a view or a named data function, writes through the resource's provider rules.",
   `Data access is declared: the Supabase provider runs with \`access: "declared"\`; each resource reads through a view or a function (\`source\`) and writes through named database functions (\`writes\`, \`actions\`) that hold the access rule; a table is touched only with \`table: { …, why }\`. Every declared function gets an access-rule test (\`accessRules\`), and one test (\`expectAccessRulesCover\`) fails for any declared function whose name no spec carries: it compares names only, so give it the same specs the cases are registered from. See ${GENESIS_DOCS}/DATA-ACCESS.md.`,
   "When a Genesis piece is close and does the same job, extend it: a prop, a variant, a slot, or your own component that wraps it. Never build a parallel copy beside it.",
   "When no Genesis piece does the job, invent it in the app: your own screens and components, on Genesis tokens and primitives. Genesis asks for no write-up or approval first (your app's own design review still applies); you may add it to `docs/genesis-upstream.md` if you think Genesis should have it.",
-  "Run `genesis doctor` before you finish; it enforces these rules.",
+  "Run `genesis doctor` before you finish. It enforces the guards Genesis requires and the packs this app turned on; `genesis guards` lists them, and where each is set.",
 ];
 
 /** An installed package's own agent guide: its `SKILL.md`, which matches the installed version. */

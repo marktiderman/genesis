@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * check-package-layers.mjs: the package layering check (feature `package-layering`,
- * docs/PACKAGE-STRATEGY.md "Layers"). Fails when:
+ * check-package-layers.mjs: the package layering report (feature `package-layering`,
+ * docs/PACKAGE-STRATEGY.md "Layers"). It reports:
  *
  *   1. a package's `genesis` metadata (layer, group, essential, module) is missing or invalid;
  *   2. a dependency points the wrong way: foundation → foundation; primitive → foundation or
@@ -19,7 +19,9 @@
  *
  *   node scripts/check-package-layers.mjs [--root <dir>] [--list]
  *
- * Exit 0 clean, 1 problems. Wired into ci.yml and `pnpm lint:genesis`.
+ * Only a module skill that isn't in the package's `files` fails the run (exit 1): the skill wouldn't
+ * ship, a broken release. Every other problem is reported and exits 0: the layers are a guide.
+ * Wired into ci.yml and `pnpm lint:genesis`.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -109,6 +111,11 @@ export function moduleFileProblems(root, pkgs) {
   return problems;
 }
 
+/** The one problem that fails the run: a module's skill missing from the package's `files`. */
+export function isUnshippedSkill(problem) {
+  return problem.includes(`isn't in the package's "files", so it doesn't ship`);
+}
+
 export async function checkPackageLayers(root) {
   const features = pathToFileURL(path.join(root, "packages", "features", "dist", "index.js")).href;
   if (!existsSync(fileURLToPath(features))) throw new Error("genesis-config (packages/features) isn't built: run pnpm build:packages first");
@@ -125,10 +132,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (args.includes("--list")) {
     for (const { json } of pkgs) console.log(`${(json.genesis?.layer ?? "?").padEnd(11)} ${(json.genesis?.group ?? "?").padEnd(14)} ${json.name}`);
   }
-  if (problems.length) {
-    console.error(`Package layering: ${problems.length} problem(s):\n  ${problems.join("\n  ")}`);
-    console.error("\nSee docs/PACKAGE-STRATEGY.md, \"Layers\". A module may use another module only when genesis.module.requiresModules lists it.");
+  const unshipped = problems.filter(isUnshippedSkill);
+  const advice = problems.filter((p) => !isUnshippedSkill(p));
+  if (advice.length) {
+    console.warn(`Package layering: ${advice.length} note(s):\n  ${advice.join("\n  ")}`);
+    console.warn("\nSee docs/PACKAGE-STRATEGY.md, \"Layers\". A module may use another module only when genesis.module.requiresModules lists it.");
+  }
+  if (unshipped.length) {
+    console.error(`Package layering: ${unshipped.length} skill(s) that wouldn't ship:\n  ${unshipped.join("\n  ")}`);
     process.exit(1);
   }
-  console.log(`Package layering: ${pkgs.length} packages, every dependency points down.`);
+  if (!advice.length) console.log(`Package layering: ${pkgs.length} packages, every dependency points down.`);
 }

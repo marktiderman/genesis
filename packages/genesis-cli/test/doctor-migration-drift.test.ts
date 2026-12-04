@@ -41,7 +41,7 @@ describe("migration-pending and migration-drift", () => {
     const root = await appWithBlock(true);
     fixturePackage(root); // the package now also ships 0002
     const found = await of(root, "migration-pending");
-    expect(found.map((f) => [f.level, f.subject, f.fix?.id])).toEqual([["warn", "@marktiderman/genesis-fixture:migrations/0002_fixture_notes_body.sql", "migrate.copy"]]);
+    expect(found.map((f) => [f.level, f.subject, f.fix?.id])).toEqual([["error", "@marktiderman/genesis-fixture:migrations/0002_fixture_notes_body.sql", "migrate.copy"]]);
     expect(await runFixCommand({ root, target: "migrate.copy", yes: true, network: false }, quiet)).toBe(0);
     expect(await of(root, "migration-pending")).toEqual([]);
   });

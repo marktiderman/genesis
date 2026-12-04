@@ -1,7 +1,10 @@
 /**
  * `genesisDoctor()` for Vite: runs the same checks as `genesis doctor`.
  *
- * - `vite build`: fails the build when the doctor finds errors.
+ * - `vite build`: fails the build only on a required guard's error (guards.ts: a server module in
+ *   the browser bundle, a duplicate Genesis copy, an open table…) or a config the doctor can't read.
+ *   Every other finding, an opted-in rule at `error` included, is printed as a warning: lint
+ *   belongs in CI, not in the production build. `strict: true` fails on all of them, as before.
  * - `vite dev`: logs problems and shows Vite's error overlay, re-checking
  *   (debounced) whenever a scanned file, the config or the rules doc changes.
  *
@@ -19,7 +22,7 @@ export interface GenesisDoctorOptions {
   root?: string;
   /** Explicit config file. */
   configPath?: string;
-  /** Fail builds on warnings too. */
+  /** Fail builds on every error and warning, not only the required guards'. */
   strict?: boolean;
   /** Re-check delay after a change, in ms. Default 300. */
   debounceMs?: number;
@@ -43,8 +46,13 @@ export function genesisDoctor(options: GenesisDoctorOptions = {}): Plugin[] {
       async buildStart() {
         // The contract check reads a live database: `genesis doctor` in CI runs it, never a build.
         const result = await runDoctor({ root, configPath: options.configPath, strict: options.strict, contracts: false, figma: false, packageFixes: false });
-        if (!result.ok) this.error(`Genesis doctor found problems:\n${formatProblems(result, options.strict)}`);
-        if (result.warnings > 0) this.warn(formatReport(result));
+        if (options.strict) {
+          if (!result.ok) this.error(`Genesis doctor found problems:\n${formatProblems(result, true)}`);
+        } else {
+          const blocking = result.findings.filter((f) => f.level === "error" && f.required);
+          if (blocking.length) this.error(`Genesis doctor found problems a build can't ship with:\n${formatProblems({ ...result, findings: blocking })}`);
+        }
+        if (result.errors > 0 || result.warnings > 0) this.warn(formatReport(result));
       },
     },
     {

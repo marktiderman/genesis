@@ -80,7 +80,7 @@ describe("packs config", () => {
   });
 
   it("pack rule ids are built-in, so rules and allow work and patterns can't take them", async () => {
-    for (const id of ["native-raw-primitive", "native-literal-color", "native-custom-header", "native-screen-layout", "store-readiness", "eas-placeholder", "fingerprint-plugin-files", "release-lane-twice", "release-lane-live", "release-trigger-github", "preview-environment", "eas-workflow-size", "expo-native-deps"]) {
+    for (const id of ["native-raw-primitive", "native-literal-color", "native-custom-header", "native-screen-layout", "store-readiness", "eas-placeholder", "fingerprint-plugin-files", "release-lane-twice", "release-lane-live", "preview-environment", "eas-workflow-size", "expo-native-deps"]) {
       expect(BUILTIN_RULES).toContain(id);
     }
     for (const id of ["migration-grants", "migration-rls", "migration-definer-search-path", "migration-edited", "migration-testing-kit", "migration-view-rls"]) expect(BUILTIN_RULES).toContain(id);
@@ -348,12 +348,10 @@ describe("native pack", () => {
     const drift = await nativeApp({ ...dispatchOnly, ...githubLane, "genesis.config.json": JSON.stringify({ release: { trigger: "eas" } }) });
     expect(levels(drift.findings, "release-lane-live")).toEqual(["warn"]);
     expect(drift.findings.find((f) => f.rule === "release-lane-live")!.message).toContain('release.trigger is "eas", but releases still start from GitHub Actions');
-    // On GitHub's trigger (set, or read from the lane in place): a warning of its own names the move.
+    // On GitHub's trigger (set, or read from the lane in place): quiet.
     for (const config of [{}, { "genesis.config.json": JSON.stringify({ release: { trigger: "github" } }) }]) {
       const onGithub = await nativeApp({ ...dispatchOnly, ...githubLane, ...config });
       expect(brief(onGithub.findings, "release-lane-live")).toEqual([]);
-      expect(levels(onGithub.findings, "release-trigger-github")).toEqual(["warn"]);
-      expect(onGithub.findings.find((f) => f.rule === "release-trigger-github")!.message).toContain("genesis add template release --trigger eas");
     }
     const back = await nativeApp({ ...pushEas, "genesis.config.json": JSON.stringify({ release: { trigger: "github" } }) });
     expect(levels(back.findings, "release-lane-live")).toEqual(["warn"]);
@@ -803,7 +801,8 @@ describe("security pack: data-api-schemas", () => {
     "grant execute on function api.g() to anon;",
   ].join("\n");
   const SECURITY: DoctorConfig = { packs: ["supabase", "security"], supabase: { since: "0" } };
-  const subjects = (findings: Finding[], rule = RULE) => findings.filter((f) => f.rule === rule).map((f) => f.subject);
+  // A finding folded into another on the same line (a required migration-* one, say) still counts: `rules` lists both.
+  const subjects = (findings: Finding[], rule = RULE) => findings.filter((f) => (f.rules ?? [f.rule]).includes(rule)).map((f) => f.subject);
 
   it("validates the pack and its setting", () => {
     expect(validateConfig({ packs: ["security"], security: { allMigrations: true } }).security).toEqual({ allMigrations: true });
@@ -840,7 +839,8 @@ describe("security pack: data-api-schemas", () => {
     const r = await run(null, { packs: ["security"], security: { allMigrations: true } }, { ...TOML, [M]: SQL });
     // private.f isn't served, so granting it to anon is flagged; api.g is served, so it isn't.
     expect(subjects(r.findings)).toEqual(["public.a", "api.b", "api.v", "private.f"]);
-    expect(subjects(r.findings, "migration-rls")).toEqual([]);
+    // migration-rls is required in an app with migrations, so it reports public.a too, folded into the same finding.
+    expect(subjects(r.findings, "migration-rls")).toEqual(["public.a"]);
   });
 
   it("is quiet when exposedSchemas is set, the API is off, there's no config.toml or no migrations folder", async () => {

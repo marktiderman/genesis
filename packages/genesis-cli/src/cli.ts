@@ -425,6 +425,27 @@ program
   });
 
 program
+  .command("guards")
+  .description("List every guard in this app and its repository: what Genesis requires, what the app opted into, where each is set and how to change it")
+  .option("--json", "Print the listing as JSON", false)
+  .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .option("--offline", "Don't ask GitHub for the repository's rulesets", false)
+  .action(async (opts: { json: boolean; config?: string; dir: string; offline: boolean }) => {
+    const doctor = await import("./doctor/index.js");
+    try {
+      const report = doctor.guardsReport(path.resolve(opts.dir), { ...(opts.config ? { configPath: opts.config } : {}), network: networkOn(opts.offline) });
+      console.log(opts.json ? JSON.stringify(report, null, 2) : doctor.formatGuards(report));
+    } catch (err) {
+      // A config the doctor can't read: the listing can't say what is on.
+      if (!(err instanceof doctor.GenesisConfigError)) throw err;
+      if (opts.json) console.log(JSON.stringify({ error: err.message }, null, 2));
+      else console.error(`✗ ${err.message}`);
+      process.exitCode = 2;
+    }
+  });
+
+program
   .command("catalog")
   .description("Print the Genesis catalog: for each need, what to use, its import and docs, from every installed Genesis package's declarations")
   .option("--json", "Print the catalog as JSON", false)
@@ -472,12 +493,11 @@ program
   .description(`Write the agent guide from the installed Genesis packages: .claude/skills/genesis/SKILL.md and a marked block in AGENTS.md`)
   .option("--check", "Write nothing; exit 1 if either is missing or out of date (for CI)", false)
   .option("--rules", "Check the repo against the agent rules of engagement a script can check (docs/agents/RULES.md); exit 1 on a break", false)
-  .option("--batch <pattern>", "With --rules: the branch pattern staging batches use in workflow filters", "staging/**")
   .option("--hooks", "Also write the agent hooks into .claude/settings.json: the Genesis rules for Explore and Plan subagents, and deny rules for secret files", false)
   .option("--hook <name>", "Run as a Claude Code hook and print its output (subagent-start); never fails")
   .option("--mcp", "Also write the genesis mcp server's entry into .mcp.json (other servers are kept); with --check, check it", false)
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
-  .action(async (opts: { check: boolean; rules: boolean; batch: string; dir: string; hooks: boolean; hook?: string; mcp: boolean }) => {
+  .action(async (opts: { check: boolean; rules: boolean; dir: string; hooks: boolean; hook?: string; mcp: boolean }) => {
     const root = path.resolve(opts.dir);
     if (opts.hook) {
       // A hook must never break the session: any failure prints nothing and exits 0.
@@ -497,10 +517,10 @@ program
         return program.error(`--rules checks a repository: ${root} has no packages/ or .github/workflows/. Run it from the repo root or pass --dir.`);
       }
       const { checkAgentRules } = await import("./agent-rules.js");
-      const problems = checkAgentRules(root, { batch: opts.batch });
+      const problems = checkAgentRules(root);
       for (const p of problems) console.error(`✗ ${p.rule}: ${p.message}`);
       if (problems.length) process.exitCode = 1;
-      else console.log("✔ The repo keeps the checkable rules of engagement (first-version, batch-ci).");
+      else console.log("✔ The repo keeps the checkable rules of engagement (first-version).");
       return;
     }
     const doctor = await import("./doctor/index.js");

@@ -94,7 +94,6 @@ describe("checkStabilityImports", () => {
     } as never);
     expect(findings).toEqual([
       expect.objectContaining({ rule: "deprecated-import", level: "warn", message: "OldList from @marktiderman/genesis-widgets is deprecated and goes at the next major: Use `NewList`." }),
-      expect.objectContaining({ rule: "beta-import", level: "info" }),
     ]);
 
     // A deprecated alias on one subpath doesn't mark the real declaration on another.

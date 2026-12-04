@@ -45,8 +45,7 @@ A pull request that changes a native package (AGENTS.md):
 
 1. adds or updates its screen in `src/workbench/screens/` and its line in the registry;
 2. adds or updates its flow in `.maestro/workbench/`;
-3. removes what it covers from `workbench-coverage.json` (`pnpm check:workbench-coverage`, part of
-   `lint:genesis`, fails on a native component with no screen and no `notYet` line);
+3. removes what it covers from `workbench-coverage.json`'s `notYet` list;
 4. runs `workbench:prove` and links the evidence.
 
 ## TestFlight

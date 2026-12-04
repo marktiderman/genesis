@@ -30,7 +30,7 @@ import { checkPackagesPack } from "./packages.js";
 import { checkSecurityPack, checkSupabasePack } from "./supabase.js";
 import { checkVersionSkew } from "./versions.js";
 import { checkDuplicatePackages, checkPeerRanges } from "./installs.js";
-import { checkHandRolledSubNav, checkLocalGenesisCopies, checkPageLayouts, checkRecordViews } from "./structure.js";
+import { checkHandRolledSubNav, checkLocalGenesisCopies, checkPageLayouts } from "./structure.js";
 import { checkIsoDateSlices } from "./dates.js";
 import { checkRemovedScopeNames, checkStudioServerImports, checkTreeViews } from "./api-usage.js";
 import { checkAppParts } from "./custom-views.js";
@@ -47,20 +47,20 @@ import { checkOverlays } from "./overlays.js";
 import { checkLockFiles } from "./lock-files.js";
 import { checkDatabaseHome } from "./database.js";
 import { checkConfigKeys, settingsCheck, type SettingsCheckOptions } from "./settings.js";
-import { checkEslintConfig } from "./eslint-config.js";
 import { checkFigmaRoutesRule } from "./figma-routes.js";
 import { checkMigrationDrift } from "./migration-drift.js";
 import { missedValueCheck, STALE_DECLINED } from "./missed-value.js";
 import { genesisBehindCheck } from "./behind.js";
-import { repoProtectionCheck, type RepoProtectionDeps } from "./repo-protection.js";
 import { allFixes, builtinFixes } from "../fix/registry.js";
 import { attachFixes } from "../fix/engine.js";
 import type { RegistryDeps } from "../upgrade/registry.js";
 import { existsSync } from "node:fs";
-import type { DoctorConfig, DoctorContext, DoctorPack, DoctorPlugin, DoctorResult, Finding, FindingInput, ExtensionEntry, GenesisFacts } from "./types.js";
+import { detectSurfaces } from "./surfaces.js";
+import { activePacks, NOTICE_RULES, packOf, requiredFinding, requiredRule, VALIDATION_RULES, type GuardSurface } from "./guards.js";
+import type { DoctorConfig, DoctorContext, DoctorPack, DoctorPlugin, DoctorResult, Finding, FindingInput, ExtensionEntry, GenesisFacts, Level } from "./types.js";
 
 /** Built-in rules ratcheted under --base without config (a deprecation, or a config Genesis now wants changed, lands on existing code). */
-const RATCHETED_BY_DEFAULT = ["deprecated-import", "genesis-eslint-config"] as const;
+const RATCHETED_BY_DEFAULT = ["deprecated-import"] as const;
 
 export type * from "./types.js";
 export {
@@ -121,6 +121,19 @@ export {
   type PrimitiveRow,
 } from "./primitives.js";
 export { changedSince } from "./ratchet.js";
+export {
+  REQUIRED_GUARDS,
+  RULE_PACKS,
+  VALIDATION_RULES,
+  NOTICE_RULES,
+  POLICY_PACKS,
+  DEFAULT_PACKS,
+  type RequiredGuard,
+  type GuardSurface,
+  type GuardEnforcer,
+} from "./guards.js";
+export { detectSurfaces } from "./surfaces.js";
+export { guardsReport, formatGuards, type GuardsReport, type GuardsDeps } from "./guards-report.js";
 export { applyExtensions, dedupeFindings, extensionProblem } from "./extensions.js";
 export { postgresContract, postgresSource } from "./contracts.js";
 
@@ -166,8 +179,6 @@ export interface RunDoctorOptions {
   database?: boolean;
   /** Test seam for the `settings` check's secret status and database reads (supabase, gh, eas). */
   stores?: Pick<SettingsCheckOptions, "run">;
-  /** Test seam for `repo-protection`'s git and gh calls. It runs only when `network` is on. */
-  repo?: Omit<RepoProtectionDeps, "network">;
 }
 
 export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorResult> {
@@ -190,11 +201,11 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
   const raw: FindingInput[] = [];
   const ctx: DoctorContext = { root, files, genesis, config, packages, ...(options.base ? { base: options.base } : {}), ...(options.strict ? { strict: true } : {}), report: (f) => raw.push(f) };
   const appChecks = [...packagePlugins, ...(patterns ? [patterns.plugin] : []), ...plugins];
+  const surfaces = detectSurfaces(root, config);
   // doctor.network: false is --offline for good: genesis-behind reads only its cache.
   const behind = { ...options.registry, network: (options.network ?? false) && config.network !== false };
   const settings: SettingsCheckOptions = { network: behind.network, ...(options.database !== undefined ? { database: options.database } : {}), ...options.stores };
-  const repo: RepoProtectionDeps = { ...options.repo, network: behind.network };
-  await runChecks(ctx, [...builtinChecks(config, { contracts: options.contracts ?? true, figma: options.figma ?? true, behind, settings, repo }), ...appChecks]);
+  await runChecks(ctx, [...builtinChecks(config, { contracts: options.contracts ?? true, figma: options.figma ?? true, behind, settings, surfaces }), ...appChecks]);
   for (const p of fixes.problems) raw.push({ rule: "package-rules-invalid", level: "warn", file: `${p.package}/package.json`, subject: p.package, message: `genesis.doctor.fixes: ${p.message}` });
 
   if (options.build) {
@@ -246,8 +257,9 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
     );
   }
   const packageIds = packageRuleIds(packages);
+  const gate: Gate = { surfaces: new Set(surfaces.keys()), packs: activePacks(config), namespaces: new Set(packages.filter((p) => !p.local).map((p) => p.namespace)) };
   const extensionCtx = { config, files, packages, raw };
-  const configured = applyConfig(raw, config, packageIds);
+  const configured = applyConfig(raw, config, packageIds, gate);
   let findings = applyExtensions(configured, extensionCtx);
   if (options.base && changed) {
     const isAppPath = (f: string) => existsSync(path.join(root, f));
@@ -263,9 +275,9 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
     let baseCounts: Map<string, number> | undefined;
     if (snapshot) {
       const before: FindingInput[] = [];
-      await runChecks({ ...ctx, files: snapshot.files, report: (f) => before.push(f) }, baseChecks(dueRules, packageIds, packagePlugins, () => [...builtinChecks(config, { contracts: false, figma: false }).filter((c) => !HEAD_CONFIG_CHECKS.has(c.name)), ...appChecks]));
+      await runChecks({ ...ctx, files: snapshot.files, report: (f) => before.push(f) }, baseChecks(dueRules, packageIds, packagePlugins, () => [...builtinChecks(config, { contracts: false, figma: false, surfaces }).filter((c) => !HEAD_CONFIG_CHECKS.has(c.name)), ...appChecks]));
       // Counted before extensions: what an extension covers is what its file had.
-      baseCounts = countFindings(applyConfig(before, config, packageIds));
+      baseCounts = countFindings(applyConfig(before, config, packageIds, gate));
       if (heldExtensions.length) {
         const counts = baseCounts;
         const held = new Set(heldExtensions);
@@ -328,13 +340,27 @@ async function runChecks(ctx: DoctorContext, checks: DoctorPlugin[]): Promise<vo
  * here plus its ids in BUILTIN_RULES (rules.ts); a pack's checks run only when
  * `packs` lists it.
  */
-export function builtinChecks(config: DoctorConfig, options: { contracts?: boolean; figma?: boolean; behind?: RegistryDeps; settings?: SettingsCheckOptions; repo?: RepoProtectionDeps } = {}): DoctorPlugin[] {
-  const packs: Record<DoctorPack, DoctorPlugin> = {
-    native: { name: "native", check: checkNativePack },
-    supabase: { name: "supabase", check: checkSupabasePack },
-    packages: { name: "packages", check: checkPackagesPack },
-    security: { name: "security", check: checkSecurityPack },
-  };
+export function builtinChecks(config: DoctorConfig, options: { contracts?: boolean; figma?: boolean; behind?: RegistryDeps; settings?: SettingsCheckOptions; surfaces?: ReadonlyMap<GuardSurface, string> } = {}): DoctorPlugin[] {
+  const listed = new Set(config.packs ?? []);
+  // A surface the app didn't list as a pack runs for its required rules only (applyConfig drops the
+  // rest). If the app isn't set up for the pack after all, it says the required guards didn't run, as a warning.
+  const detected = (name: string, check: (ctx: DoctorContext) => void): DoctorPlugin => ({
+    name,
+    check: (ctx) => {
+      try {
+        check(ctx);
+      } catch (err) {
+        if (!(err instanceof DoctorConfigError)) throw err;
+        ctx.report({ rule: "invalid-setting", level: "warn", file: "genesis config", subject: name, message: `the ${name} guards Genesis requires didn't run: ${err.message}` });
+      }
+    },
+  });
+  const surfacePacks: DoctorPlugin[] = [
+    ...(listed.has("native") ? [{ name: "native", check: checkNativePack }] : options.surfaces?.has("native") ? [detected("native", checkNativePack)] : []),
+    ...(listed.has("supabase") ? [{ name: "supabase", check: checkSupabasePack }] : options.surfaces?.has("database") ? [detected("supabase", checkSupabasePack)] : []),
+    ...(listed.has("packages") ? [{ name: "packages", check: checkPackagesPack }] : []),
+    ...(listed.has("security") ? [{ name: "security", check: checkSecurityPack }] : []),
+  ];
   return [
     { name: "layout", check: checkProjectLayout },
     { name: "imports", check: checkImports },
@@ -347,7 +373,6 @@ export function builtinChecks(config: DoctorConfig, options: { contracts?: boole
     { name: "peer-ranges", check: checkPeerRanges },
     { name: "hand-rolled-sub-nav", check: checkHandRolledSubNav },
     { name: "local-genesis-copies", check: checkLocalGenesisCopies },
-    { name: "resource-workspaces", check: checkRecordViews },
     { name: "page-layouts", check: checkPageLayouts },
     { name: "iso-date-slices", check: checkIsoDateSlices },
     { name: "resource-view-trees", check: checkTreeViews },
@@ -363,63 +388,105 @@ export function builtinChecks(config: DoctorConfig, options: { contracts?: boole
     { name: "database-elsewhere", check: checkDatabaseHome },
     { name: "settings", check: settingsCheck(options.settings ?? {}) },
     { name: "genesis-config-keys", check: checkConfigKeys },
-    { name: "eslint-config", check: checkEslintConfig },
     { name: "migration-drift", check: checkMigrationDrift },
     ...(config.rules?.["missed-value"] === "off" ? [] : [{ name: "missed-value", check: missedValueCheck() }]),
-    // Switched off, it doesn't run at all: no npm, no advisory endpoint, no cache.
-    ...(config.rules?.["genesis-behind"] === "off" ? [] : [{ name: "genesis-behind", check: genesisBehindCheck(options.behind ?? { network: false }) }]),
-    // Switched off, it doesn't run at all: no git, no gh.
-    ...(config.rules?.["repo-protection"] === "off" ? [] : [{ name: "repo-protection", check: repoProtectionCheck(options.repo ?? { network: false }) }]),
-    ...(config.packs ?? []).map((p) => packs[p]),
+    // Its advisories are required, so it always runs (doctor.network: false reads only its cache).
+    { name: "genesis-behind", check: genesisBehindCheck(options.behind ?? { network: false }) },
+    ...surfacePacks,
     ...(options.figma !== false ? [{ name: "figma-routes", check: checkFigmaRoutesRule }] : []),
     ...(config.packs?.includes("supabase") && config.contracts && options.contracts !== false ? [{ name: "contracts", check: (ctx: DoctorContext) => checkContracts(ctx) }] : []),
   ];
 }
 
+/** What decides whether an opt-in rule runs: the app's surfaces, its packs and the Genesis packages' rule namespaces. */
+interface Gate {
+  surfaces: ReadonlySet<GuardSurface>;
+  packs: ReadonlySet<DoctorPack>;
+  namespaces: ReadonlySet<string>;
+}
+
 /**
- * Apply `rules` and `packageRules` level overrides and `allow` exceptions; flag exceptions that no
- * longer match anything, and package rules changed in `rules` without a reason.
+ * Apply the recipe and the config: a required guard's findings (guards.ts) keep their level, and
+ * config can't lower them; a validation rule's too. Any other built-in or Genesis package rule runs
+ * only when its pack is on or `rules`/`packageRules` sets its level; the app's own rules always run.
+ * Then `allow` exceptions, and exceptions that no longer match anything.
  */
-function applyConfig(raw: FindingInput[], config: DoctorConfig, packageIds: ReadonlySet<string>): Finding[] {
+function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: ReadonlySet<string>, gate: Gate): Finding[] {
   const allow = (config.allow ?? []).map((entry) => ({ entry, file: entry.file ? globToRegExp(entry.file) : null, used: false }));
   const out: Finding[] = [];
-  // The meta rules guard the config itself, so the config can't lower or allow them.
-  const levelOf = (rule: string) => (META_RULES.has(rule) ? undefined : (config.rules?.[rule] ?? config.packageRules?.[rule]?.level));
-  for (const [rule, level] of Object.entries(config.rules ?? {})) {
-    if (!packageIds.has(rule) || config.packageRules?.[rule]?.reason) continue;
-    out.push({
-      rule: "package-rule-override",
-      level: "warn",
-      file: "genesis config",
-      line: 0,
-      subject: rule,
-      message: `rules sets the package rule ${rule} to "${level}" without a reason; move it to doctor.packageRules["${rule}"] with { "level": "${level}", "reason": "…" }`,
-    });
-  }
+  const setLevel = (rule: string) => (META_RULES.has(rule) ? undefined : (config.rules?.[rule] ?? config.packageRules?.[rule]?.level));
+  // Undefined: the rule doesn't run. Otherwise its level and whether it is required.
+  const resolve = (input: FindingInput): { level: Level; required?: true } | undefined => {
+    const reported = input.level ?? "error";
+    const required = requiredFinding(input.rule, reported, gate.surfaces);
+    if (required) return { level: required.escalate ? "error" : reported, required: true };
+    if (VALIDATION_RULES.has(input.rule) || META_RULES.has(input.rule)) return { level: reported, required: true };
+    if (NOTICE_RULES.has(input.rule)) return { level: reported };
+    const setting = setLevel(input.rule);
+    if (setting === "off") return undefined;
+    if (setting) return { level: setting };
+    const pack = packOf(input.rule, gate.namespaces);
+    if (pack !== "app" && !gate.packs.has(pack)) return undefined;
+    return { level: reported };
+  };
+  const resolvedFindings: Array<{ finding: Finding; exception: (typeof allow)[number] | undefined }> = [];
   for (const input of raw) {
-    const setting = levelOf(input.rule);
-    if (setting === "off") continue;
+    const resolved = resolve(input);
+    if (!resolved) continue;
     const finding: Finding = {
       rule: input.rule,
-      level: setting ?? input.level ?? "error",
+      level: resolved.level,
       file: input.file,
       line: input.line ?? 0,
       message: input.message,
       ...(input.subject !== undefined ? { subject: input.subject } : {}),
+      ...(resolved.required ? { required: true as const } : {}),
     };
     const exception = allow.find(
-      (a) => !META_RULES.has(finding.rule) && a.entry.rule === finding.rule && (!a.file || a.file.test(finding.file)) && (a.entry.match === undefined || a.entry.match === finding.subject),
+      (a) => !META_RULES.has(finding.rule) && !VALIDATION_RULES.has(finding.rule) && a.entry.rule === finding.rule && (!a.file || a.file.test(finding.file)) && (a.entry.match === undefined || a.entry.match === finding.subject),
     );
-    if (exception) {
+    resolvedFindings.push({ finding, exception });
+  }
+  // A required guard is excepted one finding at a time: an entry that would cover more than one of its
+  // findings (a folder, or a file that holds several) covers none, and says so.
+  const requiredCovered = new Map<(typeof allow)[number], number>();
+  for (const { finding, exception } of resolvedFindings) {
+    if (exception && finding.required && requiredRule(finding.rule)) requiredCovered.set(exception, (requiredCovered.get(exception) ?? 0) + 1);
+  }
+  for (const [a, count] of requiredCovered) {
+    if (count < 2) continue;
+    a.used = true;
+    out.push({
+      rule: "invalid-setting",
+      level: "error",
+      required: true,
+      file: a.entry.file ?? "genesis config",
+      line: 0,
+      subject: a.entry.rule,
+      message: `the allow entry for ${a.entry.rule} covers ${count} of its findings; Genesis requires this rule, so an exception names one finding: add its "match"`,
+    });
+  }
+  for (const { finding, exception } of resolvedFindings) {
+    if (exception && !((requiredCovered.get(exception) ?? 0) > 1 && finding.required && requiredRule(finding.rule))) {
       exception.used = true;
       continue;
     }
     out.push(finding);
   }
-  // stale-exception is a rule like any other: `rules` can turn it off or change its level.
-  const staleLevel = config.rules?.["stale-exception"];
+  // stale-exception is a rule of the process pack: on with it, or when `rules` sets its level.
+  const staleLevel = config.rules?.["stale-exception"] ?? (gate.packs.has("process") ? undefined : "off");
+  // Whether a rule runs at all here: an exception for a rule that doesn't run isn't stale, only idle.
+  const runs = (rule: string) => {
+    const g = requiredRule(rule);
+    if (g && gate.surfaces.has(g.surface)) return true;
+    const setting = setLevel(rule);
+    if (setting) return setting !== "off";
+    if (g) return false;
+    const pack = packOf(rule, gate.namespaces);
+    return pack === "app" || gate.packs.has(pack);
+  };
   for (const a of allow) {
-    if (staleLevel === "off" || a.used || levelOf(a.entry.rule) === "off") continue;
+    if (staleLevel === "off" || a.used || !runs(a.entry.rule)) continue;
     out.push({
       rule: "stale-exception",
       level: staleLevel ?? "warn",

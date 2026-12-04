@@ -74,8 +74,7 @@
  *   node scripts/check-code-connect.mjs --root <dir> # another checkout, or a test fixture
  *   pnpm check:code-connect
  *
- * Wired into: package.json `lint:genesis`, and ci.yml beside the other repo-only checks
- * (genesis-lint.yml is the reusable workflow consumer apps call; this check is Genesis's own).
+ * Wired into: package.json `lint:genesis`, and ci.yml beside the other repo-only checks.
  */
 import fs from "node:fs";
 import path from "node:path";

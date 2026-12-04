@@ -10,9 +10,6 @@
  *   A whole package can be deprecated too: one renamed by Genesis (`RENAMED_PACKAGES`), or one whose
  *   installed package.json carries npm's `deprecated` notice. Every import of it is reported, named
  *   or not, with the notice as the advice.
- * - `beta-import` (info): a named import of an export tagged `@stability Beta` or
- *   `Experimental`, which may still change in a minor. Info by default, since most of Genesis is
- *   beta today; an app that wants it louder sets `"rules": { "beta-import": "warn" }`.
  *
  * Only top-level declarations count: a deprecated prop inside an interface is the type checker's
  * to show.
@@ -240,8 +237,6 @@ export function checkStabilityImports(ctx: DoctorContext): void {
         const tag = tagFor(tags, entry, name);
         if (tag?.stability === "deprecated") {
           ctx.report({ rule: "deprecated-import", level: "warn", file: file.path, line, subject: name, message: `${name} from ${pkg} is deprecated and goes at the next major${tag.note ? `: ${tag.note}` : ""}` });
-        } else if (tag && (tag.stability === "beta" || tag.stability === "experimental")) {
-          ctx.report({ rule: "beta-import", level: "info", file: file.path, line, subject: name, message: `${name} from ${pkg} is ${tag.stability}: it may still change in a minor release` });
         }
       }
     }

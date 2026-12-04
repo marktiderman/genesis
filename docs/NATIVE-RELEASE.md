@@ -190,8 +190,7 @@ silently. Left over:
 
 New apps start on EAS's trigger. An app already on GitHub's stays there until it chooses to move.
 With no `release.trigger` set and a `native-release.yml` in place, the trigger reads as
-`"github"`, and `genesis upgrade` writes that into genesis.config.json. `genesis doctor` warns
-(`release-trigger-github`) and names the move. Before moving:
+`"github"`, and `genesis upgrade` writes that into genesis.config.json. Before moving:
 
 1. Link the repository to the EAS project ([One-time setup](#one-time-setup), step 2).
 2. Put `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN` (with Sentry) and your hook's secrets in the EAS
