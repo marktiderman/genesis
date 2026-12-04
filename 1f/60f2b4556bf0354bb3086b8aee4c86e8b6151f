@@ -1,0 +1,21 @@
+packages/sites/figma/code-connect.json
+  s_3208ef2c3cd599::t_60c2aae3beba51 32
+scripts/check-code-connect.mjs
+  s_3208ef2c3cd599::t_8144263c5ec94a 202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1f60f2b4556bf0354bb3086b8aee4c86e8b6151f",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
