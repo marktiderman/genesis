@@ -185,6 +185,37 @@ describe("redirects", () => {
     expect((await handleSiteRequest(get("/our-story"), o))!.status).toBe(200);
   });
 
+  it("follows a prefix redirect for every address under it, pages winning, the longest first", async () => {
+    const store = await seededStore();
+    const draft = (await store.getDraft("starter"))!;
+    const redirects = [
+      { from: "/people", to: "/about", status: 301 as const, match: "prefix" as const },
+      { from: "/people/ana", to: "/", status: 302 as const },
+      { from: "/blog/old", to: "/about", status: 301 as const, match: "prefix" as const, keepRest: true },
+      { from: "/tag", to: "/", status: 301 as const, match: "prefix" as const },
+    ];
+    await store.saveSiteDraft("starter", draft.rev, { ...draft.site, redirects });
+    // A page under a prefix redirect still shows: pages win.
+    const about = (await store.listPages("starter")).find((p) => p.path === "/about")!;
+    await store.movePage(about.id, "/tag/about");
+    const moved = (await store.getDraft("starter"))!;
+    await store.saveSiteDraft("starter", moved.rev, { ...moved.site, redirects: [...redirects.map((r) => ({ ...r, to: r.to === "/about" ? "/tag/about" : r.to })), { from: "/about", to: "/tag/about", status: 301 }] });
+    await store.publish("starter", { brand: exampleBrands.hilltop });
+    const o = await opts({ siteId: "starter", store });
+    const at = async (path: string) => (await handleSiteRequest(get(path), o))!;
+    expect((await at("/people")).headers.get("location")).toBe("/tag/about");
+    const person = await at("/people/sam?utm_source=x");
+    expect(person.status).toBe(301);
+    expect(person.headers.get("location")).toBe("/tag/about?utm_source=x");
+    // The exact redirect wins over the prefix.
+    expect((await at("/people/ana")).status).toBe(302);
+    expect((await at("/blog/old/2019/post")).headers.get("location")).toBe("/tag/about/2019/post");
+    expect((await at("/tag/about")).status).toBe(200);
+    expect((await at("/tag/strength")).headers.get("location")).toBe("/");
+    // Only whole segments: /peoplex isn't under /people.
+    expect(await handleSiteRequest(get("/peoplex"), o)).toBeNull();
+  });
+
   it("sends a page's other spellings to its one address (308)", async () => {
     const o = await opts({ siteId: "starter" });
     const res = (await handleSiteRequest(get("/About/?ref=x"), o))!;
