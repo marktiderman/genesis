@@ -24,6 +24,7 @@
  * or the store's asset origin is a warning, or an error on a site that
  * serves only its own (`images: "own"`).
  */
+import { isLandingPage } from "./landing";
 import { migrateNode } from "./migrate";
 import { isSampleImage } from "./sample-images";
 import { getSection, type AnySectionDefinition } from "./registry";
@@ -197,7 +198,9 @@ function nodeIssues(node: SectionNode, ctx: NodeContext, lookup: Lookup): SiteIs
   const def = lookup(node.type);
   if (!def || !migrated.node) return issues;
   if (node.placeholder) {
-    issues.push({ ...base, severity: "error", code: "placeholder", message: `${at}: the ${def.label} section still has the template's sample content. Replace it, or hide the section.` });
+    // Every page goes out in each release: a landing page still being drafted holds the whole site back, so say how to let the rest go.
+    const unready = ctx.page && isLandingPage(ctx.page) ? " If this landing page isn't ready, delete it under Landing pages to publish the rest of the site." : "";
+    issues.push({ ...base, severity: "error", code: "placeholder", message: `${at}: the ${def.label} section still has the template's sample content. Replace it, or hide the section.${unready}` });
   }
   const placement = def.placement ?? "body";
   if (placement !== ctx.where) {

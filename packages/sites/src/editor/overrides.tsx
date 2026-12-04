@@ -18,6 +18,7 @@ import { newSectionId } from "../core/registry";
 import { scrollCanvasTo } from "./canvas-dom";
 import { countTypes, sectionTypeOf, type EditorData } from "./data";
 import type { ComponentInfo } from "./config";
+import { useSampleHint } from "./sample-hint";
 
 const usePuck = createUsePuck();
 
@@ -50,18 +51,20 @@ function FieldShell({ id, label, children }: { id: string; label?: string | unde
 
 function TextInput(p: BaseProps) {
   const id = fieldId(p);
+  const hint = useSampleHint(p.value);
   return (
     <FieldShell id={id} label={p.field.label}>
-      <Input id={id} name={p.name} value={typeof p.value === "string" ? p.value : ""} placeholder={p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
+      <Input id={id} name={p.name} value={hint !== undefined ? "" : typeof p.value === "string" ? p.value : ""} placeholder={hint ?? p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
     </FieldShell>
   );
 }
 
 function TextareaInput(p: BaseProps) {
   const id = fieldId(p);
+  const hint = useSampleHint(p.value);
   return (
     <FieldShell id={id} label={p.field.label}>
-      <Textarea id={id} name={p.name} rows={3} value={typeof p.value === "string" ? p.value : ""} placeholder={p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
+      <Textarea id={id} name={p.name} rows={3} value={hint !== undefined ? "" : typeof p.value === "string" ? p.value : ""} placeholder={hint ?? p.field.placeholder} disabled={p.readOnly} onChange={(e) => p.onChange(e.currentTarget.value)} />
     </FieldShell>
   );
 }

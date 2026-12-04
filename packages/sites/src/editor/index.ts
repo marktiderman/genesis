@@ -24,6 +24,7 @@ export {
   itemToNode,
   nodeToItem,
   placeholderSnapshot,
+  isUneditedSample,
   presetComponentName,
   pruneEmpty,
   safeSectionId,

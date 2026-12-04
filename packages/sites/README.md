@@ -331,6 +331,12 @@ props; `migrateNode` runs the steps on read and a publish writes the result
 into the release. `sectionJsonSchema(type)` gives the props' JSON Schema (for
 editor fields and AI output) and `sectionManifests()` the editor's catalog.
 
+Mark a preset `sample: true` when its props are made-up content its owner must
+replace (names, prices, times, quotes, an address, or copy that says what to
+write). A section added from it, in the editor or with `nodeFromPreset`, is a
+placeholder: the publish check holds it until it is edited or hidden, and the
+editor shows its text as hints, so typing replaces the sample.
+
 ## Design systems
 
 A brand is identity (name, colours, fonts, logo). A **design system** is the
@@ -430,7 +436,9 @@ to publish (`PublishBlockedError`, with `issues`) when:
   pairs, which are solved to pass);
 - an image has no alt text and isn't marked decorative;
 - a section is unknown, has invalid props or was saved by newer code;
-- a template placeholder is still visible;
+- a template placeholder, or a section added from a `sample` preset, is still
+  visible and unedited (on a landing page, the message says it can be deleted
+  to publish the rest of the site);
 - a page path is malformed or reserved, or the site has no home page;
 - on a site with `images: "own"`, an image, a file or the brand's logo loads
   from a host other than the site and the store's asset origin.

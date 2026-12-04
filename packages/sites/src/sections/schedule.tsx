@@ -247,6 +247,7 @@ export const scheduleSection = defineSection({
   presets: [
     {
       name: "Weekly timetable",
+      sample: true,
       variant: "grid",
       props: {
         heading: "This week",
@@ -263,6 +264,7 @@ export const scheduleSection = defineSection({
     },
     {
       name: "Day by day",
+      sample: true,
       variant: "agenda",
       props: { heading: "This week", days: ["mon", "tue", "wed", "thu", "fri"], sessions: [{ day: "mon", start: "18:00", end: "19:00", title: "Session name" }] },
     },

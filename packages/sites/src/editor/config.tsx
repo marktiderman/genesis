@@ -230,7 +230,17 @@ export function createEditorConfig(options: EditorConfigOptions = {}): EditorCon
       components[name] = {
         label: i === 0 ? def.label : `${def.label}: ${preset.name}`,
         fields: fields as Fields,
-        defaultProps: { ...structuredClone(preset.props as Record<string, unknown>), _v: def.version, _variant: preset.variant, _hidden: false, _hideOn: "none" },
+        // What an added section starts with. A `sample` preset's section starts as a placeholder, carrying the props it
+        // started with (data.ts): the publish check holds it until it's edited. Puck also draws existing items over these
+        // defaults, so `nodeToItem` sets every key an item lacks to undefined.
+        defaultProps: {
+          ...structuredClone(preset.props as Record<string, unknown>),
+          _v: def.version,
+          _variant: preset.variant,
+          _hidden: false,
+          _hideOn: "none",
+          _placeholder: preset.sample ? structuredClone(preset.props as Record<string, unknown>) : undefined,
+        },
         // Read each time Puck asks (the Add picker), so a section at its limit can't be dragged in.
         permissions: {
           get insert() {
