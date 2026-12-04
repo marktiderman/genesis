@@ -199,7 +199,7 @@ const CHAT_EXCLUDED = new Set(["ChatAutoRetry", "ChatErrorBoundary"]);
 /** genesis-forms-native: the radio dot and option thumbnail are drawn inside ChoiceRow's template. */
 const FORMS_SUBPARTS = new Set(["Indicator", "OptionImage"]);
 /** genesis-sites: zod schemas exported under PascalCase names, and the screen-reader-only title. */
-const SITES_EXCLUDED = new Set(["Anchor", "IconName", "HiddenTitle"]);
+const SITES_EXCLUDED = new Set(["Anchor", "IconName", "HeadingAccent", "HiddenTitle"]);
 
 /** Exports that are app plumbing, not a design: roots, boundaries, gates, error classes. */
 const isPlumbing = (name) => /(Root|Boundary|Gate|Error)$/.test(name);
