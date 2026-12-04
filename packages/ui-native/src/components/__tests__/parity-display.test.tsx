@@ -73,9 +73,63 @@ describe("stat card, status badge, avatar", () => {
     const onPress = vi.fn();
     render(<NativeStatCard label="Members" value={42} trend={{ value: -3, label: "this week" }} onPress={onPress} />);
     const button = screen.getByRole("button");
-    expect(button.getAttribute("aria-label")).toBe("Members, 42, -3% this week");
+    expect(button.getAttribute("aria-label")).toBe("Members, 42, down 3% this week, worse");
     fireEvent.click(button);
     expect(onPress).toHaveBeenCalled();
+  });
+
+  it("StatCard keeps a number's fractional digits while grouping it", () => {
+    render(
+      <>
+        <NativeStatCard label="Rate" value={0.001} testID="rate" />
+        <NativeStatCard label="Total" value={12345.678} testID="total" />
+      </>
+    );
+    // The reader's locale, as the card formats it: the test holds on any machine's default.
+    const inLocale = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 }).format(n);
+    expect(screen.getByText(inLocale(0.001))).toBeTruthy();
+    expect(screen.getByText(inLocale(12345.678))).toBeTruthy();
+  });
+
+  it("StatCard writes a value too small for 20 decimal places in scientific notation, not 0", () => {
+    render(<NativeStatCard label="Drift" value={1e-21} testID="drift" />);
+    const sci = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 1 }).format(1e-21);
+    expect(sci).not.toMatch(/^0$/);
+    expect(screen.getByText(sci)).toBeTruthy();
+  });
+
+  it("StatCard keeps every digit of a small value that 20 decimal places would round", () => {
+    render(
+      <>
+        <NativeStatCard label="Tiny" value={0.0000010000000000000002} testID="tiny" />
+        <NativeStatCard label="Small" value={1e-7} testID="small" />
+      </>
+    );
+    const sig = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 17 }).format(0.0000010000000000000002);
+    expect(screen.getByText(sig)).toBeTruthy();
+    expect(screen.getByText(new Intl.NumberFormat(undefined, { maximumFractionDigits: 7 }).format(1e-7))).toBeTruthy();
+  });
+
+  it("StatCard speaks its trend in the words it is given", () => {
+    render(<NativeStatCard label="Churn" value="2%" trend={{ value: -0.8, label: "sur un mois", good: "down" }} trendWords={{ down: "en baisse de", better: "mieux" }} onPress={() => {}} />);
+    expect(screen.getByRole("button").getAttribute("aria-label")).toBe("Churn, 2%, en baisse de 0.8% sur un mois, mieux");
+  });
+
+  it("StatCard colours a trend by whether it's good news, and groups a number value", () => {
+    render(
+      <>
+        <NativeStatCard label="Revenue" value={1284} trend={{ value: 12, label: "vs last month" }} testID="up" />
+        <NativeStatCard label="Churn" value="2.1%" trend={{ value: -0.8, label: "vs last month", good: "down" }} testID="churn-down" />
+        <NativeStatCard label="Churn" value="2.9%" trend={{ value: 0.8, label: "vs last month", good: "down" }} testID="churn-up" />
+        <NativeStatCard label="Flat" value={5} trend={{ value: 0, label: "this week" }} testID="flat" />
+      </>
+    );
+    expect(screen.getByText(new Intl.NumberFormat().format(1284))).toBeTruthy();
+    // The text-safe ramp NativeBadge uses (AA as small text), not the bare status tokens.
+    expect(screen.getByText("+12% vs last month").className).toContain("text-emerald-700");
+    expect(screen.getByText("-0.8% vs last month").className).toContain("text-emerald-700");
+    expect(screen.getByText("+0.8% vs last month").className).toContain("text-red-700");
+    expect(screen.getByText("+0% this week").className).toContain("text-muted-foreground");
   });
 
   it("StatusBadge words and tint come from the status", () => {

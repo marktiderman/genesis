@@ -31,8 +31,13 @@ interface BaseProps {
   description?: string;
   /** Optional icon node rendered to the left of the text. */
   icon?: React.ReactNode;
-  /** When provided, renders an "✕" dismiss button with this label. */
+  /** When provided, renders an "✕" dismiss button (a 44pt target). */
   onDismiss?: () => void;
+  /**
+   * What a screen reader calls the dismiss button. Default "Dismiss" and what it dismisses (the
+   * title, else the description: "Dismiss You're offline"), so several on a screen are told apart.
+   */
+  dismissLabel?: string;
   /** Content under the description (a list of the fields to fix, a status line). */
   children?: React.ReactNode;
   /** A row of buttons under the content (NativeButton size="sm"). */
@@ -56,6 +61,31 @@ const titleClasses: Record<NativeInlineAlertVariant, string> = {
   warning: "text-foreground",
   destructive: "text-destructive",
 };
+
+/**
+ * The ✕: its glyph keeps its size, its touch target and frame are 44pt (negative margins keep the
+ * layout). The size is in points, not Tailwind's h-11, which scales with the rem (38pt at 14).
+ */
+function DismissButton({ onDismiss, label, testID }: { onDismiss: () => void; label: string; testID?: string | undefined }) {
+  return (
+    <Pressable
+      testID={testID ? `${testID}-dismiss` : undefined}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onDismiss}
+      style={{ width: 44, height: 44, marginVertical: -10, marginEnd: -10 }}
+      className="items-center justify-center"
+    >
+      <Text className="text-base text-muted-foreground">✕</Text>
+    </Pressable>
+  );
+}
+
+function dismissName(dismissLabel: string | undefined, title: string | undefined, description: string | undefined): string {
+  if (dismissLabel) return dismissLabel;
+  const subject = title || description;
+  return subject ? `Dismiss ${subject}` : "Dismiss";
+}
 
 /** The alert's content and actions slots, under the description. */
 function AlertExtras({ children, actions, testID }: { children?: React.ReactNode; actions?: React.ReactNode; testID?: string | undefined }) {
@@ -83,6 +113,7 @@ export function NativeInlineAlert({
   description,
   icon,
   onDismiss,
+  dismissLabel,
   children,
   actions,
   className,
@@ -114,18 +145,7 @@ export function NativeInlineAlert({
           {children}
         </AlertExtras>
       </View>
-      {onDismiss ? (
-        <Pressable
-          testID={testID ? `${testID}-dismiss` : undefined}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss"
-          onPress={onDismiss}
-          hitSlop={8}
-          className="min-h-[24px] min-w-[24px] items-center justify-center"
-        >
-          <Text className="text-base text-muted-foreground">✕</Text>
-        </Pressable>
-      ) : null}
+      {onDismiss ? <DismissButton onDismiss={onDismiss} label={dismissName(dismissLabel, title, description)} testID={testID} /> : null}
     </View>
   );
 }
@@ -138,6 +158,7 @@ export function NativeBanner({
   description,
   icon,
   onDismiss,
+  dismissLabel,
   children,
   actions,
   className,
@@ -170,18 +191,7 @@ export function NativeBanner({
           {children}
         </AlertExtras>
       </View>
-      {onDismiss ? (
-        <Pressable
-          testID={testID ? `${testID}-dismiss` : undefined}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss"
-          onPress={onDismiss}
-          hitSlop={8}
-          className="min-h-[24px] min-w-[24px] items-center justify-center"
-        >
-          <Text className="text-base text-muted-foreground">✕</Text>
-        </Pressable>
-      ) : null}
+      {onDismiss ? <DismissButton onDismiss={onDismiss} label={dismissName(dismissLabel, title, description)} testID={testID} /> : null}
     </View>
   );
 }

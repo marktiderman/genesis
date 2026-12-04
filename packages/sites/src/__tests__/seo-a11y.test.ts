@@ -18,6 +18,8 @@ import {
   landingPage,
   matchRedirect,
   onePageSite,
+  faqPageJsonLd,
+  localBusinessJsonLd,
   organizationJsonLd,
   pageMeta,
   redirectsAfterMove,
@@ -30,6 +32,7 @@ import {
   toCanonicalBrand,
   websiteJsonLd,
   type ReleasePage,
+  matchPrefixRedirect,
 } from "../index";
 import { brand, sectionProps } from "./fixtures";
 
@@ -103,6 +106,35 @@ describe("JSON-LD", () => {
   it("describes the Organization and WebSite", () => {
     expect(organizationJsonLd(snap.site, ORIGIN)).toEqual({ "@context": "https://schema.org", "@type": "Organization", name: "Riverside Works", url: "https://riverside.example/" });
     expect(websiteJsonLd(snap.site, ORIGIN)).toMatchObject({ "@type": "WebSite", name: "Riverside Works", inLanguage: "en" });
+  });
+
+  it("describes the business at its address on the home page and the pages it names", () => {
+    const site = { ...snap.site, seo: { ...snap.site.seo, organization: { name: "Riverside Works", logo: "/logo.png", sameAs: ["https://social.example/riverside"] }, localBusiness: { type: "Store", telephone: "+1 555 0100", foundingDate: "2010", address: { streetAddress: "1 Mill St", addressLocality: "Riverside", addressCountry: "US" }, openingHours: ["Mo-Fr 06:00-20:00"], pages: ["/contact"] } } };
+    const home = localBusinessJsonLd(site as never, "/", ORIGIN)!;
+    expect(home).toMatchObject({ "@type": "Store", name: "Riverside Works", telephone: "+1 555 0100", foundingDate: "2010", logo: "https://riverside.example/logo.png", image: "https://riverside.example/logo.png", sameAs: ["https://social.example/riverside"], address: { "@type": "PostalAddress", streetAddress: "1 Mill St" }, openingHours: ["Mo-Fr 06:00-20:00"] });
+    expect(localBusinessJsonLd(site as never, "/contact", ORIGIN)).not.toBeNull();
+    expect(localBusinessJsonLd(site as never, "/about", ORIGIN)).toBeNull();
+    expect(localBusinessJsonLd(snap.site, "/", ORIGIN)).toBeNull();
+  });
+
+  it("makes one FAQPage from a page's visible faq sections", () => {
+    const faq = (items: object[], hidden = false) => ({ id: Math.random().toString(36).slice(2), type: "faq", props: { heading: "Q", items }, ...(hidden ? { hidden } : {}) });
+    const ld = faqPageJsonLd({ content: [faq([{ question: "Open Sundays?", answer: "Yes, 8 to noon." }]), faq([{ question: "Hidden?", answer: "No." }], true), faq([{ question: "Parking?", answer: "Behind the building." }])] as never }) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+    expect(ld.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual([["Open Sundays?", "Yes, 8 to noon."], ["Parking?", "Behind the building."]]);
+    expect(faqPageJsonLd({ content: [] })).toBeNull();
+  });
+
+  it("reads rich text answers as their words, and skips an answer with none", () => {
+    const rich = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Call " }, { type: "text", text: "555 0100", marks: [{ type: "link", attrs: { href: "tel:5550100" } }] }, { type: "text", text: "." }] },
+        { type: "paragraph", content: [{ type: "text", text: "Line one" }, { type: "hardBreak" }, { type: "text", text: "line two" }] },
+      ],
+    };
+    const page = { content: [{ id: "f", type: "faq", props: { heading: "Q", items: [{ question: "How?", answer: rich }, { question: "Empty?", answer: { type: "doc", content: [{ type: "paragraph" }] } }] } }] };
+    const ld = faqPageJsonLd(page as never) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+    expect(ld.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual([["How?", "Call 555 0100. Line one line two"]]);
   });
 
   it("builds a BreadcrumbList through ancestor pages", () => {
@@ -327,6 +359,33 @@ describe("redirect checks", () => {
     const issues = checkRelease({ ...snap, site });
     expect(issues.find((i) => i.code === "redirect-shadows-page")?.severity).toBe("error");
     expect(issues.find((i) => i.code === "redirect-to-missing-page")).toMatchObject({ severity: "warning", path: "/team" });
+  });
+
+  it("lets a prefix redirect start at a page's path (pages win) and refuses one that loops or takes the whole site", () => {
+    const snap = snapshotOf(starterSite({ brand, message: { headline: "Come and see us" } }));
+    const at = (redirects: object[]) => checkRelease({ ...snap, site: { ...snap.site, redirects: redirects as never } }).map((i) => i.code);
+    expect(at([{ from: "/about", to: "/contact", status: 301, match: "prefix" }])).not.toContain("redirect-shadows-page");
+    expect(at([{ from: "/old", to: "/old/new", status: 301, match: "prefix" }])).toContain("redirect-loop");
+    expect(at([{ from: "/", to: "/about", status: 301, match: "prefix" }])).toContain("redirect-prefix-home");
+    expect(at([{ from: "/old", to: "/about", status: 301, keepRest: true }])).toContain("redirect-keep-rest");
+    expect(at([{ from: "/old", to: "/gone", status: 301, match: "prefix", keepRest: true }])).not.toContain("redirect-to-missing-page");
+  });
+
+  it("refuses redirects that loop through each other, as the handler follows them", () => {
+    const snap = snapshotOf(starterSite({ brand, message: { headline: "Come and see us" } }));
+    const loops = (redirects: object[]) => checkRelease({ ...snap, site: { ...snap.site, redirects: redirects as never } }).filter((i) => i.code === "redirect-loop").map((i) => i.path);
+    // /a/q → /b/q (exact), then /b/q → /a/q (everything under /b, keeping the rest).
+    expect(loops([{ from: "/b", to: "/a", status: 301, match: "prefix", keepRest: true }, { from: "/a/q", to: "/b/q", status: 301 }])).toEqual(["/a/q"]);
+    // Two prefixes that keep the rest: the address grows on every hop.
+    expect(loops([{ from: "/x", to: "/y/x", status: 301, match: "prefix", keepRest: true }, { from: "/y", to: "/x", status: 301, match: "prefix", keepRest: true }]).sort()).toEqual(["/x", "/y"]);
+    // A page on the way stops it.
+    expect(loops([{ from: "/b", to: "/a", status: 301, match: "prefix", keepRest: true }, { from: "/old", to: "/about", status: 301 }])).toEqual([]);
+  });
+
+  it("escapes the rest of the address it keeps, and keeps the destination's query and fragment", () => {
+    const r = [{ from: "/team", to: "/people?a=1#x", status: 301 as const, match: "prefix" as const, keepRest: true }];
+    expect(matchPrefixRedirect(r, "/team/a?b%c#d")?.to).toBe("/people/a%3Fb%25c%23d?a=1#x");
+    expect(matchPrefixRedirect([{ ...r[0]!, to: "/people#x" }], "/team/ana")?.to).toBe("/people/ana#x");
   });
 
   it("doesn't warn about a redirect to the host app's own path, such as a form", () => {

@@ -149,7 +149,10 @@ describe("the older tiles draw the one tile", () => {
     const stat = container.querySelector('[data-slot="stat-card"]')!;
     expect(stat.className).toContain("rounded-xl border border-border bg-card p-4");
     expect(stat.querySelector('[data-slot="widget-value"]')?.textContent).toBe("42");
-    expect(stat.querySelector('[data-slot="widget-detail"]')?.textContent).toBe("+12% vs Q1");
+    const detail = stat.querySelector('[data-slot="widget-detail"]')!;
+    expect(detail.querySelector('[aria-hidden="true"]')?.textContent).toBe("+12% vs Q1");
+    // Its meaning reaches a screen reader in words, not only by colour.
+    expect(detail.querySelector(".sr-only")?.textContent).toBe("up 12% vs Q1, better");
     const headline = screen.getByTestId("headline-a");
     expect(headline.getAttribute("data-slot")).toBe("headline-number");
     expect(headline.querySelector("dt")?.textContent).toBe("Active");
@@ -158,5 +161,31 @@ describe("the older tiles draw the one tile", () => {
     expect(summary.tagName).toBe("SECTION");
     expect(summary.getAttribute("aria-label")).toBe("Answers");
     expect(summary.querySelector("h3")?.textContent).toBe("Answers");
+  });
+
+  it("StatCard colours a trend by whether the change is good news", () => {
+    const { container } = render(
+      <>
+        <StatCard label="Revenue" value="1" trend={{ value: 12, label: "a" }} />
+        <StatCard label="Churn" value="2" trend={{ value: -0.8, label: "b", good: "down" }} />
+        <StatCard label="Churn" value="3" trend={{ value: 0.8, label: "c", good: "down" }} />
+        <StatCard label="Flat" value="4" trend={{ value: 0, label: "d" }} />
+      </>,
+    );
+    const tones = [...container.querySelectorAll('[data-slot="widget-detail"]')].map((d) => d.className);
+    // The text-safe ramp the status badges use (AA as small text), not the bare status tokens.
+    expect(tones[0]).toContain("text-emerald-700");
+    expect(tones[1]).toContain("text-emerald-700");
+    expect(tones[2]).toContain("text-red-700");
+    expect(tones[3]).toContain("text-muted-foreground");
+    const spoken = [...container.querySelectorAll('[data-slot="widget-detail"] .sr-only')].map((d) => d.textContent);
+    expect(spoken).toEqual(["up 12% a, better", "down 0.8% b, better", "up 0.8% c, worse", "no change d"]);
+  });
+
+  it("StatCard speaks its trend in the words it is given", () => {
+    const { container } = render(
+      <StatCard label="Churn" value="2" trend={{ value: -0.8, label: "sur un mois", good: "down" }} trendWords={{ down: "en baisse de", better: "mieux" }} />,
+    );
+    expect(container.querySelector('[data-slot="widget-detail"] .sr-only')?.textContent).toBe("en baisse de 0.8% sur un mois, mieux");
   });
 });

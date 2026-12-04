@@ -25,7 +25,7 @@ import { PostSlug, postSummary, type LivePost, type PostSummary } from "../core/
 import { getSection, type PostsContext } from "../core/registry";
 import { ReleaseSnapshot, parseSnapshot, type PageDoc, type Release, type ReleasePage } from "../core/schemas";
 import { isPageShown, nextPageBoundary } from "../core/schedule";
-import { matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
+import { matchPrefixRedirect, matchRedirect, postDescription, robotsTxt, rssXml, sitemapXml } from "../core/seo";
 import { isNotFoundPage } from "../core/not-found";
 import { formCacheTag, siteCacheTag, type SiteStore } from "../core/store";
 import { brandDisplayName, siteTheme, type BrandSource, type SiteTheme } from "../core/theme";
@@ -443,6 +443,14 @@ export async function handleSiteRequest(request: Request, options: SiteRequestOp
     if (PostSlug.safeParse(slug).success) {
       currentPost = await blogPost(options.store, options.siteId, slug, preview);
       if (currentPost) page = postAsPage(postTemplate, currentPost, path);
+    }
+  }
+  // A prefix redirect (an old section of the site): only where no page or post is.
+  if (!page) {
+    const prefix = matchPrefixRedirect(snapshot.site.redirects, path);
+    if (prefix) {
+      const location = redirectLocation(prefix.to, basePath) + (prefix.to.startsWith("/") && !prefix.to.includes("?") ? url.search : "");
+      return new Response(null, { status: prefix.redirect.status, headers: { location, ...cacheHeaders(prefix.redirect.status) } });
     }
   }
   // One address per page: lowercase, no trailing slash, and the home page under a base path

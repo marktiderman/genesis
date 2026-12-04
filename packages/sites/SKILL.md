@@ -53,6 +53,9 @@ Then, as `genesis add` prints:
 - A redirect is added in the editor's Redirects section, not by writing `site.redirects`: its
   picker lists the site's pages and landing pages and what the host passes as `SiteEditor`'s
   `destinations` (forms, offers, anything the app serves on the site's address), with no chains.
+- An old section of a site (legacy `/people/*`, `/tag/*`) is one redirect with "This address and
+  everything under it" (`match: "prefix"`, optionally `keepRest`), not one per old page; pages
+  under it still show. There are no pattern redirects: list stray old addresses one by one.
 
 - A page that must disappear (or appear) at a set time gets Show dates in its Publish tab
   (`showFrom`/`showUntil`); never a scheduled publish or a purge job: its cache ends at the boundary.

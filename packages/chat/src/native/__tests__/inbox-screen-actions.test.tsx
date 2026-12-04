@@ -163,7 +163,7 @@ describe("ChatInboxScreen's row actions", () => {
     expect(screen.getByTestId(`chat-inbox-row-${C}-preview`)).toBeTruthy();
     // No sheet: the long press is the rowMenu alone.
     expect(screen.queryByTestId("chat-inbox-menu")).toBeNull();
-    expect(screen.getAllByRole("menuitem").map((e) => e.getAttribute("data-testid"))).toEqual(["unread", "pin", "alerts", "delete", "archive"].map((id) => `chat-inbox-row-${C}-menu-menu-${id}`));
+    expect(screen.getAllByRole("button").filter((e) => e.closest("[role='menu']")).map((e) => e.getAttribute("data-testid"))).toEqual(["unread", "pin", "alerts", "delete", "archive"].map((id) => `chat-inbox-row-${C}-menu-menu-${id}`));
     // VoiceOver's actions survive the long press, and still run.
     expect(drawn.getAttribute("data-a11y-actions")).toBe("unread,pin,alerts,delete,archive");
     act(() => void drawn.dispatchEvent(new CustomEvent("accessibilityaction", { detail: "pin" })));

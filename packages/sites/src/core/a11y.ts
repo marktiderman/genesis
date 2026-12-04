@@ -30,6 +30,7 @@ import { getSection, type AnySectionDefinition } from "./registry";
 import { PostDoc, PostSlug } from "./posts";
 import type { PageKind, ReleasePage, ReleaseSnapshot, SectionNode, SiteDoc } from "./schemas";
 import { contrastRatio, type SiteTheme } from "./theme";
+import { redirectLoops } from "./seo";
 import { isReservedPath, pagePathProblems, type ReservedPaths } from "./urls";
 
 export interface SiteIssue {
@@ -214,7 +215,11 @@ export function checkSiteDoc(site: SiteDoc, lookup: Lookup = getSection): SiteIs
   for (const r of site.redirects) {
     if (froms.has(r.from)) issues.push({ severity: "error", code: "redirect-duplicate", path: r.from, message: `Two redirects from ${r.from}.` });
     froms.add(r.from);
-    if (r.to === r.from) issues.push({ severity: "error", code: "redirect-loop", path: r.from, message: `The redirect from ${r.from} points at itself.` });
+    const target = r.to.split(/[?#]/)[0]!;
+    const loops = r.match === "prefix" ? r.to.startsWith("/") && (target === r.from || target.startsWith(`${r.from}/`)) : r.to === r.from;
+    if (loops) issues.push({ severity: "error", code: "redirect-loop", path: r.from, message: `The redirect from ${r.from} points at itself.` });
+    if (r.match === "prefix" && r.from === "/") issues.push({ severity: "error", code: "redirect-prefix-home", path: r.from, message: "A redirect from everything under / would replace the whole site." });
+    if (r.keepRest && r.match !== "prefix") issues.push({ severity: "error", code: "redirect-keep-rest", path: r.from, message: `The redirect from ${r.from} keeps the rest of the address but matches only ${r.from}.` });
   }
   return issues;
 }
@@ -267,13 +272,20 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
     }
   }
   issues.push(...checkBlog(snapshot, lookup));
+  // Redirects that lead back to where they started, through each other, as the handler follows them.
+  const postBase = snapshot.pages.find((p) => p.kind === "post")?.path;
+  const mayBePost = (p: string) => postBase !== undefined && p.startsWith(`${postBase === "/" ? "" : postBase}/`);
+  const selfLoops = new Set(issues.filter((i) => i.code === "redirect-loop").map((i) => i.path));
+  for (const from of redirectLoops(snapshot.site.redirects, (p) => paths.has(p) || mayBePost(p))) {
+    if (!selfLoops.has(from)) issues.push({ severity: "error", code: "redirect-loop", path: from, message: `Following the redirect from ${from} comes back to an address it passed (or never ends): visitors would never arrive.` });
+  }
   for (const r of snapshot.site.redirects) {
-    // Redirects answer before pages, so the page there could never be reached.
-    if (paths.has(r.from)) issues.push({ severity: "error", code: "redirect-shadows-page", path: r.from, message: `The redirect from ${r.from} hides the page there; remove the redirect.` });
+    // Exact redirects answer before pages, so the page there could never be reached (pages win over a prefix).
+    if (r.match !== "prefix" && paths.has(r.from)) issues.push({ severity: "error", code: "redirect-shadows-page", path: r.from, message: `The redirect from ${r.from} hides the page there; remove the redirect.` });
     const target = r.to.split(/[?#]/)[0]!;
     // A reserved path is the host app's (a form, an offer), never a page of the site.
     const appPath = options.reserved !== undefined ? isReservedPath(target, options.reserved) : isReservedPath(target);
-    if (r.to.startsWith("/") && !paths.has(target) && !appPath) {
+    if (r.to.startsWith("/") && !r.keepRest && !paths.has(target) && !appPath) {
       issues.push({ severity: "warning", code: "redirect-to-missing-page", path: r.from, message: `The redirect from ${r.from} goes to ${target}, where there's no page (was it deleted?).` });
     }
     if (options.reserved !== undefined ? isReservedPath(r.from, options.reserved) : isReservedPath(r.from)) {

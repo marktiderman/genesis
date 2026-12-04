@@ -7,17 +7,17 @@
  * `MessageActionsSheet` it replaces stays exported for a screen of an app's own.
  */
 import { useRef, useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, ScrollView, useWindowDimensions, View } from "react-native";
 import { NativeText, type NativeIconName } from "@marktiderman/genesis-ui-native/components";
 import { summarizeReactions } from "../core/thread";
 import type { ChatMessage } from "../core/types";
 import type { ChatAttachmentKind } from "../react/index";
 import { canReactTo, messageActionsFor, type MessageActionContext, type MessageActionId } from "./actions";
 import { messagePreview } from "./attachment-cards";
-import { fill } from "./copy";
+import { countText, fill } from "./copy";
 import { useChatNative } from "./context";
 import { ChatEmojiPickerSheet } from "./emoji-picker";
-import { displayBody } from "./message-bubble";
+import { displayBody, reactionChipLabel, REACTIONS_SHOWN } from "./message-bubble";
 import { ChatBubbleShape } from "./conversation-preview";
 import { ChatContextOverlay, ChatGlassPanel, ChatSymbol, ChatTap, useChatColors, useChatFeel, type ChatMenuItem, type ChatRect } from "./messages-look";
 
@@ -44,6 +44,28 @@ export interface ChatMessageMenuProps {
   testID?: string;
 }
 
+/** How far the lifted bubble's tapbacks rise above its corner, as on the bubble in the thread. */
+const LIFTED_TAPBACK_RISE = 22;
+/** The reaction bar's gap over a lifted bubble with tapbacks: their rise, and a gap under the bar. */
+const LIFTED_TAPBACK_ROOM = LIFTED_TAPBACK_RISE + 8;
+/** How far the lifted tapbacks keep from the screen's edge. */
+const LIFTED_TAPBACK_EDGE = 8;
+
+/**
+ * How far to slide the lifted tapbacks sideways so they stay on screen: they start 12pt past the
+ * bubble's corner (its leading corner for yours, growing toward the trailing edge; its trailing
+ * corner for theirs, growing toward the leading edge), and a short bubble near an edge would push
+ * them off it.
+ */
+export function liftedTapbackShift(rect: { x: number; width: number }, rowWidth: number, mine: boolean, screenWidth: number): number {
+  if (mine) {
+    const right = rect.x - 12 + rowWidth;
+    return Math.min(0, screenWidth - LIFTED_TAPBACK_EDGE - right);
+  }
+  const left = rect.x + rect.width + 12 - rowWidth;
+  return Math.max(0, LIFTED_TAPBACK_EDGE - left);
+}
+
 export function ChatMessageMenu({ target, context, onClose, onReact, onAction, attachmentKinds, testID = "chat-message-menu" }: ChatMessageMenuProps) {
   const feel = useChatFeel();
   const c = useChatColors();
@@ -53,7 +75,11 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
   const afterClose = useRef<(() => void) | null>(null);
   const message = target?.message ?? null;
   const mine = message?.senderId === context.me;
-  const mineReactions = new Set(message ? summarizeReactions(message, context.me).filter((r) => r.mine).map((r) => r.emoji) : []);
+  const reactions = message ? summarizeReactions(message, context.me) : [];
+  const mineReactions = new Set(reactions.filter((r) => r.mine).map((r) => r.emoji));
+  const { width: screenWidth } = useWindowDimensions();
+  const [tapbackRowWidth, setTapbackRowWidth] = useState(0);
+  const tapbackShift = target?.rect && tapbackRowWidth ? liftedTapbackShift(target.rect, tapbackRowWidth, mine, screenWidth) : 0;
   const labels: Record<MessageActionId, string> = { reply: copy.reply, copy: copy.copy, pin: copy.pin, unpin: copy.unpin, delete: copy.delete };
 
   const items: ChatMenuItem[] = message
@@ -130,6 +156,9 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
         previewHeight={target?.rect ? undefined : 80}
         align={mine ? "trailing" : "leading"}
         above={tapbacks}
+        aboveGap={reactions.length ? LIFTED_TAPBACK_ROOM : undefined}
+        // The tapbacks rise over the bubble's top edge: room for them even with no reaction bar.
+        previewRise={reactions.length ? LIFTED_TAPBACK_RISE : undefined}
         closeLabel={copy.closeMenu}
         onClosed={() => {
           const run = afterClose.current;
@@ -138,10 +167,50 @@ export function ChatMessageMenu({ target, context, onClose, onReact, onAction, a
         }}
         preview={
           message ? (
+            // On the original's frame exactly; its tapbacks rise over its corner, and the reaction bar
+            // moves up to clear them (aboveGap), as Messages leaves room.
             <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
-              <ChatBubbleShape mine={mine} position="single" maxWidth="100%">
+              {/* Exactly the original's width (its measured frame), so the tapbacks land on the original's at either edge. */}
+              <View style={target?.rect ? { width: target.rect.width } : undefined}>
+              {/* Floating: over the dimmed screen there's no page color to cut the tail's curve from. */}
+              <ChatBubbleShape mine={mine} position="single" maxWidth="100%" floating>
                 <NativeText style={{ fontSize: 17, lineHeight: 22, color: mine ? c.roles.onSent : c.roles.onReceived }}>{words || " "}</NativeText>
               </ChatBubbleShape>
+              {reactions.length ? (
+                // The bubble's tapbacks stay on its corner while it's lifted, as on the bubble itself.
+                <View
+                  testID={`${testID}-reactions`}
+                  pointerEvents="none"
+                  onLayout={(e) => setTapbackRowWidth(e.nativeEvent.layout.width)}
+                  style={{ position: "absolute", top: -LIFTED_TAPBACK_RISE, ...(mine ? { start: -12 } : { end: -12 }), flexDirection: "row", gap: 2, transform: [{ translateX: tapbackShift }] }}
+                >
+                  {/* The same chips the bubble shows: the first three, then "+N". Each is one element, so its
+                      label (not the bare emoji and count) is what VoiceOver reads. */}
+                  {reactions.slice(0, REACTIONS_SHOWN).map((r) => (
+                    <View
+                      key={r.emoji}
+                      testID={`${testID}-reaction-${r.emoji}`}
+                      accessible
+                      accessibilityLabel={reactionChipLabel(copy, r)}
+                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minWidth: 30, height: 30, paddingHorizontal: 5, borderRadius: 15, backgroundColor: r.mine ? c.roles.sent : c.roles.received, borderWidth: 2, borderColor: c.roles.pageSolid }}
+                    >
+                      <NativeText style={{ fontSize: 15 }}>{r.emoji}</NativeText>
+                      {r.count > 1 ? <NativeText style={{ fontSize: 11, fontWeight: "700", marginStart: 2, color: r.mine ? c.roles.onSent : c.roles.onReceived }}>{String(r.count)}</NativeText> : null}
+                    </View>
+                  ))}
+                  {reactions.length > REACTIONS_SHOWN ? (
+                    <View
+                      testID={`${testID}-reactions-more`}
+                      accessible
+                      accessibilityLabel={countText(copy.moreReactionsCount, copy.moreReactionsCountOne, reactions.length - REACTIONS_SHOWN)}
+                      style={{ minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: c.roles.received, borderWidth: 2, borderColor: c.roles.pageSolid }}
+                    >
+                      <NativeText style={{ fontSize: 12, fontWeight: "700", color: c.roles.onReceived }}>{`+${reactions.length - REACTIONS_SHOWN}`}</NativeText>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+              </View>
             </View>
           ) : null
         }

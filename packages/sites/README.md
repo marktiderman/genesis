@@ -111,8 +111,9 @@ serves:
 
 1. its own content-hashed assets under `/_gs/` (immutable);
 2. `robots.txt` and `sitemap.xml`;
-3. the site's redirects, then a 308 to the one address of a page (lowercase, no
-   trailing slash);
+3. the site's exact redirects, then a 308 to the one address of a page
+   (lowercase, no trailing slash), then, where no page or post is, its prefix
+   redirects;
 4. the page: streamed HTML from `renderToReadableStream`, with no hydration, an
    inline theme `<style>`, a Content-Security-Policy, `Cache-Control: public,
    max-age=0, s-maxage=31536000, stale-while-revalidate=86400` and
@@ -202,15 +203,15 @@ renders an empty list (or, for one post, not found) instead of failing the page.
 |---|---|---|
 | `nav` | simple, centered, minimal | Header with menu; Centred header; Landing page header |
 | `hero` | centered, split, image-bg | Centred hero; Hero with image |
-| `features` | grid, list, alternating | Three features; Feature list |
-| `cta` | banner, card, split | Banner; Card |
+| `features` | grid, list, alternating | Three features; Feature list; Included and not included |
+| `cta` | banner, card, split, image-bg, sticky | Banner; Card; Phone bar |
 | `testimonials` | grid, single | Quotes; One quote |
 | `faq` | accordion, list | FAQ |
 | `pricing` | cards, compact | Three plans |
 | `logos` | row, grid | Logo row |
 | `stats` | row, cards | Three numbers |
 | `gallery` | grid, masonry | Photo grid |
-| `rich-text` | narrow, wide | Text |
+| `rich-text` | narrow, wide, split | Text |
 | `form-embed` | card, split | Contact form; Form card |
 | `footer` | simple, columns, minimal | Footer; Footer with columns |
 | `schedule` | grid, agenda | Weekly timetable; Day by day |
@@ -226,6 +227,35 @@ a button and a note per step) and `numbered`; `pricing` takes plan `groups`
 (each with its heading, anchor and up to 12 plans) beside or instead of
 `tiers`; `logos` has a `trust-bar` variant (a short claim and badges), and an
 item without an image is a text badge.
+
+Section options:
+
+- **Eyebrows**: a short line above the heading on every section with an
+  intro, `cta`, `faq`, `testimonials`, `gallery`, `logos`, `stats` and
+  `rich-text` included.
+- **A highlighted phrase**: `headingAccent` on `hero`, `cta` and `rich-text`
+  sets the first place the heading contains it (any case) in the brand's
+  accent colour, or underlines it on an accent or inverse band. A phrase
+  the heading doesn't contain changes nothing. `withAccent` does the same in
+  a section of your own.
+- **`hero`**: `stats`, two to five value and label pairs under the buttons.
+- **`rich-text`**: `split` puts the eyebrow and heading in one column and the
+  copy in the other.
+- **`cta`**: `image-bg` puts the band over an image behind a scrim (as the
+  hero's does; without an image it is the banner); `sticky` is a bar fixed to
+  the bottom of the screen on phones (heading and the first button, above the
+  safe area) and a band in the page on wider screens. Put it last on the page.
+- **`features`**: `compare`, two lists side by side (`included`, with a tick,
+  and `excluded`, with a dash), with or instead of the items; and an `anchor`
+  per item for links straight to it. `pricing` plans take an `anchor` too.
+- **`faq`**: answers are rich text (links, emphasis, lists). Version 1's
+  plain answers move on read: a blank line starts a paragraph and a single
+  line break stays a break (`answerToRichText`).
+- **`nav`**: `tagline` under the site's name; `ctaShortLabel`, the button's
+  label below wide screens (the phone menu keeps the full one); and
+  `drawerContact` (phone, email, address) at the foot of the phone menu.
+- **`footer`**: `cta`, a button under the line about you; `{year}` in
+  `copyright` is the current year.
 
 - **`schedule`**: the week's sessions by time and day, with a host ("with …";
   documents saved before version 2 keep an older key for it, which still
@@ -434,7 +464,13 @@ the 404 page or the blog's post page. `isPageShown`, `nextPageBoundary`,
 Each page gets a title from the site's template (`%s · Riverside Works`), a
 description, `robots`, a canonical URL from `origin`, and Open Graph and
 Twitter tags. The home page carries `Organization` and `WebSite` JSON-LD, and
-every page below it a `BreadcrumbList`. `sitemap.xml` lists the indexable
+every page below it a `BreadcrumbList`. A site with `seo.localBusiness` (its
+schema.org type, address, phone, email, founding date, geo and opening hours)
+adds that business to the home page and the pages it lists in `pages` (a
+contact page, say), with the organization's logo and links. A page with
+visible `faq` sections carries one `FAQPage` of all their questions
+(`localBusinessJsonLd`, `faqPageJsonLd`). The editor's Pages tab edits all of
+this under Search and sharing; the share image is set per page in Publish. `sitemap.xml` lists the indexable
 pages; `robots.txt` points at it, or disallows everything for a `noindex` site
 and in preview. Moving a page (`store.movePage`) leaves a 301 from the old
 path and rewrites older redirects to point at the new one, so there are no
@@ -451,6 +487,16 @@ earlier redirects to its address straight at its destination. The same rules
 are exported for your own screens: `redirectFromProblems`,
 `redirectToProblems`, `upsertRedirect`, `removeRedirect` and
 `redirectDestinations`.
+
+A redirect matches its old address only, or, with `match: "prefix"`, every
+address under it too (`/people` takes `/people/ana`, never `/peoplex`): an
+old section of a site, or tag and category archives. Pages and posts under it
+still show, an exact redirect beats a prefix one, and the longest prefix wins.
+With `keepRest: true` the rest of the address goes along
+(`/blog/old/2019/post` → `/blog/2019/post`). A redirect to a site path keeps the
+visitor's query string. `matchPrefixRedirect` and `isUnderPrefix` are exported;
+a release refuses a prefix redirect from `/`, one into its own prefix (it would
+redirect again), and `keepRest` on an exact one.
 
 ## Forms
 
@@ -516,7 +562,11 @@ published post, `/rss.xml` is the feed, and every page links to it.
 Moving a blog in: `importPosts(siteId, posts)` takes up to 500 posts once,
 each with its slug and its old `publishedAt`. A slug the site already has is
 skipped, and a post that fails a check comes in as a draft with its
-`issues`, so nothing goes live unchecked. Re-host its pictures first (see
+`issues`, so nothing goes live unchecked. A date must be a real one from
+1970 on, and a later one than now becomes now. A post imported as a draft
+keeps its date (`imported_published_at`, migration
+`0003_genesis_sites_post_dates.sql`) and goes live under it when first
+published. Re-host its pictures first (see
 Importing a site) and run `rewriteUrls` over each document.
 
 Anon reads posts only through `genesis_sites.live_posts(site_id)` (the

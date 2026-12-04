@@ -29,7 +29,7 @@ describe("the composer's + button", () => {
     );
     await act(async () => fireEvent.click(screen.getByTestId("cmp-attach")));
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-    const items = screen.getAllByRole("menuitem").map((e) => e.getAttribute("data-testid"));
+    const items = screen.getAllByRole("button").filter((e) => e.closest("[role='menu']")).map((e) => e.getAttribute("data-testid"));
     expect(items).toEqual(["cmp-plus-camera", "cmp-plus-photos"]);
     expect(screen.getByTestId("cmp-plus-dismiss")).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByTestId("cmp-plus-photos")));
@@ -63,7 +63,7 @@ describe("the composer's + button", () => {
     );
     await act(async () => fireEvent.click(screen.getByTestId("cmp-attach")));
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-    expect(screen.getAllByRole("menuitem").map((e) => e.getAttribute("data-testid"))).toEqual(["cmp-plus-sample", "cmp-plus-photos"]);
+    expect(screen.getAllByRole("button").filter((e) => e.closest("[role='menu']")).map((e) => e.getAttribute("data-testid"))).toEqual(["cmp-plus-sample", "cmp-plus-photos"]);
     await act(async () => fireEvent.click(screen.getByTestId("cmp-plus-sample")));
     await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
     expect(mine).toHaveBeenCalledTimes(1);

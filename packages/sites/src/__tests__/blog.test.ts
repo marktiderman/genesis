@@ -135,6 +135,19 @@ describe("posts in the store", () => {
     expect(Date.parse(future.publishedAt)).toBeLessThanOrEqual(Date.now());
   });
 
+  it("keeps a draft import's date for its first publish", async () => {
+    const { store } = await withPosts();
+    const r = await store.importPosts!("hilltop", [
+      { slug: "dated-draft", doc: postDoc("Dated"), status: "draft", publishedAt: "2022-06-01T12:00:00Z" },
+      { slug: "undated-draft", doc: postDoc("Undated"), status: "draft" },
+    ]);
+    const [dated, undated] = r.imported;
+    expect((await store.publishPost!(dated!.id)).publishedAt).toBe("2022-06-01T12:00:00.000Z");
+    // Without a date of its own, a draft goes live at the moment it is published.
+    const live = await store.publishPost!(undated!.id);
+    expect(live.publishedAt).toBe(live.updatedAt);
+  });
+
   it("publishes and imports nothing on an archived site", async () => {
     const { store, ids } = await withPosts();
     await store.setStatus("hilltop", "archived");

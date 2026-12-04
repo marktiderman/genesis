@@ -3,13 +3,17 @@ import { useState } from "react";
 import { forwardRef, useImperativeHandle, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Pressable } from "react-native";
 import { GenesisModulesProvider, type GenesisModules } from "../../native-modules";
 import { NativeListItem } from "../list-item";
 import { NativeRowActions, toMenuAction } from "../row-actions";
-import { NativeSwipeRow, SWIPE_METRICS, SWIPE_PRESS_HOLD_MS, createSwipePressGuard, fullSwipeSide, openWidth, splitSwipeActions } from "../swipe-row";
+import { NativeSwipeRow, SWIPE_METRICS, SWIPE_PRESS_HOLD_MS, closeOpenSwipeRow, createSwipePressGuard, swipeSideShown, fullSwipeSide, openWidth, roundCircleSize, splitSwipeActions } from "../swipe-row";
 import { ROW_ACTION_SYSTEM_COLORS, onRowActionColor, useRowActionColors } from "../../tokens/row-action-tones";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  closeOpenSwipeRow();
+});
 
 /** A ReanimatedSwipeable stand-in: draws both sides, and "releases" the row at `dx` on click, naming the direction as gesture-handler 2.21+ does (row-actions-review.test.tsx covers the older naming). */
 function fakeSwipeable(close: () => void, dx: () => number) {
@@ -164,21 +168,20 @@ describe("row actions (ADR 0028)", () => {
     expect(JSON.parse(button.dataset.style!)).toMatchObject({ backgroundColor: "transparent", width: 56 });
   });
 
-  it("draws round buttons without the labels under them with roundLabels={false}, each still named for the screen reader", () => {
+  it("draws round buttons icon only by default (as Messages and Mail), each still named for the screen reader; roundLabels puts the labels back", () => {
     const Swipeable = fakeSwipeable(vi.fn(), () => 0);
     const { rerender } = render(
       <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
-        <NativeSwipeRow actions={make()} appearance="round" roundLabels={false} testID="s">
+        <NativeSwipeRow actions={make()} appearance="round" testID="s">
           <i />
         </NativeSwipeRow>
       </GenesisModulesProvider>,
     );
     expect(screen.queryByTestId("s-action-pin-label")).toBeNull();
     expect(screen.getByTestId("s-action-pin").getAttribute("aria-label")).toBe("Pin");
-    // The default keeps them.
     rerender(
       <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
-        <NativeSwipeRow actions={make()} appearance="round" testID="s">
+        <NativeSwipeRow actions={make()} appearance="round" roundLabels testID="s">
           <i />
         </NativeSwipeRow>
       </GenesisModulesProvider>,
@@ -186,6 +189,173 @@ describe("row actions (ADR 0028)", () => {
     expect(screen.getByTestId("s-action-pin-label").textContent).toBe("Pin");
     // A labelled button is as it was: no role or label of its own.
     expect(screen.getByTestId("s-action-pin").getAttribute("aria-label")).toBeNull();
+  });
+
+  it("sizes a round button's circle to the row, so a short row never cuts it off", () => {
+    // 50pt where it fits; inside the pill's inset (6pt each side) in a short row; room for the label when drawn.
+    expect(roundCircleSize(0, false)).toBe(50);
+    expect(roundCircleSize(80, false)).toBe(50);
+    expect(roundCircleSize(56, false)).toBe(44);
+    expect(roundCircleSize(56, true)).toBe(28);
+    const Swipeable = fakeSwipeable(vi.fn(), () => 0);
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeSwipeRow actions={make()} appearance="round" testID="s">
+          <i />
+        </NativeSwipeRow>
+      </GenesisModulesProvider>,
+    );
+    const host = screen.getByTestId("s").parentElement!;
+    act(() => void host.dispatchEvent(new CustomEvent("layout", { detail: { width: 300, height: 56 } })));
+    expect(JSON.parse(screen.getByTestId("s-action-pin-circle").dataset.style!)).toMatchObject({ width: 44, height: 44, borderRadius: 22 });
+  });
+
+  it("keeps one row open at a time: opening a row closes the one open, and a list's scroll closes it", () => {
+    const closeA = vi.fn();
+    const closeB = vi.fn();
+    const A = fakeSwipeable(closeA, () => -10);
+    const B = fakeSwipeable(closeB, () => -10);
+    render(
+      <>
+        <GenesisModulesProvider modules={{ swipeable: A as never }}>
+          <NativeSwipeRow actions={make()} testID="a">
+            <i data-testid="row-a" onClick={vi.fn()} />
+          </NativeSwipeRow>
+        </GenesisModulesProvider>
+        <GenesisModulesProvider modules={{ swipeable: B as never }}>
+          <NativeSwipeRow actions={make()} testID="b">
+            <i data-testid="row-b" onClick={vi.fn()} />
+          </NativeSwipeRow>
+        </GenesisModulesProvider>
+      </>,
+    );
+    fireEvent.mouseDown(screen.getByTestId("a"));
+    expect(closeA).not.toHaveBeenCalled();
+    fireEvent.mouseDown(screen.getByTestId("b"));
+    expect(closeA).toHaveBeenCalledTimes(1);
+    expect(closeB).not.toHaveBeenCalled();
+    closeOpenSwipeRow();
+    expect(closeB).toHaveBeenCalledTimes(1);
+    // Nothing open now: a second scroll closes nothing.
+    closeOpenSwipeRow();
+    expect(closeB).toHaveBeenCalledTimes(1);
+  });
+
+  it("a touch on another row while one is open only closes the open one: its press doesn't run", () => {
+    const closeA = vi.fn();
+    const A = fakeSwipeable(closeA, () => -10);
+    const B = fakeSwipeable(vi.fn(), () => -10);
+    const pressB = vi.fn();
+    render(
+      <>
+        <GenesisModulesProvider modules={{ swipeable: A as never }}>
+          <NativeSwipeRow actions={make()} testID="a">
+            <i data-testid="row-a" />
+          </NativeSwipeRow>
+        </GenesisModulesProvider>
+        <GenesisModulesProvider modules={{ swipeable: B as never }}>
+          <NativeSwipeRow actions={make()} testID="b">
+            <Pressable testID="row-b" onPress={pressB} />
+          </NativeSwipeRow>
+        </GenesisModulesProvider>
+      </>,
+    );
+    fireEvent.mouseDown(screen.getByTestId("a"));
+    fireEvent.touchStart(screen.getByTestId("b-touch"));
+    fireEvent.click(screen.getByTestId("row-b"));
+    expect(closeA).toHaveBeenCalledTimes(1);
+    expect(pressB).not.toHaveBeenCalled();
+    // A later touch with nothing open presses as usual.
+    fireEvent.touchStart(screen.getByTestId("b-touch"));
+    fireEvent.click(screen.getByTestId("row-b"));
+    expect(pressB).toHaveBeenCalledTimes(1);
+  });
+
+  it("opening a round NativeListItem keeps one row, at its width: the row isn't narrowed or drawn twice", () => {
+    const Swipeable = fakeSwipeable(vi.fn(), () => -10);
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeListItem testID="li" title="Round" subtitle="A subtitle that fits one line" onPress={vi.fn()} actions={make()} actionsAppearance="round" />
+      </GenesisModulesProvider>,
+    );
+    const row = screen.getByTestId("li");
+    const before = row.className;
+    fireEvent.mouseDown(screen.getByTestId("li-actions-swipe"));
+    // One button for the row, the same element, its layout classes unchanged but the background.
+    expect(screen.getAllByTestId("li")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Round/ })).toHaveLength(1);
+    expect(screen.getByTestId("li")).toBe(row);
+    expect(row.className.replace("bg-transparent", "").split(/\s+/).filter(Boolean).sort()).toEqual(before.replace("bg-background", "").split(/\s+/).filter(Boolean).sort());
+    // No ancestor between the swipe and the row takes a margin or a width while it's open.
+    for (let el: HTMLElement | null = row.parentElement; el && el.dataset.testid !== "li-actions-swipe"; el = el.parentElement) {
+      const style = el.dataset.style ? JSON.parse(el.dataset.style) : {};
+      expect(style.marginHorizontal ?? style.marginLeft ?? style.marginRight ?? style.width).toBeUndefined();
+    }
+    fireEvent.mouseUp(screen.getByTestId("li-actions-swipe"));
+  });
+
+  it("shows only the side the row uncovers, and a fill row drawn clear is opaque while it slides", () => {
+    // gesture-handler names the way the row moves: "left" uncovers the right-hand (trailing) actions.
+    const Swipeable = forwardRef<unknown, Record<string, any>>(function Swipeable(props, ref) {
+      useImperativeHandle(ref, () => ({ close: vi.fn() }));
+      return (
+        <div data-testid={props.testID} onMouseDown={() => props.onSwipeableOpenStartDrag?.("left")} onMouseUp={() => props.onSwipeableClose?.()}>
+          <div data-testid="left">{props.renderLeftActions?.()}</div>
+          <div data-testid="right">{props.renderRightActions?.()}</div>
+          {props.children as ReactNode}
+        </div>
+      );
+    });
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeListItem testID="fill" title="Fill" subtitle="Swipe either way" onPress={vi.fn()} actions={make()} className="bg-transparent" />
+      </GenesisModulesProvider>,
+    );
+    const opacity = (side: string) => JSON.parse((screen.getByTestId(side).firstElementChild as HTMLElement).dataset.style!).opacity;
+    const touch = () => screen.getByTestId("fill-actions-swipe-touch").dataset.style;
+    expect([opacity("left"), opacity("right")]).toEqual([0, 0]);
+    expect(touch()).toBeUndefined();
+    fireEvent.mouseDown(screen.getByTestId("fill-actions-swipe"));
+    // Read and Pin (leading, the left) stay hidden under the row; Delete (trailing) shows.
+    expect([opacity("left"), opacity("right")]).toEqual([0, 1]);
+    // The clear row slides on the cell's surface, so nothing behind it shows through.
+    expect(JSON.parse(touch()!).backgroundColor).toBeDefined();
+    fireEvent.mouseUp(screen.getByTestId("fill-actions-swipe"));
+    expect([opacity("left"), opacity("right")]).toEqual([0, 0]);
+    expect(touch()).toBeUndefined();
+  });
+
+  it("with Reanimated, a side's buttons show only while the row is moved toward the other side", () => {
+    expect([swipeSideShown("left", 30), swipeSideShown("right", 30)]).toEqual([true, false]);
+    expect([swipeSideShown("left", -30), swipeSideShown("right", -30)]).toEqual([false, true]);
+    expect([swipeSideShown("left", 0), swipeSideShown("right", 0)]).toEqual([false, false]);
+    const R = { useAnimatedStyle: (fn: () => object) => fn(), default: { View: ({ style, children, ...rest }: any) => <div data-style={JSON.stringify(Object.assign({}, ...[style].flat()))} {...rest}>{children}</div> } };
+    const Swipeable = fakeSwipeable(vi.fn(), () => -40);
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never, reanimated: R as never }}>
+        <NativeSwipeRow actions={make()} testID="s">
+          <i />
+        </NativeSwipeRow>
+      </GenesisModulesProvider>,
+    );
+    const opacity = (side: string) => JSON.parse((screen.getByTestId(side).firstElementChild as HTMLElement).dataset.style!).opacity;
+    expect([opacity("left"), opacity("right")]).toEqual([0, 1]);
+  });
+
+  it("draws a NativeListItem clear while it's an open round pill, so the pill's color shows", () => {
+    const Swipeable = fakeSwipeable(vi.fn(), () => -10);
+    render(
+      <GenesisModulesProvider modules={{ swipeable: Swipeable as never }}>
+        <NativeListItem testID="li" title="Round" actions={make()} actionsAppearance="round" />
+      </GenesisModulesProvider>,
+    );
+    const row = () => screen.getByTestId("li");
+    expect(row().className).toContain("bg-background");
+    fireEvent.mouseDown(screen.getByTestId("li-actions-swipe"));
+    expect(row().className).toContain("bg-transparent");
+    expect(row().className).not.toContain("bg-background");
+    fireEvent.mouseUp(screen.getByTestId("li-actions-swipe"));
+    expect(row().className).toContain("bg-background");
   });
 
   it("draws an indigo accent in systemIndigo", () => {
@@ -203,15 +373,21 @@ describe("row actions (ADR 0028)", () => {
       </GenesisModulesProvider>,
     );
     const row = screen.getByTestId("row");
-    expect(screen.getByTestId("s-pill").dataset.style).toBeUndefined();
+    const fill = () => JSON.parse(screen.getByTestId("s-pill-fill").dataset.style!);
+    expect(fill().backgroundColor).toBe("transparent");
     fireEvent.click(screen.getByTestId("s"));
-    expect(JSON.parse(screen.getByTestId("s-pill").dataset.style!)).toMatchObject({ borderRadius: 26, marginHorizontal: 6 });
+    // The pill is a layer behind the row, inset 6pt; the row's wrapper keeps no margin, so the row
+    // keeps its width and height (no rewrap) and slides, as iOS's does.
+    expect(fill()).toMatchObject({ position: "absolute", left: 6, right: 6, top: 0, bottom: 0, borderRadius: 26 });
+    expect(fill().backgroundColor).not.toBe("transparent");
+    expect(screen.getByTestId("s-pill").dataset.style).toBeUndefined();
+    expect(screen.getByTestId("s-pill-fill").getAttribute("aria-hidden")).toBe("true");
     expect(screen.getByTestId("row")).toBe(row);
     // Starting back keeps the pill (the row is still sliding home); it goes once the row is home.
     fireEvent.doubleClick(screen.getByTestId("s"));
-    expect(screen.getByTestId("s-pill").dataset.style).toBeDefined();
+    expect(fill().backgroundColor).not.toBe("transparent");
     fireEvent.mouseUp(screen.getByTestId("s"));
-    expect(screen.getByTestId("s-pill").dataset.style).toBeUndefined();
+    expect(fill().backgroundColor).toBe("transparent");
   });
 
   it("a full swipe runs its action once, and the pill from the drag stays until the row is home", () => {
@@ -227,14 +403,14 @@ describe("row actions (ADR 0028)", () => {
     layout(screen.getByTestId("f").parentElement!, 400);
     // A real swipe starts with the drag, then is let go past the full-swipe point, then springs home.
     fireEvent.mouseDown(screen.getByTestId("f"));
-    expect(screen.getByTestId("f-pill").dataset.style).toBeDefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).not.toBe("transparent");
     fireEvent.click(screen.getByTestId("f"));
     expect(onFull).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("f-pill").dataset.style).toBeDefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).not.toBe("transparent");
     fireEvent.doubleClick(screen.getByTestId("f"));
-    expect(screen.getByTestId("f-pill").dataset.style).toBeDefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).not.toBe("transparent");
     fireEvent.mouseUp(screen.getByTestId("f"));
-    expect(screen.getByTestId("f-pill").dataset.style).toBeUndefined();
+    expect(JSON.parse(screen.getByTestId("f-pill-fill").dataset.style!).backgroundColor).toBe("transparent");
   });
 
   it("with a preview, the long press opens the sheet with the peek on top, even with the system menu", async () => {
@@ -456,6 +632,21 @@ describe("row actions (ADR 0028)", () => {
     expect(h.blocks()).toBe(true);
     t += SWIPE_PRESS_HOLD_MS;
     expect(h.blocks()).toBe(false);
+  });
+
+  it("swallows only the press of the touch that closed another row", () => {
+    let t = 0;
+    const g = createSwipePressGuard(() => t);
+    g.touchStart(true);
+    t = 100;
+    // That touch's own press: swallowed.
+    expect(g.blocks()).toBe(true);
+    // A later press with no new touch (a screen reader's activation): runs.
+    expect(g.blocks()).toBe(false);
+    // A touch that closed another row but never pressed (it scrolled): a press long after runs.
+    g.touchStart(true);
+    t += SWIPE_PRESS_HOLD_MS + 2000;
+    expect(g.blocks()).toBe(false);
   });
 
   it("keeps the actions unseen until a drag starts, so they never show in an inset row's margins", () => {
