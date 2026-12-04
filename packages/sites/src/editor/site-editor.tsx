@@ -50,7 +50,7 @@ import { RedirectsPanel } from "./redirects-panel";
 import { loadSiteCss, renderPreview, styleText } from "./preview";
 import { PublishPanel } from "./publish-panel";
 import { EditorServicesContext, type EditorAssets, type EditorServices, type PickedImage } from "./services";
-import { LandingDirectoryError, checkSite, createLandingPage, moveLandingPage, movePageInList, publishSite, renamePage, setLandingDirectory, type EditorSiteStore } from "./site-actions";
+import { LandingDirectoryError, checkSite, pathProblems, createLandingPage, moveLandingPage, movePageInList, publishSite, renamePage, setLandingDirectory, type EditorSiteStore } from "./site-actions";
 
 const usePuck = createUsePuck();
 
@@ -80,6 +80,8 @@ export interface SiteEditorProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** Paths the site can't use (default: the store's own rule). */
   reserved?: ReservedPaths;
+  /** Where new landing pages go on a site that hasn't chosen (`site.landing` unset); default `/go`. */
+  landingDirectory?: string;
   /**
    * Places the host app publishes on the site's address that a redirect can go to, listed in the
    * Redirects picker after the site's own pages and landing pages: `{ group: "Forms", label:
@@ -290,7 +292,7 @@ function PagesTab(props: Omit<React.ComponentProps<typeof PagesPanel>, "onEditFo
  *
  * @stability Beta
  */
-export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, reserved, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
+export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [site, setSite] = React.useState<SiteDoc | null>(null);
   const [pages, setPages] = React.useState<PageMeta[]>([]);
@@ -648,6 +650,8 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
   const createPage = (request: NewPageRequest) => holding(() => createPageNow(request));
   const createPageNow = async (request: NewPageRequest) => {
     if (!(await flushAll())) throw new Error("Save your changes first.");
+    const problems = pathProblems(request.path, pages, { ...(reserved ? { reserved } : {}), notFoundPage: request.template.id === "not-found" });
+    if (problems.length) throw new Error(problems.join(" "));
     const doc = request.template.doc({ title: request.title, brand });
     const meta = await store.createPage(siteId, { path: request.path, kind: request.template.kind, doc });
     const { draft } = await resync();
@@ -700,7 +704,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
   const createLanding = (request: { title: string; slug: string }) =>
     holding(async () => {
       if (!(await flushAll())) throw new Error("Save your changes first.");
-      const meta = await createLandingPage(store, siteId, { ...request, brand, ...(reserved ? { reserved } : {}) });
+      const meta = await createLandingPage(store, siteId, { ...request, brand, ...(reserved ? { reserved } : {}), ...(defaultLanding ? { defaultDirectory: defaultLanding } : {}) });
       const { draft } = await resync();
       focusTitle.current = true;
       await loadPage(meta.id, siteSaver.current?.latest ?? draft?.site ?? site!);
@@ -711,7 +715,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
     holding(async () => {
       if (!(await flushAll())) throw new Error("Save your changes first.");
       const before = pages.find((p) => p.id === pageId)?.path;
-      const moved = await moveLandingPage(store, pageId, slug, reserved ? { reserved } : {});
+      const moved = await moveLandingPage(store, pageId, slug, { ...(reserved ? { reserved } : {}), ...(defaultLanding ? { defaultDirectory: defaultLanding } : {}) });
       const { draft } = await resync();
       if (draft && before && draft.site.nav.some((n) => n.href === before)) onNavChange(draft.site.nav.map((n) => (n.href === before ? { ...n, href: moved.path } : n)));
       setNotice({ tone: "info", text: `Moved to ${moved.path}. ${before} now redirects there.` });
@@ -729,7 +733,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
         if (draft && draft.nav.some((n) => to.has(n.href))) onNavChange(draft.nav.map((n) => (to.has(n.href) ? { ...n, href: to.get(n.href)! } : n)));
       };
       try {
-        result = await setLandingDirectory(store, siteId, directory, { movePages, ...(reserved ? { reserved } : {}) });
+        result = await setLandingDirectory(store, siteId, directory, { movePages, ...(reserved ? { reserved } : {}), ...(defaultLanding ? { defaultDirectory: defaultLanding } : {}) });
       } catch (err) {
         // Moves that landed before the failure moved paths and revisions on: take what the store has.
         await resync().catch(() => undefined);
@@ -1029,7 +1033,7 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
                     landing={
                       <LandingPanel
                         pages={pages}
-                        directory={landingDirectory(site)}
+                        directory={landingDirectory(site, defaultLanding)}
                         liveIds={liveIds}
                         currentId={open.id}
                         reserved={reserved}

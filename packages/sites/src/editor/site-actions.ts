@@ -3,6 +3,7 @@
  * `SiteStore`: check and publish, add, move, delete and reorder pages, and
  * the page templates. No React, so each is tested against the memory store.
  */
+import { NOT_FOUND_PATH } from "../core/not-found";
 import { PublishBlockedError, SiteConflictError, isConflict, prepareRelease, type PublishOptions, type SiteStore } from "../core/store";
 import type { SiteIssue } from "../core/a11y";
 import type { PageDoc, PageKind, PageMeta, Release } from "../core/schemas";
@@ -72,8 +73,10 @@ export async function publishSite(store: SiteStore, siteId: string, options: { b
 }
 
 /** Why a path can't be a page's here (empty when it can): the pattern, reserved paths, and pages already there. */
-export function pathProblems(path: string, pages: readonly Pick<PageMeta, "id" | "path">[], options: { reserved?: ReservedPaths; except?: string } = {}): string[] {
+export function pathProblems(path: string, pages: readonly Pick<PageMeta, "id" | "path">[], options: { reserved?: ReservedPaths; except?: string; notFoundPage?: boolean } = {}): string[] {
   const problems = pagePathProblems(path, options.reserved ?? DEFAULT_RESERVED_PATHS);
+  // The page at /404 is the site's 404 page: it is made as one (Page not found), never by giving a page that address.
+  if (path === NOT_FOUND_PATH && !options.notFoundPage) problems.push(`${NOT_FOUND_PATH} is the site's 404 page: make it under Page not found.`);
   if (pages.some((p) => p.path === path && p.id !== options.except)) problems.push(`A page is already at ${path}.`);
   return problems;
 }
@@ -191,12 +194,12 @@ export async function movePageInList(store: EditorSiteStore, siteId: string, pag
  *
  * @stability Beta
  */
-export async function createLandingPage(store: SiteStore, siteId: string, input: { title: string; slug: string; brand: BrandInput; reserved?: ReservedPaths }): Promise<PageMeta> {
+export async function createLandingPage(store: SiteStore, siteId: string, input: { title: string; slug: string; brand: BrandInput; reserved?: ReservedPaths; defaultDirectory?: string }): Promise<PageMeta> {
   const title = input.title.trim();
   if (!title) throw new Error("Give the landing page a title.");
   const draft = await store.getDraft(siteId);
   if (!draft) throw new Error(`There's no site ${siteId}, or you can't edit it.`);
-  const directory = landingDirectory(draft.site);
+  const directory = landingDirectory(draft.site, input.defaultDirectory);
   const path = landingPath(directory, input.slug);
   const problems = landingSlugProblems(directory, input.slug, input.reserved ?? DEFAULT_RESERVED_PATHS);
   if ((await store.listPages(siteId)).some((p) => p.path === path)) problems.push(`A page is already at ${path}.`);
@@ -212,15 +215,15 @@ export async function createLandingPage(store: SiteStore, siteId: string, input:
  *
  * @stability Beta
  */
-export async function moveLandingPage(store: SiteStore, pageId: string, slug: string, options: { reserved?: ReservedPaths } = {}): Promise<PageMeta> {
+export async function moveLandingPage(store: SiteStore, pageId: string, slug: string, options: { reserved?: ReservedPaths; defaultDirectory?: string } = {}): Promise<PageMeta> {
   const current = await store.getPageDraft(pageId);
   if (!current) throw new Error("That page no longer exists.");
   const draft = await store.getDraft(current.siteId);
   if (!draft) throw new Error("You can't edit this site.");
-  const directory = landingDirectory(draft.site);
+  const directory = landingDirectory(draft.site, options.defaultDirectory);
   const problems = landingSlugProblems(directory, slug, options.reserved ?? DEFAULT_RESERVED_PATHS);
   if (problems.length) throw new Error(problems.join(" "));
-  return renamePage(store, pageId, landingPath(directory, slug), options);
+  return renamePage(store, pageId, landingPath(directory, slug), options.reserved ? { reserved: options.reserved } : {});
 }
 
 /**
@@ -245,7 +248,7 @@ export async function moveLandingPage(store: SiteStore, pageId: string, slug: st
  *
  * @stability Beta
  */
-export async function setLandingDirectory(store: SiteStore, siteId: string, directory: string, options: { movePages?: boolean; reserved?: ReservedPaths } = {}): Promise<{ directory: string; moved: PageMeta[] }> {
+export async function setLandingDirectory(store: SiteStore, siteId: string, directory: string, options: { movePages?: boolean; reserved?: ReservedPaths; defaultDirectory?: string } = {}): Promise<{ directory: string; moved: PageMeta[] }> {
   const reserved = options.reserved ?? DEFAULT_RESERVED_PATHS;
   const problems = landingDirectoryProblems(directory, reserved);
   if (problems.length) throw new Error(problems.join(" "));
@@ -255,7 +258,7 @@ export async function setLandingDirectory(store: SiteStore, siteId: string, dire
   const partly = (err: unknown) => (moved.length ? new LandingDirectoryError(moved, err) : err);
   if (options.movePages) {
     const pages = await store.listPages(siteId);
-    const moves = landingMoves(pages, landingDirectory(before.site), directory);
+    const moves = landingMoves(pages, landingDirectory(before.site, options.defaultDirectory), directory);
     const moving = new Set(moves.map((m) => m.page.id));
     const staying = pages.filter((p) => !moving.has(p.id));
     const errors = moves.flatMap((m) => pathProblems(m.path, staying, { reserved }));

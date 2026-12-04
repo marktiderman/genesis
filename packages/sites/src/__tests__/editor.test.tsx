@@ -718,6 +718,13 @@ describe("pages", () => {
     expect(pathProblems("/auth", [], { reserved: ["/auth"] })[0]).toMatch(/reserved/);
   });
 
+  it("keeps /404 for the 404 page: no page takes it by Add page or a new address", async () => {
+    const { store, about } = await landingStore();
+    expect(pathProblems("/404", [])).toEqual(["/404 is the site's 404 page: make it under Page not found."]);
+    expect(pathProblems("/404", [], { notFoundPage: true })).toEqual([]);
+    await expect(renamePage(store, about, "/404")).rejects.toThrow(/404 page/);
+  });
+
   it("makes addresses from titles", () => {
     expect(slugify("Our Services & Prices")).toBe("/our-services-prices");
     expect(slugify("Café crème")).toBe("/cafe-creme");
