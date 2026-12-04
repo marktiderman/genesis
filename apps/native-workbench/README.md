@@ -59,31 +59,23 @@ and submits to TestFlight; otherwise it publishes an update to the builds alread
 asking. Docs,
 Markdown, `.maestro/` and CI files never start it. Nobody builds or submits by hand.
 
-Two guards keep it from running half set up. On EAS, `postinstall` (`scripts/eas-build-packages.mjs`)
-builds the workspace packages the app depends on, since their git-ignored `dist/` is what the app's
-config loads. And while `eas.json`'s `submit.production.ios` still has a `REPLACE_WITH_…`
-placeholder (step 1 below), each run leaves iOS out: the `source` check is all that runs, with no
-runtime job, build or update, so nothing else runs on EAS until the App Store record exists.
+On EAS, `postinstall` (`scripts/eas-build-packages.mjs`) builds the workspace packages the app
+depends on, since their git-ignored `dist/` is what the app's config loads.
 
-The app is "Genesis", bundle id `com.streamlineddigital.genesis` (the
-development variant adds `.dev`, the preview `.preview`), slug `genesis`, Apple team
-97HZA3D7W4. The EAS project is `@streamlined-digital/genesis` (`starter.config.ts` `app.easProjectId`), linked to GitHub `marktiderman/genesis` with base directory `/apps/native-workbench`.
+The app is "Genesis (6d4da9)" in App Store Connect (Apple ID `6843045351`, `eas.json`
+`submit.production.ios.ascAppId`; "Genesis" was taken, rename it there if you like), bundle id
+`com.streamlineddigital.genesis` (the development variant adds `.dev`, the preview `.preview`),
+slug `genesis`, Apple team 97HZA3D7W4. The EAS project is `@streamlined-digital/genesis`
+(`starter.config.ts` `app.easProjectId`), linked to GitHub `marktiderman/genesis` with base
+directory `/apps/native-workbench`. EAS holds the distribution certificate, a provisioning profile
+for the app and one for its notification service extension, the push key and the App Store
+Connect API key it submits with. TestFlight's internal group "Team (Expo)" has the testers.
 
-The one-time setup, in order. Each is an account action and the maintainer's; no agent runs them:
+Build 1 (1.0.0) was built and submitted by hand once, to create the App Store record; every
+release since goes through the lane. One setup step is still the maintainer's: **add `EXPO_TOKEN`**
+(an Expo robot token) to the EAS environment `production`, and say where a failed release goes
+(`release.failureEmails` here, or `RELEASE_FAILURE_WEBHOOK`). Until then the lane can't publish
+updates.
 
-1. **Create the App Store Connect app record** (App Store Connect → Apps → + → New App): platform
-   iOS, name "Genesis" (if the name is taken on the App Store, "Genesis by Streamlined"), primary language English (U.S.), bundle id
-   `com.streamlineddigital.genesis` (register it first under Certificates, Identifiers &
-   Profiles → Identifiers if it isn't listed), SKU `genesis`, full access. Apple's API can't
-   create the record. Put its Apple ID (the number under App Information) in `eas.json`
-   `submit.production.ios.ascAppId`.
-2. **iOS credentials**: `eas credentials -p ios`, production profile, once, signed in with the
-   team's Apple account. It makes the distribution certificate and profile for the new bundle id;
-   after that, EAS builds and submits with the App Store Connect key it holds.
-3. **Add `EXPO_TOKEN`** (an Expo robot token) to the EAS environment `production`, and say where a
-   failed release goes (`release.failureEmails` here, or `RELEASE_FAILURE_WEBHOOK`).
-4. **TestFlight testers**: in App Store Connect → TestFlight, add an internal group with the testers.
-
-The next merge to `main` that changes the app then asks for approval of the first TestFlight build
-(expo.dev, the project's Workflows, the run's "Approve iOS build" job), and builds and submits it
-once approved.
+A merge to `main` that changes native code asks for approval of the TestFlight build (expo.dev, the
+project's Workflows, the run's "Approve iOS build" job), and builds and submits it once approved.
