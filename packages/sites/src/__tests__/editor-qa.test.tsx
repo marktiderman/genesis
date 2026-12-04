@@ -7,6 +7,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import "../sections/index";
 import { PublishBlockedError, SiteDoc, createMemorySiteStore, getSection, landingPage, sectionJsonSchema, type FormsResolver } from "../index";
 import { friendlyIssue, withoutUnfinishedItems } from "../editor/config";
@@ -89,8 +90,25 @@ describe("a list item still being filled in", () => {
 
   it("is told in words: what to fill in, not what zod expected", () => {
     expect(friendlyIssue({ path: ["items", 2, "question"], code: "invalid_type", input: undefined, message: "Invalid input: expected string, received undefined" })).toBe("Items › 3 › Question: fill this in.");
-    expect(friendlyIssue({ path: ["heading"], code: "too_big", input: "x".repeat(200), message: "Too big" })).toBe("Heading: too long.");
     expect(friendlyIssue({ path: ["surface"], code: "invalid_value", input: "pink", message: "Invalid option" })).toBe("Surface: Invalid option");
+  });
+
+  it("is told in words from a real parse, which leaves the input out of its issues", () => {
+    const schema = z.object({ heading: z.string().min(1).max(10), code: z.string().min(4), question: z.string(), items: z.array(z.string()).min(2) });
+    const words = (props: unknown) => {
+      const parsed = schema.safeParse(props);
+      return parsed.success ? [] : parsed.error.issues.map((i) => friendlyIssue(i as never));
+    };
+    expect(words({ heading: "", code: "ab", items: ["a"] })).toEqual([
+      "Heading: fill this in.",
+      "Code: too short (at least 4 characters).",
+      "Question: fill this in.",
+      "Items: add at least 2.",
+    ]);
+    expect(words({ heading: "x".repeat(11), code: "abcd", question: 3, items: ["a", "b"] })).toEqual([
+      "Heading: too long (at most 10 characters).",
+      "Question: expected string, received number",
+    ]);
   });
 });
 
