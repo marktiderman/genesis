@@ -14,10 +14,7 @@
  *
  * `genesis guards` prints all of it, with where each is set and how to change it.
  */
-import { existsSync } from "node:fs";
-import * as path from "node:path";
-import { databaseElsewhere } from "../blocks/database.js";
-import { findPackageDir, NATIVE_UI_PACKAGE } from "./genesis.js";
+// No imports beyond types: config.ts reads this file, and other packages type-check config.ts.
 import type { DoctorConfig, DoctorPack, Level } from "./types.js";
 
 /** Where a required guard applies: every app, an app with a database, a native (Expo) app. */
@@ -84,6 +81,9 @@ export const REQUIRED_GUARDS: readonly RequiredGuard[] = [
 
 /** Rules about the config being readable: always on, never lowered. */
 export const VALIDATION_RULES: ReadonlySet<string> = new Set(["invalid-setting", "extension-invalid", "plugin-error", "package-rules-invalid", "build"]);
+
+/** Notices: information the CLI's own steps read (the setup checklist). Always reported, at info; never fail. */
+export const NOTICE_RULES: ReadonlySet<string> = new Set(["setup-incomplete"]);
 
 /** The opt-in policy packs (beside the surface packs `supabase`, `native`, `packages` and `security`). */
 export const POLICY_PACKS = ["recommended", "design", "process"] as const;
@@ -208,16 +208,4 @@ export function packOf(rule: string, genesisNamespaces: ReadonlySet<string>): Do
 /** The packs an app runs: `doctor.packs`, or {@link DEFAULT_PACKS} when it is left out. */
 export function activePacks(config: Pick<DoctorConfig, "packs">): ReadonlySet<DoctorPack> {
   return new Set(config.packs ?? DEFAULT_PACKS);
-}
-
-/** Why each surface applies to this app, or nothing when it doesn't. */
-export function detectSurfaces(root: string, config: Pick<DoctorConfig, "packs" | "supabase">): Map<GuardSurface, string> {
-  const out = new Map<GuardSurface, string>([["always", "every Genesis app"]]);
-  const packs = config.packs ?? [];
-  const migrations = config.supabase?.migrations ?? "supabase/migrations";
-  if (packs.includes("supabase")) out.set("database", `"supabase" is in doctor.packs`);
-  else if (existsSync(path.join(root, migrations)) && !databaseElsewhere(root)) out.set("database", `${migrations} exists`);
-  if (packs.includes("native")) out.set("native", `"native" is in doctor.packs`);
-  else if (existsSync(path.join(root, "eas.json")) && findPackageDir(root, NATIVE_UI_PACKAGE)) out.set("native", `eas.json exists and ${NATIVE_UI_PACKAGE} is installed`);
-  return out;
 }

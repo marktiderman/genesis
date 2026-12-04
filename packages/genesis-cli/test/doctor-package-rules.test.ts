@@ -629,14 +629,16 @@ describe("ratchet", () => {
     expect(brief((await runDoctor({ root, base: "no-such-ref" })).findings, "ratchet-skipped")).toEqual([]);
   });
 
-  it("never lets allow or rules switch off the rules that guard them", async () => {
-    expect(() => validateConfig({ allow: [{ rule: "allow-grew", reason: "x" }] })).toThrow(/can't allow allow-grew/);
-    expect(() => validateConfig({ rules: { "ratchet-skipped": "off" } })).toThrow(/can't set ratchet-skipped/);
-    expect(() => validateConfig({ rules: { "rules-weakened": "warn" } })).toThrow(/can't set rules-weakened/);
-    // A config passed in directly (not validated) is ignored for them too.
+  it("lets an app switch off the ratchet's own rules (the process pack), but never extension-invalid or a required rule", async () => {
+    expect(() => validateConfig({ allow: [{ rule: "extension-invalid", reason: "x" }] })).toThrow(/can't allow extension-invalid/);
+    expect(() => validateConfig({ rules: { "extension-invalid": "off" } })).toThrow(/can't set extension-invalid/);
+    expect(() => validateConfig({ rules: { "migration-rls": "warn" } })).toThrow(/Genesis requires it/);
+    expect(() => validateConfig({ rules: { "ratchet-skipped": "off", "rules-weakened": "warn" }, allow: [{ rule: "allow-grew", reason: "x" }] })).not.toThrow();
     const root = makeApp(null, files);
-    const config: DoctorConfig = { rules: { "ratchet-skipped": "off" }, allow: [{ rule: "ratchet-skipped", reason: "x" }] };
-    expect(brief((await runDoctor({ root, config, base: "no-such-ref" })).findings, "ratchet-skipped")).toEqual(["ratchet-skipped warn genesis config:0"]);
+    const off: DoctorConfig = { rules: { "ratchet-skipped": "off" } };
+    expect(brief((await runDoctor({ root, config: off, base: "no-such-ref" })).findings, "ratchet-skipped")).toEqual([]);
+    // Without the process pack (and not set in rules), it doesn't run.
+    expect(brief((await runDoctor({ root, config: { packs: [] }, base: "no-such-ref" })).findings, "ratchet-skipped")).toEqual([]);
   });
 
   it("never ratchets the rules about the config, packages and generated files, even with ratchet: true", () => {

@@ -55,7 +55,8 @@ import { allFixes, builtinFixes } from "../fix/registry.js";
 import { attachFixes } from "../fix/engine.js";
 import type { RegistryDeps } from "../upgrade/registry.js";
 import { existsSync } from "node:fs";
-import { activePacks, detectSurfaces, packOf, requiredFinding, VALIDATION_RULES, type GuardSurface } from "./guards.js";
+import { detectSurfaces } from "./surfaces.js";
+import { activePacks, NOTICE_RULES, packOf, requiredFinding, VALIDATION_RULES, type GuardSurface } from "./guards.js";
 import type { DoctorConfig, DoctorContext, DoctorPack, DoctorPlugin, DoctorResult, Finding, FindingInput, ExtensionEntry, GenesisFacts, Level } from "./types.js";
 
 /** Built-in rules ratcheted under --base without config (a deprecation, or a config Genesis now wants changed, lands on existing code). */
@@ -120,6 +121,19 @@ export {
   type PrimitiveRow,
 } from "./primitives.js";
 export { changedSince } from "./ratchet.js";
+export {
+  REQUIRED_GUARDS,
+  RULE_PACKS,
+  VALIDATION_RULES,
+  NOTICE_RULES,
+  POLICY_PACKS,
+  DEFAULT_PACKS,
+  type RequiredGuard,
+  type GuardSurface,
+  type GuardEnforcer,
+} from "./guards.js";
+export { detectSurfaces } from "./surfaces.js";
+export { guardsReport, formatGuards, type GuardsReport, type GuardsDeps } from "./guards-report.js";
 export { applyExtensions, dedupeFindings, extensionProblem } from "./extensions.js";
 export { postgresContract, postgresSource } from "./contracts.js";
 
@@ -406,6 +420,7 @@ function applyConfig(raw: FindingInput[], config: DoctorConfig, _packageIds: Rea
     const required = requiredFinding(input.rule, reported, gate.surfaces);
     if (required) return { level: required.escalate ? "error" : reported, required: true };
     if (VALIDATION_RULES.has(input.rule) || META_RULES.has(input.rule)) return { level: reported, required: true };
+    if (NOTICE_RULES.has(input.rule)) return { level: reported };
     const setting = setLevel(input.rule);
     if (setting === "off") return undefined;
     if (setting) return { level: setting };

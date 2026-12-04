@@ -64,10 +64,11 @@ describe("declared extensions: the config", () => {
     expect(validateConfig({ extend: [extension({ upstream: "https://example.com/issues/1" })] }).extend).toHaveLength(1);
   });
 
-  it("refuses a short reason, a glob, a meta rule, an unknown key, a bad buildsOn and a duplicate", () => {
-    expect(() => validateConfig({ extend: [extension({ reason: "Needed here." })] })).toThrow(/at least 6 words and 40 characters/);
+  it("refuses an empty reason, a glob, a meta rule, an unknown key, a bad buildsOn and a duplicate", () => {
+    expect(() => validateConfig({ extend: [extension({ reason: " " })] })).toThrow(/needs "reason"/);
+    expect(validateConfig({ extend: [extension({ reason: "Needed here." })] }).extend).toHaveLength(1);
     expect(() => validateConfig({ extend: [extension({ file: "src/**/*.tsx" })] })).toThrow(/one file, not a glob/);
-    expect(() => validateConfig({ extend: [extension({ rule: "allow-grew" })] })).toThrow(/can't extend allow-grew/);
+    expect(() => validateConfig({ extend: [extension({ rule: "extension-invalid" })] })).toThrow(/can't extend extension-invalid/);
     expect(() => validateConfig({ extend: [extension({ rule: "stale-extension" })] })).toThrow(/can't extend stale-extension/);
     for (const rule of ["deprecated-import", "removed-scope-name", "raw-tag"]) {
       expect(() => validateConfig({ extend: [extension({ rule })] })).toThrow(/only package rules declare extension points/);

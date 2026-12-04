@@ -1454,7 +1454,7 @@ export const features = defineFeatures({
   },
   "cli-doctor": {
     name: "genesis doctor",
-    summary: "Checks an app against the installed Genesis (components, tokens, imports, colors) plus the app's own rules, in CI and as a Vite plugin.",
+    summary: "Checks an app against the installed Genesis, in CI and as a Vite plugin. A short required set (each against a security hole, data loss or a broken release) runs in every app its surface applies to; everything else (correctness, design, process, security, the surface packs' other rules) is opt-in by pack, and genesis guards lists every guard in the app and its repository, where each is set and how to change it.",
     tagline: "Your app stays on the design system, checked on every build.",
     category: "Tooling",
     status: "live",
@@ -1464,7 +1464,12 @@ export const features = defineFeatures({
     apps: ["cli"],
     audience: ["developer"],
     visibility: "public",
-    acceptance: ["A raw color or a hand-rolled component fails the doctor with the rule that caught it."],
+    acceptance: [
+      "With the design pack on, a raw color or a hand-rolled component fails the doctor with the rule that caught it; with doctor.packs left out, only the required guards run.",
+      "An app with a supabase/migrations folder gets the database guards (RLS, grants, view RLS, definer search_path, the testing kit, edited migrations) without listing a pack, and a rules entry that would lower one is refused.",
+      "vite build fails only on a required guard's error or a config it can't read.",
+      "genesis guards lists the required set by surface, each pack's rules with where they are set, the exceptions, and the rulesets, workflow jobs, hooks and build commands outside the doctor.",
+    ],
     reviewedAt,
     links: { code: ["packages/genesis-cli/src/doctor", "packages/genesis-cli/src/vite.ts"] },
   },
@@ -1500,7 +1505,7 @@ export const features = defineFeatures({
     apps: ["cli"],
     audience: ["developer"],
     acceptance: [
-      "A package that adds genesis.doctor rules has them enforced in every app that installs it, with no app config.",
+      "A package's genesis.doctor rules run in every app that installs it and turns on their pack (design or security); the required ones (server-only modules) run in every app.",
       "A published Genesis package without a declaration fails package-doctor-declaration.",
       "With --base, a newOnly rule reports a finding at its full level only in a new file or a file whose count of that rule grew since the merge base; the rest are info.",
       "A doctor.extend entry (rule, file, buildsOn, reason) covers that package rule's findings in that file only when buildsOn is one of the rule's declared extension points, imported from Genesis and used there, and only up to the file's count at the merge base; extension-invalid and stale-extension report the rest, each new one is listed with its reason for the pull request's review, and allow-grew never counts it.",

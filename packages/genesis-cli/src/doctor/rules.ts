@@ -87,6 +87,8 @@ export const BUILTIN_RULES = [
   "extension-added",
   // declared extensions (extensions.ts)
   "stale-extension",
+  // an allow entry that no longer matches anything (index.ts applyConfig)
+  "stale-exception",
   "extension-invalid",
   // agent guide (primitives.ts)
   "agent-guide-stale",

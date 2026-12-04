@@ -425,6 +425,27 @@ program
   });
 
 program
+  .command("guards")
+  .description("List every guard in this app and its repository: what Genesis requires, what the app opted into, where each is set and how to change it")
+  .option("--json", "Print the listing as JSON", false)
+  .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .option("--offline", "Don't ask GitHub for the repository's rulesets", false)
+  .action(async (opts: { json: boolean; config?: string; dir: string; offline: boolean }) => {
+    const doctor = await import("./doctor/index.js");
+    try {
+      const report = doctor.guardsReport(path.resolve(opts.dir), { ...(opts.config ? { configPath: opts.config } : {}), network: networkOn(opts.offline) });
+      console.log(opts.json ? JSON.stringify(report, null, 2) : doctor.formatGuards(report));
+    } catch (err) {
+      // A config the doctor can't read: the listing can't say what is on.
+      if (!(err instanceof doctor.GenesisConfigError)) throw err;
+      if (opts.json) console.log(JSON.stringify({ error: err.message }, null, 2));
+      else console.error(`✗ ${err.message}`);
+      process.exitCode = 2;
+    }
+  });
+
+program
   .command("catalog")
   .description("Print the Genesis catalog: for each need, what to use, its import and docs, from every installed Genesis package's declarations")
   .option("--json", "Print the catalog as JSON", false)

@@ -250,7 +250,7 @@ describe("duplicate-genesis-package", () => {
     });
     const f = (await run(root)).filter((x) => x.rule === "duplicate-genesis-package");
     expect(f.map((x) => x.subject)).toEqual(["@marktiderman/genesis-core"]);
-    expect(f[0]!.level).toBe("warn");
+    expect(f[0]!.level).toBe("error");
     expect(f[0]!.message).toContain("node_modules/@marktiderman/genesis-data-server/node_modules/@marktiderman/genesis-core");
     expect(f[0]!.message).toContain("@marktiderman/genesis-data-server@0.2.1 wants ^1.3.0");
     expect(f[0]!.message).toContain("the app wants ^1.7.0");
@@ -623,7 +623,7 @@ describe("follow-ups from the #303 review", () => {
         ["1.6.0", false],
       ]);
       const dup = (await run(root)).filter((x) => x.rule === "duplicate-genesis-package");
-      expect(dup.map((x) => x.level)).toEqual(["warn"]);
+      expect(dup.map((x) => x.level)).toEqual(["error"]);
       expect(dup[0]!.message).toContain("1.0.0 at node_modules/@marktiderman/genesis-cli/node_modules/@marktiderman/genesis-core");
       expect(dup[0]!.message).toContain("[dev only]");
     });
@@ -637,7 +637,7 @@ describe("#314 review", () => {
   const routesOf = (root: string) => Object.fromEntries(webRoutes({ root, config: {}, files: scanFiles(root, {}) }).map((r) => [r.file.path, r]));
 
   describe("duplicates in an app that lists everything as devDependencies", () => {
-    it("still warns, and fails --strict (a Vite SPA's devDependencies ship)", async () => {
+    it("is an error (a Vite SPA's devDependencies ship)", async () => {
       const root = makeApp(null, {
         "package.json": JSON.stringify({
           name: "spa",
@@ -654,13 +654,13 @@ describe("#314 review", () => {
       );
       const result = await runDoctor({ root, config: {}, strict: true });
       expect(result.findings.filter((f) => f.rule === "duplicate-genesis-package").map((f) => `${f.level} ${f.subject}`)).toEqual([
-        "warn @marktiderman/genesis-core",
+        "error @marktiderman/genesis-core",
       ]);
       expect(result.ok).toBe(false);
       expect(genesisInstalls(root).get("@marktiderman/genesis-core")!.every((c) => !c.devOnly)).toBe(true);
     });
 
-    it("warns when no copy ships but more than one is installed", async () => {
+    it("is an error when no copy ships but more than one is installed", async () => {
       const root = makeApp(null, {
         "package.json": JSON.stringify({ name: "app", version: "1.0.0", dependencies: { react: "^19.0.0" }, devDependencies: { "tool-a": "1", "tool-b": "1" } }),
         "node_modules/tool-a/package.json": pkg("tool-a", "1.0.0", { "@marktiderman/genesis-forms": "^1.0.0" }),
@@ -669,7 +669,7 @@ describe("#314 review", () => {
         "node_modules/tool-b/node_modules/@marktiderman/genesis-forms/package.json": pkg("@marktiderman/genesis-forms", "0.9.0"),
       });
       const dup = (await run(root)).filter((f) => f.rule === "duplicate-genesis-package");
-      expect(dup.map((f) => `${f.level} ${f.subject}`)).toEqual(["warn @marktiderman/genesis-forms"]);
+      expect(dup.map((f) => `${f.level} ${f.subject}`)).toEqual(["error @marktiderman/genesis-forms"]);
     });
   });
 
@@ -849,7 +849,7 @@ describe("#314 re-review", () => {
     expect(brief(await run(root), "page-layout")).toEqual(["src/routes/_shell/team.members.tsx:0"]);
   });
 
-  it("a mixed graph (an undeclared hoisted package pulls in the top-level copy) warns", async () => {
+  it("a mixed graph (an undeclared hoisted package pulls in the top-level copy) is an error", async () => {
     const pkg = (name: string, version: string, deps: Record<string, string> = {}) => JSON.stringify({ name, version, dependencies: deps });
     const root = makeApp(null, {
       "package.json": JSON.stringify({ name: "app", version: "1.0.0", dependencies: { react: "^19.0.0" }, devDependencies: { "@marktiderman/genesis-ui": "^9.0.0" } }),
@@ -869,7 +869,7 @@ describe("#314 re-review", () => {
       ["1.6.0", true, false],
     ]);
     const result = await runDoctor({ root, config: {}, strict: true });
-    expect(result.findings.filter((f) => f.rule === "duplicate-genesis-package").map((f) => f.level)).toEqual(["warn"]);
+    expect(result.findings.filter((f) => f.rule === "duplicate-genesis-package").map((f) => f.level)).toEqual(["error"]);
     expect(result.ok).toBe(false);
   });
 
@@ -978,7 +978,7 @@ describe("installs: third-pass review", () => {
     ]);
     const result = await runDoctor({ root, config: {}, strict: true });
     expect(result.findings.filter((f) => f.rule === "duplicate-genesis-package").map((f) => `${f.level} ${f.subject}`)).toEqual([
-      "warn @marktiderman/genesis-core",
+      "error @marktiderman/genesis-core",
     ]);
     expect(result.ok).toBe(false);
   });
@@ -1063,13 +1063,13 @@ describe("installs: a nested app with its own install", () => {
     // genesis-forms isn't in the mobile install, so Node resolves it (and its core) from the parent.
     const app = nested({ lockfile: true, mobileDeps: { "@marktiderman/genesis-forms": "^1.0.0" } });
     const found = await installs(app);
-    expect(found.map((f) => `${f.level} ${f.rule} ${f.subject}`)).toEqual(["warn duplicate-genesis-package @marktiderman/genesis-core"]);
+    expect(found.map((f) => `${f.level} ${f.rule} ${f.subject}`)).toEqual(["error duplicate-genesis-package @marktiderman/genesis-core"]);
     expect(found[0]!.message).toContain("../../node_modules/@marktiderman/genesis-core (@marktiderman/genesis-forms@1.0.0 wants ^9.0.0)");
   });
 
   it("a workspace member (no install of its own) shares the root's: hoisted peers there still count", async () => {
     const app = nested({ lockfile: false });
     const found = await installs(app);
-    expect(found.map((f) => `${f.level} ${f.subject}`)).toEqual(["warn @marktiderman/genesis-core"]);
+    expect(found.map((f) => `${f.level} ${f.subject}`)).toEqual(["error @marktiderman/genesis-core"]);
   });
 });

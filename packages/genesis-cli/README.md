@@ -975,7 +975,76 @@ Every finding names its fix (`fix` in `--json`; ` → genesis fix <id>` in the r
 
 Exit codes: `0` pass, `1` findings, `2` the doctor couldn't run (bad config, Genesis not installed or not built). With the app's dependencies not installed, the message gives the install command.
 
+### Guards: what Genesis requires, and what the app chooses
+
+A Genesis install is a recipe. The app can install and configure everything, and nothing refuses
+its work unless Genesis requires it of every app or the app chose it.
+
+- **Required.** A short list in `src/doctor/guards.ts` (`REQUIRED_GUARDS`), each with the concrete
+  harm it prevents: a security hole, production data loss or a broken production release. The
+  doctor's required rules run in every app their surface applies to (`always`; `database` when
+  `supabase/migrations` exists or the supabase pack is listed; `native` when `eas.json` exists with
+  genesis-ui-native installed, or the native pack is listed), whatever `packs` says. Config can't
+  lower or switch one off: a `rules` or `packageRules` entry for it is refused. One finding can
+  still be excepted with an `allow` entry and its reason, and `genesis guards` lists every
+  exception. Some rules are required only for their errors (`genesis-behind`'s high or critical
+  advisories, not how far behind the app is); their other findings follow the rule's pack. The
+  list also names the guards outside the doctor (the AI package's consent and caller reads, the
+  fetch and path guards, the CI templates' typecheck, tests and pgTAP, `genesis repo protect`).
+  It changes only in a major release, with the harm stated.
+- **Config validation** (`invalid-setting`, `extension-invalid`, `plugin-error`,
+  `package-rules-invalid`, `build`): always on. A config Genesis can't read would silently switch
+  something off.
+- **Everything else is opt-in**, by pack. With `doctor.packs` left out, no opt-in rule runs.
+
+| Pack | What it holds |
+| --- | --- |
+| `recommended` | Correctness with few false positives: `undefined-token`, `iso-date-slice`, `version-skew`, `peer-range-mismatch`, `deprecated-import`, `migration-drift`, the settings checks, `genesis-config-unknown-key`, `database-elsewhere`, how far `genesis-behind` the app is, dev-only `duplicate-genesis-package` copies. |
+| `design` | How screens are built: `local-primitives`, `forbidden-import`, `raw-tag`, the colour rules, `shadowed-export`, the route rules, `app-part-*`, `custom-view-states`, `client/*`, `figma-routes`, and every Genesis package's `prefer` rules except the required and security ones. |
+| `process` | The repository's housekeeping: `missed-value`, `agent-guide-stale`, the overlay rules, `lock-files`, `stale-exception`, `stale-extension`, `extension-added`, and the ratchet over the config (`allow-grew`, `rules-weakened`, `ratchet-skipped`). |
+| `security` | `data-api-schemas`, `data/declared-access`, `data/access-rule-tests`, and the security-adjacent package rules (`forms/server-check-on-server`, `connect/secrets-use-connect`, `supabase/client-from-genesis`). |
+| `supabase`, `native`, `packages` | The surface packs' other rules (see [Rule packs](#rule-packs)). |
+
+`doctor.rules["<id>"]` turns one rule on (at the level you give) without its pack, or sets an
+on rule's level, or switches it off. The app's own rules (its `patterns`, `plugins` and local
+packages' rules) always run: the app wrote them.
+
+```json
+{ "doctor": { "packs": ["recommended", "design", "supabase"], "rules": { "iso-date-slice": "error", "page-layout": "off" } } }
+```
+
+An upgrade never turns an opt-in guard on by itself: a rule added to a pack ships at `warn` or
+`info`, and its first error-level release is a major. A change to the required set is a major,
+with its harm in the changelog.
+
+**See them all:** `genesis guards` (below).
+
+### genesis guards
+
+Lists every guard in the app and its repository, and never fails on what it finds:
+
+- the surfaces Genesis detected, and why;
+- the required set, by surface, each with its harm, whether it applies here and its exceptions;
+- config validation;
+- every opt-in rule by pack: whether it runs, at what level, where that is set (`doctor.packs`,
+  `doctor.rules` or `doctor.packageRules` in genesis.config.json) and how to turn it on;
+- the app's own rules, `allow` exceptions and the ratchet;
+- outside the doctor: the repository's rulesets (required checks, no force push, pull request
+  rules; read through `gh` unless `--offline`), every workflow job (listed, not classified: any
+  job can fail a check), Claude Code hooks and deny rules, git hooks (`core.hooksPath`), the Vite
+  plugin, and `vercel.json`'s build and ignore commands.
+
+| Option | |
+| --- | --- |
+| `--json` | Print the listing as JSON, for agents. |
+| `--offline` | Don't ask GitHub for the rulesets. |
+| `-c, --config <path>`, `-d, --dir <dir>` | As for `genesis doctor`. |
+
+Exit codes: `0`, or `2` when the config can't be read.
+
 ### Rules
+
+Each rule's level below is the level it reports at once it runs (see [Guards](#guards-what-genesis-requires-and-what-the-app-chooses) for which run by default).
 
 | Rule | Level | What it flags |
 | --- | --- | --- |
@@ -987,7 +1056,7 @@ Exit codes: `0` pass, `1` findings, `2` the doctor couldn't run (bad config, Gen
 | `raw-color` | error | Hex and `rgb()/hsl()` literals in code and CSS, via the same lexer as the repo's `check:token-usage` (comments, issue refs and `hsl(var(--x))` are fine). A brand file that defines token values needs an `allow` entry. |
 | `undefined-token` | error | `var(--x)` where the theme doesn't define `--x`. Tokens declared in the app's CSS (or only `tokenFiles`), inline style custom properties and the variables the app's brands write at run time (`appBrands`) count as defined; `--tw-*` and `--radix-*` are ignored. |
 | `shadowed-export` | error | An exported value named like a Genesis export (`export function Button`). Reuse or extend it. A wrapper of that very component is fine: a file that imports it from the component package under another name and uses that name as code (`<G`, `G(`, `G.x`, or passed as a value; a comment, a string or JSX text doesn't count), as the client layer's `ResourceView` and `RecordView` do. |
-| `duplicate-genesis-package` | warn | More than one copy of a `@marktiderman/genesis-*` package that the app can load, with each copy's path, version and the ranges that asked for it. Found by resolving the app's dependency graph the way Node does, from each package's real folder (starting from the app's own `package.json`), so npm/yarn/bun hoisted and nested trees, pnpm's `.pnpm` store (in the app, or at the workspace root above a sub-app) and bun's isolated `.bun` store all count; a store entry nothing resolves to is ignored. Two copies are two module instances: a `DataProvider` from one is invisible to hooks from the other. A copy reached only through dev tooling (the app's `devDependencies`, or anything under `@marktiderman/genesis-cli`, wherever it's listed) is `[dev only]`: every path to it from the app runs through declared tooling (test runners, `@types/*`, linters and formatters, compilers and bundlers, Storybook, release tools, or the CLI). Other devDependencies count as runtime: a bundler ships what the app imports from them. When exactly one copy is reached from a declared runtime dependency and every other copy is dev-only, the finding is `info` (it can't split the app's contexts). Anything else warns, a copy reached through an undeclared hoisted package included. An app with no runtime dependencies at all (a bundled SPA listing everything in `devDependencies`) has its devDependencies taken as runtime. A copy that only walking up the folders finds is left out: in an app with its own install inside another app's folder (a lockfile of its own, like `apps/mobile`), a peer dependency the app doesn't declare or install is unmet rather than met by the parent's copy, and the parent's CLI isn't followed unless the app declares it. A regular dependency that resolves up to the parent still counts. |
+| `duplicate-genesis-package` | error / info | Required (its errors). More than one copy of a `@marktiderman/genesis-*` package that the app can load, with each copy's path, version and the ranges that asked for it. Found by resolving the app's dependency graph the way Node does, from each package's real folder (starting from the app's own `package.json`), so npm/yarn/bun hoisted and nested trees, pnpm's `.pnpm` store (in the app, or at the workspace root above a sub-app) and bun's isolated `.bun` store all count; a store entry nothing resolves to is ignored. Two copies are two module instances: a `DataProvider` from one is invisible to hooks from the other. A copy reached only through dev tooling (the app's `devDependencies`, or anything under `@marktiderman/genesis-cli`, wherever it's listed) is `[dev only]`: every path to it from the app runs through declared tooling (test runners, `@types/*`, linters and formatters, compilers and bundlers, Storybook, release tools, or the CLI). Other devDependencies count as runtime: a bundler ships what the app imports from them. When exactly one copy is reached from a declared runtime dependency and every other copy is dev-only, the finding is `info` (it can't split the app's contexts). Anything else is an error, a copy reached through an undeclared hoisted package included. An app with no runtime dependencies at all (a bundled SPA listing everything in `devDependencies`) has its devDependencies taken as runtime. A copy that only walking up the folders finds is left out: in an app with its own install inside another app's folder (a lockfile of its own, like `apps/mobile`), a peer dependency the app doesn't declare or install is unmet rather than met by the parent's copy, and the parent's CLI isn't followed unless the app declares it. A regular dependency that resolves up to the parent still counts. |
 | `peer-range-mismatch` | warn | An installed Genesis package's `peerDependencies` range on another Genesis package that the copy it resolves (looked up from its own folder, as Node does) doesn't satisfy: the package, the range and the installed version. Missing peers and non-semver ranges (`workspace:*`) are skipped. Ranges are read with npm's grammar (`^ ~ x - ||`, prereleases only when the range names one). A mismatch inside a dev-only copy (the CLI's own tree) is `info`. |
 | `hand-rolled-sub-nav` | warn | A route under the layout that renders `AppShell` that switches its sections with its own page-level `<TabsList>` or `<SubNavTabs>`, when the installed Genesis has `useAppShellSubNav`. Tabs inside a card, dialog, sheet, popover, accordion, panel, table or another tab's content are fine, as are pages that call the hook. Use `useAppShellSubNav(items, { mode: "tabs" })`, `AppShellPageHeader` and `AppShellSubNavEnd` from `@marktiderman/genesis-ui/layout` ([sub-navigation](../ui/SKILL.md)). |
 | `local-genesis-copy` | warn | An app component definition named like a component of `uiPackage` or of `componentPackages` (forms-studio's `ResourceHeader`, `SettingsSection`, `ResourceSettingsPage`, `HeadlineNumbers`, `SummaryCard`, `ShareDialog`, …): "Genesis already has X". A definition renders JSX, isn't in a file that imports the Genesis one, and is exported or lives outside the routes folder; a route's own non-exported functions and anything passed as `component` / `errorComponent` / `pendingComponent` / `notFoundComponent` (TanStack's `FormError`) are not copies. An exported genesis-ui value is `shadowed-export` instead; `const X = lazy(() => import("@marktiderman/genesis-…"))` is fine. |
@@ -1020,7 +1089,7 @@ Exit codes: `0` pass, `1` findings, `2` the doctor couldn't run (bad config, Gen
 | `setup-incomplete` | info | A key with a `setup` step or a secret it `needs` that isn't set yet (its default is `null`): the feature stays dormant, and the finding names `genesis setup --step <id>` (or, for a key with no step, the setting and secret to set). A `planned` key (declared, nothing reads it yet) is never reported. Nothing fails. |
 | `secret-missing` | warn / info | A secret the app needs isn't in its store, checked by name only (never a value) through your own signed-in CLIs, only when the network is on. Needed: the secret of every settings key that is on (`needs`, in its `store`), and every secret a deployed Edge Function reads (`functions[].secrets` of a block whose function is in `supabase/functions/`), except one only dormant keys declare; a `planned` key (declared, nothing reads it yet) is always dormant. Stores: `edge` (`supabase secrets list`), `vault` (`vault.secrets` names through `supabase db query --linked`, which goes through the Management API), `ci` (`gh secret list`, in `release.environment` when the app has a release lane; and `eas env:list` when it has `eas.json`), `server-env` (can't be read). **info**: a store that couldn't be checked (a tool missing or signed out, the app not linked). |
 | `platform-admin-missing` | warn / info | The app has genesis-supabase's default platform-admin list (migration 0022's copy), no `private.genesis_platform_admin` hook of its own, and the list is empty, so nobody can change a setting or answer support tickets. Read with the database layer (`--database`, or a linked project when the network is on). **info**: the list couldn't be read. |
-| `migration-pending` | warn | A package migration of one of the app's blocks (`genesis.lock.json`) that isn't in the app yet, as `genesis migrate --dry-run` reports it: the database the app deploys lacks what the installed package needs. Fix: `migrate.copy` (`genesis migrate`). An app whose lock lists no blocks, or whose database files live in another app, isn't checked. |
+| `migration-pending` | error | Required. A package migration of one of the app's blocks (`genesis.lock.json`) that isn't in the app yet, as `genesis migrate --dry-run` reports it: the database the app deploys lacks what the installed package needs. Fix: `migrate.copy` (`genesis migrate`). An app whose lock lists no blocks, or whose database files live in another app, isn't checked. |
 | `migration-drift` | warn | A copy of a package migration the app edited, one whose package text changed since it was copied, or a same-named file with other text (unless another file carries the migration's header: that one is the copy, and a same-named draft beside it is the app's own), with no forward migration carrying it. A copy that differs from the package only in SQL comments (`--`, `/* */`, outside strings and dollar-quoted bodies) and whitespace is current, not drift. An applied migration is never rewritten. Fix: `migrate.forward` (guided: `genesis migrate --forward` writes the stub, you fill it in); when several files hold the migration and their headers can't tell which is the copy, giving exactly one of them the migration's `genesis-migration` header clears it instead. |
 | `genesis-behind` | info / warn / error | The installed `@marktiderman/genesis` release against npm's latest, and the advisories published for the installed Genesis packages. See [genesis-behind](#genesis-behind). |
 | `lock-files` | warn / info | `genesis.lock.json` against the files on disk. **warn**: a file the lock owns is missing; `genesis upgrade` never brings a deleted owned file back, so a lock naming files that aren't there passes every upgrade silently. A file you deleted on purpose gets `"deleted": true` in its lock entry: the warning stops and upgrade still leaves it deleted. **info**: a locked file whose checksum differs from the lock's (an app edit, which upgrade three-way merges the next version into, or one waiting on its `.genesis-next`); a file marked deleted that is back; a locked block whose `starter.config.ts` switch is off (upgrade and migrate leave it out, and its files aren't checked); files under `supabase/` the lock still lists in an app whose database lives elsewhere (upgrade leaves them alone, so delete the entries). Also `bun.lock` (at or above the app, with or without `genesis.lock.json`), **warn**: a nested copy of a Genesis package at another version than the root's, when the root's version satisfies the range of the package it's nested under. Bun keeps it across installs, so the app runs two copies; the finding names the entry to delete, then reinstall (`genesis upgrade` does both). |
@@ -1187,17 +1256,20 @@ included (info under `--strict`), so a release published overnight doesn't turn 
 advisories keep their levels.
 
 **Turning the network off:** `--offline`, `npm_config_offline=true`, or `"network": false` in the
-doctor settings make no call (the rule reads only its cache); `"rules": { "genesis-behind": "off" }`
-doesn't run the rule at all. Offline (and in the Vite plugin and tests) or with the network
+doctor settings make no call (the rule reads only its cache). Its high or critical advisories are
+[required](#guards-what-genesis-requires-and-what-the-app-chooses), so the rule always runs; how
+far behind the app is belongs to the `recommended` pack, and `"rules": { "genesis-behind": "off" }`
+hides only that. Offline (and in the Vite plugin and tests) or with the network
 failing, it reports what the cache last knew as one `info` finding, never an error; with no cache
 it says nothing. An app without the umbrella isn't checked. The fix, `upgrade.release`, opens the upgrade
 pull request.
 
 ### Rule packs
 
-Four packs are opt-in, so a web app is unaffected until it lists them. Turn them on explicitly
-(they are not auto-detected, so adding `expo` or a `supabase/` folder never changes a build's
-result on its own):
+The surface packs are opt-in. Their required rules (see [Guards](#guards-what-genesis-requires-and-what-the-app-chooses)) run wherever the surface is
+detected, so a `supabase/migrations` folder gets the database guards (RLS, grants, view RLS,
+definer `search_path`, the testing kit, edited migrations) without listing the pack. The pack's
+other rules, and its settings, need it listed:
 
 ```json
 {
@@ -1452,8 +1524,10 @@ shrinks: `allow-grew` fails an entry the doctor settings at the merge base didn'
 `rules-weakened` fails a rule the base's settings set that this branch lowers, turns off or
 excludes files from (compared with the base's settings only). Neither runs when the base had no
 doctor settings. These two and
-`ratchet-skipped` (and `extension-invalid`) guard the config itself, so `rules` and `allow` can't name them (the config is
-refused), and the ratchet never lowers them, nor the other rules about the config, packages or
+`ratchet-skipped` are the `process` pack's: an app turns them on with the pack, or one at a time
+in `rules`, and can switch them off. A required rule can't be lowered either way, so they police
+only the app's own choices. `extension-invalid` is config validation: `rules` and `allow` can't
+name it. The ratchet never lowers these, a required rule, nor the other rules about the config, packages or
 generated files (`stale-exception`, `stale-extension`, `extension-added`, `package-rules-invalid`,
 `package-doctor-declaration`, `plugin-error`, `build`, `agent-guide-stale`, `contracts-stale`). A
 shallow CI clone has no merge base, so `ratchet-skipped` fails a config with `allow`, `rules` or
@@ -1644,8 +1718,10 @@ import { genesisDoctor } from "@marktiderman/genesis-cli/vite";
 export default defineConfig({ plugins: [genesisDoctor()] });
 ```
 
-`vite build` fails when the doctor finds errors (`genesisDoctor({ strict: true })` fails on
-warnings too). `vite dev` logs problems and shows Vite's error overlay, re-checks on every
+`vite build` fails only on a required guard's error (a server module in the browser bundle, two
+shipping copies of a Genesis package, an open table…) or config validation. Every other finding,
+an opted-in rule at `error` included, is printed as a warning: lint belongs in CI, not in the
+production build. `genesisDoctor({ strict: true })` fails on every error and warning, as before. `vite dev` logs problems and shows Vite's error overlay, re-checks on every
 change under the app (plus `genesis.config.json` and the rules doc), shows the overlay to
 browsers that connect later, and reloads once everything passes. Neither runs `contracts-stale`,
 which reads the database; run `genesis doctor` in CI for it. Options: `root`, `configPath`,

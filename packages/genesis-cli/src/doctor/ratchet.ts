@@ -204,6 +204,10 @@ export function touched(file: string, changed: ReadonlySet<string>): boolean {
  */
 const NEVER_RATCHETED = new Set([
   ...META_RULES,
+  // The ratchet's own rules (the process pack): about the config, never lowered by it.
+  "allow-grew",
+  "rules-weakened",
+  "ratchet-skipped",
   "stale-exception",
   "package-rules-invalid",
   "package-doctor-declaration",

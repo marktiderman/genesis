@@ -307,7 +307,7 @@ after Migrate finishes, check it serves the schema before relying on it.
 `[api] schemas` (or `exposedSchemas`) that only a migration creates, or that none does. Once
 automatic branching is off, record that in `genesis.config.json`:
 `"doctor": { "supabase": { "automaticBranching": false } }` (not an `allow` entry, which a doctor
-run with `--base` fails as `allow-grew`). The rule is a warning, so an app that runs the doctor with
+run with `--base` fails as `allow-grew` when the app turned the `process` pack on). The rule is a warning, so an app that runs the doctor with
 `doctor-strict: true` fails until it does.
 
 ### Native: EAS
