@@ -56,6 +56,8 @@ export interface SettingsCapabilities {
   runCli: boolean;
   agent: boolean;
   proposeChanges?: boolean;
+  /** Open a finding's file in the person's editor (the CLI host, on their own computer). Optional; off when absent. */
+  openFiles?: boolean;
 }
 
 /** Which secret stores a host can write. A store left out can't be written. @stability Beta */
@@ -122,6 +124,7 @@ export function intersectCapabilities(a: SettingsCapabilities, b?: Partial<Setti
     runCli: both(a.runCli, b.runCli),
     agent: both(a.agent, b.agent),
     proposeChanges: both(a.proposeChanges === true, b.proposeChanges),
+    ...(a.openFiles !== undefined ? { openFiles: both(a.openFiles, b.openFiles) } : {}),
   };
 }
 
@@ -181,6 +184,83 @@ export interface SettingsFinding {
   /** The setting key or package the finding is about. */
   subject?: string;
   fix?: SettingsFixRef;
+  /** A required guard's finding: it takes no exception and its level can't be lowered. */
+  required?: boolean;
+  /** Dismissed by the person (a recommendation only): hidden by default, never changes what the doctor reports. */
+  dismissed?: boolean;
+}
+
+/** What a rule is for, for the Doctor view's group header: from the doctor's own rule docs. @stability Beta */
+export interface SettingsRuleInfo {
+  rule: string;
+  /** The doctor pack it belongs to (`design`, `security`…), when it belongs to one. */
+  pack?: string;
+  /** A required guard: no exception, no lower level. */
+  required?: boolean;
+  /** The rule takes no exception at all: hide Accept exception. */
+  noException?: boolean;
+  /** Every finding of the rule is dismissed (a recommendation rule, on this computer). */
+  dismissed?: boolean;
+  /** Why it matters. */
+  why?: string;
+  /** What to use instead. */
+  use?: string;
+  docs?: string;
+}
+
+/** One `doctor.allow` exception, as written, with whether it still matches a finding. @stability Beta */
+export interface SettingsException {
+  /** Its position in `doctor.allow` (removing it names this and its rule, file and match). */
+  index: number;
+  rule: string;
+  file?: string;
+  match?: string;
+  reason: string;
+  /** It no longer matches anything (`stale-exception`). */
+  stale?: boolean;
+}
+
+/** One genesis.config.json setting, for the Config view. @stability Beta */
+export interface SettingsConfigEntry {
+  /** `doctor.rulesDoc`. */
+  path: string;
+  /** The type as the config's own source writes it. */
+  type: string;
+  optional: boolean;
+  /** From the config type's doc comment. */
+  description: string;
+  default?: string;
+  /** Present in the file. */
+  set: boolean;
+  value?: unknown;
+  editor: "text" | "boolean" | "list" | "choice" | "json";
+  /** Changed elsewhere, with its own checks: the Values tab (`settings`) or the Doctor view (`doctor.allow`). */
+  managedBy?: "values" | "doctor";
+  options?: readonly string[];
+}
+
+/** The Config view: every setting of genesis.config.json. @stability Beta */
+export interface SettingsConfigView {
+  file: string;
+  exists: boolean;
+  entries: readonly SettingsConfigEntry[];
+  /** Keys Genesis doesn't describe (the app's own, or a typo). */
+  other: ReadonlyArray<{ path: string; value: unknown }>;
+  /** Why the doctor can't read the file, and the setting that names, when it names one. */
+  problem?: { message: string; path?: string };
+}
+
+/** When the doctor ran and where its result comes from. @stability Beta */
+export interface SettingsDoctorRun {
+  at: string;
+  /** `live`: run by this host just now (the wizard). `snapshot`: saved at build (the app's own screen). */
+  source: "live" | "snapshot";
+  /** The doctor couldn't run (an unreadable config): the findings are empty, and this says why. */
+  error?: string;
+  /** The commit a snapshot was built from. */
+  commit?: string;
+  /** The host re-runs it when files change. */
+  watching?: boolean;
 }
 
 /** @stability Beta */
@@ -322,6 +402,13 @@ export interface SettingsState {
   viewer?: SettingsViewer;
   /** Proposals: every pending one for a platform admin, the caller's own otherwise. */
   proposals?: readonly SettingsProposalEntry[];
+  /** The Doctor view: each finding's rule explained, by rule id. */
+  rules?: { readonly [rule: string]: SettingsRuleInfo };
+  /** The app's `doctor.allow` exceptions. */
+  exceptions?: readonly SettingsException[];
+  doctor?: SettingsDoctorRun;
+  /** The Config view (genesis.config.json's own settings), when the host serves it. */
+  config?: SettingsConfigView;
 }
 
 /** A file a fix writes. `diff` is unified, for the screen; the host keeps the content. @stability Beta */
@@ -510,6 +597,18 @@ export interface SettingsClient {
    * screen forgets it once sent. Optional: a host without it can't set secrets from the screen.
    */
   setSecret?(params: { name: string; store: "vault"; value: string }): Promise<void>;
+  /** Plan an exception to a rule (a `doctor.allow` entry with its reason); apply it with `apply`. Optional: the CLI host. */
+  planException?(params: { rule: string; file?: string; match?: string; reason: string }): Promise<SettingsPlan>;
+  /** Plan taking an exception back out of `doctor.allow`. Optional: the CLI host. */
+  planRemoveException?(params: { index: number; rule: string; file?: string; match?: string }): Promise<SettingsPlan>;
+  /** Plan setting (or, with `remove`, taking out) one genesis.config.json setting. Optional: the CLI host. */
+  planConfig?(params: { path: string; value?: unknown; remove?: boolean }): Promise<SettingsPlan>;
+  /** Dismiss a recommendation, or bring it back (`undo`). Only on this computer: what the doctor reports doesn't change. Optional. */
+  dismiss?(params: { rule: string; file?: string; subject?: string; message?: string; reason?: string; undo?: boolean; all?: boolean }): Promise<void>;
+  /** Open a file at a line in the person's editor (`capabilities.openFiles`). Optional. */
+  openFile?(params: { file: string; line?: number }): Promise<void>;
+  /** Call `onChange` when the host's state changed under the screen (the doctor re-ran after a file changed). Returns a stop function. Optional. */
+  watch?(onChange: () => void): () => void;
 }
 
 /** The client's own error messages, for a translation. @stability Beta */

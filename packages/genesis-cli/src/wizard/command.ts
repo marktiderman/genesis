@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import * as path from "node:path";
 import { createWizardHost, type WizardMode } from "./host.js";
 import { startWizardServer } from "./server.js";
+import { watchApp } from "./doctor-view.js";
 
 export interface WizardCommandOptions {
   mode: WizardMode;
@@ -59,6 +60,8 @@ export async function runWizard(options: WizardCommandOptions): Promise<number> 
     network: options.network ?? false,
     ...(options.initial ? { initial: options.initial } : {}),
     publish: (event, data) => server?.publish(event, data),
+    // The Doctor view re-runs when a file changes: the page hears "doctor.changed" and reads the state again.
+    watch: watchApp,
   });
   const dir = wizardDir();
   server = await startWizardServer({ api: host, ...(dir ? { staticDir: dir } : {}), ...(options.port ? { port: options.port } : {}), ...(options.step ? { step: options.step } : {}), log: () => {} });
@@ -72,6 +75,7 @@ export async function runWizard(options: WizardCommandOptions): Promise<number> 
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const why = await server.closed;
+  host.close();
   process.off("SIGINT", stop);
   process.off("SIGTERM", stop);
   options.out(why === "idle" ? "The wizard stopped after 30 minutes idle." : "The wizard stopped.");
