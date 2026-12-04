@@ -458,3 +458,17 @@ describe("SiteEditor undo across pages", () => {
     expect(field(el, "Page title").value).toBe("Home");
   });
 });
+
+describe("SiteEditor's Pages tab", () => {
+  it("names the menu's add buttons by what they do, and links the brand's look when the host gives a page", async () => {
+    const { store, siteId } = await publishableSite();
+    await store.createPage(siteId, { path: "/about", doc: { schemaVersion: 1, root: { props: { title: "About" } }, content: [] } });
+    const el = await mount({ siteId, store, brandSettingsHref: "/settings/brand" });
+    await openTab(el, "Pages");
+    await waitFor(() => el.querySelector('button[aria-label="Add About to the menu"]'), "the About menu button");
+    expect(el.querySelector('button[aria-label="Add a link to the menu"]')).not.toBeNull();
+    const look = el.querySelector<HTMLAnchorElement>('section[aria-labelledby="gs-look-heading"] a');
+    expect(look?.getAttribute("href")).toBe("/settings/brand");
+    expect(look?.textContent).toBe("Change the brand's look");
+  });
+});

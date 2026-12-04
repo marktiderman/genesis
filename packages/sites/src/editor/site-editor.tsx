@@ -81,6 +81,8 @@ export interface SiteEditorProps {
   assets?: EditorAssets;
   /** After each publish. */
   onPublish?: (release: Release) => void;
+  /** The host's page for the brand's fonts, colours and logo; the Pages tab links to it. */
+  brandSettingsHref?: string;
   /**
    * Whether anything isn't saved yet (waiting, saving, a conflict, a failed save, or a change that
    * can't be saved until it's fixed). Block your app's own navigation while it's true: closing the
@@ -426,7 +428,7 @@ function PagesTab(props: Omit<React.ComponentProps<typeof PagesPanel>, "onEditFo
  *
  * @stability Beta
  */
-export function SiteEditor({ siteId, store, brand, forms, listForms, checks, assets, onPublish, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
+export function SiteEditor({ siteId, store, brand, forms, listForms, checks, assets, onPublish, brandSettingsHref, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [site, setSite] = React.useState<SiteDoc | null>(null);
   const [pages, setPages] = React.useState<PageMeta[]>([]);
@@ -1188,6 +1190,7 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, checks, ass
                     onReorder={reorder}
                     onNavChange={onMenuEdit}
                     onFooter={() => setRightTab("edit")}
+                    brandSettingsHref={brandSettingsHref}
                     landing={
                       <LandingPanel
                         pages={pages}
