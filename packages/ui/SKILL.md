@@ -62,7 +62,7 @@ report against Genesis (`packages/ui/EXTENDING.md`), not a reason to fork.
   it like a Genesis export. A colour no Genesis role covers is the app's own token: a CSS
   variable, never a literal in the component. Derive it from existing tokens (`color-mix`) or
   put its literal in the file that already holds the app's colour values (EXTENDING.md says
-  why a new file trips `allow-grew`).
+  why a new file trips `allow-grew` in an app with the `process` pack).
 - **Worth sharing?** Add a line to `docs/genesis-upstream.md` (`genesis upstream`). Optional.
 
 `EXTENDING.md`, beside this file, has the wrapper example under "Your own components".

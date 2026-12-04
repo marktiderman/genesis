@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02",
+  "generatedAt": "2026-12-04",
   "surfaces": {
     "web": {
       "package": "@marktiderman/genesis-ui",
@@ -15,7 +15,7 @@
         "@marktiderman/genesis-ui-native",
         "@marktiderman/genesis-ui-native/data"
       ],
-      "count": 122
+      "count": 125
     }
   },
   "primitives": [
@@ -1582,13 +1582,20 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/components/checkbox.tsx",
       "stability": "stable",
-      "summary": "Checkbox — binary on/off control with optional label.",
+      "summary": "Checkbox — binary on/off control with optional label.\n\nWith `label` (and an optional `description`) it draws the whole row: the box\nand its words are one 44pt touch target and one element to a screen reader,\na checkbox named by the label with its checked state (\"I agree to the terms,\ncheckbox, checked\"), as an iOS list row with a checkmark is. Without one it is\nthe bare box: name it with `accessibilityLabel`.",
       "primaryComponent": "NativeCheckbox",
       "components": [
         {
           "name": "NativeCheckbox",
           "summary": "",
           "props": [
+            {
+              "name": "accessibilityLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls a bare box (no `label`)."
+            },
             {
               "name": "checked",
               "type": "boolean",
@@ -1611,11 +1618,25 @@
               "description": ""
             },
             {
+              "name": "description",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "A line under the label, read after it."
+            },
+            {
               "name": "disabled",
               "type": "boolean",
               "required": false,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "The words beside the box. The row (box and words) is then one control, named by them."
             },
             {
               "name": "onCheckedChange",
@@ -2829,6 +2850,78 @@
       ]
     },
     {
+      "slug": "expo-ui",
+      "aliases": [],
+      "surface": "native",
+      "subpath": "@marktiderman/genesis-ui-native",
+      "filePath": "packages/ui-native/src/menus/expo-ui.ts",
+      "stability": "beta",
+      "summary": "`NativeSystemMenu` — the system long-press menu for `GenesisModules.menu`, on @expo/ui: on iOS\nSwiftUI's context menu with the row lifted as a rounded preview (`previewCornerRadius`, as iOS\nlifts a list cell; `MenuView` can't shape it), elsewhere `MenuView` from\n`@expo/ui/community/menu`. Opt in by importing this subpath and passing it as `modules.menu`;\nthe rest of the package never imports @expo/ui.\n\nNeeds @expo/ui 58 or later (SwiftUI `ContextMenu`, `Group`, and `contentShape`'s\n`contextMenuPreview` kind).",
+      "primaryComponent": "NativeSystemMenu",
+      "components": [
+        {
+          "name": "NativeSystemMenu",
+          "summary": "",
+          "props": [
+            {
+              "name": "actions",
+              "type": "GenesisMenuAction[]",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "onPressAction",
+              "type": "((event: { nativeEvent: { event: string; }; }) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "previewCornerRadius",
+              "type": "number",
+              "required": false,
+              "defaultValue": null,
+              "description": "iOS: the corner radius of the row lifted as the menu's preview."
+            },
+            {
+              "name": "shouldOpenOnLongPress",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "true",
+              "description": ""
+            },
+            {
+              "name": "style",
+              "type": "unknown",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            }
+          ]
+        },
+        {
+          "name": "NativeSystemMenuProps",
+          "summary": "What Genesis passes `GenesisModules.menu`: NativeSystemMenu takes exactly these.",
+          "props": []
+        }
+      ]
+    },
+    {
       "slug": "flatten-children",
       "aliases": [],
       "surface": "native",
@@ -3704,7 +3797,7 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/layouts/inbox-page.tsx",
       "stability": "beta",
-      "summary": "InboxPage — a list of conversations or tickets: unread state, a time, a\npreview line, swipe actions, pull to refresh, paging and an empty state.\n\nGeneric: the rows are whatever the app has (support reports, direct\nmessages, an idea board). Data and actions come in as props; the layout\ndraws them the platform's way. On iOS it is the Settings app's inset\ngrouped style, like `SettingsPage`: the page is `groupedBackground`, the\nrows one rounded group on `surface` with hairline separators that start at\nthe text. On Android rows are full width.\n\nSwipe actions: each row's `swipeActions` are always reachable without a\ngesture library, as VoiceOver / TalkBack custom actions and on long press\n(`NativeContextMenu`). The swipe itself is `NativeSwipeRow`, once the app\npasses `GenesisModules.swipeable` (`ReanimatedSwipeable` from\nreact-native-gesture-handler, an optional peer), with each action's `side`.\nThe `swipeable` slot takes your own wrapper instead; it receives the actions\nand the row.\n\nVariant: `\"grouped\"` (the default, above) or `\"plain\"`, Messages' and Mail's list: full-width\nrows on the page (`background`, the theme's background by default) with no rounded group, the\nhairlines inset to the text as before.\n\nRows: `avatar` puts a picture of who it is between the unread dot and the\ntext (an unread count shows at the end of the row, as in Mail); `leading`\nreplaces the dot.\n\nSlots: `row`, `swipeable`, `rowMenu` (a long-press menu of your own), `header` (above the group), `footer` (below it,\nthe paging spinner by default) and `empty`. `slots` swaps a part for your\ncomponent (same props), `slotProps` feeds the default more props, `null`\ndrops it.\n\nHeader: `getInboxPageStackOptions()` for `<Stack.Screen options>`.",
+      "summary": "InboxPage — a list of conversations or tickets: unread state, a time, a\npreview line, swipe actions, pull to refresh, paging and an empty state.\n\nGeneric: the rows are whatever the app has (support reports, direct\nmessages, an idea board). Data and actions come in as props; the layout\ndraws them the platform's way. On iOS it is the Settings app's inset\ngrouped style, like `SettingsPage`: the page is `groupedBackground`, the\nrows one rounded group on `surface` with hairline separators that start at\nthe text. On Android rows are full width.\n\nSwipe actions: each row's `swipeActions` are always reachable without a\ngesture library, as VoiceOver / TalkBack custom actions and on long press\n(`NativeContextMenu`). The swipe itself is `NativeSwipeRow`, once the app\npasses `GenesisModules.swipeable` (`ReanimatedSwipeable` from\nreact-native-gesture-handler, an optional peer), with each action's `side`.\nThe `swipeable` slot takes your own wrapper instead; it receives the actions\nand the row.\n\nVariant: `\"grouped\"` (the default, above) or `\"plain\"`, Messages' and Mail's list: full-width\nrows on the page (`background`, the theme's background by default) with no rounded group, the\nhairlines inset to the text as before.\n\nRows: an unread row shows the unread dot, with or without a count (the count\nshows at the end of the row, as in Mail); `avatar` puts a picture of who it is\nbetween the dot and the text; `leading` replaces the dot.\n\nGrouped on iOS, the page draws the inset cell (margin, corner radius, clipping)\naround each row and its swipe, so a swipe's buttons stay inside the card as\niOS draws them; a `row` slot of your own draws the cell's contents only.\n\nSlots: `row`, `swipeable`, `rowMenu` (a long-press menu of your own), `header` (above the group), `footer` (below it,\nthe paging spinner by default) and `empty`. `slots` swaps a part for your\ncomponent (same props), `slotProps` feeds the default more props, `null`\ndrops it.\n\nHeader: `getInboxPageStackOptions()` for `<Stack.Screen options>`.",
       "primaryComponent": "InboxPage",
       "components": [
         {
@@ -4140,6 +4233,13 @@
               "description": ""
             },
             {
+              "name": "dismissLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls the dismiss button. Default \"Dismiss\" and what it dismisses (the\ntitle, else the description: \"Dismiss You're offline\"), so several on a screen are told apart."
+            },
+            {
               "name": "icon",
               "type": "ReactNode",
               "required": false,
@@ -4151,7 +4251,7 @@
               "type": "(() => void)",
               "required": false,
               "defaultValue": null,
-              "description": "When provided, renders an \"✕\" dismiss button with this label."
+              "description": "When provided, renders an \"✕\" dismiss button (a 44pt target)."
             },
             {
               "name": "testID",
@@ -4209,6 +4309,13 @@
               "description": ""
             },
             {
+              "name": "dismissLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls the dismiss button. Default \"Dismiss\" and what it dismisses (the\ntitle, else the description: \"Dismiss You're offline\"), so several on a screen are told apart."
+            },
+            {
               "name": "icon",
               "type": "ReactNode",
               "required": false,
@@ -4220,7 +4327,7 @@
               "type": "(() => void)",
               "required": false,
               "defaultValue": null,
-              "description": "When provided, renders an \"✕\" dismiss button with this label."
+              "description": "When provided, renders an \"✕\" dismiss button (a 44pt target)."
             },
             {
               "name": "testID",
@@ -5510,6 +5617,19 @@
               "required": false,
               "defaultValue": null,
               "description": "Slot rendered to the right of the title (badge / accessory)."
+            }
+          ]
+        },
+        {
+          "name": "Chevron",
+          "summary": "The drill-in chevron: an SF Symbol on iOS or the app's icon set\n(`modules.symbol` / `modules.icons`) when given, else a text \"›\". InboxPage's rows use it too.",
+          "props": [
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": "native-list-item-chevron",
+              "description": ""
             }
           ]
         },
@@ -7762,6 +7882,140 @@
       ]
     },
     {
+      "slug": "native-system-menu",
+      "aliases": [],
+      "surface": "native",
+      "subpath": "@marktiderman/genesis-ui-native",
+      "filePath": "packages/ui-native/src/menus/native-system-menu.tsx",
+      "stability": "stable",
+      "summary": "NativeSystemMenu off iOS: `MenuView` from `@expo/ui/community/menu` (Compose's dropdown on\nAndroid). A lifted preview is iOS's, so `previewCornerRadius` is left out here.",
+      "primaryComponent": "NativeSystemMenu",
+      "components": [
+        {
+          "name": "NativeSystemMenu",
+          "summary": "",
+          "props": [
+            {
+              "name": "actions",
+              "type": "GenesisMenuAction[]",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "onPressAction",
+              "type": "((event: { nativeEvent: { event: string; }; }) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "previewCornerRadius",
+              "type": "number",
+              "required": false,
+              "defaultValue": null,
+              "description": "iOS: the corner radius of the row lifted as the menu's preview."
+            },
+            {
+              "name": "shouldOpenOnLongPress",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "true",
+              "description": ""
+            },
+            {
+              "name": "style",
+              "type": "unknown",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "native-system-menu.ios",
+      "aliases": [],
+      "surface": "native",
+      "subpath": "@marktiderman/genesis-ui-native",
+      "filePath": "packages/ui-native/src/menus/native-system-menu.ios.tsx",
+      "stability": "stable",
+      "summary": "NativeSystemMenu on iOS: the system context menu (SwiftUI's `contextMenu`, through @expo/ui's\n`ContextMenu`) around a row, the same tree `MenuView` from `@expo/ui/community/menu` builds\n(`Host` › `ContextMenu` › `Trigger` › `RNHostView matchContents boundedByHost`), with one\naddition: the trigger sits in a SwiftUI `Group` carrying\n`contentShape(roundedRectangle(previewCornerRadius), \"contextMenuPreview\")`, so the row lifts as\na rounded preview, as iOS lifts a list cell. `Group` lays nothing out (@expo/ui's `GroupView`:\n\"Group does not size its children\"), so the row is sized exactly as under `MenuView`. The\nmodifier is on the trigger, inside `.contextMenu`, where SwiftUI reads a preview's shape.",
+      "primaryComponent": "NativeSystemMenu",
+      "components": [
+        {
+          "name": "NativeSystemMenu",
+          "summary": "",
+          "props": [
+            {
+              "name": "actions",
+              "type": "GenesisMenuAction[]",
+              "required": true,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "onPressAction",
+              "type": "((event: { nativeEvent: { event: string; }; }) => void)",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "previewCornerRadius",
+              "type": "number",
+              "required": false,
+              "defaultValue": null,
+              "description": "iOS: the corner radius of the row lifted as the menu's preview."
+            },
+            {
+              "name": "shouldOpenOnLongPress",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "true",
+              "description": ""
+            },
+            {
+              "name": "style",
+              "type": "unknown",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "testID",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "nav-bar",
       "aliases": [],
       "surface": "native",
@@ -8173,7 +8427,7 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/components/number-input.tsx",
       "stability": "beta",
-      "summary": "NumberInput — numeric input with stepper buttons and numeric keypad.\n\nUse for quantities, scores, durations — any context where the user\npicks a discrete number within a range. The − / + buttons are 44pt\ntouch targets; the input itself uses the platform numeric keypad.\n\nPass `min`, `max`, `step` to constrain. Pass `precision` to fix the\ndecimal display (default 0). For free-form numeric entry without\nstepper UI, use <NativeInput keyboardType=\"numeric\" />.",
+      "summary": "NumberInput — numeric input with stepper buttons and numeric keypad.\n\nUse for quantities, scores, durations — any context where the user\npicks a discrete number within a range. The − / + buttons are 44pt\ntouch targets; the input itself uses the platform numeric keypad.\n\nPass `min`, `max`, `step` to constrain. Pass `precision` to fix the\ndecimal display (default 0). For free-form numeric entry without\nstepper UI, use <NativeInput keyboardType=\"numeric\" />.\n\nIt keeps its own width (− value +, about 150pt, like a UIStepper beside\nits value), so it sits beside a label in a row without pushing past the\nscreen; pass `stretch` to fill the width instead. To a screen reader it is\nthree elements, as the web twin is: the \"Decrease …\" and \"Increase …\"\nbuttons and, between them, the field, named by `accessibilityLabel`\n(\"Seats\"), with its value, so a VoiceOver user can type a number as well as\nstep it. The field also carries increment and decrement actions (TalkBack's\nadjust gestures).",
       "primaryComponent": "NativeNumberInput",
       "components": [
         {
@@ -8195,6 +8449,13 @@
               "description": ""
             },
             {
+              "name": "accessibilityLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls it: the field's label (\"Seats\")."
+            },
+            {
               "name": "className",
               "type": "string",
               "required": false,
@@ -8214,6 +8475,13 @@
               "required": false,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "labels",
+              "type": "{ decrement?: string; increment?: string; } | undefined",
+              "required": false,
+              "defaultValue": "{}",
+              "description": "The stepper buttons' names, as the web twin's. Default \"Decrease <accessibilityLabel>\" /\n\"Increase <accessibilityLabel>\"."
             },
             {
               "name": "locale",
@@ -8256,6 +8524,13 @@
               "required": false,
               "defaultValue": "1",
               "description": "Increment per stepper press. Default 1."
+            },
+            {
+              "name": "stretch",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "false",
+              "description": "Fill the width it's given (the field grows) instead of keeping its own. Default false."
             },
             {
               "name": "testID",
@@ -8988,7 +9263,7 @@
         },
         {
           "name": "NativeRadioGroupItem",
-          "summary": "",
+          "summary": "One choice. With `label` (and an optional `description`) it draws the whole row: the dot and its\nwords are one 44pt touch target and one element to a screen reader, a radio named by the label\nwith its selected state, as an iOS list row with a checkmark is. Without one it is the bare dot.",
           "props": [
             {
               "name": "value",
@@ -8998,6 +9273,13 @@
               "description": ""
             },
             {
+              "name": "accessibilityLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls a bare dot (no `label`)."
+            },
+            {
               "name": "className",
               "type": "string",
               "required": false,
@@ -9005,11 +9287,25 @@
               "description": ""
             },
             {
+              "name": "description",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "A line under the label (\"3–5 days, free\"), read after it."
+            },
+            {
               "name": "disabled",
               "type": "boolean",
               "required": false,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "The words beside the dot. The row (dot and words) is then one control, named by them."
             },
             {
               "name": "testID",
@@ -9561,7 +9857,7 @@
         },
         {
           "name": "NativeSystemMenuRow",
-          "summary": "A row inside the system context menu (`GenesisModules.menu`). The menu's host sizes itself to\nits content, which would shrink a row that only stretches: so the row is given its measured\nwidth once it's known.",
+          "summary": "A row inside the system context menu (`GenesisModules.menu`). The row stays square in the list;\nthe menu is asked to lift it with rounded corners (`previewCornerRadius`), as iOS does. The menu's host sizes itself to\nits content, which would shrink a row that only stretches: so the row is given its measured\nwidth once it's known.",
           "props": [
             {
               "name": "actions",
@@ -10419,6 +10715,21 @@
       "primaryComponent": "NativeSettingsRow",
       "components": [
         {
+          "name": "textOfNode",
+          "summary": "The words in a control (a value, a badge): its strings and numbers, nested children included.",
+          "props": []
+        },
+        {
+          "name": "isInteractiveNode",
+          "summary": "Whether a control can be pressed or changed (a button, a switch, a link): a row can't swallow\nit. A control that keeps its handlers inside (a wrapper with none on its props) isn't seen:\ngive the row `value=\"\"` to say it has no value to read, and the row is never grouped.",
+          "props": []
+        },
+        {
+          "name": "settingsRowSpeech",
+          "summary": "How a settings row reads to a screen reader when its control shows a value: the title,\nsubtitle and value as one name (\"Quiet hours, 10 PM – 7 AM\"), and, for a row that isn't a\nbutton, whether to make it one element (a read-only \"Version 4.2.0\").",
+          "props": []
+        },
+        {
           "name": "NativeSettingsRow",
           "summary": "",
           "props": [
@@ -10491,6 +10802,13 @@
               "required": false,
               "defaultValue": "settings-row",
               "description": ""
+            },
+            {
+              "name": "value",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader reads for the control's value (\"10 PM – 7 AM\", \"Team\"). Default the\ncontrol's text. It joins the row's name, as the iOS Settings app reads a row's detail. `\"\"`\nreads none, and keeps the control its own element (for a control whose handlers are inside it)."
             }
           ]
         },
@@ -11064,7 +11382,7 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/components/slider.tsx",
       "stability": "beta",
-      "summary": "Slider + Range — single-thumb and dual-thumb sliders.\n\nNativeSlider: pick one value within [min, max].\nNativeRangeSlider: pick a [low, high] range.\n\nBuilt on PanResponder + measured layout — no native module dependency.\nBoth honor 44pt thumb hit areas and expose accessibilityRole=\"adjustable\"\nwith accessibilityValue so VoiceOver / TalkBack gestures adjust the\nvalue via the platform's adjustable-rotor API.",
+      "summary": "Slider + Range — single-thumb and dual-thumb sliders.\n\nNativeSlider: pick one value within [min, max].\nNativeRangeSlider: pick a [low, high] range.\n\nThe drag is a native pan when the app hands Genesis react-native-gesture-handler\n(`GenesisModules.gesture`): a horizontal drag on the slider is the slider's,\nso neither a ScrollView nor the navigation stack's full-width swipe back takes\nit, and a vertical one still scrolls the page, as a UISlider in a scrolling\nlist behaves. Without the module it falls back to a PanResponder that claims\na touch only once it moves mostly sideways, so a vertical scroll that starts\non the slider still scrolls the page; once claimed, a ScrollView can't take\nthe drag over (the stack's swipe back still can).\nBoth honor 44pt thumb hit areas. The slider, and each thumb of the range,\nis one accessible element with role \"adjustable\", a value and increment /\ndecrement actions, so VoiceOver's swipe up / down (and TalkBack's volume\nkeys) move it by one step.",
       "primaryComponent": "NativeSlider",
       "components": [
         {
@@ -11086,6 +11404,13 @@
               "description": ""
             },
             {
+              "name": "accessibilityLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls the slider (\"Volume\")."
+            },
+            {
               "name": "className",
               "type": "string",
               "required": false,
@@ -11098,6 +11423,13 @@
               "required": false,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "formatValue",
+              "type": "((value: number) => string)",
+              "required": false,
+              "defaultValue": null,
+              "description": "The value in words for a screen reader (\"$40\"). Default the number."
             },
             {
               "name": "max",
@@ -11162,6 +11494,13 @@
               "description": ""
             },
             {
+              "name": "accessibilityLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls the slider (\"Volume\")."
+            },
+            {
               "name": "className",
               "type": "string",
               "required": false,
@@ -11174,6 +11513,13 @@
               "required": false,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "formatValue",
+              "type": "((value: number) => string)",
+              "required": false,
+              "defaultValue": null,
+              "description": "The value in words for a screen reader (\"$40\"). Default the number."
             },
             {
               "name": "max",
@@ -11209,6 +11555,13 @@
               "required": false,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "thumbLabels",
+              "type": "[string, string]",
+              "required": false,
+              "defaultValue": "[\"Minimum\", \"Maximum\"]",
+              "description": "What a screen reader calls each thumb, after `accessibilityLabel` (\"Price, minimum\").\nDefault `[\"Minimum\", \"Maximum\"]`."
             },
             {
               "name": "trackClassName",
@@ -11398,7 +11751,7 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/components/stat-card.tsx",
       "stability": "beta",
-      "summary": "StatCard — a labelled number on a dashboard: the twin of genesis-ui's StatCard, with the same\n`label`, `value`, `color` and `trend`. `onPress` makes the tile a button (the web's `href`).\nThe trend line (\"+12% vs last week\") is genesis-core's `formatTrend`, as on the web.\n\nStatusBadge — a goal or task status as a tinted badge: the twin of genesis-ui's StatusBadge,\nthe status's tone from genesis-core's `STATUS_BADGE_TONES`, drawn by NativeBadge.\n\nUserAvatar — a person's photo, or their initials: the twin of genesis-ui's UserAvatar, on\nNativeAvatar, with initials from genesis-core's `initialsOf` and the person's name as the label.",
+      "summary": "StatCard — a labelled number on a dashboard: the twin of genesis-ui's StatCard, with the same\n`label`, `value`, `color` and `trend`. `onPress` makes the tile a button (the web's `href`).\nThe trend line (\"+12% vs last week\") is genesis-core's `formatTrend`, as on the web: green when\nthe change is good news, red when it's bad (`trend.good: \"down\"` for churn, where a fall is good),\ngrey when nothing changed, and read aloud with its direction (\"down 0.8% vs last month, better\";\n`trendWords` for another language). A number value is grouped in the reader's locale (\"1,284\"),\ngenesis-core's `toWidgetText`.\n\nStatusBadge — a goal or task status as a tinted badge: the twin of genesis-ui's StatusBadge,\nthe status's tone from genesis-core's `STATUS_BADGE_TONES`, drawn by NativeBadge.\n\nUserAvatar — a person's photo, or their initials: the twin of genesis-ui's UserAvatar, on\nNativeAvatar, with initials from genesis-core's `initialsOf` and the person's name as the label.",
       "primaryComponent": "NativeStatCard",
       "components": [
         {
@@ -11456,10 +11809,17 @@
             },
             {
               "name": "trend",
-              "type": "{ value: number; label: string; }",
+              "type": "TrendInput",
               "required": false,
               "defaultValue": null,
-              "description": ""
+              "description": "The change, in percent, and what it's against. `good` is the direction that is good news:\n`up` (the default) or `down` (churn, open tickets), which sets the colour."
+            },
+            {
+              "name": "trendWords",
+              "type": "Partial<TrendWords>",
+              "required": false,
+              "defaultValue": null,
+              "description": "The words a screen reader hears the trend in (\"down 0.8% vs last month, better\"). English by\ndefault; pass your language's (genesis-core's `TrendWords`)."
             }
           ]
         },
@@ -11600,12 +11960,27 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/components/swipe-row.tsx",
       "stability": "beta",
-      "summary": "NativeSwipeRow — a row with actions behind a swipe, as Mail and Messages have them: leading\nactions behind a swipe to the right (Read, Pin), trailing behind a swipe to the left (Archive,\nDelete). Each action's `swipe` (`{ side, full }`, trailing by default), `icon`, `tone` and\n`accent` come from the one row-action shape (`RowSwipeAction` in `genesis-core/row-actions`,\nADR 0028), so a view's actions, an inbox row's and an app's own list read the same.\n\n- **Full swipe:** the first `full` action on a side runs when the row is let go past\n  `fullSwipeRatio` (0.6) of its width on that side, as Mail's Delete does (`fullSwipeSide`).\n- **Appearance:** `\"fill\"` draws each action as a colored block with its icon and label;\n  `\"round\"` draws iOS 26's round icon buttons (50pt, 10pt apart) with the label under them,\n  and while they're open the row itself becomes a pill (systemGray5, inset 6pt), as Messages does.\n- **Screen readers:** the buttons behind the row are hidden from VoiceOver (a screen reader\n  doesn't swipe); the same actions go on the row as `accessibilityActions` instead (and so\n  Maestro and XCUITest can run them), unless `accessibilityActions={false}` says the row\n  already has them (InboxPage, NativeResourceView).\n- An action with `swipe: false` stays off the swipe (the long-press menu and the screen\n  reader still offer it).\n\nThe gesture is the app's `GenesisModules.swipeable` (react-native-gesture-handler's\n`ReanimatedSwipeable`, an optional peer). Without it the row draws as it is and its actions\nstay reachable as accessibility actions; put them on long press too (`NativeRowActions`, or a\n`NativeListItem`'s `actions`, does both). A swipe that opens taps `medium` through `useHaptics`.",
+      "summary": "NativeSwipeRow — a row with actions behind a swipe, as Mail and Messages have them: leading\nactions behind a swipe to the right (Read, Pin), trailing behind a swipe to the left (Archive,\nDelete). Each action's `swipe` (`{ side, full }`, trailing by default), `icon`, `tone` and\n`accent` come from the one row-action shape (`RowSwipeAction` in `genesis-core/row-actions`,\nADR 0028), so a view's actions, an inbox row's and an app's own list read the same.\n\n- **Full swipe:** the first `full` action on a side runs when the row is let go past\n  `fullSwipeRatio` (0.6) of its width on that side, as Mail's Delete does (`fullSwipeSide`).\n- **Appearance:** `\"fill\"` draws each action as a colored block with its icon and label;\n  `\"round\"` draws iOS 26's round icon buttons (50pt, 10pt apart, smaller in a row too short for\n  them), icon only as Messages and Mail draw them (`roundLabels` puts the label under each),\n  and while they're open the row itself becomes a pill (systemGray5, inset 6pt), as Messages does:\n  a row that reads `useInSwipePill()` (NativeListItem does) goes clear then, so the pill shows.\n- **One open row:** as on iOS, opening a row's actions closes the row already open, and so does\n  touching another swipe row (that touch only closes it); a list closes it as it starts to\n  scroll (`closeOpenSwipeRow`, exported: NativeResourceView and InboxPage call it, and an app's\n  own list calls it from `onScrollBeginDrag`).\n- **Inset rows:** the swipe's whole surface (the row and its buttons) is the element it's given,\n  so put an inset group's margin, corner radius and `overflow: \"hidden\"` on a view around the\n  NativeSwipeRow, not on the row inside it: the buttons are then clipped to the cell, as iOS does.\n- **Screen readers:** the buttons behind the row are hidden from VoiceOver (a screen reader\n  doesn't swipe); the same actions go on the row as `accessibilityActions` instead (and so\n  Maestro and XCUITest can run them), unless `accessibilityActions={false}` says the row\n  already has them (InboxPage, NativeResourceView).\n- An action with `swipe: false` stays off the swipe (the long-press menu and the screen\n  reader still offer it).\n\nThe gesture is the app's `GenesisModules.swipeable` (react-native-gesture-handler's\n`ReanimatedSwipeable`, an optional peer). Without it the row draws as it is and its actions\nstay reachable as accessibility actions; put them on long press too (`NativeRowActions`, or a\n`NativeListItem`'s `actions`, does both). A swipe that opens taps `medium` through `useHaptics`.",
       "primaryComponent": "NativeSwipeRow",
       "components": [
         {
           "name": "createSwipePressGuard",
-          "summary": "Tells NativeSwipeRow's row whether its press is a real one. Not while the row is open; not when a\ndrag started after the touch did (gesture-handler's start of a drag, which can come just after the\nrelease); and, for a touch it didn't see start, not within `SWIPE_PRESS_HOLD_MS` of a drag that\nreported no end. It reads the Swipeable's own callbacks and a touch's start, and never takes the\ntouch, so the swipe always gets its gesture.",
+          "summary": "",
+          "props": []
+        },
+        {
+          "name": "closeOpenSwipeRow",
+          "summary": "Closes the swipe row whose actions are open, if any: a list calls it as it starts to scroll\n(NativeResourceView and InboxPage do), as iOS closes an open row then. An app's own list of\nNativeSwipeRows (or NativeListItems with `actions`) calls it from its `onScrollBeginDrag`.",
+          "props": []
+        },
+        {
+          "name": "useInSwipePill",
+          "summary": "True inside a round swipe row while it's open as a pill: a row with a background of its own\ndraws clear then, so the pill's color shows (NativeListItem does).",
+          "props": []
+        },
+        {
+          "name": "roundCircleSize",
+          "summary": "A round button's circle in a row `height` points tall: iOS 26's 50pt, smaller in a row too short\nfor it (and its label, when drawn) inside the pill's inset, so it is never cut off.",
           "props": []
         },
         {
@@ -11631,6 +12006,11 @@
         {
           "name": "fullSwipeSide",
           "summary": "Whether a release runs a side's full-swipe action. `dx` is the row's offset as the release is\nreported (the latest UI-thread value, so the finger's position, not the furthest it went: a drag\nthat backs out, or crosses to the other side, doesn't run it). `direction` is where the row is\nopening, as gesture-handler 2.21 and later name it: `\"right\"` when the row moves right and\nuncovers the left-hand actions (2.20 and earlier named it the other way, so the peer range starts\nat 2.21). The offset must be on that side (a release flung across to the other side opens that\nside and runs nothing), and further than the side's open actions (`open`, their width) by\n`FULL_SWIPE_CLEARANCE`. The report comes a frame or so after the finger lifts, so a release right\nat the threshold can land either side of it.",
+          "props": []
+        },
+        {
+          "name": "swipeSideShown",
+          "summary": "Whether a side's buttons show with the row moved `dx` (right is positive): only the side it uncovers.",
           "props": []
         },
         {
@@ -11676,8 +12056,8 @@
               "name": "roundLabels",
               "type": "boolean",
               "required": false,
-              "defaultValue": "true",
-              "description": "Round buttons: the label under each circle. Default `true`; `false` draws the circles alone, as\nMessages does, and each button keeps its label as its accessibility label. An action with no\nicon keeps its label either way, so its circle is never empty."
+              "defaultValue": "false",
+              "description": "Round buttons: the label under each circle. Default `false`: the circles alone, as Messages and\nMail draw them, each button keeping its label as its accessibility label. An action with no\nicon keeps its label either way, so its circle is never empty."
             },
             {
               "name": "testID",
@@ -11722,6 +12102,16 @@
           "name": "pillInset",
           "summary": "The open row as a pill: its inset from the row's edges and its corner radius.",
           "props": []
+        },
+        {
+          "name": "roundCircleMin",
+          "summary": "The smallest a round button's circle draws in a short row.",
+          "props": []
+        },
+        {
+          "name": "roundLabelSpace",
+          "summary": "What a label under a round circle takes: its gap and its line.",
+          "props": []
         }
       ]
     },
@@ -11732,13 +12122,52 @@
       "subpath": "@marktiderman/genesis-ui-native",
       "filePath": "packages/ui-native/src/components/switch.tsx",
       "stability": "stable",
-      "summary": "Switch — boolean toggle (iOS-style).",
+      "summary": "Switch — boolean toggle (iOS-style).\n\nTo a screen reader it is a switch with its name and on / off state\n(\"Email digest, switch, off\"), as a UISwitch in a Settings row is. The name\nis `accessibilityLabel` (or `aria-label`); a row that holds the switch\n(SettingsPage's rows, NativeSettingsRow) names it with its title through\n`NativeSwitchLabel`, so a switch in a row never reads as \"1, button\". A row\nthat is itself the switch (NativeToggleRow) passes `owned`: the switch inside\nis hidden from a screen reader, so the row is the one element VoiceOver stops on.",
       "primaryComponent": "NativeSwitch",
       "components": [
+        {
+          "name": "NativeSwitchLabel",
+          "summary": "Names any NativeSwitch inside it (a row's trailing control) with the row's title, or hides it in a row that is the switch.",
+          "props": [
+            {
+              "name": "label",
+              "type": "string | undefined",
+              "required": true,
+              "defaultValue": null,
+              "description": "The name a NativeSwitch inside takes when it has none of its own: the row's title."
+            },
+            {
+              "name": "owned",
+              "type": "boolean",
+              "required": false,
+              "defaultValue": "false",
+              "description": "The row around the switch is itself the switch for a screen reader (its role, name and state,\nas NativeToggleRow): the switch inside is hidden, so VoiceOver stops once per row. The row must\nflip it: an owned switch is only drawn, takes no taps and calls no handler of its own."
+            }
+          ]
+        },
+        {
+          "name": "switchRow",
+          "summary": "When a row's trailing control is a NativeSwitch, what makes the row itself the switch, as\nNativeToggleRow: a tap on the row flips it, and a screen reader gets one element (role switch,\nthe row's name, on / off). `null` for any other control, and for an uncontrolled switch (no\n`checked` or `value`), whose state the row can't know.",
+          "props": []
+        },
         {
           "name": "NativeSwitch",
           "summary": "",
           "props": [
+            {
+              "name": "accessibilityLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader calls it. Default the row's title, inside a settings row."
+            },
+            {
+              "name": "aria-label",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "The same as `accessibilityLabel`, the web's spelling."
+            },
             {
               "name": "checked",
               "type": "boolean",
@@ -13470,7 +13899,7 @@
         },
         {
           "name": "NativeSystemMenuRow",
-          "summary": "A row inside the system context menu (`GenesisModules.menu`). The menu's host sizes itself to\nits content, which would shrink a row that only stretches: so the row is given its measured\nwidth once it's known.",
+          "summary": "A row inside the system context menu (`GenesisModules.menu`). The row stays square in the list;\nthe menu is asked to lift it with rounded corners (`previewCornerRadius`), as iOS does. The menu's host sizes itself to\nits content, which would shrink a row that only stretches: so the row is given its measured\nwidth once it's known.",
           "props": [
             {
               "name": "actions",
@@ -13501,6 +13930,11 @@
               "description": ""
             }
           ]
+        },
+        {
+          "name": "ROW_PREVIEW_RADIUS",
+          "summary": "The corner radius iOS gives a list cell lifted as a context menu's preview, in points.",
+          "props": []
         }
       ]
     },
@@ -13626,6 +14060,13 @@
               "required": false,
               "defaultValue": null,
               "description": ""
+            },
+            {
+              "name": "detailLabel",
+              "type": "string",
+              "required": false,
+              "defaultValue": null,
+              "description": "What a screen reader says for the detail, when its words differ from what's shown."
             },
             {
               "name": "icon",
@@ -35752,10 +36193,17 @@
             },
             {
               "name": "trend",
-              "type": "{ value: number; label: string; }",
+              "type": "TrendInput",
               "required": false,
               "defaultValue": null,
-              "description": ""
+              "description": "The change, in percent, and what it's against. `good` is the direction that is good news:\n`up` (the default) or `down` (churn, open tickets): green when good, red when bad."
+            },
+            {
+              "name": "trendWords",
+              "type": "Partial<TrendWords>",
+              "required": false,
+              "defaultValue": null,
+              "description": "The words a screen reader hears the trend in (\"down 0.8% vs last month, better\"). English by\ndefault; pass your language's (genesis-core's `TrendWords`)."
             }
           ]
         }

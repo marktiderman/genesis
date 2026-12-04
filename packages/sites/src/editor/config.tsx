@@ -109,19 +109,27 @@ function Tag({ children }: { children: React.ReactNode }) {
   );
 }
 
-type SchemaIssue = { path: PropertyKey[]; code?: string; message: string; input?: unknown };
+type SchemaIssue = { path: PropertyKey[]; code?: string; message: string; input?: unknown; origin?: string; minimum?: number | bigint; maximum?: number | bigint };
 
 /** "items › 3 › question" for a reader: list positions from 1, keys as words. */
 function issuePlace(path: readonly PropertyKey[]): string {
   return path.map((p) => (typeof p === "number" ? String(p + 1) : humanize(String(p)))).join(" › ");
 }
 
-/** A schema problem in words: an empty field says so, not "expected string, received undefined". */
+/**
+ * A schema problem in words: an empty field says so, not "expected string, received undefined".
+ * Reads the issue's own fields (code, origin, minimum, maximum), because a parse leaves `input`
+ * out of its issues unless it asks for it with `reportInput`.
+ */
 export function friendlyIssue(issue: SchemaIssue): string {
   const place = issuePlace(issue.path) || "This section";
-  const empty = (issue.code === "invalid_type" && issue.input === undefined) || (issue.code === "too_small" && (issue.input === "" || issue.input === undefined));
-  if (empty) return `${place}: fill this in.`;
-  if (issue.code === "too_big" && typeof issue.input === "string") return `${place}: too long.`;
+  const missing = issue.code === "invalid_type" && ("input" in issue ? issue.input === undefined : /received undefined$/.test(issue.message));
+  const blank = issue.code === "too_small" && issue.origin === "string" && ("input" in issue ? issue.input === "" : Number(issue.minimum) === 1);
+  if (missing || blank) return `${place}: fill this in.`;
+  if (issue.code === "too_small" && issue.origin === "string") return `${place}: too short (at least ${issue.minimum} characters).`;
+  if (issue.code === "too_small" && issue.origin === "array") return `${place}: add at least ${issue.minimum}.`;
+  if (issue.code === "too_big" && issue.origin === "string") return `${place}: too long (at most ${issue.maximum} characters).`;
+  if (issue.code === "too_big" && issue.origin === "array") return `${place}: at most ${issue.maximum}.`;
   return `${place}: ${issue.message.replace(/^Invalid input: /, "")}`;
 }
 

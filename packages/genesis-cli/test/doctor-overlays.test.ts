@@ -5,7 +5,6 @@ import * as path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { clearLocalPackagesCache } from "../src/blocks/local.js";
 import { clearPackageRulesCache, readPackageExports, runDoctor, type DoctorConfig, type Finding } from "../src/doctor/index.js";
-import { overlayAgeDays } from "../src/doctor/overlays.js";
 import { cleanupApps, makeApp } from "./doctor-helpers.js";
 
 afterAll(cleanupApps);
@@ -49,44 +48,12 @@ describe("overlay marker rules", () => {
       expect.stringMatching(/genesis\.overlay\.since: must be/),
     ]);
   });
-
-  it("overlay-age: info after 14 days (never failing), a warning after 30 that fails --strict", async () => {
-    const at = (days: number) => ({ ...APP, "packages/support/package.json": overlayJson({}, marker(SUPPORT, "0.2.6", daysAgo(days))) });
-    const age = (findings: Finding[]) => findings.filter((f) => f.rule === "overlay-age").map((f) => f.level);
-    const fresh = await runDoctor({ root: makeApp(null, at(14)), config: {}, strict: true });
-    expect(age(fresh.findings)).toEqual([]);
-    expect(fresh.ok).toBe(true);
-    for (const days of [15, 30]) {
-      const noticed = await runDoctor({ root: makeApp(null, at(days)), config: {}, strict: true });
-      expect(age(noticed.findings)).toEqual(["info"]);
-      expect(noticed.ok).toBe(true);
-    }
-    const stale = await runDoctor({ root: makeApp(null, at(31)), config: {}, strict: true });
-    expect(age(stale.findings)).toEqual(["warn"]);
-    expect(stale.ok).toBe(false);
-    expect((await runDoctor({ root: makeApp(null, at(31)), config: {} })).ok).toBe(true);
-    expect(overlayAgeDays("2026-10-01", new Date("2026-10-31T23:00:00Z"))).toBe(30);
-  });
-
-  it("overlay-version: accepts the upstream version, +local.N and -local.N", async () => {
-    for (const version of ["0.2.6", "0.2.6+local.1", "0.2.6-local.2"]) {
-      const result = await runDoctor({ root: makeApp(null, { ...APP, "packages/support/package.json": overlayJson({ version }) }), config: {} });
-      expect(rules(result.findings, "overlay-")).toEqual([]);
-    }
-  });
-
-  it("overlay-version: warns on any other version", async () => {
-    for (const version of ["0.2.7-local.1", "0.2.6-local", "0.2.7", "0.2.6+build.1", "0.2.6-local.01"]) {
-      const result = await runDoctor({ root: makeApp(null, { ...APP, "packages/support/package.json": overlayJson({ version }) }), config: {} });
-      expect(rules(result.findings, "overlay-")).toEqual([`warn overlay-version ${version}`]);
-    }
-  });
 });
 
 describe("what counts as an overlay", () => {
   const invalid = (findings: Finding[]) => findings.filter((f) => f.rule === "overlay-invalid").map((f) => f.message);
 
-  it("overlay-invalid: a since later than tomorrow, which would keep overlay-age quiet for good", async () => {
+  it("overlay-invalid: a since later than tomorrow", async () => {
     const result = await runDoctor({ root: makeApp(null, { ...APP, "packages/support/package.json": overlayJson({}, marker(SUPPORT, "0.2.6", "2099-12-31")) }), config: {} });
     expect(invalid(result.findings)).toEqual([expect.stringMatching(/since: 2099-12-31 is in the future/)]);
     const tomorrow = await runDoctor({ root: makeApp(null, { ...APP, "packages/support/package.json": overlayJson({}, marker(SUPPORT, "0.2.6", daysAgo(-1))) }), config: {} });
@@ -146,26 +113,6 @@ describe("overlays and the packages pack", () => {
       const result = await runDoctor({ root: makeApp(null, { ...APP, ...SUPABASE, "packages/support/package.json": withBlock({ ...MIGRATION, package: pkg }) }), config: PACKAGES });
       expect(migrationFindings(result.findings)).toEqual([expect.stringMatching(want)]);
     }
-  });
-
-  it("package-unversioned-change skips a marked overlay, but not an unmarked package", async () => {
-    const root = makeApp(null, {
-      ...APP,
-      "features.json": JSON.stringify({ features: [{ id: "x", links: { code: ["packages"] } }] }),
-      "packages/support/package.json": overlayJson(),
-      "packages/support/src/index.ts": "export const a = 1;\n",
-      "packages/os/package.json": JSON.stringify({ name: "@acme/os", version: "0.1.0" }),
-      "packages/os/src/index.ts": "export const b = 1;\n",
-    });
-    const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: root, stdio: "pipe" });
-    git("init", "-q", "-b", "main");
-    git("add", "-A");
-    git("commit", "-qm", "base");
-    git("checkout", "-qb", "work");
-    writeFileSync(path.join(root, "packages/support/src/index.ts"), "export const a = 2;\n");
-    writeFileSync(path.join(root, "packages/os/src/index.ts"), "export const b = 2;\n");
-    const result = await runDoctor({ root, config: PACKAGES, base: "main" });
-    expect(result.findings.filter((f) => f.rule === "package-unversioned-change").map((f) => f.file)).toEqual(["packages/os/package.json"]);
   });
 });
 

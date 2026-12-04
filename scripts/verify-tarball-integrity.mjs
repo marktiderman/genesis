@@ -107,7 +107,7 @@ function listPublishablePackages() {
   return pkgs;
 }
 
-// `--no-renames` for the same two reasons as design-system-coverage.mjs:
+// `--no-renames`, for two reasons:
 //   1. tarball-integrity.yml checks out with `filter: blob:none`. Rename
 //      detection reads blob CONTENTS, so on a partial clone it lazily fetches
 //      base-side blobs and the diff hard-fails when that fetch fails. Without

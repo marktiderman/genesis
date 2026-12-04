@@ -1,5 +1,5 @@
 {
-  "$comment": "genesis-ui ↔ genesis-ui-native parity (scripts/check-ui-parity.mjs). A twin is X ↔ NativeX, or the same name; list the others in twins. Every component without a twin needs a reason: why it's platform-shaped, or `notYet:` and what's missing. Remove an entry once a twin exists: the check fails on stale ones.",
+  "$comment": "genesis-ui ↔ genesis-ui-native parity, a record (no check reads it). A twin is X ↔ NativeX, or the same name; list the others in twins. Every component without a twin needs a reason: why it's platform-shaped, or `notYet:` and what's missing. Remove an entry once a twin exists.",
   "twins": {
     "AuthPage": "AuthScreen",
     "DataBulkBar": "NativeBulkBar",

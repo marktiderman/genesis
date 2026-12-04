@@ -1,5 +1,5 @@
 {
-  "$comment": "Native components with no workbench screen yet (scripts/check-workbench-coverage.mjs). The list only shrinks: a package PR that adds or changes a native component adds its screen and removes its line.",
+  "$comment": "Native components with no workbench screen yet, a record (no check reads it). A package PR that adds or changes a native component adds its screen and removes its line.",
   "notYet": {
     "ui-native": [
       "AppleSignInButton",

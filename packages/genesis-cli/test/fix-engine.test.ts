@@ -219,34 +219,7 @@ describe("attachFixes", () => {
   });
 });
 
-/**
- * The ratchet: built-in rules whose findings only a person can fix today. It may only shrink:
- * a new built-in rule ships with a fix, and a rule that gains one leaves this list.
- */
-const RULES_WITHOUT_A_FIX = [
-  "local-primitives", "figma-routes", "starter-leftover", "forbidden-import", "raw-tag", "palette-color", "arbitrary-color", "raw-color",
-  "undefined-token", "shadowed-export", "duplicate-genesis-package", "peer-range-mismatch", "hand-rolled-sub-nav", "local-genesis-copy",
-  "resource-workspace", "page-layout", "iso-date-slice", "resource-view-tree", "studio-server-auth-import", "scope-practice-id", "beta-import",
-  "native-raw-primitive", "native-literal-color", "native-custom-header", "native-screen-layout", "store-readiness", "eas-placeholder",
-  "fingerprint-plugin-files", "release-lane-twice", "release-lane-live", "release-trigger-github", "preview-environment", "eas-workflow-size", "migration-grants", "migration-rls", "migration-definer-search-path", "migration-edited",
-  "migration-testing-kit", "migration-view-rls", "exposed-schema-created-later", "data-api-schemas", "security-skipped", "package-app-import", "package-undeclared-dependency",
-  "package-migration-test", "package-migration-number", "package-migration-edited", "package-unregistered", "package-unversioned-change",
-  "package-export-missing", "package-block-invalid", "package-untagged-tests", "package-doctor-declaration", "overlay-unmarked", "overlay-invalid",
-  "overlay-age", "overlay-version", "package-rules-invalid", "package-rule-override", "ratchet-skipped", "allow-grew", "rules-weakened",
-  "extension-added", "stale-extension", "extension-invalid", "lock-files", "database-elsewhere", "genesis-config-unknown-key", "app-part-colors", "app-part-name",
-  "custom-view-states", "client/layer", "client/one-view-per-resource", "data/declared-access", "data/access-rule-tests",
-];
-
-describe("coverage ratchet", () => {
-  it("lists exactly the built-in rules without an automatic or guided fix (so it can only shrink)", () => {
-    const covered = new Set(builtinFixes().filter((f) => f.kind !== "manual").flatMap((f) => f.rules));
-    const uncovered = BUILTIN_RULES.filter((r) => !covered.has(r));
-    // A new rule without a fix fails here: give it one (src/fix/builtin.ts).
-    expect(uncovered.filter((r) => !RULES_WITHOUT_A_FIX.includes(r))).toEqual([]);
-    // A rule that gained a fix fails here: take it off the list.
-    expect(RULES_WITHOUT_A_FIX.filter((r) => covered.has(r) || !(BUILTIN_RULES as readonly string[]).includes(r))).toEqual([]);
-  });
-
+describe("built-in fixes", () => {
   it("every built-in fix covers built-in rules, with a unique id", () => {
     const fixes = builtinFixes();
     expect(new Set(fixes.map((f) => f.id)).size).toBe(fixes.length);
@@ -470,18 +443,6 @@ describe("genesis fix", () => {
 });
 
 describe("codemod fixes plan what the codemod would write", () => {
-  it("codemod.eslint-config: the import and spread, and the install left to the person", async () => {
-    const root = tmpApp({ "package.json": JSON.stringify({ name: "app", dependencies: { expo: "55.0.0" } }, null, 2) + "\n", "eslint.config.js": "module.exports = [\n  { rules: {} },\n];\n" });
-    const fix = builtinFixes().find((f) => f.id === "codemod.eslint-config")!;
-    const plan = await planFix(fix, { root, findings: [] });
-    expect(plan.files.map((f) => f.path).sort()).toEqual(["eslint.config.js", "package.json"]);
-    expect(plan.files.find((f) => f.path === "eslint.config.js")?.content).toContain('genesis("native")');
-    expect(plan.manual).toMatch(/Then install \(package\.json changed\): /);
-    expect(read(root, "eslint.config.js")).toBe("module.exports = [\n  { rules: {} },\n];\n");
-    await applyPlan(fix, plan, { root, findings: [] });
-    expect(read(root, "eslint.config.js")).toContain('genesis("native")');
-  });
-
   it("codemod.features-renamed: covers only imports of the renamed package", async () => {
     const root = tmpApp({ "package.json": JSON.stringify({ name: "app" }), "src/a.ts": 'import { featureOn } from "@marktiderman/genesis-features/gate";\n' });
     const fix = builtinFixes().find((f) => f.id === "codemod.features-renamed")!;

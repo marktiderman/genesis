@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { validateRepo } from "../src/doctor/config.js";
-import { runDoctor } from "../src/doctor/index.js";
 import type { RunToolResult, ToolRunner } from "../src/exec/run.js";
 import {
   branchMatches,
@@ -27,7 +26,7 @@ import {
   type Ruleset,
 } from "../src/repo/index.js";
 import { DELETE_IF_AT } from "../src/repo/github.js";
-import { cleanupApps, makeApp } from "./doctor-helpers.js";
+import { cleanupApps } from "./doctor-helpers.js";
 
 const GENESIS_WORKFLOWS = path.resolve(import.meta.dirname, "../../../.github/workflows");
 const genesisWorkflow = (file: string) => readFileSync(path.join(GENESIS_WORKFLOWS, file), "utf8");
@@ -420,17 +419,11 @@ describe("CodeRabbit round 2", () => {
 describe("CodeRabbit round 3", () => {
   const REMOTE3 = () => Object.fromEntries(Object.entries(CI_FILES).map(([k, v]) => [path.basename(k), v]));
 
-  it("a non-object repo value never aborts config loading: the doctor reports it, genesis repo refuses it", async () => {
+  it("a non-object repo value never aborts config loading: genesis repo refuses it", async () => {
     const top = repoDir(CI_FILES, { repo: "sample-app" });
     const { readGenesisConfig } = await import("../src/doctor/config.js");
     expect(readGenesisConfig(top)?.repoProblem).toContain('"repo" must be an object');
     await expect(planRepo({ root: top, run: fakeGitHub(top, { rulesets: [handMade()], remote: REMOTE3() }).run })).rejects.toThrow(/"repo" must be an object/);
-    const app = makeApp(null, { "genesis.config.json": JSON.stringify({ repo: "sample-app" }) });
-    mkdirSync(path.join(app, ".git"));
-    const fake = fakeGitHub(app, { rulesets: [] });
-    const d = await runDoctor({ root: app, network: true, repo: { run: fake.run, ci: false }, config: { rules: { "genesis-behind": "off" } } });
-    expect(d.findings.filter((f) => f.rule === "repo-protection").map((f) => f.level)).toEqual(["warn"]);
-    expect(fake.calls).toEqual([]);
   });
 
   it("pins every REST and GraphQL call to github.com", async () => {
@@ -478,10 +471,6 @@ describe("CodeRabbit round 3", () => {
     const json: string[] = [];
     expect(await runRepoProtect({ root: top, run: fakeGitHub(top, state).run, json: true, out: (l) => json.push(l) })).toBe(1);
     expect(JSON.parse(json.join("\n"))).toMatchObject({ unknown: [expect.stringContaining("staging protection unknown")], written: [] });
-    const app = makeApp(null, {});
-    mkdirSync(path.join(app, ".git"));
-    const d = await runDoctor({ root: app, network: true, repo: { run: fakeGitHub(app, state).run, ci: false }, config: { rules: { "genesis-behind": "off" } } });
-    expect(d.findings.some((f) => f.rule === "repo-protection" && f.level === "warn" && f.message.includes("staging protection unknown"))).toBe(true);
   });
 
   it("a dry run with staging unknown still says the other refusals a real run would make", async () => {
@@ -875,31 +864,5 @@ describe("genesis repo prune-staging", () => {
     const dry: string[] = [];
     expect(await runPruneStaging({ root: top, run: fake.run, dryRun: true, out: (l) => dry.push(l) })).toBe(1);
     expect(dry.join("\n")).toContain("would fail staging/2026-01-01/a: no bypass");
-  });
-});
-
-describe("doctor: repo-protection", () => {
-  it("reports each difference as a warning when the network is on, and makes no call when it's off", async () => {
-    const top = makeApp(null, CI_FILES);
-    mkdirSync(path.join(top, ".git"));
-    const fake = fakeGitHub(top, { rulesets: [handMade()] });
-    const on = await runDoctor({ root: top, network: true, repo: { run: fake.run, ci: false }, config: { rules: { "genesis-behind": "off" } } });
-    const found = on.findings.filter((f) => f.rule === "repo-protection");
-    expect(found.filter((f) => f.level === "warn").length).toBe(2);
-    // The planner's notes reach the doctor as info.
-    expect(found.some((f) => f.level === "info")).toBe(true);
-    expect(found.map((f) => f.message).join("\n")).toMatch(/requires required check "database \/ Database and pgTAP"[\s\S]*allow_rebase_merge/);
-
-    // A checkout without .github/workflows still gets checked: the default branch's workflows decide.
-    const bare = makeApp(null, {});
-    mkdirSync(path.join(bare, ".git"));
-    const remoteOnly = fakeGitHub(bare, { rulesets: [handMade()], remote: Object.fromEntries(Object.entries(CI_FILES).map(([k, v]) => [path.basename(k), v])) });
-    const fromMain = await runDoctor({ root: bare, network: true, repo: { run: remoteOnly.run, ci: false }, config: { rules: { "genesis-behind": "off" } } });
-    expect(fromMain.findings.filter((f) => f.rule === "repo-protection").length).toBe(2);
-
-    const quiet = fakeGitHub(top, { rulesets: [handMade()] });
-    const off = await runDoctor({ root: top, network: false, repo: { run: quiet.run } });
-    expect(off.findings.filter((f) => f.rule === "repo-protection")).toEqual([]);
-    expect(quiet.calls).toEqual([]);
   });
 });

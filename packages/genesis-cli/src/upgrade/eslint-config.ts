@@ -1,7 +1,6 @@
 /**
  * Genesis's lint rules in an app's ESLint flat config, read and added in one place: the
- * `genesis-cli-eslint-config` codemod adds them and the doctor's `genesis-eslint-config` rule
- * reports an app that hasn't.
+ * `genesis-cli-eslint-config` codemod adds them.
  *
  * Until genesis-cli 1.20, an app's eslint.config.js was copied once by `genesis init` and never
  * updated, so a rule Genesis added (React Native Testing Library 14's await rules) reached only new

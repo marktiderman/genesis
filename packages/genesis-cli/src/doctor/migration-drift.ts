@@ -2,7 +2,7 @@
  * The app's copies of its blocks' package migrations, against the installed packages: what
  * `genesis migrate --dry-run` reports, as findings.
  *
- * - `migration-pending` (warn): a package migration of one of the app's blocks (genesis.lock.json)
+ * - `migration-pending` (error): a package migration of one of the app's blocks (genesis.lock.json)
  *   isn't in the app yet, so the database the app deploys lacks what the installed package needs.
  *   Fix: `migrate.copy` (`genesis migrate`, which copies it in as a new timestamped file).
  * - `migration-drift` (warn): a copy the app edited, or one whose package text changed since it was
@@ -50,7 +50,8 @@ export async function checkMigrationDrift(ctx: DoctorContext): Promise<void> {
     if (row.state === "new") {
       ctx.report({
         rule: PENDING_RULE,
-        level: "warn",
+        // Required (guards.ts): the deployed database would lack what the package needs.
+        level: "error",
         file: LOCK_FILE,
         subject,
         message: `${row.package} ships the migration ${row.file}${row.block ? ` (the ${row.block} block)` : ""}, which isn't in the app yet; genesis migrate copies it in (genesis fix migrate.copy)`,

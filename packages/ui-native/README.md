@@ -360,8 +360,7 @@ tests are left alone.
 
 ## Web parity twins
 
-Every genesis-ui component has a phone twin here, or a reason in `ui-parity.json` (the check,
-`node scripts/check-ui-parity.mjs`, runs in CI). The twins take the web component's props, and the
+Every genesis-ui component has a phone twin here, or a reason in `ui-parity.json`. The twins take the web component's props, and the
 behaviour both share lives once in genesis-core's `@marktiderman/genesis-core/headless`: clamping
 and stepping a number, matching typed text, moving an item in a list, reading a time, a chart's
 axis and colours, a one-time code, a form's repeat and upload limits, a trend line, a status's

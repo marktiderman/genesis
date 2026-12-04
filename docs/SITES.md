@@ -423,8 +423,7 @@ brand, defined in code with `defineDesignSystem` and versioned (`crisp@1`):
   grounds, light and dark.
 - **Where design systems live.** Neutral ones ship in genesis-design-system
   (`classic@1`, `crisp@1`, `soft@1`). Industry ones are template content in
-  genesis-sites' `src/templates/` (`forge@1`, `studio@1`), exempt from the
-  industry-words check. An app may define private ones. All are registered
+  genesis-sites' `src/templates/` (`forge@1`, `studio@1`). An app may define private ones. All are registered
   by id (`registerDesignSystem`); an unknown id is logged and themes as
   `classic@1`.
 - **The torture test** renders six made-up brands (a neon, a near-white and a
@@ -457,9 +456,7 @@ The core is neutral: the engine, sections, schemas, defaults, examples, docs
 and tests never name an industry, so every section reads naturally for any
 business. Industry templates live in `src/templates/` as data on the neutral
 sections (presets in the sections' own shape and sample data), never as code
-paths, and use made-up businesses. `scripts/check-industry-words.mjs` fails CI
-on industry words outside that folder; its word list is
-`scripts/industry-words.mjs`. The full template format (content packs) comes
+paths, and use made-up businesses. The full template format (content packs) comes
 later.
 
 ## Phased build plan

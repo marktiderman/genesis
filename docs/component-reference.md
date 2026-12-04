@@ -4,7 +4,7 @@
 
 > **Source:** [`scripts/gen-component-reference.mjs`](../scripts/gen-component-reference.mjs). Reads every entry point in each published package's `exports`, follows it to its source barrel, and reads the adjacent JSDoc and `<Name>Props` types with a lightweight regex parser.
 
-**Totals:** 927 components · 5396 other exports · 4602 standalone types across 233 entry points in 33 packages.
+**Totals:** 931 components · 5430 other exports · 4618 standalone types across 234 entry points in 33 packages.
 
 **Cross-link:** [`docs/README.md`](./README.md) — canonical Genesis docs entry point.
 
@@ -684,7 +684,7 @@ export type { VoiceRecording };
 | [`VoiceNotePlayer`](../packages/chat/src/native/voice-player.tsx) | `VoiceNotePlayerProps` | — | _(no summary)_ |
 | [`VoiceTranscript`](../packages/chat/src/native/media.tsx) | `VoiceTranscriptProps` | — | A voice note's transcript under the player: "Transcribing…" while it is made, then the text, folded to three lines with "Show more" when it is longer. The bubble reads the whole transcript to VoiceOver, so the toggle is for sight only. |
 
-### Other exports (212)
+### Other exports (213)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -722,14 +722,14 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`CHAT_TYPE`](../packages/chat/src/native/messages-look.tsx) | const | — | Messages' type: SF Pro, through the system font. |
 | [`ChatAccentIcon`](../packages/chat/src/native/messages-look.tsx) | function | — | A round colored icon, as the + list draws one. |
 | [`ChatAutoRetry`](../packages/chat/src/native/auto-retry.ts) | function | — | `useChatAutoRetry` as a component, for a provider tree. |
-| [`ChatBubbleTail`](../packages/chat/src/native/conversation-preview.tsx) | function | — | The tail: a piece of the bubble's color at its bottom corner, its inner curve cut by the page. |
+| [`ChatBubbleTail`](../packages/chat/src/native/conversation-preview.tsx) | function | — | The tail: a piece of the bubble's color at its bottom corner, its inner curve cut by the page. `floating`, over no plain color, draws it as a curved stroke instead (the bottom and the bubble's side of a rounded corner), whose inside is c... |
 | [`chatClock`](../packages/chat/src/native/messages-time.ts) | function | — | "9:41 AM", in the phone's locale. |
 | [`chatColors`](../packages/chat/src/native/messages-look.tsx) | function | — | Chat's colors for this scheme: the design system's chat roles (iOS system colors on iOS), and the theme's text roles. |
 | [`ChatConversationMenu`](../packages/chat/src/native/inbox-screen.tsx) | function | — | A conversation's long press, as Messages shows it (InboxPage's `rowMenu`, the inbox's default): the row's peek (`preview`, the conversation's latest messages) lifted over a softened screen, and the row's actions in a glass menu under it.... |
-| [`ChatDetailsActions`](../packages/chat/src/native/details-screen.tsx) | function | — | The round glass buttons: Search, Pin or Unpin, Scheduled. |
+| [`ChatDetailsActions`](../packages/chat/src/native/details-screen.tsx) | function | — | The round glass buttons: Search, Pin or Unpin, Scheduled, each with its word under it, as Messages draws them. |
 | [`ChatDetailsDanger`](../packages/chat/src/native/details-screen.tsx) | function | — | Archive Conversation in red, or Move to Inbox once archived. |
 | [`ChatDetailsHero`](../packages/chat/src/native/details-screen.tsx) | function | — | The large face, the name and what's under it. |
-| [`ChatDetailsMembers`](../packages/chat/src/native/details-screen.tsx) | function | — | A group's members (up to 50), with Admin beside an owner or admin. |
+| [`ChatDetailsMembers`](../packages/chat/src/native/details-screen.tsx) | function | — | A group's members (up to 50), you first as "You", with Admin beside an owner or admin. |
 | [`ChatDetailsSettings`](../packages/chat/src/native/details-screen.tsx) | function | — | Hide Alerts, as a switch. |
 | [`ChatGlassList`](../packages/chat/src/native/messages-look.tsx) | function | — | The glass list rising from a corner (the composer's +): rows with round colored icons. |
 | [`ChatInboxRowContent`](../packages/chat/src/native/inbox-screen.tsx) | const | — | The default row (InboxPage's `row` slot, `variant="plain"`): the unread dot, the face, the name and time with a chevron, two lines of the last message, a hairline inset to the text. It spreads `actionProps`, so the screen reader reaches ... |
@@ -756,6 +756,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`composerReducer`](../packages/chat/src/native/composer-state.ts) | function | — | _(no summary)_ |
 | [`connectionState`](../packages/chat/src/native/thread-screen.tsx) | function | — | Offline wins; then a live channel that dropped; a channel not yet heard from is online. |
 | [`conversationIdFromData`](../packages/chat/src/native/push.ts) | function | — | The conversation a push is about: `data.conversationId`, else the id in `data.url`. |
+| [`countText`](../packages/chat/src/native/copy.ts) | function | — | A `{count}` phrase with its singular: `countText(copy.reactions, copy.reactionsOne, 1)` is "1 reaction". Without a singular the plural is used. |
 | [`countUnseenBelow`](../packages/chat/src/native/thread-screen.tsx) | function | — | How many messages from others came in after `afterSeq` (the newest when you scrolled up). |
 | [`createDraftSaver`](../packages/chat/src/native/composer-state.ts) | function | — | Saves the draft a moment after typing stops (and at once on `flush`); an empty composer removes it. Storage errors are swallowed: a draft is a nicety. |
 | [`createTusUpload`](../packages/chat/src/native/tus.ts) | function | — | _(no summary)_ |
@@ -2640,7 +2641,7 @@ export type { ExportOptions };
 
 **Barrel:** [`packages/core/src/headless/index.ts`](../packages/core/src/headless/index.ts)
 
-### Other exports (54)
+### Other exports (55)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -2671,7 +2672,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`filterOptions`](../packages/core/src/headless/text.ts) | function | — | The options whose label or description matches `query`, in the order given. |
 | [`formatFileSize`](../packages/core/src/headless/forms.ts) | function | — | A file's size in words: "512 B", "1.5 KB", "3.2 MB". |
 | [`formatTimeOfDay`](../packages/core/src/headless/time.ts) | function | — | A time shown to a person: "2:30 PM" with `hour12`, else "14:30". |
-| [`formatTrend`](../packages/core/src/headless/display.ts) | function | — | A stat's change: "+12% vs last week", and whether it went up. |
+| [`formatTrend`](../packages/core/src/headless/display.ts) | function | — | A stat's change: "+12% vs last week", whether it went up (`positive`, kept for older callers), whether that is good news (`tone`, from `good`: a fall in churn is good), and the words a screen reader says ("down 0.8% vs last month, better... |
 | [`groupNotificationsByDay`](../packages/core/src/headless/display.ts) | function | — | Notifications under day headings (Upcoming, Today, Yesterday, Earlier), in that order, each keeping the order given. Empty groups are left out. |
 | [`matchesQuery`](../packages/core/src/headless/text.ts) | function | — | Whether every word of `query` appears in one of `texts` (an empty query matches everything). |
 | [`monthWeeks`](../packages/core/src/headless/calendar.ts) | function | — | The weeks a month's grid shows: whole weeks, from `weekStartsOn` (0 Sunday to 6 Saturday; default 1, Monday, as genesis-core's `startOfWeek` and `monthGridRange`). Any other `weekStartsOn` throws a RangeError, as `weekdayDays` does. |
@@ -2696,12 +2697,13 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`timeOfDate`](../packages/core/src/headless/time.ts) | function | — | The time of day a Date holds, on the device's clock. |
 | [`timeSlots`](../packages/core/src/headless/time.ts) | function | — | Every time from 00:00 in steps of `minutes` (default 30), for a picker's list. |
 | [`timeToValue`](../packages/core/src/headless/time.ts) | function | — | "14:30" (24-hour, the stored form and an `<input type="time">`'s value). |
+| [`TREND_WORDS`](../packages/core/src/headless/display.ts) | const | — | The English trend words, the default. |
 | [`weekdayDays`](../packages/core/src/headless/calendar.ts) | function | — | The seven weekday dates of a week starting `weekStartsOn`, for the grid's header: the same default (1, Monday) and the same RangeError outside 0 to 6 as `monthWeeks`. |
 | [`withTimeOfDay`](../packages/core/src/headless/time.ts) | function | — | `date` with its time of day set (seconds cleared), on the device's clock. |
 | [`wizardProgressLabel`](../packages/core/src/headless/forms.ts) | function | — | The progress line over a wizard, from `useWizard()`'s state: "Step 2 of 4" and its `progress` as a percent. |
 | [`wizardStepFields`](../packages/core/src/headless/forms.ts) | function | — | A wizard step's fields, in the form's order, without those hidden for these values. |
 
-### Types (14)
+### Types (17)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -2720,6 +2722,9 @@ export type { PickedFileInfo };
 export type { StatusBadgeStatus };
 export type { StepState };
 export type { TimeOfDay };
+export type { TrendInput };
+export type { TrendTone };
+export type { TrendWords };
 ```
 
 ---
@@ -7377,7 +7382,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 
 **Barrel:** [`packages/genesis/src/native.ts`](../packages/genesis/src/native.ts)
 
-### Components (138)
+### Components (139)
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
@@ -7488,6 +7493,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`NativeSummaryCard`](../packages/ui-native/src/components/resource.tsx) | `NativeSummaryCardProps` | — | _(no summary)_ |
 | [`NativeSwipeRow`](../packages/ui-native/src/components/swipe-row.tsx) | `NativeSwipeRowProps` | — | _(no summary)_ |
 | [`NativeSwitch`](../packages/ui-native/src/components/switch.tsx) | `NativeSwitchProps` | — | _(no summary)_ |
+| [`NativeSwitchLabel`](../packages/ui-native/src/components/switch.tsx) | `NativeSwitchLabelProps` | — | Names any NativeSwitch inside it (a row's trailing control) with the row's title, or hides it in a row that is the switch. |
 | [`NativeTabBar`](../packages/ui-native/src/components/tab-bar.tsx) | `NativeTabBarProps` | — | _(no summary)_ |
 | [`NativeTabs`](../packages/ui-native/src/components/tabs.tsx) | `NativeTabsProps` | — | _(no summary)_ |
 | [`NativeTabsContent`](../packages/ui-native/src/components/tabs.tsx) | `NativeTabsContentProps` | — | _(no summary)_ |
@@ -7520,7 +7526,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`TabBarVisibilityProvider`](../packages/ui-native/src/layouts/tab-bar-visibility.tsx) | `TabBarVisibilityProviderProps` | — | Holds whether the tab bar is hidden, for the tab navigator it wraps. |
 | [`ThreadPage`](../packages/ui-native/src/layouts/thread-page.tsx) | `ThreadPageProps` | — | _(no summary)_ |
 
-### Other exports (81)
+### Other exports (82)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -7533,6 +7539,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`badgeVariants`](../packages/ui-native/src/components/badge.tsx) | value | — | _(no summary)_ |
 | [`buttonTextVariants`](../packages/ui-native/src/components/button.tsx) | value | — | _(no summary)_ |
 | [`buttonVariants`](../packages/ui-native/src/components/button.tsx) | value | — | _(no summary)_ |
+| [`closeOpenSwipeRow`](../packages/ui-native/src/components/swipe-row.tsx) | function | Beta | Closes the swipe row whose actions are open, if any: a list calls it as it starts to scroll (NativeResourceView and InboxPage do), as iOS closes an open row then. An app's own list of NativeSwipeRows (or NativeListItems with `actions`) c... |
 | [`cn`](../packages/ui-native/src/utils.ts) | function | — | _(no summary)_ |
 | [`composeHeaderOptions`](../packages/ui-native/src/layouts/screen-container.tsx) | function | — | Compose a `<Stack.Screen options={...}>` object from Layer-3 named props + a direct `headerOptions` passthrough. Layouts call this and pass the result to `<Stack.Screen>` so the host's expo-router stack renders a platform-native large ti... |
 | [`confirmDiscardChanges`](../packages/ui-native/src/layouts/settings-sub-page.tsx) | function | — | Default leave-guard helper. Pops a native Alert with Discard / Keep Editing buttons; calls `proceed()` only if the user opts to discard. |
@@ -7608,7 +7615,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useThreadJump`](../packages/core/src/conversation/use-thread-jump.ts) | function | — | _(no summary)_ |
 | [`useToast`](../packages/ui-native/src/components/toast.tsx) | function | — | _(no summary)_ |
 
-### Types (119)
+### Types (121)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -7629,6 +7636,7 @@ export type { GalleryTileAspect };
 export type { GenesisDatePickerComponent };
 export type { GenesisDatePickerProps };
 export type { GenesisFilePicker };
+export type { GenesisGestureModule };
 export type { GenesisGlassModule };
 export type { GenesisHapticsModule };
 export type { GenesisIconComponent };
@@ -7643,6 +7651,7 @@ export type { GenesisMenuComponent };
 export type { GenesisModules };
 export type { GenesisNavigationModule };
 export type { GenesisNavigationTheme };
+export type { GenesisPanGesture };
 export type { GenesisReanimatedModule };
 export type { GenesisRouterModule };
 export type { GenesisSvgModule };
@@ -10462,7 +10471,7 @@ Sites and landing pages for Genesis apps: a section registry with zod 4 schemas,
 
 **Barrel:** [`packages/sites/src/index.ts`](../packages/sites/src/index.ts)
 
-### Other exports (131)
+### Other exports (144)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -10492,6 +10501,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`defineSection`](../packages/sites/src/core/registry.ts) | function | Beta | Declare a section kind. Checks the definition (and every preset against its schema) and returns it frozen. It isn't registered until `registerSection`. |
 | [`escapeXml`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`exampleBrands`](../packages/sites/src/core/examples.ts) | const | — | _(no summary)_ |
+| [`faqPageJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`FileRef`](../packages/sites/src/core/schemas.ts) | const | — | A downloadable file (a PDF timetable, a waiver): a site path (an upload under `sites/<site_id>/files/`) or an https URL. `bytes` and `mime` say what the visitor is about to download. |
 | [`FONT_CHOICES`](../packages/design-system/src/fonts.ts) | const | — | The fonts a brand may choose. Every one but `system` is self-hosted. |
 | [`FontChoice`](../packages/sites/src/core/schemas.ts) | const | — | Fonts a site may choose for its headings: genesis-design-system's `FONT_IDS` (see `FONT_CHOICES` for their stacks). |
@@ -10504,6 +10514,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`isConflict`](../packages/sites/src/core/store.ts) | const | — | _(no summary)_ |
 | [`isExternalHref`](../packages/sites/src/core/urls.ts) | function | — | Is this an external (absolute) link, opened with `rel="noopener noreferrer"`? |
 | [`isLandingPage`](../packages/sites/src/core/landing.ts) | function | — | Is this one of the site's landing pages? A page of kind `landing`, except the home page: a one-click landing site's `/` is the site's home page, and stays among the pages. |
+| [`isNotFoundPage`](../packages/sites/src/core/not-found.ts) | function | — | Is this the site's 404 page (the page at `/404`)? |
 | [`isOwnUrl`](../packages/sites/src/core/a11y.ts) | function | Beta | Is this URL the site's own: a site path (`/photo.jpg`), or a URL on one of `origins` (the store's asset origin)? |
 | [`isPlainEmail`](../packages/sites/src/core/forms.ts) | function | — | A plain email address (no display name, no `%` escapes, no header injection): what a `mailto` form may write to. |
 | [`isPublishable`](../packages/sites/src/core/a11y.ts) | const | — | _(no summary)_ |
@@ -10511,8 +10522,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`isSafeHref`](../packages/sites/src/core/urls.ts) | function | — | Is this a link a site may render: a site path, a fragment, or an http(s), mailto or tel URL? |
 | [`isSafeImageSrc`](../packages/sites/src/core/urls.ts) | function | — | Is this a URL an image may load from: a site path or an `https:` URL? |
 | [`isSiteBrand`](../packages/sites/src/core/theme.ts) | function | — | _(no summary)_ |
+| [`isUnderPrefix`](../packages/sites/src/core/seo.ts) | function | — | Is `path` under the prefix redirect's `from` (`/people/ana` under `/people`)? |
 | [`LANDING_SLUG`](../packages/sites/src/core/landing.ts) | const | — | A landing page's slug: one path segment of lowercase letters, digits and single hyphens. |
-| [`landingDirectory`](../packages/sites/src/core/landing.ts) | function | — | The site's landing page directory: `site.landing.directory`, or `/go`. |
+| [`landingDirectory`](../packages/sites/src/core/landing.ts) | function | — | The site's landing page directory: `site.landing.directory`, else `fallback` (the host's default), else `/go`. |
 | [`landingDirectoryProblems`](../packages/sites/src/core/landing.ts) | function | — | Why `directory` can't hold landing pages (empty when it can): a page path other than `/`, and not reserved. |
 | [`landingMoves`](../packages/sites/src/core/landing.ts) | function | — | Where each landing page under `from` goes when the directory becomes `to`: `/go/spring` → `/offers/spring`. Pages outside `from` stay where they are. |
 | [`landingPage`](../packages/sites/src/core/templates.ts) | function | Beta | The one-click landing page: brand plus message, on one page. |
@@ -10525,9 +10537,11 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`Link`](../packages/sites/src/core/schemas.ts) | const | — | A labelled link: a button, a menu entry, a footer link, an outbound booking link. |
 | [`LinkEvent`](../packages/sites/src/core/schemas.ts) | const | — | An analytics event name for a link: `data-gs-event` on the page (default `cta` on buttons). |
 | [`listSections`](../packages/sites/src/core/registry.ts) | function | — | _(no summary)_ |
+| [`localBusinessJsonLd`](../packages/sites/src/core/seo.ts) | function | — | The site's business at its address (`seo.localBusiness`), or null when it has none or `path` doesn't carry it. |
 | [`luminance`](../packages/sites/src/core/theme.ts) | function | — | WCAG relative luminance. |
 | [`mailtoHref`](../packages/sites/src/core/forms.ts) | function | — | The `mailto:` link for a mailto form, or null when its address isn't a plain one. |
-| [`matchRedirect`](../packages/sites/src/core/seo.ts) | function | — | The redirect for a request path, if any (exact match on the normalised path). |
+| [`matchPrefixRedirect`](../packages/sites/src/core/seo.ts) | function | — | The prefix redirect for a path with no page, the longest `from` first, and where it goes: `to`, plus the rest of the path when it keeps it. |
+| [`matchRedirect`](../packages/sites/src/core/seo.ts) | function | — | The exact redirect for a request path, if any (on the normalised path). Prefix redirects apply only where no page is: `matchPrefixRedirect`. |
 | [`MAX_DOC_BYTES`](../packages/sites/src/core/schemas.ts) | const | — | The size limit of one stored document, as the database enforces it (512 KiB of JSON). |
 | [`MAX_IMPORT_POSTS`](../packages/sites/src/core/posts.ts) | const | — | The most posts one `importPosts` call takes. |
 | [`MAX_LIVE_POSTS`](../packages/sites/src/core/posts.ts) | const | — | The most posts a list reads (the newest first). |
@@ -10541,6 +10555,8 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`newSectionId`](../packages/sites/src/core/registry.ts) | function | — | A new section id: short, alphanumeric, unique enough within a page. |
 | [`nodeFromPreset`](../packages/sites/src/core/registry.ts) | function | — | A section node from a preset: the editor's Add, and templates. |
 | [`normalizeRequestPath`](../packages/sites/src/core/urls.ts) | function | — | The page path a request path asks for: decoded, lowercase, without a trailing slash. Returns null for a path that can't name a page (so the caller falls through to the host app). |
+| [`NOT_FOUND_PATH`](../packages/sites/src/core/not-found.ts) | const | — | Where a site's 404 page lives. |
+| [`notFoundPageDoc`](../packages/sites/src/core/not-found.ts) | function | — | A starting 404 page: a heading, a line of copy and a button home. |
 | [`onePageSite`](../packages/sites/src/core/templates.ts) | function | Beta | The smallest site, for seeding a brand that has none: a header, a hero, a call to action and a footer. `brand` is the minimal brand to store beside it (the host's `BrandSource` returns it). |
 | [`opensInNewTab`](../packages/sites/src/core/schemas.ts) | const | — | Does this link open in a new tab? Only an http(s) link can. |
 | [`organizationJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
@@ -10564,11 +10580,16 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`prepareRelease`](../packages/sites/src/core/store.ts) | function | Beta | The publish pipeline every store shares: migrate every node, freeze the drafts into a snapshot, and check it. Throws `PublishBlockedError` when a check fails. Pages come in the order they are listed. |
 | [`PublishBlockedError`](../packages/sites/src/core/store.ts) | class | — | A publish the checks refused: `issues` lists why. |
 | [`Redirect`](../packages/sites/src/core/schemas.ts) | const | — | _(no summary)_ |
+| [`redirectDestinations`](../packages/sites/src/core/redirects.ts) | function | — | The site's own pages and landing pages as destinations, then the host's (`extra`), each path once. |
+| [`redirectFromProblems`](../packages/sites/src/core/redirects.ts) | function | — | Why a redirect can't be from `from` (empty when it can). |
+| [`redirectLoops`](../packages/sites/src/core/seo.ts) | function | — | The redirects a visitor never gets out of: following each one (and, for a prefix redirect, an address under it) as the handler would comes back to an address it has passed, or keeps going past `maxHops` (an address that grows on every ho... |
 | [`redirectsAfterMove`](../packages/sites/src/core/seo.ts) | function | — | The redirects after a page moves from `from` to `to`: a permanent redirect from the old path, earlier redirects to the old path pointed straight at the new one (no chains), and any redirect away from the new path dropped (a page lives th... |
+| [`redirectToProblems`](../packages/sites/src/core/redirects.ts) | function | — | Why a redirect from `from` can't go to `to` (empty when it can). |
 | [`registerBuiltInSection`](../packages/sites/src/core/registry.ts) | function | — | For `@marktiderman/genesis-sites/sections`: register a built-in unless one (or a replacement) is there. @internal |
 | [`registerSection`](../packages/sites/src/core/registry.ts) | function | Beta | Register a section kind (from `defineSection`, or a plain definition, which is checked the same way). Re-registering a host kind replaces it, so hot reload works; a built-in kind's name throws unless `{ replace: true }`. |
 | [`ReleasePage`](../packages/sites/src/core/schemas.ts) | const | — | _(no summary)_ |
 | [`ReleaseSnapshot`](../packages/sites/src/core/schemas.ts) | const | — | Everything a published site serves: the site document and every page, frozen at publish. |
+| [`removeRedirect`](../packages/sites/src/core/redirects.ts) | function | — | The redirects without the one from `from`. |
 | [`RichText`](../packages/sites/src/core/schemas.ts) | const | — | Rich text: the JSON genesis-ui's `RichTextEditor` (TipTap) produces. Only its outline is checked here; genesis-ui's `RichText` sanitizes it again when it renders, so a stored document can never carry raw HTML. |
 | [`richTextPlain`](../packages/sites/src/core/posts.ts) | function | — | Plain text of a rich text document (for a feed's description when a post has no excerpt). |
 | [`robotsTxt`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
@@ -10595,12 +10616,13 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`toCanonicalBrand`](../packages/sites/src/core/theme.ts) | function | — | The minimal brand as a design-system brand (Genesis's neutrals and status colours, the brand's primary and fonts). |
 | [`TokenOverrides`](../packages/sites/src/core/schemas.ts) | const | — | A site's theme choices on top of the brand: token choices only, never raw CSS, so a site stays inside the design system. |
 | [`unregisterSection`](../packages/sites/src/core/registry.ts) | function | — | Remove a host section kind (tests, hot reload). Built-ins can't be removed, only replaced. |
+| [`upsertRedirect`](../packages/sites/src/core/redirects.ts) | function | — | The redirects with `next` added, or put in place of the one from `replacing`. Redirects that went to `next.from` go straight to `next.to` (no chains), and any left pointing at their own address are dropped. |
 | [`validatePagePath`](../packages/sites/src/core/urls.ts) | function | — | Throws when the path can't be a page's. |
 | [`validatePostSlug`](../packages/sites/src/core/posts.ts) | function | — | Validate a post slug, throwing with a readable message. |
 | [`websiteJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`withCacheInvalidation`](../packages/sites/src/core/store.ts) | function | Beta | A store that purges the site's cached pages after every publish and rollback: `invalidate` gets `["site:<id>"]` and what happened. |
 
-### Types (67)
+### Types (70)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -10639,6 +10661,9 @@ export type { PostSummary };
 export type { PostsContext };
 export type { PreparedRelease };
 export type { PublishOptions };
+export type { RedirectContext };
+export type { RedirectDestination };
+export type { RedirectMatch };
 export type { RegisterSectionOptions };
 export type { Release };
 export type { ReleaseMeta };
@@ -10680,7 +10705,7 @@ export type { ThemePair };
 
 **Barrel:** [`packages/sites/src/index.ts`](../packages/sites/src/index.ts)
 
-### Other exports (131)
+### Other exports (144)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -10710,6 +10735,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`defineSection`](../packages/sites/src/core/registry.ts) | function | Beta | Declare a section kind. Checks the definition (and every preset against its schema) and returns it frozen. It isn't registered until `registerSection`. |
 | [`escapeXml`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`exampleBrands`](../packages/sites/src/core/examples.ts) | const | — | _(no summary)_ |
+| [`faqPageJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`FileRef`](../packages/sites/src/core/schemas.ts) | const | — | A downloadable file (a PDF timetable, a waiver): a site path (an upload under `sites/<site_id>/files/`) or an https URL. `bytes` and `mime` say what the visitor is about to download. |
 | [`FONT_CHOICES`](../packages/design-system/src/fonts.ts) | const | — | The fonts a brand may choose. Every one but `system` is self-hosted. |
 | [`FontChoice`](../packages/sites/src/core/schemas.ts) | const | — | Fonts a site may choose for its headings: genesis-design-system's `FONT_IDS` (see `FONT_CHOICES` for their stacks). |
@@ -10722,6 +10748,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`isConflict`](../packages/sites/src/core/store.ts) | const | — | _(no summary)_ |
 | [`isExternalHref`](../packages/sites/src/core/urls.ts) | function | — | Is this an external (absolute) link, opened with `rel="noopener noreferrer"`? |
 | [`isLandingPage`](../packages/sites/src/core/landing.ts) | function | — | Is this one of the site's landing pages? A page of kind `landing`, except the home page: a one-click landing site's `/` is the site's home page, and stays among the pages. |
+| [`isNotFoundPage`](../packages/sites/src/core/not-found.ts) | function | — | Is this the site's 404 page (the page at `/404`)? |
 | [`isOwnUrl`](../packages/sites/src/core/a11y.ts) | function | Beta | Is this URL the site's own: a site path (`/photo.jpg`), or a URL on one of `origins` (the store's asset origin)? |
 | [`isPlainEmail`](../packages/sites/src/core/forms.ts) | function | — | A plain email address (no display name, no `%` escapes, no header injection): what a `mailto` form may write to. |
 | [`isPublishable`](../packages/sites/src/core/a11y.ts) | const | — | _(no summary)_ |
@@ -10729,8 +10756,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`isSafeHref`](../packages/sites/src/core/urls.ts) | function | — | Is this a link a site may render: a site path, a fragment, or an http(s), mailto or tel URL? |
 | [`isSafeImageSrc`](../packages/sites/src/core/urls.ts) | function | — | Is this a URL an image may load from: a site path or an `https:` URL? |
 | [`isSiteBrand`](../packages/sites/src/core/theme.ts) | function | — | _(no summary)_ |
+| [`isUnderPrefix`](../packages/sites/src/core/seo.ts) | function | — | Is `path` under the prefix redirect's `from` (`/people/ana` under `/people`)? |
 | [`LANDING_SLUG`](../packages/sites/src/core/landing.ts) | const | — | A landing page's slug: one path segment of lowercase letters, digits and single hyphens. |
-| [`landingDirectory`](../packages/sites/src/core/landing.ts) | function | — | The site's landing page directory: `site.landing.directory`, or `/go`. |
+| [`landingDirectory`](../packages/sites/src/core/landing.ts) | function | — | The site's landing page directory: `site.landing.directory`, else `fallback` (the host's default), else `/go`. |
 | [`landingDirectoryProblems`](../packages/sites/src/core/landing.ts) | function | — | Why `directory` can't hold landing pages (empty when it can): a page path other than `/`, and not reserved. |
 | [`landingMoves`](../packages/sites/src/core/landing.ts) | function | — | Where each landing page under `from` goes when the directory becomes `to`: `/go/spring` → `/offers/spring`. Pages outside `from` stay where they are. |
 | [`landingPage`](../packages/sites/src/core/templates.ts) | function | Beta | The one-click landing page: brand plus message, on one page. |
@@ -10743,9 +10771,11 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`Link`](../packages/sites/src/core/schemas.ts) | const | — | A labelled link: a button, a menu entry, a footer link, an outbound booking link. |
 | [`LinkEvent`](../packages/sites/src/core/schemas.ts) | const | — | An analytics event name for a link: `data-gs-event` on the page (default `cta` on buttons). |
 | [`listSections`](../packages/sites/src/core/registry.ts) | function | — | _(no summary)_ |
+| [`localBusinessJsonLd`](../packages/sites/src/core/seo.ts) | function | — | The site's business at its address (`seo.localBusiness`), or null when it has none or `path` doesn't carry it. |
 | [`luminance`](../packages/sites/src/core/theme.ts) | function | — | WCAG relative luminance. |
 | [`mailtoHref`](../packages/sites/src/core/forms.ts) | function | — | The `mailto:` link for a mailto form, or null when its address isn't a plain one. |
-| [`matchRedirect`](../packages/sites/src/core/seo.ts) | function | — | The redirect for a request path, if any (exact match on the normalised path). |
+| [`matchPrefixRedirect`](../packages/sites/src/core/seo.ts) | function | — | The prefix redirect for a path with no page, the longest `from` first, and where it goes: `to`, plus the rest of the path when it keeps it. |
+| [`matchRedirect`](../packages/sites/src/core/seo.ts) | function | — | The exact redirect for a request path, if any (on the normalised path). Prefix redirects apply only where no page is: `matchPrefixRedirect`. |
 | [`MAX_DOC_BYTES`](../packages/sites/src/core/schemas.ts) | const | — | The size limit of one stored document, as the database enforces it (512 KiB of JSON). |
 | [`MAX_IMPORT_POSTS`](../packages/sites/src/core/posts.ts) | const | — | The most posts one `importPosts` call takes. |
 | [`MAX_LIVE_POSTS`](../packages/sites/src/core/posts.ts) | const | — | The most posts a list reads (the newest first). |
@@ -10759,6 +10789,8 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`newSectionId`](../packages/sites/src/core/registry.ts) | function | — | A new section id: short, alphanumeric, unique enough within a page. |
 | [`nodeFromPreset`](../packages/sites/src/core/registry.ts) | function | — | A section node from a preset: the editor's Add, and templates. |
 | [`normalizeRequestPath`](../packages/sites/src/core/urls.ts) | function | — | The page path a request path asks for: decoded, lowercase, without a trailing slash. Returns null for a path that can't name a page (so the caller falls through to the host app). |
+| [`NOT_FOUND_PATH`](../packages/sites/src/core/not-found.ts) | const | — | Where a site's 404 page lives. |
+| [`notFoundPageDoc`](../packages/sites/src/core/not-found.ts) | function | — | A starting 404 page: a heading, a line of copy and a button home. |
 | [`onePageSite`](../packages/sites/src/core/templates.ts) | function | Beta | The smallest site, for seeding a brand that has none: a header, a hero, a call to action and a footer. `brand` is the minimal brand to store beside it (the host's `BrandSource` returns it). |
 | [`opensInNewTab`](../packages/sites/src/core/schemas.ts) | const | — | Does this link open in a new tab? Only an http(s) link can. |
 | [`organizationJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
@@ -10782,11 +10814,16 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`prepareRelease`](../packages/sites/src/core/store.ts) | function | Beta | The publish pipeline every store shares: migrate every node, freeze the drafts into a snapshot, and check it. Throws `PublishBlockedError` when a check fails. Pages come in the order they are listed. |
 | [`PublishBlockedError`](../packages/sites/src/core/store.ts) | class | — | A publish the checks refused: `issues` lists why. |
 | [`Redirect`](../packages/sites/src/core/schemas.ts) | const | — | _(no summary)_ |
+| [`redirectDestinations`](../packages/sites/src/core/redirects.ts) | function | — | The site's own pages and landing pages as destinations, then the host's (`extra`), each path once. |
+| [`redirectFromProblems`](../packages/sites/src/core/redirects.ts) | function | — | Why a redirect can't be from `from` (empty when it can). |
+| [`redirectLoops`](../packages/sites/src/core/seo.ts) | function | — | The redirects a visitor never gets out of: following each one (and, for a prefix redirect, an address under it) as the handler would comes back to an address it has passed, or keeps going past `maxHops` (an address that grows on every ho... |
 | [`redirectsAfterMove`](../packages/sites/src/core/seo.ts) | function | — | The redirects after a page moves from `from` to `to`: a permanent redirect from the old path, earlier redirects to the old path pointed straight at the new one (no chains), and any redirect away from the new path dropped (a page lives th... |
+| [`redirectToProblems`](../packages/sites/src/core/redirects.ts) | function | — | Why a redirect from `from` can't go to `to` (empty when it can). |
 | [`registerBuiltInSection`](../packages/sites/src/core/registry.ts) | function | — | For `@marktiderman/genesis-sites/sections`: register a built-in unless one (or a replacement) is there. @internal |
 | [`registerSection`](../packages/sites/src/core/registry.ts) | function | Beta | Register a section kind (from `defineSection`, or a plain definition, which is checked the same way). Re-registering a host kind replaces it, so hot reload works; a built-in kind's name throws unless `{ replace: true }`. |
 | [`ReleasePage`](../packages/sites/src/core/schemas.ts) | const | — | _(no summary)_ |
 | [`ReleaseSnapshot`](../packages/sites/src/core/schemas.ts) | const | — | Everything a published site serves: the site document and every page, frozen at publish. |
+| [`removeRedirect`](../packages/sites/src/core/redirects.ts) | function | — | The redirects without the one from `from`. |
 | [`RichText`](../packages/sites/src/core/schemas.ts) | const | — | Rich text: the JSON genesis-ui's `RichTextEditor` (TipTap) produces. Only its outline is checked here; genesis-ui's `RichText` sanitizes it again when it renders, so a stored document can never carry raw HTML. |
 | [`richTextPlain`](../packages/sites/src/core/posts.ts) | function | — | Plain text of a rich text document (for a feed's description when a post has no excerpt). |
 | [`robotsTxt`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
@@ -10813,12 +10850,13 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`toCanonicalBrand`](../packages/sites/src/core/theme.ts) | function | — | The minimal brand as a design-system brand (Genesis's neutrals and status colours, the brand's primary and fonts). |
 | [`TokenOverrides`](../packages/sites/src/core/schemas.ts) | const | — | A site's theme choices on top of the brand: token choices only, never raw CSS, so a site stays inside the design system. |
 | [`unregisterSection`](../packages/sites/src/core/registry.ts) | function | — | Remove a host section kind (tests, hot reload). Built-ins can't be removed, only replaced. |
+| [`upsertRedirect`](../packages/sites/src/core/redirects.ts) | function | — | The redirects with `next` added, or put in place of the one from `replacing`. Redirects that went to `next.from` go straight to `next.to` (no chains), and any left pointing at their own address are dropped. |
 | [`validatePagePath`](../packages/sites/src/core/urls.ts) | function | — | Throws when the path can't be a page's. |
 | [`validatePostSlug`](../packages/sites/src/core/posts.ts) | function | — | Validate a post slug, throwing with a readable message. |
 | [`websiteJsonLd`](../packages/sites/src/core/seo.ts) | function | — | _(no summary)_ |
 | [`withCacheInvalidation`](../packages/sites/src/core/store.ts) | function | Beta | A store that purges the site's cached pages after every publish and rollback: `invalidate` gets `["site:<id>"]` and what happened. |
 
-### Types (67)
+### Types (70)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -10857,6 +10895,9 @@ export type { PostSummary };
 export type { PostsContext };
 export type { PreparedRelease };
 export type { PublishOptions };
+export type { RedirectContext };
+export type { RedirectDestination };
+export type { RedirectMatch };
 export type { RegisterSectionOptions };
 export type { Release };
 export type { ReleaseMeta };
@@ -10898,13 +10939,14 @@ export type { ThemePair };
 
 **Barrel:** [`packages/sites/src/sections/index.ts`](../packages/sites/src/sections/index.ts)
 
-### Other exports (25)
+### Other exports (28)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
 | Name | Kind | Stability | Summary |
 | --- | --- | --- | --- |
 | [`Anchor`](../packages/sites/src/sections/shared.tsx) | const | — | An in-page anchor (`#contact`): lowercase letters, digits and hyphens. |
+| [`answerToRichText`](../packages/sites/src/sections/faq.tsx) | function | — | Version 1 answers were plain strings: a blank line between paragraphs and a single line break kept as a break. Version 2 holds the same as rich text. |
 | [`builtInSections`](../packages/sites/src/sections/index.ts) | const | — | The built-in sections, in the editor's order. |
 | [`ButtonLink`](../packages/sites/src/sections/shared.tsx) | function | — | A link drawn as a button: at least 44px tall, with the focus ring. |
 | [`CHIP_TONES`](../packages/sites/src/sections/schedule.tsx) | const | — | How a session type's chip is drawn, from the brand's own colours. |
@@ -10912,6 +10954,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`fileHref`](../packages/sites/src/sections/shared.tsx) | function | — | A file's href: checked again, under the base path when it is a site path. Null when it isn't safe. |
 | [`formatPostDate`](../packages/sites/src/sections/blog-list.tsx) | function | — | A post's date as the page says it, in UTC so every visitor sees the same day. |
 | [`formatTime`](../packages/sites/src/sections/schedule.tsx) | function | — | `06:15` as the page says it: `6:15 am` or `06:15`. |
+| [`HeadingAccent`](../packages/sites/src/sections/shared.tsx) | const | — | A phrase inside a heading to set in the accent colour ("Strong <em>together</em>"). |
 | [`HiddenTitle`](../packages/sites/src/sections/shared.tsx) | function | — | A section with no visible title still needs a name: a visually hidden one. |
 | [`ICONS`](../packages/sites/src/sections/shared.tsx) | const | — | _(no summary)_ |
 | [`ItemTitle`](../packages/sites/src/sections/shared.tsx) | function | — | An item's title inside a section: one level below the section's. |
@@ -10929,6 +10972,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`TextLink`](../packages/sites/src/sections/shared.tsx) | function | — | A text link: underlined, at least 24px tall (WCAG 2.5.8), and 44px on a touch screen. |
 | [`titleId`](../packages/sites/src/sections/shared.tsx) | const | — | _(no summary)_ |
 | [`WEEKDAYS`](../packages/sites/src/sections/schedule.tsx) | const | — | _(no summary)_ |
+| [`withAccent`](../packages/sites/src/sections/shared.tsx) | function | — | A heading with its accent phrase highlighted: the first place the phrase appears (any case). A phrase the heading doesn't contain changes nothing. On an accent or inverse band the brand colour would vanish, so the phrase is underlined th... |
 
 ### Types (4)
 
@@ -11052,7 +11096,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`movePageInList`](../packages/sites/src/editor/site-actions.ts) | function | — | Move one page up or down the list (through `reorderPages`, when the store has it). `within` limits the list being reordered (the Pages panel's own pages, not the landing pages): the page swaps with the next one that passes it. |
 | [`NODE_KEYS`](../packages/sites/src/editor/data.ts) | const | — | Keys a section schema may not use: they carry the node's own fields. |
 | [`nodeToItem`](../packages/sites/src/editor/data.ts) | function | — | A node as a Puck item, at its section's current version. Unknown types keep their props, so nothing is lost. |
-| [`pageTemplates`](../packages/sites/src/editor/site-actions.ts) | function | Beta | The templates the Add page dialog offers: a blank page, the one-click landing page from the brand, and each page of the starter site (about, contact) after its home page. |
+| [`pageTemplates`](../packages/sites/src/editor/site-actions.ts) | function | Beta | The page templates: a blank page, the one-click landing page from the brand, the 404 page, and each page of the starter site (about, contact) after its home page. The Add page dialog offers all but the landing page (made under Landing pa... |
 | [`pathProblems`](../packages/sites/src/editor/site-actions.ts) | function | — | Why a path can't be a page's here (empty when it can): the pattern, reserved paths, and pages already there. |
 | [`placeholderSnapshot`](../packages/sites/src/editor/data.ts) | function | — | A hash of every placeholder node's props, to tell later whether it was edited. |
 | [`presetComponentName`](../packages/sites/src/editor/data.ts) | const | — | The Puck component name of a section's preset: `hero` for the first, `hero__1` for the second (`_` never appears in a section type, and Puck builds ids from the name, so it must be id-safe). |
@@ -11069,7 +11113,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`uploadProblem`](../packages/sites/src/editor/asset-picker.tsx) | function | — | Why an upload can't be used (or null). |
 | `usePuck` | value | — | _(no summary)_ |
 
-### Types (22)
+### Types (23)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -11094,6 +11138,7 @@ export type { PuckConfig };
 export type { PuckData };
 export type { PuckItem };
 export type { PuckOverrides };
+export type { RedirectDestination };
 export type { SectionFields };
 export type { SiteCheck };
 ```
@@ -14716,7 +14761,7 @@ React Native components (NativeWind v4-5). Use in Expo / RN surfaces.
 
 **Barrel:** [`packages/ui-native/src/index.ts`](../packages/ui-native/src/index.ts)
 
-### Components (138)
+### Components (139)
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
@@ -14827,6 +14872,7 @@ React Native components (NativeWind v4-5). Use in Expo / RN surfaces.
 | [`NativeSummaryCard`](../packages/ui-native/src/components/resource.tsx) | `NativeSummaryCardProps` | — | _(no summary)_ |
 | [`NativeSwipeRow`](../packages/ui-native/src/components/swipe-row.tsx) | `NativeSwipeRowProps` | — | _(no summary)_ |
 | [`NativeSwitch`](../packages/ui-native/src/components/switch.tsx) | `NativeSwitchProps` | — | _(no summary)_ |
+| [`NativeSwitchLabel`](../packages/ui-native/src/components/switch.tsx) | `NativeSwitchLabelProps` | — | Names any NativeSwitch inside it (a row's trailing control) with the row's title, or hides it in a row that is the switch. |
 | [`NativeTabBar`](../packages/ui-native/src/components/tab-bar.tsx) | `NativeTabBarProps` | — | _(no summary)_ |
 | [`NativeTabs`](../packages/ui-native/src/components/tabs.tsx) | `NativeTabsProps` | — | _(no summary)_ |
 | [`NativeTabsContent`](../packages/ui-native/src/components/tabs.tsx) | `NativeTabsContentProps` | — | _(no summary)_ |
@@ -14859,7 +14905,7 @@ React Native components (NativeWind v4-5). Use in Expo / RN surfaces.
 | [`TabBarVisibilityProvider`](../packages/ui-native/src/layouts/tab-bar-visibility.tsx) | `TabBarVisibilityProviderProps` | — | Holds whether the tab bar is hidden, for the tab navigator it wraps. |
 | [`ThreadPage`](../packages/ui-native/src/layouts/thread-page.tsx) | `ThreadPageProps` | — | _(no summary)_ |
 
-### Other exports (81)
+### Other exports (82)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -14872,6 +14918,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`badgeVariants`](../packages/ui-native/src/components/badge.tsx) | value | — | _(no summary)_ |
 | [`buttonTextVariants`](../packages/ui-native/src/components/button.tsx) | value | — | _(no summary)_ |
 | [`buttonVariants`](../packages/ui-native/src/components/button.tsx) | value | — | _(no summary)_ |
+| [`closeOpenSwipeRow`](../packages/ui-native/src/components/swipe-row.tsx) | function | Beta | Closes the swipe row whose actions are open, if any: a list calls it as it starts to scroll (NativeResourceView and InboxPage do), as iOS closes an open row then. An app's own list of NativeSwipeRows (or NativeListItems with `actions`) c... |
 | [`cn`](../packages/ui-native/src/utils.ts) | function | — | _(no summary)_ |
 | [`composeHeaderOptions`](../packages/ui-native/src/layouts/screen-container.tsx) | function | — | Compose a `<Stack.Screen options={...}>` object from Layer-3 named props + a direct `headerOptions` passthrough. Layouts call this and pass the result to `<Stack.Screen>` so the host's expo-router stack renders a platform-native large ti... |
 | [`confirmDiscardChanges`](../packages/ui-native/src/layouts/settings-sub-page.tsx) | function | — | Default leave-guard helper. Pops a native Alert with Discard / Keep Editing buttons; calls `proceed()` only if the user opts to discard. |
@@ -14947,7 +14994,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useThreadJump`](../packages/core/src/conversation/use-thread-jump.ts) | function | — | _(no summary)_ |
 | [`useToast`](../packages/ui-native/src/components/toast.tsx) | function | — | _(no summary)_ |
 
-### Types (119)
+### Types (121)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -14968,6 +15015,7 @@ export type { GalleryTileAspect };
 export type { GenesisDatePickerComponent };
 export type { GenesisDatePickerProps };
 export type { GenesisFilePicker };
+export type { GenesisGestureModule };
 export type { GenesisGlassModule };
 export type { GenesisHapticsModule };
 export type { GenesisIconComponent };
@@ -14982,6 +15030,7 @@ export type { GenesisMenuComponent };
 export type { GenesisModules };
 export type { GenesisNavigationModule };
 export type { GenesisNavigationTheme };
+export type { GenesisPanGesture };
 export type { GenesisReanimatedModule };
 export type { GenesisRouterModule };
 export type { GenesisSvgModule };
@@ -15079,7 +15128,7 @@ export type { UseThreadJumpOptions };
 
 **Barrel:** [`packages/ui-native/src/components/index.ts`](../packages/ui-native/src/components/index.ts)
 
-### Components (118)
+### Components (119)
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
@@ -15180,6 +15229,7 @@ export type { UseThreadJumpOptions };
 | [`NativeSummaryCard`](../packages/ui-native/src/components/resource.tsx) | `NativeSummaryCardProps` | — | _(no summary)_ |
 | [`NativeSwipeRow`](../packages/ui-native/src/components/swipe-row.tsx) | `NativeSwipeRowProps` | — | _(no summary)_ |
 | [`NativeSwitch`](../packages/ui-native/src/components/switch.tsx) | `NativeSwitchProps` | — | _(no summary)_ |
+| [`NativeSwitchLabel`](../packages/ui-native/src/components/switch.tsx) | `NativeSwitchLabelProps` | — | Names any NativeSwitch inside it (a row's trailing control) with the row's title, or hides it in a row that is the switch. |
 | [`NativeTabBar`](../packages/ui-native/src/components/tab-bar.tsx) | `NativeTabBarProps` | — | _(no summary)_ |
 | [`NativeTabs`](../packages/ui-native/src/components/tabs.tsx) | `NativeTabsProps` | — | _(no summary)_ |
 | [`NativeTabsContent`](../packages/ui-native/src/components/tabs.tsx) | `NativeTabsContentProps` | — | _(no summary)_ |
@@ -15202,7 +15252,7 @@ export type { UseThreadJumpOptions };
 | [`NativeZoomablePhoto`](../packages/ui-native/src/components/lightbox-zoom.tsx) | `NativeZoomablePhotoProps` | — | The page: iOS's zooming scroll view, or Android's pinch and pan. |
 | [`Stack`](../packages/ui-native/src/components/layout/index.ts) | `StackProps` | — | _(no summary)_ |
 
-### Other exports (43)
+### Other exports (44)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -15213,6 +15263,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`badgeVariants`](../packages/ui-native/src/components/badge.tsx) | value | — | _(no summary)_ |
 | [`buttonTextVariants`](../packages/ui-native/src/components/button.tsx) | value | — | _(no summary)_ |
 | [`buttonVariants`](../packages/ui-native/src/components/button.tsx) | value | — | _(no summary)_ |
+| [`closeOpenSwipeRow`](../packages/ui-native/src/components/swipe-row.tsx) | function | Beta | Closes the swipe row whose actions are open, if any: a list calls it as it starts to scroll (NativeResourceView and InboxPage do), as iOS closes an open row then. An app's own list of NativeSwipeRows (or NativeListItems with `actions`) c... |
 | [`DEFAULT_GALLERY_RATIO`](../packages/core/src/gallery/index.ts) | const | — | Used when an item has no `width`/`height` (or a degenerate one). |
 | [`defaultNativeLightboxLabels`](../packages/ui-native/src/components/lightbox.tsx) | const | — | _(no summary)_ |
 | [`FULL_SCREEN_DARK`](../packages/ui-native/src/components/full-screen-modal.tsx) | const | — | The dark tone's backdrop: media reads best on true black in light and dark mode alike. |
@@ -15252,7 +15303,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useReduceTransparency`](../packages/ui-native/src/components/glass-surface.tsx) | function | — | True while the user has Reduce Transparency on (iOS), `null` until the first answer. Always false elsewhere, and on a runtime that can't say. |
 | [`useToast`](../packages/ui-native/src/components/toast.tsx) | function | — | _(no summary)_ |
 
-### Types (74)
+### Types (76)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -15268,6 +15319,7 @@ export type { GalleryTileAspect };
 export type { GenesisDatePickerComponent };
 export type { GenesisDatePickerProps };
 export type { GenesisFilePicker };
+export type { GenesisGestureModule };
 export type { GenesisGlassModule };
 export type { GenesisIconComponent };
 export type { GenesisIconSet };
@@ -15281,6 +15333,7 @@ export type { GenesisMenuComponent };
 export type { GenesisModules };
 export type { GenesisNavigationModule };
 export type { GenesisNavigationTheme };
+export type { GenesisPanGesture };
 export type { GenesisReanimatedModule };
 export type { GenesisRouterModule };
 export type { GenesisSvgModule };
@@ -15630,4 +15683,16 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | Name | Kind | Stability | Summary |
 | --- | --- | --- | --- |
 | [`lucideIcons`](../packages/ui-native/src/icons/lucide.ts) | const | — | _(no summary)_ |
+
+---
+
+## @marktiderman/genesis-ui-native/menus/expo-ui
+
+**Barrel:** [`packages/ui-native/src/menus/expo-ui.ts`](../packages/ui-native/src/menus/expo-ui.ts)
+
+### Components (1)
+
+| Name | Props | Stability | Summary |
+| --- | --- | --- | --- |
+| [`NativeSystemMenu`](../packages/ui-native/src/menus/native-system-menu.tsx) | `NativeSystemMenuProps` | — | _(no summary)_ |
 

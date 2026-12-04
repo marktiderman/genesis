@@ -17,7 +17,7 @@ which commit shipped.
    bump type). Merge the PR. Work usually lands in a `staging/*` (or
    `prestage/*`) batch first, then reaches `main` in one release PR; PRs into a
    batch run the same CI as PRs into `main` (build, typecheck, test, features,
-   lint, Storybook, self-lint, tarball integrity, CodeQL).
+   lint, Storybook, tarball integrity, CodeQL).
 2. The Release workflow opens or updates a **"chore: version packages"** PR.
 3. Merge that PR. Release runs again, checks npm trusts it for every package
    about to publish, publishes, then tags and creates GitHub releases.

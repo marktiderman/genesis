@@ -56,7 +56,7 @@ jobs:
           # Full history: the script diffs HEAD against the PR base ref to
           # target only the packages that changed (fast path).
           fetch-depth: 0
-          # Commit graph only — see the same note in genesis-lint.yml. blob:none
+          # Commit graph only. blob:none
           # keeps the graph, so the base-ref diff that picks which packages to
           # pack is unchanged; only file contents become lazy.
           #

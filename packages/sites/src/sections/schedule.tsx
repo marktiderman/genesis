@@ -25,7 +25,7 @@ const Day = z.enum(WEEKDAYS);
  * stays readable (and version 2 moves it into `host`) because stored data
  * still has it.
  */
-const LEGACY_HOST = "coach"; // industry-words: allow (a stored key from before version 2)
+const LEGACY_HOST = "coach"; // a stored key from before version 2
 
 const DAY_NAMES: Record<Weekday, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 const DAY_SHORT: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
