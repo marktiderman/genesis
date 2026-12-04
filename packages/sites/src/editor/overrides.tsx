@@ -177,6 +177,19 @@ function ComponentItem({ name, info, announce }: { name: string; info: ReadonlyM
       copy.setAttribute("aria-hidden", "true");
       copy.inert = true;
     }
+    // The drag library makes the item itself a focusable button, around the Add button:
+    // nested controls. Dragging is for the mouse; the keyboard and assistive tech use Add.
+    const item = ref.current?.closest<HTMLElement>("[data-puck-drawer-item]");
+    if (!item || item === copy?.querySelector("[data-puck-drawer-item]")) return;
+    const plain = () => {
+      for (const name of ["role", "tabindex", "aria-roledescription", "aria-describedby", "aria-pressed", "aria-disabled"]) {
+        if (item.hasAttribute(name)) item.removeAttribute(name);
+      }
+    };
+    plain();
+    const observer = new MutationObserver(plain);
+    observer.observe(item, { attributes: true, attributeFilter: ["role", "tabindex", "aria-roledescription", "aria-describedby", "aria-pressed", "aria-disabled"] });
+    return () => observer.disconnect();
   }, []);
   // Puck's wrapper is the drag handle; a section at its limit has `insert` off (config.tsx), so it can't be dragged.
   return (
@@ -197,7 +210,7 @@ function ComponentItem({ name, info, announce }: { name: string; info: ReadonlyM
           Limit reached
         </Badge>
       ) : (
-        <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 px-2" aria-label={`Add ${label}`} disabled={locked} onPointerDown={(e) => e.stopPropagation()} onClick={add}>
+        <Button type="button" size="sm" variant="outline" className="h-7 min-w-11 shrink-0 px-2" aria-label={`Add ${label}`} disabled={locked} onPointerDown={(e) => e.stopPropagation()} onClick={add}>
           Add
         </Button>
       )}
