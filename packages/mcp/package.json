@@ -206,15 +206,6 @@
             ],
             "summary": "Loopback callbacks (http on 127.0.0.1, [::1] or localhost, any port), as desktop and command-line clients use: allowed with a warning, or off."
           },
-          "redirectMode": {
-            "type": "string",
-            "default": "enforce",
-            "options": [
-              "enforce",
-              "warn"
-            ],
-            "summary": "enforce refuses a callback outside the list; warn lets any https callback through with a warning (for debugging)."
-          },
           "acceptAppSessions": {
             "type": "boolean",
             "default": false,

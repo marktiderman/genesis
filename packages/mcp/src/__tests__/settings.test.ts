@@ -21,7 +21,7 @@ describe("settings", () => {
       allowedOrigins: [],
       livenessCacheSeconds: 0,
       scopesSupported: ["openid", "email", "profile"],
-      redirects: { httpsRedirects: [], loopback: "any-port", mode: "enforce" },
+      redirects: { httpsRedirects: [], loopback: "any-port" },
       acceptAppSessions: false,
     });
   });
@@ -32,11 +32,11 @@ describe("settings", () => {
         "mcp.enabled": { value: true },
         "mcp.resources": { value: ["https://acme.example/api/mcp"] },
         "mcp.httpsRedirects": { value: ["https://client.example/cb"] },
-        "mcp.redirectMode": { value: "warn" },
+        "mcp.loopback": { value: "off" },
       },
     });
     const s = toMcpSettings(resolved);
-    expect(s).toMatchObject({ enabled: true, resources: ["https://acme.example/api/mcp"], redirects: { httpsRedirects: ["https://client.example/cb"], mode: "warn" } });
+    expect(s).toMatchObject({ enabled: true, resources: ["https://acme.example/api/mcp"], redirects: { httpsRedirects: ["https://client.example/cb"], loopback: "off" } });
     expect(toMcpSettings({ "mcp.livenessCacheSeconds": 600, "mcp.loopback": "sometimes" })).toMatchObject({ livenessCacheSeconds: 0, redirects: { loopback: "any-port" } });
     expect(toMcpSettings({ "mcp.livenessCacheSeconds": 30 }).livenessCacheSeconds).toBe(30);
   });

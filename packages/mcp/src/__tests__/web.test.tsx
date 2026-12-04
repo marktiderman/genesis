@@ -9,7 +9,7 @@ import { ConnectedAppsPanel, OAuthConsentPage, type ConsentAuthClient, type Gran
 afterEach(cleanup);
 
 const CALLBACK = "https://client.example/oauth/callback";
-const policy: RedirectPolicy = { httpsRedirects: [CALLBACK], loopback: "any-port", mode: "enforce" };
+const policy: RedirectPolicy = { httpsRedirects: [CALLBACK], loopback: "any-port" };
 const user = { id: "u1", email: "owner@example.test" };
 
 function consentClient() {
@@ -114,11 +114,11 @@ describe("OAuthConsentPage", () => {
     expect(onLeave).not.toHaveBeenCalled();
   });
 
-  it("shows an unlisted https callback with a warning in warn mode", async () => {
+  it("refuses an unlisted https callback: no Allow", async () => {
     c.oauth.getAuthorizationDetails.mockResolvedValue({ data: { authorization_id: "abc", client: { name: "A" }, redirect_uri: "https://other.example/cb" }, error: null });
-    page(c, { redirects: { ...policy, mode: "warn" } });
-    expect(await screen.findByTestId("oauth-consent-unlisted")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
+    page(c);
+    expect(await screen.findByText("This app can't be connected")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
   });
 
   it("refuses an answer that would send the browser somewhere unsafe", async () => {

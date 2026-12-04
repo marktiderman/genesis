@@ -51,12 +51,6 @@ export const MCP_SETTING_SPECS = {
     options: ["any-port", "off"],
     summary: "Loopback callbacks (http on 127.0.0.1, [::1] or localhost, any port), as desktop and command-line clients use: allowed with a warning, or off.",
   },
-  redirectMode: {
-    type: "string",
-    default: "enforce",
-    options: ["enforce", "warn"],
-    summary: "enforce refuses a callback outside the list; warn lets any https callback through with a warning (for debugging).",
-  },
   acceptAppSessions: {
     type: "boolean",
     default: false,
@@ -73,8 +67,6 @@ export interface RedirectPolicy {
   readonly httpsRedirects: readonly string[];
   /** Loopback (RFC 8252 §7.3): http on 127.0.0.1, [::1] or localhost, any port. `"off"` refuses it. */
   readonly loopback: "any-port" | "off";
-  /** `"enforce"` refuses anything else; `"warn"` lets any https callback through, with a warning. */
-  readonly mode: "enforce" | "warn";
 }
 
 /** The settings' values, typed, with every default filled. @stability Experimental */
@@ -122,7 +114,6 @@ export function toMcpSettings(input?: SettingsInput | null): McpSettings {
     redirects: Object.freeze({
       httpsRedirects: strings("httpsRedirects"),
       loopback: read<RedirectPolicy["loopback"]>("loopback"),
-      mode: read<RedirectPolicy["mode"]>("redirectMode"),
     }),
     acceptAppSessions: read<boolean>("acceptAppSessions"),
   });

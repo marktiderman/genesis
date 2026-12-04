@@ -143,7 +143,6 @@ answers, and only sends the browser to a callback the redirect policy permits:
 - a listed https callback (`mcp.httpsRedirects`, exact match; any query);
 - a loopback callback (`http` on `127.0.0.1`, `[::1]` or `localhost`, any port), with a warning
   that a program on this computer is asking, unless `mcp.loopback` is `off`;
-- in `warn` mode only, any other https callback, with a warning.
 
 A callback outside the policy gets no Allow button and no redirect: the request is denied and the
 page says why. A request the person already approved is forwarded straight back only to a listed
@@ -180,7 +179,6 @@ Declared as the `mcp` namespace (`mcpSettings`, from `@marktiderman/genesis-conf
 | `mcp.scopesSupported` | `openid email profile` | What the metadata advertises; `offline_access` is left out. |
 | `mcp.httpsRedirects` | `[]` | The https callbacks the consent page sends the browser to. |
 | `mcp.loopback` | `any-port` | `any-port` or `off`: loopback callbacks for CLIs and desktop apps. |
-| `mcp.redirectMode` | `enforce` | `enforce`, or `warn` to let unlisted https callbacks through with a warning. |
 | `mcp.acceptAppSessions` | `false` | Accept the app's own sign-in tokens too (a first-party CLI). |
 
 What isn't a setting: the audience check, the OAuth client check (a token with no `client_id` is

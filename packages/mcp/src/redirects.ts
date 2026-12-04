@@ -11,18 +11,16 @@ import type { RedirectPolicy } from "./settings";
  * What a callback is under a policy:
  * - `listed`: one of the policy's https callbacks;
  * - `loopback`: a program on this computer (shown with a warning, never forwarded to unasked);
- * - `allowed`: any other https callback, only in `"warn"` mode (shown with a warning);
  * - `refused`: anything else.
  *
  * @stability Experimental
  */
-export type RedirectKind = "listed" | "loopback" | "allowed" | "refused";
+export type RedirectKind = "listed" | "loopback" | "refused";
 
-/** Listed callbacks: none. Loopback: any port. Mode: enforce. @stability Experimental */
+/** Listed callbacks: none. Loopback: any port. @stability Experimental */
 export const DEFAULT_REDIRECT_POLICY: RedirectPolicy = Object.freeze({
   httpsRedirects: Object.freeze([]) as readonly string[],
   loopback: "any-port",
-  mode: "enforce",
 });
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "localhost"]);
@@ -40,7 +38,6 @@ export function toRedirectKind(url: string | null | undefined, policy: RedirectP
   if (u.protocol === "https:" && LOOPBACK_HOSTS.has(u.hostname)) return "refused";
   if (u.protocol === "https:" && policy.httpsRedirects.includes(base)) return "listed";
   if (u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname)) return policy.loopback === "any-port" ? "loopback" : "refused";
-  if (u.protocol === "https:" && policy.mode === "warn") return "allowed";
   return "refused";
 }
 

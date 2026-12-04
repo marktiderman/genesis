@@ -63,7 +63,7 @@ type View =
       kind: "confirm";
       client: string;
       host: string;
-      redirect: "listed" | "loopback" | "allowed";
+      redirect: "listed" | "loopback";
       email: string;
       userId: string;
       busy: boolean;
@@ -249,14 +249,6 @@ export function OAuthConsentPage(props: OAuthConsentPageProps) {
                 testID={`${testID}-loopback`}
                 title="This sends you back to a program on this computer"
                 description="Any program on your computer can claim to be this app. Allow only if you just started this connection yourself, from a program you trust."
-              />
-            )}
-            {view.redirect === "allowed" && (
-              <InlineAlert
-                variant="warning"
-                testID={`${testID}-unlisted`}
-                title={`${view.host} isn't one of the apps ${appName} knows`}
-                description="Anyone can register an app under any name. Allow only if you trust where it sends you."
               />
             )}
             <div className="flex flex-col gap-2">

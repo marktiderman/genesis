@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_REDIRECT_POLICY, isAutoForwardPermitted, isRedirectPermitted, toRedirectKind, type RedirectPolicy } from "../index";
 
 const CALLBACK = "https://client.example/oauth/callback";
-const policy: RedirectPolicy = { httpsRedirects: [CALLBACK], loopback: "any-port", mode: "enforce" };
+const policy: RedirectPolicy = { httpsRedirects: [CALLBACK], loopback: "any-port" };
 
 describe("the consent page's redirect policy", () => {
   it("lists exact https callbacks, any query", () => {
@@ -28,21 +28,21 @@ describe("the consent page's redirect policy", () => {
       expect(toRedirectKind(url, policy)).toBe("refused");
   });
 
-  it("lets any https callback through in warn mode, as unlisted", () => {
-    expect(toRedirectKind("https://other.example/cb", { ...policy, mode: "warn" })).toBe("allowed");
-    expect(toRedirectKind("acme://cb", { ...policy, mode: "warn" })).toBe("refused");
+  it("refuses an unlisted https callback", () => {
+    expect(toRedirectKind("https://other.example/cb", policy)).toBe("refused");
+    expect(isRedirectPermitted("https://other.example/cb", policy)).toBe(false);
   });
 
   it("auto-forwards only to a listed https callback, never loopback", () => {
     expect(isAutoForwardPermitted(`${CALLBACK}?code=x`, policy)).toBe(true);
     expect(isAutoForwardPermitted("http://127.0.0.1:1/callback?code=x", policy)).toBe(false);
-    expect(isAutoForwardPermitted("https://other.example/cb", { ...policy, mode: "warn" })).toBe(false);
+    expect(isAutoForwardPermitted("https://other.example/cb", policy)).toBe(false);
     expect(isRedirectPermitted("http://127.0.0.1:1/callback", policy)).toBe(true);
   });
 
   it("defaults to loopback only", () => {
     expect(toRedirectKind(CALLBACK)).toBe("refused");
     expect(toRedirectKind("http://127.0.0.1:1/callback")).toBe("loopback");
-    expect(DEFAULT_REDIRECT_POLICY).toEqual({ httpsRedirects: [], loopback: "any-port", mode: "enforce" });
+    expect(DEFAULT_REDIRECT_POLICY).toEqual({ httpsRedirects: [], loopback: "any-port" });
   });
 });
