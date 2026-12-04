@@ -1,0 +1,40 @@
+# Components: the notifications feed and channel preferences on an in-memory client. Sends a new
+# one, marks everything read from the header, then opens the preferences.
+appId: com.streamlineddigital.genesis.dev
+tags:
+  - workbench
+  - components
+---
+- runFlow: ../subflows/open-workbench.yaml
+- tapOn: "Components"
+- scrollUntilVisible:
+    element:
+      id: "workbench-open-notifications"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+- tapOn:
+    id: "workbench-open-notifications"
+- extendedWaitUntil:
+    visible: "Ada Lovelace sent a message"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: notifications
+- tapOn:
+    id: "workbench-notifications-send"
+- extendedWaitUntil:
+    visible: "Edsger Dijkstra sent a message"
+    timeout: 5000
+- tapOn:
+    id: "notifications-mark-all-read"
+- extendedWaitUntil:
+    visible: "All caught up"
+    timeout: 5000
+- takeScreenshot: notifications-read
+- tapOn: "Preferences"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-notifications-preferences"
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: notifications-preferences

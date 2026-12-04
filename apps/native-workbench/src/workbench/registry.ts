@@ -12,6 +12,11 @@ import { componentsBoard } from "./screens/board";
 import { componentsCards, componentsControls, componentsFeedback } from "./screens/components";
 import { headerDrilldown, headerLarge } from "./screens/header";
 import { layoutsDetailPage, layoutsSettingsPage } from "./screens/layouts";
+import { messagesChatTour } from "./screens/chat-tour";
+import { componentsForms } from "./screens/forms";
+import { layoutsResourceList } from "./screens/lists";
+import { componentsNotifications } from "./screens/notifications";
+import { standardsTheme } from "./screens/theme";
 import { messagesBubbles, messagesChatDetails, messagesChatInbox, messagesInbox, messagesLook } from "./screens/messages";
 import { placeExit } from "./screens/place-exit";
 import { previewScreen } from "./screens/preview-screen";
@@ -47,12 +52,17 @@ export const workbenchScreens: readonly WorkbenchScreen[] = [
   tabBarHidden,
   placeExit,
   previewScreen,
+  standardsTheme,
   componentsControls,
   componentsFeedback,
   componentsCards,
   componentsBoard,
+  componentsForms,
+  componentsNotifications,
   layoutsSettingsPage,
   layoutsDetailPage,
+  layoutsResourceList,
+  messagesChatTour,
   messagesInbox,
   messagesBubbles,
   messagesChatInbox,

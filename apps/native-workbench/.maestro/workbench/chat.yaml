@@ -1,0 +1,47 @@
+# Messages: chat end to end on the in-memory client. Opens the inbox, opens Ada's conversation, sends a message, sees it land, then sees Ada type and reply.
+appId: com.streamlineddigital.genesis.dev
+tags:
+  - workbench
+  - messages
+---
+- runFlow: ../subflows/open-workbench.yaml
+- tapOn: "Messages"
+- scrollUntilVisible:
+    element:
+      id: "workbench-open-chat"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "workbench-open-chat"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-chat-list-row-c-ada"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: chat-inbox
+- tapOn:
+    id: "workbench-chat-list-row-c-ada"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-chat-thread-composer-input"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: chat-thread
+- tapOn:
+    id: "workbench-chat-thread-composer-input"
+- inputText: "Fixed it, have a look"
+- tapOn:
+    id: "workbench-chat-thread-composer-send"
+- extendedWaitUntil:
+    visible: "Fixed it, have a look"
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: "workbench-chat-thread-typing"
+    timeout: 5000
+- takeScreenshot: chat-typing
+- extendedWaitUntil:
+    visible: "Perfect, thank you!"
+    timeout: 8000
+- waitForAnimationToEnd
+- takeScreenshot: chat-reply

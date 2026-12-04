@@ -1,0 +1,48 @@
+# Components: forms. Types a company name and saves the otherwise empty "New client" form to see
+# every other check at once, then opens the questionnaire (Genesis Forms, one question per step).
+appId: com.streamlineddigital.genesis.dev
+tags:
+  - workbench
+  - components
+---
+- runFlow: ../subflows/open-workbench.yaml
+- tapOn: "Components"
+- scrollUntilVisible:
+    element:
+      id: "workbench-open-forms"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+- tapOn:
+    id: "workbench-open-forms"
+- extendedWaitUntil:
+    visible:
+      id: "workbench-forms"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: forms
+- tapOn:
+    id: "workbench-forms-company"
+- inputText: "Acme Ltd"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "workbench-forms-submit"
+    direction: DOWN
+- tapOn:
+    id: "workbench-forms-submit"
+- extendedWaitUntil:
+    visible: "Acme Ltd is already a client."
+    timeout: 5000
+- assertVisible:
+    id: "workbench-forms-summary"
+- takeScreenshot: forms-checked
+- scrollUntilVisible:
+    element:
+      id: "workbench-forms-mode"
+    direction: UP
+- tapOn: "Questionnaire"
+- extendedWaitUntil:
+    visible: "What should we call you?"
+    timeout: 10000
+- takeScreenshot: forms-questionnaire
