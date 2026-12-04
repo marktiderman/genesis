@@ -29,6 +29,7 @@ import { getSection, type AnySectionDefinition } from "./registry";
 import { PostDoc, PostSlug } from "./posts";
 import type { PageKind, ReleasePage, ReleaseSnapshot, SectionNode, SiteDoc } from "./schemas";
 import { contrastRatio, type SiteTheme } from "./theme";
+import { redirectLoops } from "./seo";
 import { isReservedPath, pagePathProblems, type ReservedPaths } from "./urls";
 
 export interface SiteIssue {
@@ -258,6 +259,13 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
   }
   if (!paths.has("/")) issues.push({ severity: "error", code: "no-home", message: "The site has no home page (a page at /)." });
   issues.push(...checkBlog(snapshot, lookup));
+  // Redirects that lead back to where they started, through each other, as the handler follows them.
+  const postBase = snapshot.pages.find((p) => p.kind === "post")?.path;
+  const mayBePost = (p: string) => postBase !== undefined && p.startsWith(`${postBase === "/" ? "" : postBase}/`);
+  const selfLoops = new Set(issues.filter((i) => i.code === "redirect-loop").map((i) => i.path));
+  for (const from of redirectLoops(snapshot.site.redirects, (p) => paths.has(p) || mayBePost(p))) {
+    if (!selfLoops.has(from)) issues.push({ severity: "error", code: "redirect-loop", path: from, message: `Following the redirect from ${from} comes back to an address it passed (or never ends): visitors would never arrive.` });
+  }
   for (const r of snapshot.site.redirects) {
     // Exact redirects answer before pages, so the page there could never be reached (pages win over a prefix).
     if (r.match !== "prefix" && paths.has(r.from)) issues.push({ severity: "error", code: "redirect-shadows-page", path: r.from, message: `The redirect from ${r.from} hides the page there; remove the redirect.` });

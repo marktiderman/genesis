@@ -113,6 +113,7 @@ export {
   isUnderPrefix,
   matchPrefixRedirect,
   matchRedirect,
+  redirectLoops,
   organizationJsonLd,
   pageMeta,
   pageTitle,

@@ -10,6 +10,7 @@
 import { isLandingPage } from "./landing";
 import { isNotFoundPage, NOT_FOUND_PATH } from "./not-found";
 import type { PageMeta, Redirect } from "./schemas";
+import { redirectLoops } from "./seo";
 import { DEFAULT_RESERVED_PATHS, isSafeHref, pagePathProblems, type ReservedPaths } from "./urls";
 
 /**
@@ -77,6 +78,10 @@ export function redirectToProblems(from: string, to: string, ctx: RedirectContex
   if (how.keepRest && target === null) return ["Keeping the rest of the address needs a site path (/team), not a full link."];
   const onward = target === null ? undefined : ctx.redirects.find((r) => r.from === target && r.from !== ctx.editing);
   if (onward) return [`${target} redirects to ${onward.to} itself; choose ${onward.to} instead.`];
+  // Through the other redirects (an address under a prefix one, say) it may still come back here.
+  const after = upsertRedirect(ctx.redirects, { from, to, status: 301, ...(how.match ? { match: how.match } : {}), ...(how.keepRest ? { keepRest: true } : {}) }, ctx.editing);
+  const pages = new Set(ctx.pages.map((p) => p.path));
+  if (redirectLoops(after, (p) => pages.has(p)).length) return [`Visitors would go round in circles: following the redirects from ${from} comes back to an address they passed.`];
   return [];
 }
 
@@ -94,7 +99,10 @@ export function upsertRedirect(redirects: readonly Redirect[], next: Redirect, r
       placed = true;
       continue;
     }
-    const pointed = sitePathOf(r.to) === next.from ? { ...r, to: next.to } : r;
+    // Point straight at the new destination, unless that is under the redirect's own prefix (it would catch itself).
+    const target = sitePathOf(next.to);
+    const catchesItself = r.match === "prefix" && target !== null && (target === r.from || target.startsWith(`${r.from}/`));
+    const pointed = sitePathOf(r.to) === next.from && !catchesItself ? { ...r, to: next.to } : r;
     if (sitePathOf(pointed.to) !== pointed.from) out.push(pointed);
   }
   if (!placed) out.push(next);
