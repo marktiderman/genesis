@@ -95,5 +95,48 @@ describe("serving a page with show dates", () => {
     const menu = (nav: { label: string; href: string }[]) => checkRelease(snapshot(nav)).filter((i) => i.code === "menu-dated-page");
     expect(menu([{ label: "Sale", href: "/sale#top" }, { label: "About", href: "/about" }]).map((i) => [i.severity, i.path])).toEqual([["warning", "/sale"]]);
     expect(menu([{ label: "About", href: "/about" }])).toEqual([]);
+    // As a request resolves the link: a trailing slash or capitals still reach the page.
+    expect(menu([{ label: "Sale", href: "/SALE/?ref=menu" }]).map((i) => i.path)).toEqual(["/sale"]);
+  });
+});
+
+describe("the cache at a show date", () => {
+  async function dated(props: Record<string, unknown>) {
+    const store = await seededStore();
+    await store.createPage("starter", { path: "/sale", kind: "page", doc: { schemaVersion: 1, root: { props: { title: "Sale", ...props } }, content: [] } });
+    await store.publish("starter", { brand: exampleBrands.hilltop });
+    return store;
+  }
+  const serve = async (store: Awaited<ReturnType<typeof dated>>, path: string, now: () => Date) =>
+    (await handleSiteRequest(get(path), { store: store as never, brand: { getBrand: () => exampleBrands.hilltop }, siteId: "starter", unknownPath: "not-found", now }))!;
+  const cache = async (store: Awaited<ReturnType<typeof dated>>, path: string, when: number) => (await serve(store, path, () => new Date(when))).headers.get("cache-control");
+
+  it("rounds down to whole seconds, to 0 under a second", async () => {
+    const end = Date.parse(UNTIL);
+    const store = await dated({ showUntil: UNTIL });
+    expect(await cache(store, "/sale", end - 1900)).toBe("public, max-age=0, s-maxage=1");
+    expect(await cache(store, "/sale", end - 400)).toBe("public, max-age=0, s-maxage=0");
+    expect(await cache(store, "/sitemap.xml", end - 400)).toBe("public, max-age=0, s-maxage=0");
+  });
+
+  it("keeps the usual header only when its stale allowance also ends before the boundary", async () => {
+    const yearAndHalfDay = (31536000 + 43200) * 1000;
+    const end = Date.parse(UNTIL);
+    const store = await dated({ showUntil: UNTIL });
+    // A year and half a day away: fresh for the year, but serving it stale for a day would run past it.
+    expect(await cache(store, "/sale", end - yearAndHalfDay)).toBe("public, max-age=0, s-maxage=31536000");
+    expect(await cache(store, "/sitemap.xml", end - yearAndHalfDay)).toBe("public, max-age=0, s-maxage=31536000");
+    // Two years away: the usual header.
+    expect(await cache(store, "/sale", end - 2 * 31536000 * 1000)).toContain("stale-while-revalidate=86400");
+  });
+
+  it("measures the lifetime when the response goes out, not when the request came in", async () => {
+    const end = Date.parse(UNTIL);
+    const store = await dated({ showUntil: UNTIL });
+    // The clock reads an hour to the end at first, and ten minutes later by the time the page is rendered.
+    let reads = 0;
+    const res = await serve(store, "/sale", () => new Date(reads++ === 0 ? end - 3600_000 : end - 3000_000));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=3000");
   });
 });

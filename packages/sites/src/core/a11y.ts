@@ -31,7 +31,7 @@ import { PostDoc, PostSlug } from "./posts";
 import type { PageKind, ReleasePage, ReleaseSnapshot, SectionNode, SiteDoc } from "./schemas";
 import { contrastRatio, type SiteTheme } from "./theme";
 import { redirectLoops } from "./seo";
-import { isReservedPath, pagePathProblems, type ReservedPaths } from "./urls";
+import { isReservedPath, normalizeRequestPath, pagePathProblems, type ReservedPaths } from "./urls";
 
 export interface SiteIssue {
   severity: "error" | "warning";
@@ -266,7 +266,8 @@ export function checkRelease(snapshot: ReleaseSnapshot, options: CheckReleaseOpt
   // A menu item on a page with show dates is a dead link on every other page while it's hidden.
   const dated = new Set(snapshot.pages.filter((p) => p.doc.root.props.showFrom || p.doc.root.props.showUntil).map((p) => p.path));
   for (const item of snapshot.site.nav) {
-    const target = item.href.startsWith("/") ? item.href.split(/[?#]/)[0]! : null;
+    // As a request resolves it: `/SALE/` is the page at `/sale`.
+    const target = item.href.startsWith("/") ? normalizeRequestPath(item.href.split(/[?#]/)[0]!) : null;
     if (target && dated.has(target)) {
       issues.push({ severity: "warning", code: "menu-dated-page", path: target, message: `The menu's "${item.label}" goes to ${target}, which has show dates: outside them it's a broken link. Take it out of the menu, or link it from the page's content instead.` });
     }
