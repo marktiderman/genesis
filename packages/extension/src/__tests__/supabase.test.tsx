@@ -95,6 +95,16 @@ describe("chromeSessionStorage", () => {
     expect(await fake.storage.session!.get("k")).toEqual({ k: "v" });
   });
 
+  it("closes chrome.storage.local to content scripts before it holds the session, unless told not to", async () => {
+    const level = () =>
+      (fake.storage.local as unknown as { accessLevel: string }).accessLevel;
+    expect(level()).toBe("TRUSTED_AND_UNTRUSTED_CONTEXTS");
+    await chromeSessionStorage({ trustedOnly: false }).setItem("k", "v");
+    expect(level()).toBe("TRUSTED_AND_UNTRUSTED_CONTEXTS");
+    await chromeSessionStorage().getItem("k");
+    expect(level()).toBe("TRUSTED_CONTEXTS");
+  });
+
   it("gives createClient PKCE options that never read the page's address", () => {
     expect(extensionAuthOptions()).toMatchObject({
       storageKey: DEFAULT_SESSION_KEY,

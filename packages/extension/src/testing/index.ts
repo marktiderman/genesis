@@ -77,11 +77,19 @@ export interface SidePanelOptions {
 function storageArea(
   name: string,
   fire: (changes: Record<string, StorageChange>, area: string) => void,
-): StorageArea {
+): StorageArea & { accessLevel: string } {
   const data = new Map<string, unknown>();
   const copy = (v: unknown) =>
     v === undefined ? undefined : structuredClone(v);
   return {
+    // Chrome's default for each area; content scripts aren't modelled.
+    accessLevel:
+      name === "session"
+        ? "TRUSTED_CONTEXTS"
+        : "TRUSTED_AND_UNTRUSTED_CONTEXTS",
+    async setAccessLevel({ accessLevel }) {
+      this.accessLevel = accessLevel;
+    },
     async get(keys) {
       const list =
         keys == null ? [...data.keys()] : Array.isArray(keys) ? keys : [keys];

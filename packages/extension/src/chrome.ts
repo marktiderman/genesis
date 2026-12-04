@@ -35,6 +35,15 @@ export interface StorageArea {
   get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string | string[]): Promise<void>;
+  /**
+   * Who may use this area (Chrome 102+). `TRUSTED_CONTEXTS` (the default for
+   * `session`) keeps content scripts out; `local` and `sync` let them in
+   * unless told otherwise. Only an extension page or the service worker can
+   * set it, and it applies to the whole area.
+   */
+  setAccessLevel?(accessOptions: {
+    accessLevel: "TRUSTED_CONTEXTS" | "TRUSTED_AND_UNTRUSTED_CONTEXTS";
+  }): Promise<void>;
 }
 
 export interface StorageChange {
