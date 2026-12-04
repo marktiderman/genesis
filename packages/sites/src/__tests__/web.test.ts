@@ -171,6 +171,25 @@ describe("what isn't a page", () => {
   });
 });
 
+describe("structured data", () => {
+  it("puts the business on the home page and a FAQPage on a page with questions", async () => {
+    const store = await seededStore();
+    const draft = (await store.getDraft("starter"))!;
+    await store.saveSiteDraft("starter", draft.rev, { ...draft.site, seo: { ...draft.site.seo, localBusiness: { type: "LocalBusiness", address: { streetAddress: "1 Mill St", addressLocality: "Riverside" } } } });
+    const about = (await store.listPages("starter")).find((p) => p.path === "/about")!;
+    const page = (await store.getPageDraft(about.id))!;
+    const faq = { id: "faq-1", type: "faq", v: 1, props: { heading: "Questions", items: [{ question: "Open Sundays?", answer: "Yes, 8 to noon." }] } };
+    await store.savePageDraft(about.id, page.rev, { ...page.doc, content: [...page.doc.content, faq as never] });
+    await store.publish("starter", { brand: exampleBrands.hilltop });
+    const o = await opts({ siteId: "starter", store });
+    const ld = async (path: string) => [...(await (await handleSiteRequest(get(path), o))!.text()).matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]!) as { "@type": string });
+    expect((await ld("/")).map((d) => d["@type"])).toEqual(expect.arrayContaining(["Organization", "WebSite", "LocalBusiness"]));
+    const aboutLd = await ld("/about");
+    expect(aboutLd.map((d) => d["@type"])).toContain("FAQPage");
+    expect(aboutLd.map((d) => d["@type"])).not.toContain("LocalBusiness");
+  });
+});
+
 describe("redirects", () => {
   it("follows a moved page's redirect (301), before matching pages", async () => {
     const o = await opts({ siteId: "starter" });

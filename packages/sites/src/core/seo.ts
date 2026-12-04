@@ -124,6 +124,79 @@ export function organizationJsonLd(site: SiteDoc, origin: string, basePath = "")
   return out;
 }
 
+/** The site's business at its address (`seo.localBusiness`), or null when it has none or `path` doesn't carry it. */
+export function localBusinessJsonLd(site: SiteDoc, path: string, origin: string, basePath = ""): Record<string, unknown> | null {
+  const biz = site.seo.localBusiness;
+  if (!biz || (path !== "/" && !(biz.pages ?? []).includes(path))) return null;
+  const org = site.seo.organization;
+  const abs = (src: string) => (src.startsWith("/") ? absoluteUrl(origin, basePath, src) : src);
+  const out: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": biz.type ?? "LocalBusiness",
+    name: biz.name ?? org?.name ?? site.name,
+    url: absoluteUrl(origin, basePath, "/"),
+    address: { "@type": "PostalAddress", ...biz.address },
+  };
+  if (biz.description) out.description = biz.description;
+  if (biz.telephone) out.telephone = biz.telephone;
+  if (biz.email) out.email = biz.email;
+  if (biz.foundingDate) out.foundingDate = biz.foundingDate;
+  if (biz.priceRange) out.priceRange = biz.priceRange;
+  if (biz.image ?? org?.logo) out.image = abs((biz.image ?? org?.logo)!);
+  if (org?.logo) out.logo = abs(org.logo);
+  if (biz.geo) out.geo = { "@type": "GeoCoordinates", ...biz.geo };
+  if (biz.openingHours?.length) out.openingHours = biz.openingHours;
+  if (org?.sameAs?.length) out.sameAs = org.sameAs;
+  return out;
+}
+
+/**
+ * The page's questions and answers as one FAQPage: every visible `faq`
+ * section's items, in order. Null when the page has none.
+ */
+/**
+ * An FAQ answer as plain text: a string as it is, or a rich text document's
+ * words (text in a block runs together; blocks and line breaks are spaces).
+ */
+function answerText(answer: unknown): string {
+  if (typeof answer === "string") return answer.trim();
+  const out: string[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as { type?: unknown; text?: unknown; content?: unknown };
+    if (n.type === "text" && typeof n.text === "string") out.push(n.text);
+    else if (n.type === "hardBreak") out.push(" ");
+    if (Array.isArray(n.content)) {
+      n.content.forEach(walk);
+      if (n.type !== "doc") out.push(" ");
+    }
+  };
+  walk(answer);
+  return out.join("").replace(/\s+/g, " ").trim();
+}
+
+export function faqPageJsonLd(page: Pick<PageDoc, "content">): Record<string, unknown> | null {
+  const items: { question: string; answer: string }[] = [];
+  const walk = (nodes: readonly { type: string; hidden?: boolean | undefined; props: Record<string, unknown> }[]) => {
+    for (const node of nodes) {
+      if (node.hidden) continue;
+      if (node.type === "faq" && Array.isArray(node.props.items)) {
+        for (const item of node.props.items as { question?: unknown; answer?: unknown }[]) {
+          const answer = answerText(item?.answer);
+          if (typeof item?.question === "string" && item.question.trim() && answer) items.push({ question: item.question.trim(), answer });
+        }
+      }
+    }
+  };
+  walk(page.content);
+  if (!items.length) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((i) => ({ "@type": "Question", name: i.question, acceptedAnswer: { "@type": "Answer", text: i.answer } })),
+  };
+}
+
 export function websiteJsonLd(site: SiteDoc, origin: string, basePath = ""): Record<string, unknown> {
   return {
     "@context": "https://schema.org",

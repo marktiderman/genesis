@@ -383,3 +383,50 @@ describe("SiteEditor redirects", () => {
   });
 });
 
+
+describe("SiteEditor search and sharing", () => {
+  it("edits the site's organization and business at an address from the Pages tab, and saves them with the site", async () => {
+    const { store, siteId } = await publishableSite();
+    await store.createPage(siteId, { path: "/contact", doc: { schemaVersion: 1, root: { props: { title: "Contact" } }, content: [] } });
+    const el = await mount({ siteId, store });
+    await openTab(el, "Pages");
+
+    const section = await waitFor(() => el.querySelector<HTMLElement>("[data-gs-search]"), "the Search and sharing section");
+    expect(section.textContent).toContain("No description");
+    await act(async () => buttons(section, "Edit")[0]!.click());
+    const dialog = await waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]'), "the Search and sharing dialog");
+    await type(field(dialog, "Name"), "Example Works");
+    const business = dialog.querySelector<HTMLButtonElement>('button[role="checkbox"]#' + CSS.escape(findLabelFor(dialog, "Tell search engines about a place visitors can come to")))!;
+    await act(async () => business.click());
+    await settle();
+    await type(field(dialog, "Street address"), "1 River Road");
+    await type(field(dialog, "Town or city"), "Riverside");
+    await type(field(dialog, "Country"), "us");
+    await type(field(dialog, "Phone"), "call us");
+    await act(async () => dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(dialog.textContent).toContain("Phone: digits");
+
+    await type(field(dialog, "Phone"), "+1 555 010 0200");
+    const contact = dialog.querySelector<HTMLButtonElement>('button[role="checkbox"]#' + CSS.escape(findLabelFor(dialog, "Contact (/contact)")))!;
+    await act(async () => contact.click());
+    await settle();
+    await act(async () => dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await waitFor(() => section.textContent?.includes("Riverside business"), "the summary to update");
+
+    await act(async () => mounted!.root.unmount());
+    mounted!.el.remove();
+    mounted = null;
+    await settle();
+    expect((await store.getDraft(siteId))!.site.seo).toMatchObject({
+      organization: { name: "Example Works" },
+      localBusiness: { type: "LocalBusiness", telephone: "+1 555 010 0200", address: { streetAddress: "1 River Road", addressLocality: "Riverside", addressCountry: "US" }, pages: ["/contact"] },
+    });
+  });
+});
+
+/** The id of the control a label (by its text) is for. */
+function findLabelFor(el: HTMLElement, text: string): string {
+  const l = [...el.querySelectorAll("label")].find((x) => x.textContent?.replace(/\s+/g, " ").trim() === text);
+  if (!l?.htmlFor) throw new Error(`No label ${text}.`);
+  return l.htmlFor;
+}

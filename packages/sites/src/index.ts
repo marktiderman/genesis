@@ -109,6 +109,8 @@ export {
   absoluteUrl,
   articleJsonLd,
   breadcrumbJsonLd,
+  faqPageJsonLd,
+  localBusinessJsonLd,
   escapeXml,
   isUnderPrefix,
   matchPrefixRedirect,

@@ -12,7 +12,7 @@ import { getSection } from "../core/registry";
 import { migrateNode } from "../core/migrate";
 import type { ReleasePage, ReleaseSnapshot, SectionNode } from "../core/schemas";
 import { isNotFoundPage } from "../core/not-found";
-import { absoluteUrl, articleJsonLd, breadcrumbJsonLd, organizationJsonLd, pageMeta, pageTitle, safeJsonForHtml, websiteJsonLd } from "../core/seo";
+import { absoluteUrl, articleJsonLd, breadcrumbJsonLd, faqPageJsonLd, localBusinessJsonLd, organizationJsonLd, pageMeta, pageTitle, safeJsonForHtml, websiteJsonLd } from "../core/seo";
 import { fontFileKey, LATIN_UNICODE_RANGE } from "../core/fonts";
 import { themeCss, type FontInfo, type SiteTheme } from "../core/theme";
 import type { ResolvedForm } from "../core/forms";
@@ -214,6 +214,10 @@ export function SiteRenderer({ snapshot, page, notFound = !page || isNotFoundPag
   const jsonLd: Record<string, unknown>[] = [];
   if (page && !preview && !notFound) {
     if (page.path === "/") jsonLd.push(organizationJsonLd(site, origin, basePath), websiteJsonLd(site, origin, basePath));
+    const business = localBusinessJsonLd(site, page.path, origin, basePath);
+    if (business) jsonLd.push(business);
+    const faq = post ? null : faqPageJsonLd(page.doc);
+    if (faq) jsonLd.push(faq);
     if (post) jsonLd.push(articleJsonLd(site, post, meta.canonical || absoluteUrl(origin, basePath, page.path), origin, basePath));
     // A post's trail runs through the blog's index to the post itself.
     const crumbs = breadcrumbJsonLd(post ? [...snapshot.pages, page] : snapshot.pages, page, origin, basePath);
