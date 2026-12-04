@@ -294,15 +294,15 @@ export function installChromeFake({
         if (!tab) throw new Error(`No tab with id: ${tabId}.`);
         return seen(tab);
       },
-      async query({ active, windowId, currentWindow }) {
-        return [...tabs.values()]
-          .filter(
-            (t) =>
-              (active === undefined || t.active === active) &&
-              (windowId === undefined || t.windowId === windowId) &&
-              (!currentWindow || t.windowId === 1),
-          )
-          .map(seen);
+      async query({ active, windowId, currentWindow, url }) {
+        return [...tabs.values()].map(seen).filter(
+          (t) =>
+            (active === undefined || t.active === active) &&
+            (windowId === undefined || t.windowId === windowId) &&
+            (!currentWindow || t.windowId === 1) &&
+            // As Chrome: a tab whose address it can't read never matches.
+            (url === undefined || (!!t.url && matchesUrl(t.url, url))),
+        );
       },
       onUpdated: onUpdated.event,
       onActivated: onActivated.event,
