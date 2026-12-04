@@ -48,6 +48,12 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./actions": {
+      "types": "./dist/actions.d.ts",
+      "react-native": "./src/core/actions.ts",
+      "import": "./dist/actions.js",
+      "default": "./dist/actions.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "react-native": "./src/react/index.tsx",
@@ -208,6 +214,34 @@
     "layer": "primitive",
     "group": "collaboration",
     "owner": "@marktiderman",
+    "actions": {
+      "import": "@marktiderman/genesis-chat/actions",
+      "clients": [
+        "createChatClient"
+      ],
+      "verbs": {
+        "startConversation": "chat.startConversation",
+        "send": "chat.send",
+        "edit": "chat.edit",
+        "remove": "chat.remove",
+        "react": "chat.react",
+        "pin": "chat.pin",
+        "save": "chat.save",
+        "report": "chat.report",
+        "markRead": "chat.markRead",
+        "deleteConversationForMe": "chat.deleteForMe",
+        "setMySettings": "chat.setMySettings",
+        "updateConversation": "chat.updateConversation",
+        "addMembers": "chat.addMembers",
+        "removeMember": "chat.removeMember",
+        "setStatus": "chat.setStatus",
+        "setTopic": "chat.setTopic",
+        "schedule": "chat.schedule",
+        "cancelScheduled": "chat.cancelScheduled",
+        "setAvailability": "chat.setAvailability",
+        "broadcast": "chat.broadcast"
+      }
+    },
     "blocks": {
       "chat": {
         "feature": {

@@ -128,7 +128,7 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    - A bulk run reports per item (`ItemOutcome`: ok, committed with a note, failed with why), and
      the surface shows them in `OutcomeList`, not two toasts that hide which items failed.
 
-4. **Surfaces render definitions** (the web in stage b; **Planned** (`view-actions`, stage c): the phone). ResourceView's row menu and bulk bar, RecordView's header,
+4. **Surfaces render definitions** (the web in stage b, the phone in stage c). ResourceView's row menu and bulk bar, RecordView's header,
    NativeResourceView's swipe, long-press menu and screen-reader actions (ADR 0028's
    `useRowActions`) and `CommandPalette` all take the same list. `available` decides hidden, or
    disabled with its reason (ADR 0028's `reason`, which screen readers hear). The palette reads the
@@ -203,9 +203,24 @@ as it is: `ViewAction` is the closest and grows; the others read or record what 
    (c) genesis-ui-native: NativeResourceView on the runner (**done**: NativeResourceView and the
    record header's menu run every action through `createActionRunner`, take the app's own as
    `actions`, and confirm with the system alert, `nativeConfirm`; a `many` action waits on a
-   phone selection bar); (d) genesis-supabase: the events table
-   and `audit-log`; (e) genesis-cli: `inventory` and the `client init` template. Each stage ships
-   with its tests; an app adopts stage by stage.
+   phone selection bar); genesis-chat's verbs ship as actions too, from
+   `@marktiderman/genesis-chat/actions`, and its screens run them through the runner;
+   (d) genesis-supabase: the events table and `audit-log`; (e) genesis-cli: `inventory` and the
+   `client init` template (**done**: `genesis inventory` and the doctor's recommendations, point
+   8; the `client init` template remains). Each stage ships with its tests; an app adopts stage by
+   stage.
+
+10. **Proposed, not adopted: commands, one declaration per verb, in the app.** An app may declare
+    each verb once as a command: the typed database function that does it, the input schema, and
+    the capability the row's `_can` column must hold for a person to run it. From that one
+    declaration the app derives the Genesis action (`defineAction`: its target, input, `available`
+    from `_can`, `run` calling the function), the view's row actions, the provider's create and
+    update rules (`writes`) and its MCP tools, so a verb is written once and every surface offers
+    the same thing. Genesis's actions stay the runtime every surface runs: a command produces
+    action definitions and adds no second runner, registry or confirm. This is the direction
+    proposed for apps to try in their own client layer; nothing in Genesis's packages ships or
+    requires it, and it moves into a package only by a later decision, once an app has shown the
+    shape holds.
 
 ## Glossary
 

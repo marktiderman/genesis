@@ -6,7 +6,8 @@ replies, threads, reactions, read state, live updates and push.
 
 | Entry | What it is |
 |---|---|
-| `@marktiderman/genesis-chat` | The headless core: types, `createChatClient`, the send outbox, thread logic, media rules, and the client's verbs as genesis-core actions (`chatActions`, see Actions). No React. |
+| `@marktiderman/genesis-chat` | The headless core: types, `createChatClient`, the send outbox, thread logic, media rules. No React. |
+| `/actions` | The client's verbs as genesis-core actions (`chatActions`, see Actions). Its own entry, so the root doesn't load genesis-core's actions runtime for an app that doesn't run them. No React. |
 | `/react` | Hooks for web and native: `ChatProvider`, `useInbox`, `useInboxActions`, `useConversation`, `useMessageActions`, and for 0002 `useTopics`, `useScheduled`, `useAvailability`, `useBroadcast`, `useSearch`, `useLinkPreviews`. |
 | `/web` | Renderers on genesis-ui: inbox, thread, composer (text, photos, voice, video, emoji, scheduled send), media, topics, search, availability, broadcast, and the chat dock. |
 | `/native` | Beta: screens and parts on genesis-ui-native (inbox, thread, search, availability), voice notes, photos and video, and the push block's glue. See "On native" below. |
@@ -616,7 +617,7 @@ from a trigger.
 ## Actions
 
 Every write the client makes is also a genesis-core action ([ADR 0030](https://github.com/marktiderman/genesis/blob/main/docs/adr/0030-actions.md)):
-`chatActions(client, options?)` returns one `defineAction` definition per verb, each running
+`chatActions(client, options?)`, from `@marktiderman/genesis-chat/actions` (and `/react`), returns one `defineAction` definition per verb, each running
 exactly the client's call, with its id, words and confirmation, and the keys its hooks read that go
 stale. The chat hooks run them through genesis-core's runner (`createActionRunner`), so a screen of
 your own, a command palette or a keyboard shortcut runs the same thing.
@@ -651,7 +652,8 @@ at each run.
 ```tsx
 import { createActionRunner, ActionRegistry } from "@marktiderman/genesis-core/actions";
 import { useAction } from "@marktiderman/genesis-core/hooks";
-import { chatActions, type ChatClient, type ChatMessage } from "@marktiderman/genesis-chat";
+import type { ChatClient, ChatMessage } from "@marktiderman/genesis-chat";
+import { chatActions } from "@marktiderman/genesis-chat/actions";
 import { useChatActions } from "@marktiderman/genesis-chat/react";
 
 declare const client: ChatClient;

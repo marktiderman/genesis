@@ -332,7 +332,8 @@ A package's writes are actions ([ADR 0030](./adr/0030-actions.md)): each verb a 
 `defineAction` definition, run through genesis-core's one runner (`createActionRunner`,
 `useAction`), so its screens, an app's own screens, the palette and AI tools run the same thing.
 A resource's are `resourceActions(view)` and `actionsOfView(view)`; genesis-chat's are
-`chatActions(client)` (`chat.send`, `chat.pin`, `chat.deleteForMe`…), which its own web and native
+`chatActions(client)` from `@marktiderman/genesis-chat/actions` (`chat.send`, `chat.pin`,
+`chat.deleteForMe`…), which its own web and native
 screens run.
 
 ## Native screens follow iOS
