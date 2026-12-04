@@ -242,17 +242,23 @@ jobs:
     if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
     type: require-approval
 
+#@if approvalEmails|approvalUsernames
   ask_ios_build:
     name: Email for the iOS approval
     needs: [source, get_ios_build]
-    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id && env.RELEASE_APPROVAL_EMAILS }}
+    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
     type: email
-    environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
     params:
-      emails: ${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}
+#@if approvalEmails
+      emails: GENESIS_RELEASE_APPROVAL_EMAILS
+#@end
+#@if approvalUsernames
+      usernames: GENESIS_RELEASE_APPROVAL_USERNAMES
+#@end
       subject: "Approve the iOS build?"
       body: "Native code changed in ${{ github.sha }}. Approve or reject the iOS build: ${{ workflow.url }}"
 
+#@end
 #@end
   build_ios:
     name: Build iOS (native code changed)
@@ -426,17 +432,23 @@ jobs:
     if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
     type: require-approval
 
+#@if approvalEmails|approvalUsernames
   ask_android_build:
     name: Email for the Android approval
     needs: [source, get_android_build]
-    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id && env.RELEASE_APPROVAL_EMAILS }}
+    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
     type: email
-    environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
     params:
-      emails: ${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}
+#@if approvalEmails
+      emails: GENESIS_RELEASE_APPROVAL_EMAILS
+#@end
+#@if approvalUsernames
+      usernames: GENESIS_RELEASE_APPROVAL_USERNAMES
+#@end
       subject: "Approve the Android build?"
       body: "Native code changed in ${{ github.sha }}. Approve or reject the Android build: ${{ workflow.url }}"
 
+#@end
 #@end
   build_android:
     name: Build Android (native code changed)

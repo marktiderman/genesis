@@ -112,17 +112,6 @@ jobs:
     if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
     type: require-approval
 
-  ask_ios_build:
-    name: Email for the iOS approval
-    needs: [source, get_ios_build]
-    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id && env.RELEASE_APPROVAL_EMAILS }}
-    type: email
-    environment: "production"
-    params:
-      emails: ${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}
-      subject: "Approve the iOS build?"
-      body: "Native code changed in ${{ github.sha }}. Approve or reject the iOS build: ${{ workflow.url }}"
-
   build_ios:
     name: Build iOS (native code changed)
     needs: [source, get_ios_build, approve_ios_build]
@@ -205,17 +194,6 @@ jobs:
     needs: [source, get_android_build]
     if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
     type: require-approval
-
-  ask_android_build:
-    name: Email for the Android approval
-    needs: [source, get_android_build]
-    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id && env.RELEASE_APPROVAL_EMAILS }}
-    type: email
-    environment: "production"
-    params:
-      emails: ${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}
-      subject: "Approve the Android build?"
-      body: "Native code changed in ${{ github.sha }}. Approve or reject the Android build: ${{ workflow.url }}"
 
   build_android:
     name: Build Android (native code changed)

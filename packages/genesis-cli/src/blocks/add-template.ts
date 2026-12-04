@@ -6,14 +6,12 @@
  * beside it as `<file>.genesis-next` (or over it, with --replace).
  */
 import { CLI_PACKAGE } from "./discover.js";
-import { checkEasEnvironment, checkEasVariable, checkGithubLink, type EasEnvironmentState, type GithubLink } from "./eas-link.js";
+import { checkEasEnvironment, checkGithubLink, type EasEnvironmentState, type GithubLink } from "./eas-link.js";
 import { readApp, replaceApp } from "./files.js";
 import { readLock } from "./lock.js";
 import { pinnedVersion } from "./pm.js";
 import { adoptTemplates, competingReleaseWorkflows, folderInRepository, githubLaneInPlace, previewsInReleaseEnvironment, LANE_DISPATCH_TARGET, lookupPin, missingTemplateSets, OPT_IN_SETS, releaseContext, resolveTemplateNames, setIsMissing, TEMPLATE_SETS, type AdoptResult, type ReleasePin } from "./release.js";
 
-/** The EAS variable the approval emails go to (deploy-production.yml's ask_<platform>_build). */
-const APPROVAL_EMAILS = "RELEASE_APPROVAL_EMAILS";
 
 export interface AddTemplateOptions {
   list?: boolean;
@@ -29,8 +27,6 @@ export interface AddTemplateOptions {
   checkGithubLink?: (root: string) => Promise<GithubLink>;
   /** How the previews' own EAS environment is checked before an old pr-preview.yml moves to it (default: Expo's API). */
   checkEasEnvironment?: (root: string, name: string) => Promise<EasEnvironmentState>;
-  /** Whether an EAS environment has a variable (default: Expo's API). */
-  checkEasVariable?: (root: string, environment: string, name: string) => Promise<EasEnvironmentState>;
   /** How the installed release's pin is found (default: git ls-remote); null when it can't be. */
   findPin?: (root: string) => ReleasePin | null;
   log?: (msg: string) => void;
@@ -136,11 +132,8 @@ export async function addTemplates(root: string, names: string[], options: AddTe
   // With approvals, the approval email needs someone to go to: a warning, never a block.
   if (results.some((r) => r.path === LANE_DISPATCH_TARGET && r.outcome !== "held")) {
     const r = releaseContext(root, planned).release;
-    if (r.approveBuilds) {
-      const has = await (options.checkEasVariable ?? checkEasVariable)(root, r.easEnvironment, APPROVAL_EMAILS);
-      if (has.state !== "present") {
-        log(`! ${APPROVAL_EMAILS} ${has.state === "absent" ? "isn't set" : `couldn't be checked (${has.why})`} in the EAS environment "${r.easEnvironment}": until then nobody is emailed when a build waits for approval. Set it to a JSON list of account members' addresses: eas env:create --name ${APPROVAL_EMAILS} --value '["you@example.com"]' --environment ${r.easEnvironment} --visibility plaintext (docs/NATIVE-RELEASE.md, "Approving a build").`);
-      }
+    if (r.approveBuilds && !r.approvalEmails.length && !r.approvalUsernames.length) {
+      log(`! Nobody is emailed when a build waits for approval: list Expo account usernames in genesis.config.json release.approvalUsernames (["your-expo-username"]) or addresses in release.approvalEmails, then run genesis add template release again (docs/NATIVE-RELEASE.md, "Approving a build").`);
     }
   }
   if (results.some((r) => r.outcome === "next")) steps.push("Merge each .genesis-next into its file and delete it; or move your edits into genesis.config.json `release` and run again with --replace.");

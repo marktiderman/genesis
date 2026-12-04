@@ -9,6 +9,7 @@
  *   (nesting allowed). A condition is `ios`, `android`, `sentry`, `pushHook`, `appFolder`,
  *   `githubTrigger` (`release.trigger` is `"github"`), `failureEmails` (`release.failureEmails` lists someone),
  *   `approveBuilds` (`release.approveBuilds`: a store build waits on an approval job),
+ *   `approvalEmails` / `approvalUsernames` (`release.approvalEmails` / `approvalUsernames` lists someone),
  *   `previewsEveryPr` (`release.previews.everyPullRequest`),
  *   `fingerprint` (the runtime version is Expo's fingerprint), a package manager (`pnpm`, `bun`,
  *   `npm`, `yarn`), or one of these with `!` in front; `a|b` holds when either does.
@@ -54,6 +55,9 @@ export interface ResolvedRelease {
   failureEmails: string[];
   /** A store build waits on a `require-approval` job; updates never do. */
   approveBuilds: boolean;
+  /** Who EAS emails when a build starts waiting for approval: addresses, and Expo account usernames. */
+  approvalEmails: string[];
+  approvalUsernames: string[];
   /** What a preview's links open: the web origin (universal link) and the app's scheme (QR). */
   previews: { origin: string; scheme: string; branches: string[]; everyPullRequest: boolean; easEnvironment: string };
 }
@@ -71,6 +75,8 @@ export const RELEASE_DEFAULTS: Readonly<Omit<ResolvedRelease, "easEnvironment" |
   failureEmails: [],
   // Off for an app that doesn't set it, so an upgrade never adds a wait; new apps write it true.
   approveBuilds: false,
+  approvalEmails: [],
+  approvalUsernames: [],
   runtimeCommand: null,
   // Label-only, in an EAS environment of their own: a pull request's code runs in them before review.
   previews: { origin: "", scheme: "", branches: [], everyPullRequest: false, easEnvironment: "preview-release" },
@@ -93,6 +99,8 @@ export function resolveRelease(
     trigger: set.trigger ?? RELEASE_DEFAULTS.trigger,
     failureEmails: [...(set.failureEmails ?? RELEASE_DEFAULTS.failureEmails)],
     approveBuilds: set.approveBuilds ?? RELEASE_DEFAULTS.approveBuilds,
+    approvalEmails: [...(set.approvalEmails ?? RELEASE_DEFAULTS.approvalEmails)],
+    approvalUsernames: [...(set.approvalUsernames ?? RELEASE_DEFAULTS.approvalUsernames)],
     platforms: set.platforms?.length ? [...set.platforms] : [...RELEASE_DEFAULTS.platforms],
     environment: set.environment ?? RELEASE_DEFAULTS.environment,
     paths: [...(set.paths ?? RELEASE_DEFAULTS.paths)],
@@ -153,6 +161,8 @@ export function releaseTokens(ctx: ReleaseContext): Record<string, string> {
     GENESIS_RELEASE_PREVIEW_EAS_ENVIRONMENT: r.previews.easEnvironment,
     // A YAML flow list, quoted.
     GENESIS_RELEASE_FAILURE_EMAILS: JSON.stringify(r.failureEmails),
+    GENESIS_RELEASE_APPROVAL_EMAILS: JSON.stringify(r.approvalEmails),
+    GENESIS_RELEASE_APPROVAL_USERNAMES: JSON.stringify(r.approvalUsernames),
   };
 }
 
@@ -183,6 +193,12 @@ function holds(cond: string, ctx: ReleaseContext): boolean {
       break;
     case "approveBuilds":
       value = r.approveBuilds;
+      break;
+    case "approvalEmails":
+      value = r.approvalEmails.length > 0;
+      break;
+    case "approvalUsernames":
+      value = r.approvalUsernames.length > 0;
       break;
     case "githubTrigger":
       value = r.trigger === "github";

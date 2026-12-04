@@ -54,8 +54,7 @@ The showcase ships to TestFlight (iOS only) through Genesis's own release lane
 (`genesis add template release`; `genesis.config.json` `appFolder` and `release`). On a merge to
 Genesis `main` that changes this app (`apps/native-workbench/**`) or the packages it reads
 (`packages/**`), `.eas/workflows/deploy-production.yml` runs on EAS: when the fingerprint changed it
-waits for the maintainer to approve the build on expo.dev (`release.approveBuilds`; the request
-is emailed to the EAS variable `RELEASE_APPROVAL_EMAILS`), then builds
+waits for the maintainer to approve the build on expo.dev (`release.approveBuilds`), then builds
 and submits to TestFlight; otherwise it publishes an update to the builds already out, without
 asking. Docs,
 Markdown, `.maestro/` and CI files never start it. Nobody builds or submits by hand.

@@ -244,6 +244,10 @@ export interface GenesisRelease {
    * approves it on expo.dev. Updates never wait. `genesis init --template native` writes it true.
    */
   approveBuilds?: boolean;
+  /** Who EAS emails when a build starts waiting for approval (with `approveBuilds`; default none). */
+  approvalEmails?: string[];
+  /** Expo account usernames EAS emails when a build starts waiting for approval (default none). */
+  approvalUsernames?: string[];
   /** The platforms released (default both). */
   platforms?: ("ios" | "android")[];
   /** The GitHub environment that holds the release secrets (default `production`). */
@@ -277,7 +281,7 @@ export interface GenesisRelease {
   previews?: { origin?: string; scheme?: string; branches?: string[]; everyPullRequest?: boolean; easEnvironment?: string };
 }
 
-const RELEASE_KEYS = ["trigger", "failureEmails", "approveBuilds", "platforms", "environment", "paths", "sentry", "pushHook", "profile", "channel", "easEnvironment", "packageManager", "runtimeVersion", "previews"];
+const RELEASE_KEYS = ["trigger", "failureEmails", "approveBuilds", "approvalEmails", "approvalUsernames", "platforms", "environment", "paths", "sentry", "pushHook", "profile", "channel", "easEnvironment", "packageManager", "runtimeVersion", "previews"];
 const RELEASE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$/;
 const RELEASE_HOOK = /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,119}\.(?:mjs|cjs|js)$/;
 const RELEASE_SECRET = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -303,6 +307,17 @@ export function validateRelease(raw: unknown, source = "config"): GenesisRelease
   if (raw.approveBuilds !== undefined) {
     if (typeof raw.approveBuilds !== "boolean") fail(`approveBuilds must be true (ask before every store build) or false`);
     out.approveBuilds = raw.approveBuilds as boolean;
+  }
+  if (raw.approvalEmails !== undefined) {
+    const list = raw.approvalEmails;
+    if (!Array.isArray(list) || list.length > 20 || list.some((e) => typeof e !== "string" || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(e))) fail(`approvalEmails must list email addresses, such as ["releases@example.com"] (got ${JSON.stringify(list)})`);
+    out.approvalEmails = [...new Set(list as string[])];
+  }
+  if (raw.approvalUsernames !== undefined) {
+    const list = raw.approvalUsernames;
+    // Expo account usernames: letters, digits, "_" and "-".
+    if (!Array.isArray(list) || list.length > 20 || list.some((u) => typeof u !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(u))) fail(`approvalUsernames must list Expo account usernames, such as ["acme-releases"] (got ${JSON.stringify(list)})`);
+    out.approvalUsernames = [...new Set(list as string[])];
   }
   if (raw.platforms !== undefined) {
     const list = raw.platforms;

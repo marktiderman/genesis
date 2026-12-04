@@ -122,29 +122,3 @@ export async function checkEasEnvironment(root: string, name: string, options: {
     return { state: "unknown", why: `couldn't reach Expo's API (${error instanceof Error ? error.message : String(error)})` };
   }
 }
-
-const VARIABLES = "query GenesisVariables($appId: String!, $environment: EnvironmentVariableEnvironment, $names: [String!]) { app { byId(appId: $appId) { environmentVariables(environment: $environment, filterNames: $names) { name } } } }";
-
-/** Whether the EAS environment `environment` has the variable `name` (Expo's API). Never throws. */
-export async function checkEasVariable(root: string, environment: string, name: string, options: { env?: NodeJS.ProcessEnv; home?: string; fetch?: typeof fetch } = {}): Promise<EasEnvironmentState> {
-  const projectId = easProjectId(root);
-  if (!projectId) return { state: "unknown", why: "the app names no EAS project id" };
-  const headers = authHeaders(options.env ?? process.env, options.home ?? homedir());
-  if (!headers) return { state: "unknown", why: "no Expo login to ask with (set EXPO_TOKEN, or run eas login)" };
-  try {
-    const res = await (options.fetch ?? fetch)("https://api.expo.dev/graphql", {
-      method: "POST",
-      headers: { "content-type": "application/json", ...headers },
-      body: JSON.stringify({ query: VARIABLES, variables: { appId: projectId, environment, names: [name] } }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) return { state: "unknown", why: `Expo's API answered HTTP ${res.status}` };
-    const body = (await res.json()) as { data?: { app?: { byId?: { environmentVariables?: unknown } } }; errors?: { message?: string }[] };
-    if (body.errors?.length) return { state: "unknown", why: `Expo's API said: ${body.errors[0]?.message ?? "an error"}` };
-    const vars = body.data?.app?.byId?.environmentVariables;
-    if (!Array.isArray(vars)) return { state: "unknown", why: `Expo's API returned no variables for ${projectId}` };
-    return vars.some((v) => (v as { name?: unknown })?.name === name) ? { state: "present" } : { state: "absent", why: `the EAS environment "${environment}" has no ${name}` };
-  } catch (error) {
-    return { state: "unknown", why: `couldn't reach Expo's API (${error instanceof Error ? error.message : String(error)})` };
-  }
-}

@@ -18,7 +18,7 @@ import { DEFAULT_RELEASE_CONTEXT, renderRelease, resolveRelease, type ReleaseCon
 import { addTemplates } from "../src/blocks/add-template.js";
 import { adoptTemplates, appScheme, EAS_WORKFLOW_MAX_BYTES, bumpCallerPins, competingReleaseWorkflows, easProfileEnvironment, RELEASE_COMMAND, releaseContext, currentSource, MOVED_TEMPLATES, hasPushTrigger, missingTemplateSets, renderPin, renderTemplate, resolveTemplateNames } from "../src/blocks/release.js";
 import { templateTarget } from "../src/blocks/templates.js";
-import { checkEasEnvironment, checkEasVariable, checkGithubLink, easProjectId, originRepository } from "../src/blocks/eas-link.js";
+import { checkEasEnvironment, checkGithubLink, easProjectId, originRepository } from "../src/blocks/eas-link.js";
 import { GenesisConfigError, validateRelease } from "../src/doctor/config.js";
 import { placeholderStep } from "../src/eas-placeholders.js";
 import { runUpgrade, type ReleaseLookup } from "../src/upgrade/index.js";
@@ -104,7 +104,7 @@ describe("the release block", () => {
   });
 
   it("defaults: both platforms, production everywhere, no Sentry, no hook, the fingerprint", () => {
-    expect(resolveRelease({}, "bun")).toEqual({ trigger: "eas", failureEmails: [], approveBuilds: false, platforms: ["ios", "android"], environment: "production", paths: [], sentry: false, pushHook: null, profile: "production", channel: "production", easEnvironment: "production", packageManager: "bun", runtimeCommand: null, previews: { origin: "", scheme: "", branches: [], everyPullRequest: false, easEnvironment: "preview-release" } });
+    expect(resolveRelease({}, "bun")).toEqual({ trigger: "eas", failureEmails: [], approveBuilds: false, approvalEmails: [], approvalUsernames: [], platforms: ["ios", "android"], environment: "production", paths: [], sentry: false, pushHook: null, profile: "production", channel: "production", easEnvironment: "production", packageManager: "bun", runtimeCommand: null, previews: { origin: "", scheme: "", branches: [], everyPullRequest: false, easEnvironment: "preview-release" } });
     expect(resolveRelease({ profile: "store" }).easEnvironment).toBe("store");
   });
 });
@@ -162,7 +162,7 @@ describe("rendering the templates", () => {
   it("the starter's copies are the render of its own release block (approveBuilds), with no markup left", () => {
     const starterRelease = validateRelease(JSON.parse(readFileSync(path.join(STARTER, "genesis.config.json"), "utf8")).release);
     // A new app asks before every store build; an app that doesn't say keeps building without asking.
-    expect(starterRelease).toEqual({ approveBuilds: true });
+    expect(starterRelease).toEqual({ approveBuilds: true, approvalEmails: [], approvalUsernames: [] });
     const starter: ReleaseContext = { release: resolveRelease({ approveBuilds: true }), appFolder: null };
     const copies: [string, string][] = [
       ["release/deploy-production.yml", ".eas/workflows/deploy-production.yml"],
@@ -214,13 +214,16 @@ describe("rendering the templates", () => {
   });
 
   it("deploy-production: approveBuilds puts an approval job and its email before each store build, never before an update", () => {
+    const recipients = [{}, { approvalEmails: ["releases@example.com"] }, { approvalUsernames: ["acme-releases"] }, { approvalEmails: ["releases@example.com"], approvalUsernames: ["acme-releases", "acme-ops"] }];
     for (const trigger of ["eas", "github"] as const) {
       for (const platforms of [["ios", "android"], ["ios"], ["android"]] as const) {
-        for (const failureEmails of [[], ["releases@example.com"]]) {
-          const off = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], failureEmails }));
-          const on = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], failureEmails, approveBuilds: true }));
-          // Off (the default, and every app that doesn't set it): no approval anywhere.
+        for (const who of recipients) {
+          const off = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], ...who }));
+          const on = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], ...who, approveBuilds: true }));
+          const listed = Object.keys(who).length > 0;
+          // Off (the default, and every app that doesn't set it): no approval and no email anywhere.
           expect(Object.values(off.jobs).filter((j: any) => j.type === "require-approval")).toEqual([]);
+          expect(Object.keys(off.jobs).filter((j) => /^(approve|ask)_/.test(j))).toEqual([]);
           expect(Object.keys(on.jobs).filter((j) => on.jobs[j].type === "require-approval")).toEqual(platforms.map((p) => `approve_${p}_build`));
           for (const p of platforms) {
             const build = off.jobs[`build_${p}`];
@@ -228,20 +231,22 @@ describe("rendering the templates", () => {
             // Asked exactly when a build would run: the build job's own needs and if.
             expect(on.jobs[`approve_${p}_build`]).toEqual({ name: `Approve ${Name} build`, needs: build.needs, if: build.if, type: "require-approval" });
             // Its email goes out beside it, the moment the build starts waiting, with the run's link,
-            // to RELEASE_APPROVAL_EMAILS (an EAS variable: no address is ever in the file), and only
-            // when that is set.
-            expect(on.jobs[`ask_${p}_build`]).toEqual({
-              name: `Email for the ${Name} approval`,
-              needs: build.needs,
-              if: build.if.replace(/ }}$/, " && env.RELEASE_APPROVAL_EMAILS }}"),
-              type: "email",
-              environment: "production",
-              params: {
-                emails: "${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}",
-                subject: `Approve the ${Name} build?`,
-                body: `Native code changed in \${{ github.sha }}. Approve or reject the ${Name} build: \${{ workflow.url }}`,
-              },
-            });
+            // to the literal recipients genesis.config.json lists (Expo's email job takes no
+            // expression there); with nobody listed there is no email job at all.
+            if (listed) {
+              expect(on.jobs[`ask_${p}_build`]).toEqual({
+                name: `Email for the ${Name} approval`,
+                needs: build.needs,
+                if: build.if,
+                type: "email",
+                params: {
+                  ...("approvalEmails" in who ? { emails: who.approvalEmails } : {}),
+                  ...("approvalUsernames" in who ? { usernames: who.approvalUsernames } : {}),
+                  subject: `Approve the ${Name} build?`,
+                  body: `Native code changed in \${{ github.sha }}. Approve or reject the ${Name} build: \${{ workflow.url }}`,
+                },
+              });
+            } else expect(on.jobs[`ask_${p}_build`]).toBeUndefined();
             expect(on.jobs[`build_${p}`].needs).toEqual([...build.needs, `approve_${p}_build`]);
             expect(on.jobs[`build_${p}`].if).toBe(build.if);
             // The update path never waits on it; only the build does.
@@ -289,36 +294,20 @@ describe("rendering the templates", () => {
 
   it("add template warns, without holding anything, when nobody would hear of a waiting build", async () => {
     const nativeApp = (files: Record<string, string> = {}) => makeApp({ "app.json": "{}", "pnpm-lock.yaml": "", ...files });
-    const root = nativeApp({ "genesis.config.json": JSON.stringify({ release: { approveBuilds: true } }) });
-    const logs: string[] = [];
-    const asked: string[] = [];
-    const code = await addTemplates(root, ["release/deploy-production.yml"], { log: (l) => logs.push(l), checkEasVariable: async (_r, env, name) => (asked.push(`${env} ${name}`), { state: "absent", why: "none" }) });
-    expect(code).toBe(0);
-    expect(asked).toEqual(["production RELEASE_APPROVAL_EMAILS"]);
-    expect(logs.find((l) => l.startsWith("! RELEASE_APPROVAL_EMAILS"))).toContain("nobody is emailed when a build waits for approval");
-    expect(logs.join("\n")).toContain("eas env:create --name RELEASE_APPROVAL_EMAILS");
-    expect(existsSync(path.join(root, ".eas/workflows/deploy-production.yml"))).toBe(true);
-    // Set: no warning. Approvals off: not asked.
-    const quiet: string[] = [];
-    await addTemplates(root, ["release/deploy-production.yml"], { log: (l) => quiet.push(l), checkEasVariable: async () => ({ state: "present" }) });
-    expect(quiet.filter((l) => l.includes("RELEASE_APPROVAL_EMAILS"))).toEqual([]);
-    const off = nativeApp();
-    const never: string[] = [];
-    await addTemplates(off, ["release/deploy-production.yml"], { log: () => {}, checkEasVariable: async (_r, _e, name) => (never.push(name), { state: "absent", why: "none" }) });
-    expect(never).toEqual([]);
-  });
-
-  it("the approval emails' variable is read from Expo's API", async () => {
-    const nativeApp = (files: Record<string, string> = {}) => makeApp({ "app.json": "{}", "pnpm-lock.yaml": "", ...files });
-    const id = "0f0e0d0c-0b0a-4908-8706-050403020100";
-    const root = nativeApp({ "app.json": JSON.stringify({ expo: { extra: { eas: { projectId: id } } } }) });
-    const sent: unknown[] = [];
-    const answer = (names: string[]) => (async (_u: unknown, init: { body: string }) => (sent.push(JSON.parse(init.body).variables), { ok: true, json: async () => ({ data: { app: { byId: { environmentVariables: names.map((name) => ({ name })) } } } }) })) as unknown as typeof fetch;
-    const home = tempDir("genesis-home-var-");
-    expect(await checkEasVariable(root, "production", "RELEASE_APPROVAL_EMAILS", { env: { EXPO_TOKEN: "t" }, home, fetch: answer(["RELEASE_APPROVAL_EMAILS"]) })).toEqual({ state: "present" });
-    expect(sent[0]).toEqual({ appId: id, environment: "production", names: ["RELEASE_APPROVAL_EMAILS"] });
-    expect((await checkEasVariable(root, "production", "RELEASE_APPROVAL_EMAILS", { env: { EXPO_TOKEN: "t" }, home, fetch: answer([]) })).state).toBe("absent");
-    expect((await checkEasVariable(root, "production", "RELEASE_APPROVAL_EMAILS", { env: {}, home, fetch: answer([]) })).state).toBe("unknown");
+    const warned = async (release: Record<string, unknown>) => {
+      const root = nativeApp({ "genesis.config.json": JSON.stringify({ release }) });
+      const logs: string[] = [];
+      expect(await addTemplates(root, ["release/deploy-production.yml"], { log: (l) => logs.push(l) })).toBe(0);
+      expect(existsSync(path.join(root, ".eas/workflows/deploy-production.yml"))).toBe(true);
+      return logs.filter((l) => l.startsWith("! Nobody is emailed when a build waits for approval"));
+    };
+    const [line] = await warned({ approveBuilds: true });
+    expect(line).toContain("release.approvalUsernames");
+    expect(line).toContain("release.approvalEmails");
+    expect(await warned({ approveBuilds: true, approvalEmails: [], approvalUsernames: [] })).toHaveLength(1);
+    expect(await warned({ approveBuilds: true, approvalUsernames: ["acme-releases"] })).toEqual([]);
+    expect(await warned({ approveBuilds: true, approvalEmails: ["releases@example.com"] })).toEqual([]);
+    expect(await warned({})).toEqual([]);
   });
 
   it("approveBuilds reads from genesis.config.json, off when unset", () => {
@@ -326,6 +315,10 @@ describe("rendering the templates", () => {
     expect(releaseContext(makeApp({ "genesis.config.json": JSON.stringify({ release: { approveBuilds: false } }) })).release.approveBuilds).toBe(false);
     expect(releaseContext(makeApp({ "genesis.config.json": JSON.stringify({ release: { platforms: ["ios"] } }) })).release.approveBuilds).toBe(false);
     expect(validateRelease({ approveBuilds: true })).toEqual({ approveBuilds: true });
+    const both = releaseContext(makeApp({ "genesis.config.json": JSON.stringify({ release: { approveBuilds: true, approvalEmails: ["a@example.com"], approvalUsernames: ["acme-releases"] } }) })).release;
+    expect([both.approvalEmails, both.approvalUsernames]).toEqual([["a@example.com"], ["acme-releases"]]);
+    expect(validateRelease({ approvalEmails: ["a@example.com", "a@example.com"], approvalUsernames: ["acme_ops"] })).toEqual({ approvalEmails: ["a@example.com"], approvalUsernames: ["acme_ops"] });
+    for (const bad of [{ approvalEmails: ["not an address"] }, { approvalEmails: "a@example.com" }, { approvalUsernames: ["a@example.com"] }, { approvalUsernames: ["has space"] }, { approvalUsernames: ["x".repeat(65)] }]) expect(() => validateRelease(bad), JSON.stringify(bad)).toThrow(GenesisConfigError);
   });
 
   it("deploy-production releases only a commit on main, fail-closed, before anything else", () => {
@@ -2101,7 +2094,9 @@ describe("the EAS trigger (release.trigger eas, the default; ADR 0026)", () => {
   it("every render of the EAS workflows fits EAS's 16 KiB limit, and add template never writes one over it", () => {
     const sizes: number[] = [];
     for (const trigger of ["eas", "github"] as const) for (const platforms of [["ios", "android"], ["ios"], ["android"]] as const) for (const sentry of [false, true]) for (const pushHook of [null, { script: "scripts/release-push.mjs", secrets: ["RELEASE_GITHUB_TOKEN"] }]) for (const runtimeCommand of [null, "node scripts/runtime-version.mjs"]) for (const appFolder of [null, "apps/mobile"]) for (const failureEmails of [[], ["releases@example.com", "oncall@example.com"]]) for (const approveBuilds of [false, true]) {
-      const c = ctx({ trigger, platforms: [...platforms], sentry, pushHook, runtimeCommand, paths: ["packages/shared", "packages/brand"], failureEmails, approveBuilds, previews: { everyPullRequest: failureEmails.length > 0, branches: ["staging/**"] } }, appFolder);
+      // With approvals, the approval email's recipients too: two addresses and two usernames.
+      const who = approveBuilds && failureEmails.length ? { approvalEmails: ["releases@example.com", "oncall@example.com"], approvalUsernames: ["acme-releases", "acme-oncall"] } : {};
+      const c = ctx({ trigger, platforms: [...platforms], sentry, pushHook, runtimeCommand, paths: ["packages/shared", "packages/brand"], failureEmails, approveBuilds, ...who, previews: { everyPullRequest: failureEmails.length > 0, branches: ["staging/**"] } }, appFolder);
       for (const rel of ["release/deploy-production.yml", "release/pr-preview.yml"]) {
         const text = renderOwned(`.eas/workflows/${path.basename(rel)}`, renderRelease(template(rel), c), appFolder);
         sizes.push(Buffer.byteLength(text));

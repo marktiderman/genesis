@@ -206,19 +206,20 @@ default is `false`, so no upgrade adds a wait); add the line to turn it on:
 
 then run `genesis add template release` (or wait for the next `genesis upgrade`) to render it.
 
-- **You're emailed when a build starts waiting**, once you set who: beside each approval job, an
+- **You're emailed when a build starts waiting**, once you say who: beside each approval job, an
   `ask_<platform>_build` job (Expo's [`email`](https://docs.expo.dev/eas/workflows/pre-packaged-jobs/#email)
   job) sends "Approve the iOS build?" (or Android) with the commit and a link to the run. It goes to
-  `RELEASE_APPROVAL_EMAILS`, an EAS environment variable holding a JSON list of addresses, in the
-  environment the release reads (`release.easEnvironment`). No address is ever written into the
-  file. Expo emails only members of the project's account. Set it once:
+  `release.approvalUsernames` (Expo account usernames) and `release.approvalEmails` (addresses),
+  written into the file as they are: Expo's email job takes only literal recipients, never an
+  expression or an EAS variable. Expo emails only members of the project's account. A username
+  keeps an address out of a public repository:
 
-  ```sh
-  eas env:create --name RELEASE_APPROVAL_EMAILS --value '["you@example.com"]' --environment production --visibility plaintext
+  ```json
+  { "release": { "approveBuilds": true, "approvalUsernames": ["your-expo-username"] } }
   ```
 
-  Without it the email job is skipped and nobody is told; `genesis add template release` warns
-  while the variable is missing (it asks Expo's API), and never holds anything back for it.
+  With both lists empty there is no email job and nobody is told; `genesis add template release`
+  warns then, and never holds anything back for it.
 - **Approve or reject** on expo.dev: the project's Workflows, the `deploy-production.yml` run
   ("Action required"), the job "Approve iOS build" (or Android). eas-cli has no approve
   command; `eas workflow:runs --workflow deploy-production.yml --status ACTION_REQUIRED` lists the
@@ -337,7 +338,9 @@ typo can't silently do nothing.
 | --- | --- | --- |
 | `trigger` | `"eas"`, or `"github"` for an app that already has `native-release.yml` | What starts a release on a merge to `main`. `"eas"`: `deploy-production.yml`'s own push trigger on EAS Workflows. `"github"`: `native-release.yml` on GitHub Actions ([GitHub's trigger](#githubs-trigger)). Only one of the two is written. Change it with `genesis add template release --trigger <eas\|github>` ([Moving to EAS's trigger](#moving-to-eass-trigger)). |
 | `failureEmails` | none | With EAS's trigger: who is emailed when a release run fails ([When a release fails](#when-a-release-fails)). |
-| `approveBuilds` | `false` (`true` in a new app's genesis.config.json) | Each store build waits for someone to approve it on expo.dev: an `approve_<platform>_build` job (`require-approval`) before `build_<platform>`, in `deploy-production.yml` for both triggers, with an `ask_<platform>_build` email to the EAS variable `RELEASE_APPROVAL_EMAILS`. Updates never wait ([Approving a build](#approving-a-build)). The approval and email jobs add about 1.4 KB toward EAS's 16 KiB workflow limit (both platforms); the render drops the file's comments to make room, so the file grows by about 150 bytes at most. |
+| `approveBuilds` | `false` (`true` in a new app's genesis.config.json) | Each store build waits for someone to approve it on expo.dev: an `approve_<platform>_build` job (`require-approval`) before `build_<platform>`, in `deploy-production.yml` for both triggers. Updates never wait ([Approving a build](#approving-a-build)). The approval and email jobs add about 1.3 KB toward EAS's 16 KiB workflow limit (both platforms); the render drops the file's comments to make room, so the file grows by about 120 bytes at most. |
+| `approvalUsernames` | none | With `approveBuilds`: the Expo account usernames emailed when a build starts waiting (`ask_<platform>_build`). |
+| `approvalEmails` | none | With `approveBuilds`: the addresses emailed when a build starts waiting. Written into the workflow file, so prefer usernames in a public repository. |
 | `platforms` | `["ios", "android"]` | The platforms released, in `native-release.yml`, `deploy-production.yml` and `pr-preview.yml`: the other platform's jobs and steps aren't written. |
 | `environment` | `production` | With `trigger: "github"`: the GitHub environment that holds the release secrets (`EXPO_TOKEN`; `SENTRY_AUTH_TOKEN`; the hook's). Limit it to `main`. |
 | `paths` | none | Folders outside the app its bundle reads (every folder its Metro config watches), from the repository root. One list for every workflow: `native-release.yml` runs on them and `pr-preview.yml` previews them. |
