@@ -1,0 +1,65 @@
+.changeset/doctor-security-pack.md
+  s_4711bff22704d7::t_2673c3e7e961c7 1-13
+.changeset/site-page-show-dates.md
+  s_4711bff22704d7::t_86f483f1d6464f 1-5
+apps/sample/conformance/allow.json
+  s_4711bff22704d7::t_5bf28841070b21 11140-11175
+packages/genesis-cli/README.md
+  s_4711bff22704d7::t_21252316ccbe26 1211,1286-1304
+packages/genesis-cli/src/doctor/config.ts
+  s_4711bff22704d7::t_9f3dea01dd8b39 532,555,561,927-931
+packages/genesis-cli/src/doctor/index.ts
+  s_4711bff22704d7::t_e816d5245f238f 30,336
+packages/genesis-cli/src/doctor/ratchet.ts
+  s_4711bff22704d7::t_75b48f8670589b 216-218
+packages/genesis-cli/src/doctor/rules.ts
+  s_4711bff22704d7::t_15897dbe2d02df 70-72
+packages/genesis-cli/src/doctor/supabase.ts
+  s_4711bff22704d7::t_14fc34176d7924 212-213,249,259,338-436,453-454,619-621,630,641,648,660,679-681,690-691,697-700,709,718
+packages/genesis-cli/src/doctor/types.ts
+  s_4711bff22704d7::t_1c20bbc88467ef 141,149-157,188,193
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_4711bff22704d7::t_efa8fe6be85dfa 791-958
+packages/genesis-cli/test/fix-engine.test.ts
+  s_4711bff22704d7::t_654cdab5dce5d1 232
+packages/sites/README.md
+  s_4711bff22704d7::t_727b7d20a2b4e9 447-461
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_50a8be46382e48 60-62
+packages/sites/src/__tests__/editor-mount.test.tsx
+  s_4711bff22704d7::t_2134b1c66f2a97 387-422
+packages/sites/src/__tests__/schedule.test.ts
+  s_4711bff22704d7::t_f70279d9fe4f0d 1-99
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_80d4b22bce2dfe 27,182-185,266-273
+packages/sites/src/core/schedule.ts
+  s_4711bff22704d7::t_5aec49afcb0688 1-51
+packages/sites/src/core/schemas.ts
+  s_4711bff22704d7::t_60c3384eda77f7 188-191
+packages/sites/src/editor/overrides.tsx
+  s_4711bff22704d7::t_594bae9302a201 197
+packages/sites/src/editor/publish-panel.tsx
+  s_4711bff22704d7::t_6a52de27bcafe0 28-30,39-40,134-178,289
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_e1da992a29843b 1096
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_78ad70f41bb5a6 69
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_c9b0bc4340db43 26-27,114-115,133-148,444,465,468,487-489,504-505,611
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a747117e409256dbc6bef05bf575e7b54fd51b63",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
