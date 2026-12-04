@@ -1,0 +1,56 @@
+// @vitest-environment happy-dom
+/**
+ * @feat:sites-analytics
+ * The islands loader's beacon: a page view on load, then clicks on links that
+ * name an event, leave the site or download a file. Nothing else is sent.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+async function load(html: string, beacon: string | null = "/_gs/e") {
+  vi.resetModules();
+  document.documentElement.removeAttribute("data-gs-beacon");
+  if (beacon) document.documentElement.dataset.gsBeacon = beacon;
+  document.body.innerHTML = html;
+  const sent: { url: string; body: Record<string, string> }[] = [];
+  Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: (url: string, body: string) => (sent.push({ url, body: JSON.parse(body) }), true) });
+  await import("../islands/loader");
+  return sent;
+}
+
+const click = (selector: string) => {
+  const a = document.querySelector<HTMLAnchorElement>(selector)!;
+  a.addEventListener("click", (e) => e.preventDefault(), { once: true });
+  a.click();
+};
+
+afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+describe("the loader's beacon", () => {
+  // Each load adds a document click listener that stays, so the page without analytics goes first.
+  it("sends nothing on a page without analytics", async () => {
+    const sent = await load('<a id="cta" href="/join" data-gs-event="cta">Join</a>', null);
+    click("#cta");
+    expect(sent).toEqual([]);
+  });
+  it("sends a page view, then the clicks that matter", async () => {
+    const sent = await load(`
+      <a id="cta" href="/join" data-gs-event="cta">Join</a>
+      <a id="out" href="https://maps.example.com/x" data-gs-outbound="">Directions</a>
+      <a id="pdf" href="/menu.pdf" data-gs-event="download">Menu</a>
+      <a id="plain" href="/about">About</a>`);
+    expect(sent).toEqual([{ url: "/_gs/e", body: { n: "page_view", p: "/" } }]);
+    click("#cta");
+    click("#out");
+    click("#pdf");
+    click("#plain");
+    expect(sent.slice(1).map((s) => [s.body.n, s.body.e ?? null])).toEqual([
+      ["click", "cta"],
+      ["outbound", null],
+      ["download", null],
+    ]);
+    expect(sent[2]!.body.h).toBe("https://maps.example.com/x");
+  });
+
+});
