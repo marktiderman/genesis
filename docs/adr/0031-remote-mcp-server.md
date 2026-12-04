@@ -1,6 +1,6 @@
 # ADR 0031: genesis-mcp, a remote MCP server for an app
 
-- Status: proposed
+- Status: accepted (Mark, 2026-12-04)
 - Date: 2026-12-04
 - Features: `mcp-server`
 - Related: ADR 0005 (layers), ADR 0006 (AI direction, section 3), ADR 0013 (ports); `packages/mcp/README.md`
