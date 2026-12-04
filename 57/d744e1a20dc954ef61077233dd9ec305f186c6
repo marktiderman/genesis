@@ -1,0 +1,40 @@
+packages/sites/src/core/seo.ts
+  s_4711bff22704d7::t_6e853e58774c6b 67,72-80
+  s_4711bff22704d7::t_d26793025e4053 81-82
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_36383a0c033f91 327
+  s_4711bff22704d7::t_490990a75c28b4 46-85
+  s_4711bff22704d7::t_6edcb92c11177d 293-294
+.changeset/site-builder-qa-fixes.md
+  s_4711bff22704d7::t_c588fa54f13826 10-12
+packages/sites/README.md
+  s_4711bff22704d7::t_9e95adb6c4597d 465-466,471-487
+packages/sites/src/__tests__/editor-qa.test.tsx
+  s_4711bff22704d7::t_6167b7e9d548d1 41,45-46,48-51,93,100,102-108
+packages/sites/src/core/sample-images.ts
+  s_4711bff22704d7::t_96d4b3069ef8df 26,35
+packages/sites/src/core/store.ts
+  s_4711bff22704d7::t_65312b6a1e87ab 6,90-91,232
+packages/sites/src/editor/site-actions.ts
+  s_4711bff22704d7::t_cdcf87dad196db 7,44-45,64,72-74,120-125
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_12e69db5ea0e61 36,71-76,389,686,693,868
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_5718f2e2d116cf 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "57d744e1a20dc954ef61077233dd9ec305f186c6",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
