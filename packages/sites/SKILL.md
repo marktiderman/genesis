@@ -50,5 +50,8 @@ Then, as `genesis add` prints:
   section and edited with the site's sections. With `unknownPath: "not-found"`, an unknown path
   shows it with status 404 and `noindex`; a site without one shows the built-in text. A host that
   answers a miss in its own reserved paths can serve it too: `handleSiteRequest` on `/404`.
+- A redirect is added in the editor's Redirects section, not by writing `site.redirects`: its
+  picker lists the site's pages and landing pages and what the host passes as `SiteEditor`'s
+  `destinations` (forms, offers, anything the app serves on the site's address), with no chains.
 
 Details: the package README and [docs/SITES.md](https://github.com/marktiderman/genesis/blob/main/docs/SITES.md).

@@ -1,7 +1,7 @@
 /**
  * The Pages panel: the site's pages (open, add from a template, change an
  * address, delete, reorder), its 404 page, its landing pages (the `landing`
- * slot), and its menu. The 404 page and the landing pages are listed in their
+ * slot), its redirects (the `redirects` slot), and its menu. The 404 page and the landing pages are listed in their
  * own sections, not among the pages.
  */
 import * as React from "react";
@@ -55,6 +55,8 @@ export interface PagesPanelProps {
   onEditFooter(): void;
   /** The Landing pages section, shown below the pages. */
   landing?: React.ReactNode;
+  /** The Redirects section, shown below the landing pages. */
+  redirects?: React.ReactNode;
 }
 
 function AddPageDialog({ open, onOpenChange, pages, reserved, onCreate }: { open: boolean; onOpenChange(open: boolean): void; pages: readonly PageMeta[]; reserved?: ReservedPaths | undefined; onCreate(r: NewPageRequest): Promise<void> }) {
@@ -427,6 +429,12 @@ export function PagesPanel(props: PagesPanelProps) {
         <>
           <Separator />
           {props.landing}
+        </>
+      ) : null}
+      {props.redirects ? (
+        <>
+          <Separator />
+          {props.redirects}
         </>
       ) : null}
       <Separator />

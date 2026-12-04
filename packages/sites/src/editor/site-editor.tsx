@@ -32,7 +32,7 @@ import { cn } from "@marktiderman/genesis-ui/utils";
 import { genesisBrand } from "@marktiderman/genesis-design-system";
 import type { FormsResolver, ResolvedForm } from "../core/forms";
 import { migratePage, migrateSite } from "../core/migrate";
-import { PageDoc, SiteDoc, type MenuItem, type PageKind, type PageMeta, type Release, type ReleaseMeta } from "../core/schemas";
+import { PageDoc, SiteDoc, type MenuItem, type Redirect, type PageKind, type PageMeta, type Release, type ReleaseMeta } from "../core/schemas";
 import type { SiteIssue } from "../core/a11y";
 import { brandDisplayName, siteTheme, stableHash, themeCss, type BrandInput } from "../core/theme";
 import type { ReservedPaths } from "../core/urls";
@@ -45,6 +45,8 @@ import { EditorLockContext, genesisOverrides } from "./overrides";
 import { isLandingPage, landingDirectory } from "../core/landing";
 import { LandingPanel } from "./landing-panel";
 import { PagesPanel, menuItemProblems, type NewPageRequest } from "./pages-panel";
+import { redirectDestinations, type RedirectDestination } from "../core/redirects";
+import { RedirectsPanel } from "./redirects-panel";
 import { loadSiteCss, renderPreview, styleText } from "./preview";
 import { PublishPanel } from "./publish-panel";
 import { EditorServicesContext, type EditorAssets, type EditorServices, type PickedImage } from "./services";
@@ -78,6 +80,12 @@ export interface SiteEditorProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** Paths the site can't use (default: the store's own rule). */
   reserved?: ReservedPaths;
+  /**
+   * Places the host app publishes on the site's address that a redirect can go to, listed in the
+   * Redirects picker after the site's own pages and landing pages: `{ group: "Forms", label:
+   * "Feedback", path: "/f/feedback" }`. A `path` is a site path or a full URL.
+   */
+  destinations?: readonly RedirectDestination[];
   /** A link to the host's preview route for a page path (opens in a new tab). */
   previewUrl?: (path: string) => string;
   /** Milliseconds after the last change before a save (default 800). */
@@ -282,7 +290,7 @@ function PagesTab(props: Omit<React.ComponentProps<typeof PagesPanel>, "onEditFo
  *
  * @stability Beta
  */
-export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, reserved, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
+export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, reserved, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [site, setSite] = React.useState<SiteDoc | null>(null);
   const [pages, setPages] = React.useState<PageMeta[]>([]);
@@ -492,6 +500,20 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
       if (!next.success) return setNotice({ tone: "error", text: `The menu can't be saved: ${next.error.issues[0]?.message ?? "invalid"}` });
       siteSaver.current?.update(next.data);
       setSite(next.data);
+    },
+    [site, readOnly],
+  );
+
+  /** The Redirects section's change: saved with the site, or why it can't be. */
+  const onRedirectsChange = React.useCallback(
+    (redirects: Redirect[]): string | null => {
+      const current = siteSaver.current?.latest ?? site;
+      if (!current || readOnly) return "This site can't be changed here.";
+      const next = SiteDoc.safeParse({ ...current, redirects });
+      if (!next.success) return `The redirects can't be saved: ${next.error.issues[0]?.message ?? "invalid"}`;
+      siteSaver.current?.update(next.data);
+      setSite(next.data);
+      return null;
     },
     [site, readOnly],
   );
@@ -1018,6 +1040,17 @@ export function SiteEditor({ siteId, store, brand, forms, assets, onPublish, res
                         onMove={moveLanding}
                         onDelete={remove}
                         onSetDirectory={changeLandingDirectory}
+                      />
+                    }
+                    redirects={
+                      <RedirectsPanel
+                        redirects={site.redirects}
+                        pages={pages}
+                        destinations={redirectDestinations(pages, destinations)}
+                        reserved={reserved}
+                        busy={busy || publishing}
+                        readOnly={readOnly}
+                        onChange={onRedirectsChange}
                       />
                     }
                   />

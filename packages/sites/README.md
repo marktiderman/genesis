@@ -425,6 +425,18 @@ and in preview. Moving a page (`store.movePage`) leaves a 301 from the old
 path and rewrites older redirects to point at the new one, so there are no
 chains.
 
+Editors add their own redirects in the editor's Redirects section (Pages tab):
+an old or short address, permanent (301) or temporary (302), to one of the
+site's pages or landing pages, a place the host app publishes on the site's
+address, or any other link. Pass those places as `SiteEditor`'s
+`destinations` (`{ group: "Forms", label: "Feedback", path: "/f/feedback" }`).
+The section refuses an address a page or another redirect has, the home page
+and reserved paths, and a destination that redirects again; adding one points
+earlier redirects to its address straight at its destination. The same rules
+are exported for your own screens: `redirectFromProblems`,
+`redirectToProblems`, `upsertRedirect`, `removeRedirect` and
+`redirectDestinations`.
+
 ## Forms
 
 A `form-embed` section names a form by slug. Your `forms` resolver says what
