@@ -5,6 +5,7 @@ export default defineConfig({
     index: "src/index.ts",
     sections: "src/sections/index.ts",
     web: "src/web/index.ts",
+    analytics: "src/analytics/index.ts",
     supabase: "src/supabase/index.ts",
     blocks: "src/blocks.ts",
     editor: "src/editor/index.ts",
