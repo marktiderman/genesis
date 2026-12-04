@@ -178,7 +178,7 @@ describe("Meta", () => {
 
 describe("forwarding", () => {
   it("sends to both at once, and reports a failure without throwing", async () => {
-    const fetch = vi.fn(async (url: string | URL | Request) => (String(url).includes("graph.facebook.com") ? Promise.reject(new Error("offline")) : new Response(null, { status: 204 })));
+    const fetch = vi.fn(async (url: string | URL | Request) => (new URL(String(url)).hostname === "graph.facebook.com" ? Promise.reject(new Error("offline")) : new Response(null, { status: 204 })));
     const results = await forwardEvent(lead(), { ga4: GA4, meta: META }, { fetch: fetch as unknown as typeof globalThis.fetch });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(results).toEqual([
