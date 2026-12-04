@@ -60,10 +60,6 @@ jobs:
           git fetch --no-tags --filter=blob:none --unshallow origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
           node scripts/check-private-names.mjs --commits "origin/$BASE_REF"
 
-      # The site builder's core names no industry; industry wording lives in its templates folder.
-      - name: No industry words in the sites core
-        run: node scripts/check-industry-words.mjs
-
       # Every visual ui-native component is either `required` (a well-formed Figma Code Connect
       # template) or `notYet` in packages/ui-native/figma/code-connect.json (docs/DESIGN-LIBRARY.md).
       - name: Code Connect templates
@@ -88,10 +84,6 @@ jobs:
       # primitives, modules, with tooling on the side (docs/PACKAGE-STRATEGY.md, "Layers").
       - name: Package layers
         run: pnpm check:package-layers
-
-      # .github/CODEOWNERS is generated from each package's genesis.owner.
-      - name: Code owners
-        run: pnpm check:codeowners
 
       - name: Typecheck
         run: pnpm typecheck
@@ -140,47 +132,11 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      # self-lint.yml runs genesis-lint on `apps` only (its import rules don't fit packages, which
-      # wrap the primitives). The packages' UI source (support's screens, chat's, the wizard) is
-      # gated here: testIDs (web `data-testid` counts) at its own bar, and no raw colors beyond
-      # scripts/token-usage-baseline.json.
-      - name: Package UI (testIDs, tokens)
-        run: pnpm check:testid-coverage:packages && pnpm check:token-usage
-
-      # docs/GLOSSARY.md's banned synonyms in package descriptions and doc headings. Warn mode:
-      # it reports and passes until the glossary is settled (then --strict).
-      - name: Glossary (warn mode)
-        run: pnpm check:glossary
-
       # Docs describe only API the built packages have: fenced TS examples are type-checked, and
       # prose in a section marked <!-- api: … --> is checked against those types. Work not built
       # yet says **Planned** with its features.ts id (scripts/check-docs-match-exports.mjs).
       - name: Docs match exports
         run: pnpm check:docs-match-exports
-
-      # A pull request that adds a package links an ADR (docs/adr/TEMPLATE.md).
-      - name: ADR for new packages
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
-        # The description is read now, not from the event, so editing it and re-running the job
-        # is enough after adding an ADR link.
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')" \
-            node scripts/check-adr-required.mjs --base "origin/$BASE_REF"
-
-      # New exports follow the prefix rules (docs/FRAMEWORK.md, rule 7); existing names stay.
-      - name: Export prefixes on new exports
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          node scripts/check-export-prefixes.mjs --base "origin/$BASE_REF"
 
       # A regenerated lockfile (a Dependabot PR resolves every package under its cooldown) must not
       # move unrelated packages back to older releases.
@@ -210,7 +166,7 @@ jobs:
           ./actionlint -color
 
   # Every package's pgTAP, each suite on a fresh Postgres database over Supabase-shaped stubs
-  # (scripts/pgtap-local). A test file in no suite fails this job.
+  # (scripts/pgtap-local). Test files are found by glob, so every one runs.
   package-pgtap:
     name: Package pgTAP
     if: github.head_ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository

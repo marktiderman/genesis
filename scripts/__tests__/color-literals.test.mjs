@@ -1,4 +1,4 @@
-// The raw-color lexer shared by check-token-usage.mjs and `genesis doctor`.
+// The raw-color lexer `genesis doctor` uses.
 import { describe, expect, it } from 'vitest';
 import {
   LINE_COMMENT_EXTS,

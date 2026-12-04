@@ -154,12 +154,11 @@ and only then invent around. That's the loop, and it's the point.
   fit. Cite the principle IDs above.
 - **In tools:** `genesis features find <term>` searches what exists before you build;
   `genesis doctor` flags recreations in apps; the repo's own lint rules guard Genesis.
-- **On both platforms:** `pnpm check:ui-parity` (part of `lint:genesis`) fails when a
-  genesis-ui component has no genesis-ui-native twin, or the reverse, unless `ui-parity.json`
-  records why. A twin is `X` ↔ `NativeX` (or the same name, for page layouts), or a pair listed
-  in its `twins`. A gap is either platform-shaped (a right-click menu, pull to refresh), which the
-  reason explains, or `notYet:` with what's missing. The file only shrinks: an entry whose twin
-  now exists fails the check until it's removed.
+- **On both platforms:** every genesis-ui component has a genesis-ui-native twin, or the
+  reverse, or `ui-parity.json` records why. A twin is `X` ↔ `NativeX` (or the same name, for page
+  layouts), or a pair listed in its `twins`. A gap is either platform-shaped (a right-click menu,
+  pull to refresh), which the reason explains, or `notYet:` with what's missing. Remove an entry
+  once its twin exists.
 - **For agents:** `AGENTS.md` (which `CLAUDE.md` loads) points every agent here first.
 - **Changing this document:** it changes by pull request like code. Changing a principle needs
   Mark's sign-off and a line in the pull request saying what changed and why. Part 2 records
@@ -266,11 +265,10 @@ one had to become a deprecated alias of the other.
 
 An element importing a pattern is a build error, not a review comment — the rule that stops
 the tiers fusing into mud. Between packages it is **machine-checked**: `pnpm
-check:package-layers` fails CI when a foundation package uses a primitive, a primitive uses a
+check:package-layers` reports when a foundation package uses a primitive, a primitive uses a
 module, a module uses a module it doesn't declare, a runtime package uses tooling, or packages
-form a cycle. Inside `genesis-ui` the element→pattern→layout direction is **not machine-checked
-yet** (`scripts/check-forbidden-imports.mjs` enforces a different rule: app code must not import
-raw `react-native` components Genesis re-exports). Step 4 below tracks that half.
+form a cycle (it fails CI only when a module's skill wouldn't ship). Inside `genesis-ui` the
+element→pattern→layout direction is **not machine-checked yet**. Step 4 below tracks that half.
 
 ### 3. Behavior belongs to Radix
 

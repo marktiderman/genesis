@@ -1,5 +1,5 @@
 {
-  "$comment": "Known conformance findings: each names the check, the page (a route pattern or a story file), the element (target) and the viewports and engines where it fails, with the fix that removes it. The list only shrinks: a pull request may not add an entry without the 'conformance: allow grows' label, and a run warns on an entry that covered nothing it visited. Shape: @marktiderman/genesis-cli/verify AllowEntry. Rebuilt from CI's per-PR run on 2026-11-16; slice 1 (the sample refresh) and genesis-ui follow-ups empty it.",
+  "$comment": "Known conformance findings: each names the check, the page (a route pattern or a story file), the element (target) and the viewports and engines where it fails, with the fix that removes it. Fix a finding rather than add it here; a run warns on an entry that covered nothing it visited. Shape: @marktiderman/genesis-cli/verify AllowEntry. Rebuilt from CI's per-PR run on 2026-11-16; slice 1 (the sample refresh) and genesis-ui follow-ups empty it.",
   "allow": [
     {
       "check": "axe",

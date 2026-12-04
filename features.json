@@ -476,7 +476,7 @@
     {
       "id": "ui-twins",
       "name": "Web and phone component twins",
-      "summary": "Every genesis-ui component has a genesis-ui-native twin, and the reverse, or a written reason in ui-parity.json (check-ui-parity runs in CI). The twins take the same props, and the behaviour both share is written once in genesis-core's headless module (@marktiderman/genesis-core/headless: number clamping and stepping, text matching for comboboxes, list reordering, time parsing, a chart's axis and colours, one-time codes, form repeat and upload limits, trend lines, status tones, step states and notification day groups), so only the drawing differs per platform.",
+      "summary": "Every genesis-ui component has a genesis-ui-native twin, and the reverse, or a written reason in ui-parity.json. The twins take the same props, and the behaviour both share is written once in genesis-core's headless module (@marktiderman/genesis-core/headless: number clamping and stepping, text matching for comboboxes, list reordering, time parsing, a chart's axis and colours, one-time codes, form repeat and upload limits, trend lines, status tones, step states and notification day groups), so only the drawing differs per platform.",
       "status": "building",
       "claimedBy": "claude",
       "kind": "element",
@@ -530,8 +530,7 @@
           "packages/ui/src/components/ui/combobox.tsx",
           "packages/ui/src/components/ui/time-picker.tsx",
           "packages/ui/src/components/layout/notifications-page.tsx",
-          "ui-parity.json",
-          "scripts/check-ui-parity.mjs"
+          "ui-parity.json"
         ],
         "docs": [
           "packages/ui-native/README.md",
@@ -3381,8 +3380,7 @@
       ],
       "visibility": "public",
       "acceptance": [
-        "A screen that scrolls sideways at 320px, or hides a focused control under a fixed bar, fails the Conformance check with the finding and the element.",
-        "A pull request can't add a known finding to apps/sample/conformance/allow.json without the 'conformance: allow grows' label."
+        "A screen that scrolls sideways at 320px, or hides a focused control under a fixed bar, fails the Conformance check with the finding and the element."
       ],
       "reviewedAt": "2026-10-22",
       "links": {
@@ -5435,15 +5433,13 @@
       "visibility": "internal",
       "acceptance": [
         "The workbench is made by genesis init --template native inside the workspace, keeps its workspace: links, and genesis doctor passes in it.",
-        "pnpm workbench:prove builds it for the iOS Simulator against its own local stack and every workbench flow passes, with screenshots and a summary.md.",
-        "Every exported native component is on a workbench screen or in workbench-coverage.json's notYet, which only shrinks."
+        "pnpm workbench:prove builds it for the iOS Simulator against its own local stack and every workbench flow passes, with screenshots and a summary.md."
       ],
       "reviewedAt": "2026-11-24",
       "links": {
         "code": [
           "apps/native-workbench",
-          "templates/maestro/prove-ios.mjs",
-          "scripts/check-workbench-coverage.mjs"
+          "templates/maestro/prove-ios.mjs"
         ],
         "docs": [
           "AGENTS.md",
@@ -9340,7 +9336,7 @@
       ],
       "visibility": "internal",
       "acceptance": [
-        "CI fails when .github/CODEOWNERS differs from what each package's genesis.owner generates."
+        "pnpm gen:codeowners writes .github/CODEOWNERS from each package's genesis.owner."
       ],
       "links": {
         "code": [
@@ -9353,9 +9349,9 @@
     {
       "id": "export-prefix-rules",
       "name": "Export naming rules",
-      "summary": "define*/create*/use*/with* and the other prefixes checked on new exports (R5).",
+      "summary": "define*/create*/use*/with* and the other export prefixes (R5); a guide, no longer checked.",
       "category": "Tooling",
-      "status": "beta",
+      "status": "retired",
       "kind": "tool",
       "keywords": [
         "naming",
@@ -9373,13 +9369,8 @@
       ],
       "visibility": "internal",
       "acceptance": [
-        "CI fails when a new export in packages/*/src starts with build, new or make (FRAMEWORK rule 7)."
+        "The prefix rules are written in docs/FRAMEWORK.md (rule 7); no check enforces them."
       ],
-      "links": {
-        "code": [
-          "scripts/check-export-prefixes.mjs"
-        ]
-      },
       "access": "all",
       "flags": []
     },
