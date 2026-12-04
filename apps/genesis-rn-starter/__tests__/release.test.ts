@@ -161,7 +161,15 @@ describe("EAS workflows", () => {
     for (const platform of ["ios", "android"]) {
       const waiting = Object.keys(jobs).filter((id) => (jobs[id]!.needs ?? []).includes(`approve_${platform}_build`));
       expect(waiting).toEqual([`build_${platform}`]);
+      // The approval is asked for by email, to the EAS variable RELEASE_APPROVAL_EMAILS (no address
+      // in the file), the moment the build starts waiting.
+      const ask = jobs[`ask_${platform}_build`]!;
+      expect(ask.type).toBe("email");
+      expect(ask.needs).toEqual(jobs[`approve_${platform}_build`]!.needs);
+      expect(JSON.stringify(ask)).toContain("env.RELEASE_APPROVAL_EMAILS");
+      expect(JSON.stringify(ask)).toContain("${{ workflow.url }}");
     }
+    expect(read(".eas/workflows/deploy-production.yml")).not.toMatch(/@[a-z0-9-]+\.[a-z]/i);
     // One deploy at a time, and the running one always finishes: never cancel_in_progress. As
     // Expo recommends for deploys, the newest waiting run replaces those in between.
     const { concurrency } = parse(read(".eas/workflows/deploy-production.yml")) as { concurrency?: unknown };

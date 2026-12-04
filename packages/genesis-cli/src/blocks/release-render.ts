@@ -21,6 +21,9 @@
  *   nothing for an app at the root.
  * - `#@preview-branches`: replaced by `release.previews.branches` as YAML list items.
  * - `#@hook-secrets`: replaced by `NAME: ${{ secrets.NAME }}` for each of `pushHook.secrets`.
+ * - `#@no-comments <cond>…`: from that line on, when every condition holds, the render keeps no
+ *   whole-line comments (`# …`), to leave room under EAS's 16 KiB (deploy-production.yml with
+ *   `approveBuilds`).
  * - `GENESIS_RELEASE_<NAME>` tokens: replaced by the settings' values (see {@link releaseTokens}).
  *
  * The marker lines themselves never reach the app. Rendering with the defaults gives the default
@@ -206,6 +209,9 @@ const EXTRA_PATHS = /^(\s*)#@extra-paths\s*$/;
 const ROOT_INSTALL_PATHS = /^(\s*)#@root-install-paths\s*$/;
 const PREVIEW_BRANCHES = /^(\s*)#@preview-branches\s*$/;
 const HOOK_SECRETS = /^(\s*)#@hook-secrets\s*$/;
+const NO_COMMENTS = /^\s*#@no-comments\s+(.+?)\s*$/;
+/** A whole-line comment: YAML's, or a shell comment in a script. */
+const COMMENT = /^\s*#(?:\s|$)/;
 /** The token the release hook reads GitHub with: the run's own on GitHub, an EAS secret of this name on EAS. */
 export const RELEASE_GITHUB_TOKEN = "RELEASE_GITHUB_TOKEN";
 /** The comment on a path item `#@extra-paths` writes: app-folder.ts leaves these as they are. */
@@ -217,7 +223,7 @@ const TOKEN = /\bGENESIS_RELEASE_[A-Z_]*[A-Z]\b/g;
 
 /** True when the text holds release markup (a template, not a rendered copy). */
 export function hasReleaseMarkup(text: string): boolean {
-  return /^\s*#@(?:if|end|paths|extra-paths|root-install-paths|preview-branches|hook-secrets)\b/m.test(text) || /\bGENESIS_RELEASE_[A-Z_]*[A-Z]\b/.test(text);
+  return /^\s*#@(?:if|end|paths|extra-paths|root-install-paths|preview-branches|hook-secrets|no-comments)\b/m.test(text) || /\bGENESIS_RELEASE_[A-Z_]*[A-Z]\b/.test(text);
 }
 
 /**
@@ -231,7 +237,13 @@ export function renderRelease(text: string, ctx: ReleaseContext): string {
   const stack: boolean[] = [];
   const keeping = () => stack.every(Boolean);
   let dropped = false;
+  let noComments = false;
   for (const [i, line] of text.split("\n").entries()) {
+    const quiet = NO_COMMENTS.exec(line);
+    if (quiet) {
+      noComments = quiet[1]!.split(/\s+/).every((c) => holds(c, ctx));
+      continue;
+    }
     const open = IF.exec(line);
     if (open) {
       // Every condition must hold; one written `a|b` holds when either does.
@@ -243,7 +255,7 @@ export function renderRelease(text: string, ctx: ReleaseContext): string {
       stack.pop();
       continue;
     }
-    if (!keeping()) {
+    if (!keeping() || (noComments && COMMENT.test(line))) {
       dropped = true;
       continue;
     }

@@ -24,7 +24,7 @@
     }
   },
   "release": {
-    "$comment": "Each store build waits for your approval on expo.dev (the run's Approve button); updates never wait. false builds without asking. docs/NATIVE-RELEASE.md, \"The release block\".",
+    "$comment": "Each store build waits for your approval on expo.dev (the run's Approve button); updates never wait. Set the EAS variable RELEASE_APPROVAL_EMAILS (a JSON list of addresses) to be emailed when one waits. false builds without asking. docs/NATIVE-RELEASE.md, \"Approving a build\".",
     "approveBuilds": true
   }
 }

@@ -99,7 +99,7 @@
     },
     ".eas/workflows/deploy-production.yml": {
       "source": "@marktiderman/genesis-cli:templates/release/deploy-production.yml",
-      "sha256": "c86a93d7495b0f42747b6c23609934114799593d7e536144ec1c61ad5b65c8e6",
+      "sha256": "d9b939e1a4f8ac3c362fab739db6f89fe917bd0c9ce65b65de18b5d239399041",
       "version": "2.0.0"
     },
     ".eas/workflows/e2e.yml": {

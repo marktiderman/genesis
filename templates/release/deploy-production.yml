@@ -1,3 +1,4 @@
+#@no-comments approveBuilds
 # Copy to .eas/workflows/deploy-production.yml.
 # Rendered by genesis from genesis.config.json `release` (genesis add template release, genesis
 # upgrade): change the lane there. docs/NATIVE-RELEASE.md, docs/adr/0026.
@@ -80,18 +81,18 @@ concurrency:
   queue: max
 #@end
 #@if !githubTrigger
-  # The newest waiting run replaces those between (Expo's default).
+  # The newest waiting run replaces those in between (Expo's deploy default).
 #@end
 
 jobs:
-  # Fail-closed: main has the commit, the checkout is it, eas.json matches this file.
+  # Fail-closed: main contains the commit, the checkout is it, and eas.json matches this file.
   source:
     name: The commit is on main
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
     env:
 #@if !githubTrigger
       EVENT: ${{ github.event_name }}
-      # Empty by hand: the checkout's commit, origin's repository.
+      # Empty when started by hand: the checkout's commit, and origin's repository.
       COMMIT_SHA: ${{ github.sha }}
       REPOSITORY: ${{ github.repository }}
 #@end
@@ -241,6 +242,17 @@ jobs:
     if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
     type: require-approval
 
+  ask_ios_build:
+    name: Email for the iOS approval
+    needs: [source, get_ios_build]
+    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id && env.RELEASE_APPROVAL_EMAILS }}
+    type: email
+    environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
+    params:
+      emails: ${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}
+      subject: "Approve the iOS build?"
+      body: "Native code changed in ${{ github.sha }}. Approve or reject the iOS build: ${{ workflow.url }}"
+
 #@end
   build_ios:
     name: Build iOS (native code changed)
@@ -267,7 +279,7 @@ jobs:
       build_id: ${{ needs.build_ios.outputs.build_id }}
       profile: "GENESIS_RELEASE_PROFILE"
 
-  # native-release.mjs publish: the order and runtime checks, then eas update.
+  # native-release.mjs publish: the order checks, the runtime check, the stamp, then eas update.
   update_ios:
     name: Update iOS (every production install)
     needs: [source, get_ios_build]
@@ -414,6 +426,17 @@ jobs:
     if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
     type: require-approval
 
+  ask_android_build:
+    name: Email for the Android approval
+    needs: [source, get_android_build]
+    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id && env.RELEASE_APPROVAL_EMAILS }}
+    type: email
+    environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
+    params:
+      emails: ${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}
+      subject: "Approve the Android build?"
+      body: "Native code changed in ${{ github.sha }}. Approve or reject the Android build: ${{ workflow.url }}"
+
 #@end
   build_android:
     name: Build Android (native code changed)
@@ -526,7 +549,8 @@ jobs:
 #@end
 #@end
 
-  # Nobody is emailed by default: posts to RELEASE_FAILURE_WEBHOOK (an EAS secret) when set.
+  # A failed run is a failed commit status, but nobody is emailed: posts to RELEASE_FAILURE_WEBHOOK
+  # (an EAS secret) when set; release.failureEmails adds an email.
   release_failed:
     name: Say the release failed
     after:
@@ -553,7 +577,14 @@ jobs:
       - hook_android_build
 #@end
 #@end
+#@if !approveBuilds
     if: ${{ failure() }}
+#@end
+#@if approveBuilds
+    # Not failure() ("any previous job failed"): a rejected approval fails its job. A rejection
+    # leaves the build chain "skipped", so only a real failure among these jobs reports.
+    if: ${{ contains(toJSON(after), '"failure"') }}
+#@end
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
     env:
       RELEASE_COMMIT: ${{ github.sha }}
@@ -565,6 +596,7 @@ jobs:
         run: node .eas/scripts/native-release.mjs notify-failure
 #@if failureEmails
 
+  # Runs only when release_failed did, so only on a failure.
   release_failed_email:
     name: Email the failure
     needs: [release_failed]
@@ -573,5 +605,5 @@ jobs:
       emails: GENESIS_RELEASE_FAILURE_EMAILS
       subject: "The native release failed"
       body: |
-        The native release of ${{ github.sha }} (${{ github.repository }}) failed on EAS. Some platforms may already have published an update or submitted a build: see the run on expo.dev.
+        The native release of ${{ github.sha }} (${{ github.repository }}) failed on EAS. Some platforms may already have published an update or submitted a build: see the run on expo.dev (the project's Workflows).
 #@end

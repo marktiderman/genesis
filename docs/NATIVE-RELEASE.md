@@ -206,21 +206,48 @@ default is `false`, so no upgrade adds a wait); add the line to turn it on:
 
 then run `genesis add template release` (or wait for the next `genesis upgrade`) to render it.
 
+- **You're emailed when a build starts waiting**, once you set who: beside each approval job, an
+  `ask_<platform>_build` job (Expo's [`email`](https://docs.expo.dev/eas/workflows/pre-packaged-jobs/#email)
+  job) sends "Approve the iOS build?" (or Android) with the commit and a link to the run. It goes to
+  `RELEASE_APPROVAL_EMAILS`, an EAS environment variable holding a JSON list of addresses, in the
+  environment the release reads (`release.easEnvironment`). No address is ever written into the
+  file. Expo emails only members of the project's account. Set it once:
+
+  ```sh
+  eas env:create --name RELEASE_APPROVAL_EMAILS --value '["you@example.com"]' --environment production --visibility plaintext
+  ```
+
+  Without it the email job is skipped and nobody is told; `genesis add template release` warns
+  while the variable is missing (it asks Expo's API), and never holds anything back for it.
 - **Approve or reject** on expo.dev: the project's Workflows, the `deploy-production.yml` run
   ("Action required"), the job "Approve iOS build" (or Android). eas-cli has no approve
   command; `eas workflow:runs --workflow deploy-production.yml --status ACTION_REQUIRED` lists the
-  runs waiting. Approve within 30 days of the run starting, or the run fails before the build.
+  runs waiting. Approve within 30 days of when the run was created, or the run fails before the
+  build. The 30 days count from creation, so time the run spent queued behind another release
+  counts too.
 - **Approving** builds and submits as before. The build runs with the access of whoever started the
   run (EAS's GitHub link, or the token behind `eas workflow:run`), not the approver's.
-- **Rejecting** fails the approval job, so nothing is built and the run shows as failed;
-  `release_failed` doesn't wait on the approval job. The next merge that changes the app asks again
-  while no build has that runtime version.
+- **Rejecting** fails the approval job, so nothing is built. Expo then shows the run as failed, on
+  expo.dev and in the commit's status on GitHub; that can't be changed. No failure report goes
+  out, though: with approvals on, `release_failed` doesn't use `failure()` ("any earlier job
+  failed", which a rejection is) but reads the status of each job it waits on, and reports only
+  when one of them failed. A rejection leaves the build and its submission skipped, not failed, so
+  no webhook post and no email; a real failure in the same run still reports. The next merge that
+  changes the app asks again while no build has that runtime version.
+- **A failure report waits for the decision.** `release_failed` runs once every job it watches has
+  finished, and the build is one of them. So when an update fails in a run where the other
+  platform's build is waiting, the report goes out only after that build is approved (and done)
+  or rejected. Splitting the report so updates report at once doesn't fit EAS's 16 KiB file limit.
 - **While a build waits, later releases wait too**: the run is still open, and one release runs at
   a time (`concurrency`). On that platform nothing is lost, since no build can take the new
   runtime's updates yet; the other platform's updates queue behind it. Decide promptly, and reject
   a build you don't want rather than leaving it. With GitHub's trigger, `native-release.yml` also
   hands every later commit to EAS while the run is open ("awaiting approval" counts as open), so
   the same holds there.
+- **The file carries no comments.** With approvals on, the rendered `deploy-production.yml` drops
+  its comment lines to leave room for the approval jobs under EAS's 16 KiB limit; this page and the
+  template in `@marktiderman/genesis-cli` keep the explanations. Without approvals the file is
+  rendered exactly as before.
 
 ## Moving to EAS's trigger
 
@@ -310,7 +337,7 @@ typo can't silently do nothing.
 | --- | --- | --- |
 | `trigger` | `"eas"`, or `"github"` for an app that already has `native-release.yml` | What starts a release on a merge to `main`. `"eas"`: `deploy-production.yml`'s own push trigger on EAS Workflows. `"github"`: `native-release.yml` on GitHub Actions ([GitHub's trigger](#githubs-trigger)). Only one of the two is written. Change it with `genesis add template release --trigger <eas\|github>` ([Moving to EAS's trigger](#moving-to-eass-trigger)). |
 | `failureEmails` | none | With EAS's trigger: who is emailed when a release run fails ([When a release fails](#when-a-release-fails)). |
-| `approveBuilds` | `false` (`true` in a new app's genesis.config.json) | Each store build waits for someone to approve it on expo.dev: an `approve_<platform>_build` job (`require-approval`) before `build_<platform>`, in `deploy-production.yml` for both triggers. Updates never wait ([Approving a build](#approving-a-build)). |
+| `approveBuilds` | `false` (`true` in a new app's genesis.config.json) | Each store build waits for someone to approve it on expo.dev: an `approve_<platform>_build` job (`require-approval`) before `build_<platform>`, in `deploy-production.yml` for both triggers, with an `ask_<platform>_build` email to the EAS variable `RELEASE_APPROVAL_EMAILS`. Updates never wait ([Approving a build](#approving-a-build)). The approval and email jobs add about 1.4 KB toward EAS's 16 KiB workflow limit (both platforms); the render drops the file's comments to make room, so the file grows by about 150 bytes at most. |
 | `platforms` | `["ios", "android"]` | The platforms released, in `native-release.yml`, `deploy-production.yml` and `pr-preview.yml`: the other platform's jobs and steps aren't written. |
 | `environment` | `production` | With `trigger: "github"`: the GitHub environment that holds the release secrets (`EXPO_TOKEN`; `SENTRY_AUTH_TOKEN`; the hook's). Limit it to `main`. |
 | `paths` | none | Folders outside the app its bundle reads (every folder its Metro config watches), from the repository root. One list for every workflow: `native-release.yml` runs on them and `pr-preview.yml` previews them. |

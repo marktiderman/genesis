@@ -18,7 +18,7 @@ import { DEFAULT_RELEASE_CONTEXT, renderRelease, resolveRelease, type ReleaseCon
 import { addTemplates } from "../src/blocks/add-template.js";
 import { adoptTemplates, appScheme, EAS_WORKFLOW_MAX_BYTES, bumpCallerPins, competingReleaseWorkflows, easProfileEnvironment, RELEASE_COMMAND, releaseContext, currentSource, MOVED_TEMPLATES, hasPushTrigger, missingTemplateSets, renderPin, renderTemplate, resolveTemplateNames } from "../src/blocks/release.js";
 import { templateTarget } from "../src/blocks/templates.js";
-import { checkEasEnvironment, checkGithubLink, easProjectId, originRepository } from "../src/blocks/eas-link.js";
+import { checkEasEnvironment, checkEasVariable, checkGithubLink, easProjectId, originRepository } from "../src/blocks/eas-link.js";
 import { GenesisConfigError, validateRelease } from "../src/doctor/config.js";
 import { placeholderStep } from "../src/eas-placeholders.js";
 import { runUpgrade, type ReleaseLookup } from "../src/upgrade/index.js";
@@ -213,29 +213,112 @@ describe("rendering the templates", () => {
     expect(full.jobs.hook_ios_update.env.RELEASE_UPDATE_GROUP).toBe("${{ needs.update_ios.outputs.update_group }}");
   });
 
-  it("deploy-production: approveBuilds puts an approval job before each store build, never before an update", () => {
+  it("deploy-production: approveBuilds puts an approval job and its email before each store build, never before an update", () => {
     for (const trigger of ["eas", "github"] as const) {
       for (const platforms of [["ios", "android"], ["ios"], ["android"]] as const) {
-        const off = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms] }));
-        const on = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], approveBuilds: true }));
-        // Off (the default, and every app that doesn't set it): no approval anywhere.
-        expect(Object.values(off.jobs).filter((j: any) => j.type === "require-approval")).toEqual([]);
-        expect(Object.keys(on.jobs).filter((j) => on.jobs[j].type === "require-approval")).toEqual(platforms.map((p) => `approve_${p}_build`));
-        for (const p of platforms) {
-          const build = off.jobs[`build_${p}`];
-          // Asked exactly when a build would run: the build job's own needs and if.
-          expect(on.jobs[`approve_${p}_build`]).toEqual({ name: `Approve ${p === "ios" ? "iOS" : "Android"} build`, needs: build.needs, if: build.if, type: "require-approval" });
-          expect(on.jobs[`build_${p}`]).toEqual({ ...build, needs: [...build.needs, `approve_${p}_build`] });
-          // The update path never waits on it; only the build does.
-          expect(on.jobs[`update_${p}`]).toEqual(off.jobs[`update_${p}`]);
-          for (const id of Object.keys(on.jobs)) if (id !== `build_${p}`) expect([...(on.jobs[id].needs ?? []), ...(on.jobs[id].after ?? [])], id).not.toContain(`approve_${p}_build`);
+        for (const failureEmails of [[], ["releases@example.com"]]) {
+          const off = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], failureEmails }));
+          const on = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], failureEmails, approveBuilds: true }));
+          // Off (the default, and every app that doesn't set it): no approval anywhere.
+          expect(Object.values(off.jobs).filter((j: any) => j.type === "require-approval")).toEqual([]);
+          expect(Object.keys(on.jobs).filter((j) => on.jobs[j].type === "require-approval")).toEqual(platforms.map((p) => `approve_${p}_build`));
+          for (const p of platforms) {
+            const build = off.jobs[`build_${p}`];
+            const Name = p === "ios" ? "iOS" : "Android";
+            // Asked exactly when a build would run: the build job's own needs and if.
+            expect(on.jobs[`approve_${p}_build`]).toEqual({ name: `Approve ${Name} build`, needs: build.needs, if: build.if, type: "require-approval" });
+            // Its email goes out beside it, the moment the build starts waiting, with the run's link,
+            // to RELEASE_APPROVAL_EMAILS (an EAS variable: no address is ever in the file), and only
+            // when that is set.
+            expect(on.jobs[`ask_${p}_build`]).toEqual({
+              name: `Email for the ${Name} approval`,
+              needs: build.needs,
+              if: build.if.replace(/ }}$/, " && env.RELEASE_APPROVAL_EMAILS }}"),
+              type: "email",
+              environment: "production",
+              params: {
+                emails: "${{ fromJSON(env.RELEASE_APPROVAL_EMAILS) }}",
+                subject: `Approve the ${Name} build?`,
+                body: `Native code changed in \${{ github.sha }}. Approve or reject the ${Name} build: \${{ workflow.url }}`,
+              },
+            });
+            expect(on.jobs[`build_${p}`].needs).toEqual([...build.needs, `approve_${p}_build`]);
+            expect(on.jobs[`build_${p}`].if).toBe(build.if);
+            // The update path never waits on it; only the build does.
+            expect(JSON.stringify(on.jobs[`update_${p}`].needs)).toBe(JSON.stringify(off.jobs[`update_${p}`].needs));
+            for (const id of Object.keys(on.jobs)) if (id !== `build_${p}`) expect([...(on.jobs[id].needs ?? []), ...(on.jobs[id].after ?? [])], id).not.toContain(`approve_${p}_build`);
+          }
+          // release_failed reads its jobs' statuses instead of failure(): a rejected approval fails
+          // its own job, which failure() would report.
+          expect(off.jobs.release_failed.if).toBe("${{ failure() }}");
+          expect(on.jobs.release_failed).toEqual({ ...off.jobs.release_failed, if: `\${{ contains(toJSON(after), '"failure"') }}` });
+          // Nothing else changes.
+          expect(Object.keys(on.jobs).filter((j) => !/^(approve|ask)_/.test(j))).toEqual(Object.keys(off.jobs));
+          // (Its scripts' own comment lines go too: the approve render keeps no comments.)
+          const bare = (v: unknown): unknown => (typeof v === "string" ? v.split("\n").filter((l) => !/^\s*#(\s|$)/.test(l)).join("\n") : Array.isArray(v) ? v.map(bare) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bare(x)])) : v);
+          for (const id of Object.keys(off.jobs)) if (!id.startsWith("build_") && id !== "release_failed") expect(on.jobs[id], id).toEqual(bare(off.jobs[id]));
+          expect(on.concurrency).toEqual(off.concurrency);
         }
-        // Nothing else changes.
-        expect(Object.keys(on.jobs).filter((j) => !j.startsWith("approve_"))).toEqual(Object.keys(off.jobs));
-        for (const id of Object.keys(off.jobs)) if (!id.startsWith("build_")) expect(on.jobs[id], id).toEqual(off.jobs[id]);
-        expect(on.concurrency).toEqual(off.concurrency);
       }
     }
+  });
+
+  it("release_failed with approvals: a rejection reports nothing, a real failure in the same run does", () => {
+    // Expo's after context, serialized as toJSON gives it, and contains() on it.
+    const reports = (after: Record<string, string>) => JSON.stringify(Object.fromEntries(Object.entries(after).map(([job, status]) => [job, { status, outputs: { update_group: "", runtime_version: "R1" } }]))).includes('"failure"');
+    const rejected = { source: "success", runtime_ios: "success", get_ios_build: "success", build_ios: "skipped", submit_ios: "skipped", update_ios: "skipped" };
+    expect(reports(rejected)).toBe(false);
+    expect(reports({ ...rejected, runtime_android: "success", get_android_build: "success", update_android: "failure" })).toBe(true);
+    expect(reports({ ...rejected, build_ios: "failure" })).toBe(true);
+    expect(reports({ ...rejected, submit_ios: "failure" })).toBe(true);
+    // The approval job is never one it waits on, so its failure (a rejection) can't count.
+    const on = yaml("release/deploy-production.yml", ctx({ approveBuilds: true, pushHook: { script: "s.mjs", secrets: [] } }));
+    expect(on.jobs.release_failed.after.filter((j: string) => /^(approve|ask)_/.test(j))).toEqual([]);
+  });
+
+  it("with approvals the render keeps no comments, and the default render keeps them", () => {
+    const off = renderRelease(template("release/deploy-production.yml"), ctx());
+    const on = renderRelease(template("release/deploy-production.yml"), ctx({ approveBuilds: true }));
+    expect(off).toMatch(/^# Rendered by genesis/m);
+    expect(on.split("\n").filter((l) => /^\s*#(\s|$)/.test(l))).toEqual([]);
+    // Only comments go: the same jobs and scripts otherwise.
+    expect(on).toContain('if [ "$head" != "$COMMIT_SHA" ]; then');
+    expect(renderRelease("#@no-comments approveBuilds\n# a\nkeep: 1 # trailing stays\n  # b\n", ctx({ approveBuilds: true }))).toBe("keep: 1 # trailing stays\n");
+    expect(renderRelease("#@no-comments approveBuilds\n# a\nkeep: 1\n", ctx())).toBe("# a\nkeep: 1\n");
+  });
+
+  it("add template warns, without holding anything, when nobody would hear of a waiting build", async () => {
+    const nativeApp = (files: Record<string, string> = {}) => makeApp({ "app.json": "{}", "pnpm-lock.yaml": "", ...files });
+    const root = nativeApp({ "genesis.config.json": JSON.stringify({ release: { approveBuilds: true } }) });
+    const logs: string[] = [];
+    const asked: string[] = [];
+    const code = await addTemplates(root, ["release/deploy-production.yml"], { log: (l) => logs.push(l), checkEasVariable: async (_r, env, name) => (asked.push(`${env} ${name}`), { state: "absent", why: "none" }) });
+    expect(code).toBe(0);
+    expect(asked).toEqual(["production RELEASE_APPROVAL_EMAILS"]);
+    expect(logs.find((l) => l.startsWith("! RELEASE_APPROVAL_EMAILS"))).toContain("nobody is emailed when a build waits for approval");
+    expect(logs.join("\n")).toContain("eas env:create --name RELEASE_APPROVAL_EMAILS");
+    expect(existsSync(path.join(root, ".eas/workflows/deploy-production.yml"))).toBe(true);
+    // Set: no warning. Approvals off: not asked.
+    const quiet: string[] = [];
+    await addTemplates(root, ["release/deploy-production.yml"], { log: (l) => quiet.push(l), checkEasVariable: async () => ({ state: "present" }) });
+    expect(quiet.filter((l) => l.includes("RELEASE_APPROVAL_EMAILS"))).toEqual([]);
+    const off = nativeApp();
+    const never: string[] = [];
+    await addTemplates(off, ["release/deploy-production.yml"], { log: () => {}, checkEasVariable: async (_r, _e, name) => (never.push(name), { state: "absent", why: "none" }) });
+    expect(never).toEqual([]);
+  });
+
+  it("the approval emails' variable is read from Expo's API", async () => {
+    const nativeApp = (files: Record<string, string> = {}) => makeApp({ "app.json": "{}", "pnpm-lock.yaml": "", ...files });
+    const id = "0f0e0d0c-0b0a-4908-8706-050403020100";
+    const root = nativeApp({ "app.json": JSON.stringify({ expo: { extra: { eas: { projectId: id } } } }) });
+    const sent: unknown[] = [];
+    const answer = (names: string[]) => (async (_u: unknown, init: { body: string }) => (sent.push(JSON.parse(init.body).variables), { ok: true, json: async () => ({ data: { app: { byId: { environmentVariables: names.map((name) => ({ name })) } } } }) })) as unknown as typeof fetch;
+    const home = tempDir("genesis-home-var-");
+    expect(await checkEasVariable(root, "production", "RELEASE_APPROVAL_EMAILS", { env: { EXPO_TOKEN: "t" }, home, fetch: answer(["RELEASE_APPROVAL_EMAILS"]) })).toEqual({ state: "present" });
+    expect(sent[0]).toEqual({ appId: id, environment: "production", names: ["RELEASE_APPROVAL_EMAILS"] });
+    expect((await checkEasVariable(root, "production", "RELEASE_APPROVAL_EMAILS", { env: { EXPO_TOKEN: "t" }, home, fetch: answer([]) })).state).toBe("absent");
+    expect((await checkEasVariable(root, "production", "RELEASE_APPROVAL_EMAILS", { env: {}, home, fetch: answer([]) })).state).toBe("unknown");
   });
 
   it("approveBuilds reads from genesis.config.json, off when unset", () => {
