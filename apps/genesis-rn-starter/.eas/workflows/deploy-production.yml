@@ -22,16 +22,16 @@ on:
 # One release at a time; the running one always finishes.
 concurrency:
   group: ${{ workflow.filename }}
-  # The newest waiting run replaces those in between (Expo's deploy default).
+  # The newest waiting run replaces those between (Expo's default).
 
 jobs:
-  # Fail-closed: main contains the commit, the checkout is it, and eas.json matches this file.
+  # Fail-closed: main has the commit, the checkout is it, eas.json matches this file.
   source:
     name: The commit is on main
     environment: "production"
     env:
       EVENT: ${{ github.event_name }}
-      # Empty when started by hand: the checkout's commit, and origin's repository.
+      # Empty by hand: the checkout's commit, origin's repository.
       COMMIT_SHA: ${{ github.sha }}
       REPOSITORY: ${{ github.repository }}
     outputs:
@@ -120,9 +120,15 @@ jobs:
       fingerprint_hash: ${{ needs.runtime_ios.outputs.runtime_version }}
       wait_for_in_progress: true
 
+  approve_ios_build:
+    name: Approve iOS build
+    needs: [source, get_ios_build]
+    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
+    type: require-approval
+
   build_ios:
     name: Build iOS (native code changed)
-    needs: [source, get_ios_build]
+    needs: [source, get_ios_build, approve_ios_build]
     if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
     type: build
     environment: "production"
@@ -140,7 +146,7 @@ jobs:
       build_id: ${{ needs.build_ios.outputs.build_id }}
       profile: "production"
 
-  # native-release.mjs publish: the order checks, the runtime check, the stamp, then eas update.
+  # native-release.mjs publish: the order and runtime checks, then eas update.
   update_ios:
     name: Update iOS (every production install)
     needs: [source, get_ios_build]
@@ -199,9 +205,15 @@ jobs:
       fingerprint_hash: ${{ needs.runtime_android.outputs.runtime_version }}
       wait_for_in_progress: true
 
+  approve_android_build:
+    name: Approve Android build
+    needs: [source, get_android_build]
+    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
+    type: require-approval
+
   build_android:
     name: Build Android (native code changed)
-    needs: [source, get_android_build]
+    needs: [source, get_android_build, approve_android_build]
     if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
     type: build
     environment: "production"
@@ -244,8 +256,7 @@ jobs:
           node .eas/scripts/native-release.mjs publish android "$out"
           while IFS='=' read -r key value; do set-output "$key" "$value"; done < "$out"
 
-  # A failed run is a failed commit status, but nobody is emailed: posts to RELEASE_FAILURE_WEBHOOK
-  # (an EAS secret) when set; release.failureEmails adds an email.
+  # Nobody is emailed by default: posts to RELEASE_FAILURE_WEBHOOK (an EAS secret) when set.
   release_failed:
     name: Say the release failed
     after:

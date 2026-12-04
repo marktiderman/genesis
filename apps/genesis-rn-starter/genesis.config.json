@@ -22,5 +22,9 @@
       "support": ["support-feedback"],
       "chat": ["chat"]
     }
+  },
+  "release": {
+    "$comment": "Each store build waits for your approval on expo.dev (the run's Approve button); updates never wait. false builds without asking. docs/NATIVE-RELEASE.md, \"The release block\".",
+    "approveBuilds": true
   }
 }

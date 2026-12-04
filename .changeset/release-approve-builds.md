@@ -1,0 +1,5 @@
+---
+"@marktiderman/genesis-cli": minor
+---
+
+`release.approveBuilds`: ask before every store build. With `"approveBuilds": true` in genesis.config.json `release`, `deploy-production.yml` gets an `approve_<platform>_build` job (EAS `require-approval`) per platform with the build job's own `needs` and `if`, and `build_<platform>` waits on it: a merge that changed native code builds and submits only once someone approves it on expo.dev (within 30 days; rejecting builds nothing). A merge that publishes an update never waits. Both release triggers get it, since the build job is in `deploy-production.yml` either way. While a build waits, later release runs wait behind it (one release at a time), so approve or reject promptly. The default stays `false`, so an existing app's lane doesn't change on upgrade; `genesis init --template native` writes `true` for a new app, and `genesis guards` lists the gate when it is on. To turn it on in an app, add `"approveBuilds": true` to `release` and run `genesis add template release` (docs/NATIVE-RELEASE.md, "Approving a build").

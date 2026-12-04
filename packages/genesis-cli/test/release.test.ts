@@ -98,13 +98,13 @@ describe("the release block", () => {
       pushHook: { script: "scripts/push.mjs", secrets: [] },
       runtimeVersion: { command: "node scripts/rv.mjs" },
     });
-    for (const bad of [{ platform: ["ios"] }, { platforms: [] }, { platforms: ["web"] }, { paths: ["../x"] }, { sentry: "yes" }, { pushHook: "push.sh" }, { pushHook: { script: "p.mjs", secrets: ["GITHUB_TOKEN"] } }, { environment: "prod env" }, { packageManager: "deno" }, { runtimeVersion: { command: "echo ${{ secrets.X }}" } }, { runtimeVersion: "policy" }, { trigger: "actions" }]) {
+    for (const bad of [{ platform: ["ios"] }, { platforms: [] }, { platforms: ["web"] }, { paths: ["../x"] }, { sentry: "yes" }, { pushHook: "push.sh" }, { pushHook: { script: "p.mjs", secrets: ["GITHUB_TOKEN"] } }, { environment: "prod env" }, { packageManager: "deno" }, { runtimeVersion: { command: "echo ${{ secrets.X }}" } }, { runtimeVersion: "policy" }, { trigger: "actions" }, { approveBuilds: "yes" }, { approveBuilds: 1 }]) {
       expect(() => validateRelease(bad), JSON.stringify(bad)).toThrow(GenesisConfigError);
     }
   });
 
   it("defaults: both platforms, production everywhere, no Sentry, no hook, the fingerprint", () => {
-    expect(resolveRelease({}, "bun")).toEqual({ trigger: "eas", failureEmails: [], platforms: ["ios", "android"], environment: "production", paths: [], sentry: false, pushHook: null, profile: "production", channel: "production", easEnvironment: "production", packageManager: "bun", runtimeCommand: null, previews: { origin: "", scheme: "", branches: [], everyPullRequest: false, easEnvironment: "preview-release" } });
+    expect(resolveRelease({}, "bun")).toEqual({ trigger: "eas", failureEmails: [], approveBuilds: false, platforms: ["ios", "android"], environment: "production", paths: [], sentry: false, pushHook: null, profile: "production", channel: "production", easEnvironment: "production", packageManager: "bun", runtimeCommand: null, previews: { origin: "", scheme: "", branches: [], everyPullRequest: false, easEnvironment: "preview-release" } });
     expect(resolveRelease({ profile: "store" }).easEnvironment).toBe("store");
   });
 });
@@ -159,7 +159,11 @@ describe("prove-ios's stack guard", () => {
 describe("rendering the templates", () => {
   const MARKED = ["ci/native-release.yml", "release/deploy-production.yml", "release/pr-preview.yml"];
 
-  it("the starter's copies are the default render, with no markup left", () => {
+  it("the starter's copies are the render of its own release block (approveBuilds), with no markup left", () => {
+    const starterRelease = validateRelease(JSON.parse(readFileSync(path.join(STARTER, "genesis.config.json"), "utf8")).release);
+    // A new app asks before every store build; an app that doesn't say keeps building without asking.
+    expect(starterRelease).toEqual({ approveBuilds: true });
+    const starter: ReleaseContext = { release: resolveRelease({ approveBuilds: true }), appFolder: null };
     const copies: [string, string][] = [
       ["release/deploy-production.yml", ".eas/workflows/deploy-production.yml"],
       ["release/pr-preview.yml", ".eas/workflows/pr-preview.yml"],
@@ -168,7 +172,7 @@ describe("rendering the templates", () => {
       ["expo/.fingerprintignore", ".fingerprintignore"],
     ];
     for (const [t, copy] of copies) {
-      const rendered = renderRelease(template(t), DEFAULT_RELEASE_CONTEXT);
+      const rendered = renderRelease(template(t), starter);
       expect(readFileSync(path.join(STARTER, copy), "utf8"), copy).toBe(rendered);
       expect(rendered).not.toMatch(/^\s*#@|GENESIS_RELEASE_/m);
     }
@@ -179,8 +183,8 @@ describe("rendering the templates", () => {
       for (const sentry of [false, true]) {
         for (const pushHook of [null, { script: "scripts/push.mjs", secrets: ["PUSH_SECRET"] }]) {
           for (const runtimeCommand of [null, "node scripts/runtime-version.mjs"]) {
-            for (const appFolder of [null, "mobile"]) {
-              const text = renderRelease(template(rel), ctx({ platforms: [...platforms], sentry, pushHook, runtimeCommand, paths: ["app/src"] }, appFolder));
+            for (const [appFolder, approveBuilds] of [[null, false], ["mobile", true], [null, true], ["mobile", false]] as const) {
+              const text = renderRelease(template(rel), ctx({ platforms: [...platforms], sentry, pushHook, runtimeCommand, paths: ["app/src"], approveBuilds }, appFolder));
               expect(text).not.toMatch(/^\s*#@|GENESIS_RELEASE_/m);
               const doc = parse(text) as { jobs: Record<string, { needs?: string[]; after?: string[] }> };
               // Every job a job waits on is there, whatever was left out.
@@ -207,6 +211,38 @@ describe("rendering the templates", () => {
     expect(full.jobs.hook_ios_update.steps[1].run).toBe("node scripts/push.mjs");
     expect(full.jobs.hook_android_build.needs).toEqual(["source", "build_android", "submit_android"]);
     expect(full.jobs.hook_ios_update.env.RELEASE_UPDATE_GROUP).toBe("${{ needs.update_ios.outputs.update_group }}");
+  });
+
+  it("deploy-production: approveBuilds puts an approval job before each store build, never before an update", () => {
+    for (const trigger of ["eas", "github"] as const) {
+      for (const platforms of [["ios", "android"], ["ios"], ["android"]] as const) {
+        const off = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms] }));
+        const on = yaml("release/deploy-production.yml", ctx({ trigger, platforms: [...platforms], approveBuilds: true }));
+        // Off (the default, and every app that doesn't set it): no approval anywhere.
+        expect(Object.values(off.jobs).filter((j: any) => j.type === "require-approval")).toEqual([]);
+        expect(Object.keys(on.jobs).filter((j) => on.jobs[j].type === "require-approval")).toEqual(platforms.map((p) => `approve_${p}_build`));
+        for (const p of platforms) {
+          const build = off.jobs[`build_${p}`];
+          // Asked exactly when a build would run: the build job's own needs and if.
+          expect(on.jobs[`approve_${p}_build`]).toEqual({ name: `Approve ${p === "ios" ? "iOS" : "Android"} build`, needs: build.needs, if: build.if, type: "require-approval" });
+          expect(on.jobs[`build_${p}`]).toEqual({ ...build, needs: [...build.needs, `approve_${p}_build`] });
+          // The update path never waits on it; only the build does.
+          expect(on.jobs[`update_${p}`]).toEqual(off.jobs[`update_${p}`]);
+          for (const id of Object.keys(on.jobs)) if (id !== `build_${p}`) expect([...(on.jobs[id].needs ?? []), ...(on.jobs[id].after ?? [])], id).not.toContain(`approve_${p}_build`);
+        }
+        // Nothing else changes.
+        expect(Object.keys(on.jobs).filter((j) => !j.startsWith("approve_"))).toEqual(Object.keys(off.jobs));
+        for (const id of Object.keys(off.jobs)) if (!id.startsWith("build_")) expect(on.jobs[id], id).toEqual(off.jobs[id]);
+        expect(on.concurrency).toEqual(off.concurrency);
+      }
+    }
+  });
+
+  it("approveBuilds reads from genesis.config.json, off when unset", () => {
+    expect(releaseContext(makeApp({ "genesis.config.json": JSON.stringify({ release: { approveBuilds: true } }) })).release.approveBuilds).toBe(true);
+    expect(releaseContext(makeApp({ "genesis.config.json": JSON.stringify({ release: { approveBuilds: false } }) })).release.approveBuilds).toBe(false);
+    expect(releaseContext(makeApp({ "genesis.config.json": JSON.stringify({ release: { platforms: ["ios"] } }) })).release.approveBuilds).toBe(false);
+    expect(validateRelease({ approveBuilds: true })).toEqual({ approveBuilds: true });
   });
 
   it("deploy-production releases only a commit on main, fail-closed, before anything else", () => {
@@ -1981,12 +2017,12 @@ describe("the EAS trigger (release.trigger eas, the default; ADR 0026)", () => {
 
   it("every render of the EAS workflows fits EAS's 16 KiB limit, and add template never writes one over it", () => {
     const sizes: number[] = [];
-    for (const trigger of ["eas", "github"] as const) for (const platforms of [["ios", "android"], ["ios"], ["android"]] as const) for (const sentry of [false, true]) for (const pushHook of [null, { script: "scripts/release-push.mjs", secrets: ["RELEASE_GITHUB_TOKEN"] }]) for (const runtimeCommand of [null, "node scripts/runtime-version.mjs"]) for (const appFolder of [null, "apps/mobile"]) for (const failureEmails of [[], ["releases@example.com", "oncall@example.com"]]) {
-      const c = ctx({ trigger, platforms: [...platforms], sentry, pushHook, runtimeCommand, paths: ["packages/shared", "packages/brand"], failureEmails, previews: { everyPullRequest: failureEmails.length > 0, branches: ["staging/**"] } }, appFolder);
+    for (const trigger of ["eas", "github"] as const) for (const platforms of [["ios", "android"], ["ios"], ["android"]] as const) for (const sentry of [false, true]) for (const pushHook of [null, { script: "scripts/release-push.mjs", secrets: ["RELEASE_GITHUB_TOKEN"] }]) for (const runtimeCommand of [null, "node scripts/runtime-version.mjs"]) for (const appFolder of [null, "apps/mobile"]) for (const failureEmails of [[], ["releases@example.com", "oncall@example.com"]]) for (const approveBuilds of [false, true]) {
+      const c = ctx({ trigger, platforms: [...platforms], sentry, pushHook, runtimeCommand, paths: ["packages/shared", "packages/brand"], failureEmails, approveBuilds, previews: { everyPullRequest: failureEmails.length > 0, branches: ["staging/**"] } }, appFolder);
       for (const rel of ["release/deploy-production.yml", "release/pr-preview.yml"]) {
         const text = renderOwned(`.eas/workflows/${path.basename(rel)}`, renderRelease(template(rel), c), appFolder);
         sizes.push(Buffer.byteLength(text));
-        expect(Buffer.byteLength(text), `${rel} ${JSON.stringify({ trigger, platforms, sentry, pushHook: Boolean(pushHook), runtimeCommand, appFolder, failureEmails })}`).toBeLessThanOrEqual(EAS_WORKFLOW_MAX_BYTES);
+        expect(Buffer.byteLength(text), `${rel} ${JSON.stringify({ trigger, platforms, sentry, pushHook: Boolean(pushHook), runtimeCommand, appFolder, failureEmails, approveBuilds })}`).toBeLessThanOrEqual(EAS_WORKFLOW_MAX_BYTES);
       }
     }
     // The starter's copies too.

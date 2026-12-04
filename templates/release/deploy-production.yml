@@ -80,18 +80,18 @@ concurrency:
   queue: max
 #@end
 #@if !githubTrigger
-  # The newest waiting run replaces those in between (Expo's deploy default).
+  # The newest waiting run replaces those between (Expo's default).
 #@end
 
 jobs:
-  # Fail-closed: main contains the commit, the checkout is it, and eas.json matches this file.
+  # Fail-closed: main has the commit, the checkout is it, eas.json matches this file.
   source:
     name: The commit is on main
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
     env:
 #@if !githubTrigger
       EVENT: ${{ github.event_name }}
-      # Empty when started by hand: the checkout's commit, and origin's repository.
+      # Empty by hand: the checkout's commit, origin's repository.
       COMMIT_SHA: ${{ github.sha }}
       REPOSITORY: ${{ github.repository }}
 #@end
@@ -234,9 +234,22 @@ jobs:
 #@end
       wait_for_in_progress: true
 
+#@if approveBuilds
+  approve_ios_build:
+    name: Approve iOS build
+    needs: [source, get_ios_build]
+    if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
+    type: require-approval
+
+#@end
   build_ios:
     name: Build iOS (native code changed)
+#@if !approveBuilds
     needs: [source, get_ios_build]
+#@end
+#@if approveBuilds
+    needs: [source, get_ios_build, approve_ios_build]
+#@end
     if: ${{ needs.source.outputs.ios == 'true' && !needs.get_ios_build.outputs.build_id }}
     type: build
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
@@ -254,7 +267,7 @@ jobs:
       build_id: ${{ needs.build_ios.outputs.build_id }}
       profile: "GENESIS_RELEASE_PROFILE"
 
-  # native-release.mjs publish: the order checks, the runtime check, the stamp, then eas update.
+  # native-release.mjs publish: the order and runtime checks, then eas update.
   update_ios:
     name: Update iOS (every production install)
     needs: [source, get_ios_build]
@@ -394,9 +407,22 @@ jobs:
 #@end
       wait_for_in_progress: true
 
+#@if approveBuilds
+  approve_android_build:
+    name: Approve Android build
+    needs: [source, get_android_build]
+    if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
+    type: require-approval
+
+#@end
   build_android:
     name: Build Android (native code changed)
+#@if !approveBuilds
     needs: [source, get_android_build]
+#@end
+#@if approveBuilds
+    needs: [source, get_android_build, approve_android_build]
+#@end
     if: ${{ needs.source.outputs.android == 'true' && !needs.get_android_build.outputs.build_id }}
     type: build
     environment: "GENESIS_RELEASE_EAS_ENVIRONMENT"
@@ -500,8 +526,7 @@ jobs:
 #@end
 #@end
 
-  # A failed run is a failed commit status, but nobody is emailed: posts to RELEASE_FAILURE_WEBHOOK
-  # (an EAS secret) when set; release.failureEmails adds an email.
+  # Nobody is emailed by default: posts to RELEASE_FAILURE_WEBHOOK (an EAS secret) when set.
   release_failed:
     name: Say the release failed
     after:
@@ -540,7 +565,6 @@ jobs:
         run: node .eas/scripts/native-release.mjs notify-failure
 #@if failureEmails
 
-  # Runs only when release_failed did, so only on a failure.
   release_failed_email:
     name: Email the failure
     needs: [release_failed]
@@ -549,5 +573,5 @@ jobs:
       emails: GENESIS_RELEASE_FAILURE_EMAILS
       subject: "The native release failed"
       body: |
-        The native release of ${{ github.sha }} (${{ github.repository }}) failed on EAS. Some platforms may already have published an update or submitted a build: see the run on expo.dev (the project's Workflows).
+        The native release of ${{ github.sha }} (${{ github.repository }}) failed on EAS. Some platforms may already have published an update or submitted a build: see the run on expo.dev.
 #@end

@@ -148,14 +148,20 @@ describe("EAS workflows", () => {
     expect(read(`.eas/workflows/${file}`)).not.toMatch(/expo_[A-Za-z0-9]{20,}|-----BEGIN/);
   });
 
-  it("deploy-production starts on EAS's own push to main (Expo's deploy lane), from main only, with no approval to wait on", () => {
+  it("deploy-production starts on EAS's own push to main (Expo's deploy lane), from main only, asking only before a store build", () => {
     const { on, jobs } = workflow("deploy-production.yml");
     // release.trigger "eas" (the default render): EAS Workflows starts it; no GitHub workflow does.
     expect(Object.keys(on)).toEqual(["push", "workflow_dispatch"]);
     expect((on.push as { branches?: string[] }).branches).toEqual(["main"]);
     expect(Object.keys(jobs)[0]).toBe("source");
-    // main's merge is the approval: an approval job would hold every merge's release.
-    expect(Object.values(jobs).filter((j) => j.type === "require-approval")).toEqual([]);
+    // main's merge is the approval for an update; a store build (release.approveBuilds, on in a new
+    // app) waits for one more, and nothing but the build waits on it.
+    const approvals = Object.keys(jobs).filter((id) => jobs[id]!.type === "require-approval");
+    expect(approvals).toEqual(["approve_ios_build", "approve_android_build"]);
+    for (const platform of ["ios", "android"]) {
+      const waiting = Object.keys(jobs).filter((id) => (jobs[id]!.needs ?? []).includes(`approve_${platform}_build`));
+      expect(waiting).toEqual([`build_${platform}`]);
+    }
     // One deploy at a time, and the running one always finishes: never cancel_in_progress. As
     // Expo recommends for deploys, the newest waiting run replaces those in between.
     const { concurrency } = parse(read(".eas/workflows/deploy-production.yml")) as { concurrency?: unknown };

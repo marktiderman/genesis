@@ -207,6 +207,7 @@ export function releaseContext(root: string, planned?: Record<string, unknown>):
         // trigger is the app's choice (release.trigger "eas"), never a side effect of an upgrade.
         ...(set.trigger ? { trigger: set.trigger } : githubLaneInPlace(root, config?.appFolder ?? null) ? { trigger: "github" as const } : {}),
         ...(set.failureEmails ? { failureEmails: set.failureEmails } : {}),
+        ...(set.approveBuilds !== undefined ? { approveBuilds: set.approveBuilds } : {}),
         ...(set.platforms ? { platforms: set.platforms } : {}),
         ...(set.environment ? { environment: set.environment } : {}),
         ...(set.paths ? { paths: set.paths } : {}),

@@ -8,6 +8,7 @@
  * - `#@if <cond> [<cond>…]` … `#@end`: the lines between are kept only when every condition holds
  *   (nesting allowed). A condition is `ios`, `android`, `sentry`, `pushHook`, `appFolder`,
  *   `githubTrigger` (`release.trigger` is `"github"`), `failureEmails` (`release.failureEmails` lists someone),
+ *   `approveBuilds` (`release.approveBuilds`: a store build waits on an approval job),
  *   `previewsEveryPr` (`release.previews.everyPullRequest`),
  *   `fingerprint` (the runtime version is Expo's fingerprint), a package manager (`pnpm`, `bun`,
  *   `npm`, `yarn`), or one of these with `!` in front; `a|b` holds when either does.
@@ -48,6 +49,8 @@ export interface ResolvedRelease {
   runtimeCommand: string | null;
   /** Who EAS emails when a release run fails (an `email` job); empty for none. */
   failureEmails: string[];
+  /** A store build waits on a `require-approval` job; updates never do. */
+  approveBuilds: boolean;
   /** What a preview's links open: the web origin (universal link) and the app's scheme (QR). */
   previews: { origin: string; scheme: string; branches: string[]; everyPullRequest: boolean; easEnvironment: string };
 }
@@ -63,6 +66,8 @@ export const RELEASE_DEFAULTS: Readonly<Omit<ResolvedRelease, "easEnvironment" |
   // Expo's documented lane: EAS Workflows starts each release itself (docs/adr/0026).
   trigger: "eas",
   failureEmails: [],
+  // Off for an app that doesn't set it, so an upgrade never adds a wait; new apps write it true.
+  approveBuilds: false,
   runtimeCommand: null,
   // Label-only, in an EAS environment of their own: a pull request's code runs in them before review.
   previews: { origin: "", scheme: "", branches: [], everyPullRequest: false, easEnvironment: "preview-release" },
@@ -84,6 +89,7 @@ export function resolveRelease(
   return {
     trigger: set.trigger ?? RELEASE_DEFAULTS.trigger,
     failureEmails: [...(set.failureEmails ?? RELEASE_DEFAULTS.failureEmails)],
+    approveBuilds: set.approveBuilds ?? RELEASE_DEFAULTS.approveBuilds,
     platforms: set.platforms?.length ? [...set.platforms] : [...RELEASE_DEFAULTS.platforms],
     environment: set.environment ?? RELEASE_DEFAULTS.environment,
     paths: [...(set.paths ?? RELEASE_DEFAULTS.paths)],
@@ -171,6 +177,9 @@ function holds(cond: string, ctx: ReleaseContext): boolean {
       break;
     case "failureEmails":
       value = r.failureEmails.length > 0;
+      break;
+    case "approveBuilds":
+      value = r.approveBuilds;
       break;
     case "githubTrigger":
       value = r.trigger === "github";
