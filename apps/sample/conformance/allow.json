@@ -11141,6 +11141,42 @@
         "zoom-200",
         "zoom-400"
       ],
+      "target": "div[data-testid=\"drawer-item:features__3\"]",
+      "reason": "axe nested-interactive: `drawer-item:features__3` wraps an interactive block in a selectable frame (the sites editor preview). genesis-sites follow-up."
+    },
+    {
+      "check": "axe",
+      "rule": "nested-interactive",
+      "page": "/sites-editor",
+      "viewports": [
+        "320",
+        "375",
+        "768",
+        "1024",
+        "1280",
+        "1440",
+        "text-200",
+        "zoom-200",
+        "zoom-400"
+      ],
+      "target": "div[data-testid=\"drawer-item:cta__2\"]",
+      "reason": "axe nested-interactive: `drawer-item:cta__2` wraps an interactive block in a selectable frame (the sites editor preview). genesis-sites follow-up."
+    },
+    {
+      "check": "axe",
+      "rule": "nested-interactive",
+      "page": "/sites-editor",
+      "viewports": [
+        "320",
+        "375",
+        "768",
+        "1024",
+        "1280",
+        "1440",
+        "text-200",
+        "zoom-200",
+        "zoom-400"
+      ],
       "target": "div[data-testid=\"drawer-item:faq\"]",
       "reason": "axe nested-interactive: `drawer-item:faq` wraps an interactive block in a selectable frame (the sites editor preview). genesis-sites follow-up."
     },

@@ -57,4 +57,7 @@ Then, as `genesis add` prints:
   everything under it" (`match: "prefix"`, optionally `keepRest`), not one per old page; pages
   under it still show. There are no pattern redirects: list stray old addresses one by one.
 
+- A page that must disappear (or appear) at a set time gets Show dates in its Publish tab
+  (`showFrom`/`showUntil`); never a scheduled publish or a purge job: its cache ends at the boundary.
+
 Details: the package README and [docs/SITES.md](https://github.com/marktiderman/genesis/blob/main/docs/SITES.md).
