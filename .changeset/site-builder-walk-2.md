@@ -16,3 +16,4 @@ Site builder, second walk:
 - A section's toolbar on the header sits above it, off the header's buttons; a section at its limit in the Add list keeps readable text.
 - The Outline names the page's areas Header, Page and Footer, in that order.
 - The editor's Preview draws drafts again: the editor is the viewer.
+- A brand colour that's too light to read as text stays the brand's colour for fills, rings and large display. Where it's used as text, it's darkened (or lightened, in dark mode) until it reads at 4.5:1 on both the page and the muted fill (`--primary-text`). A heading's highlighted phrase uses `--primary-display`: the true colour wherever it reaches 3:1, else the nearest shade that does.

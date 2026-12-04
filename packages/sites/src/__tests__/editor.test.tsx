@@ -234,7 +234,7 @@ describe("createEditorConfig", () => {
     const render = config.components.hero!.render as (p: Record<string, unknown>) => React.ReactElement;
     const html = renderToStaticMarkup(render({ ...sectionProps.hero, id: "h1", _variant: "centered", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(html).toContain("<h1");
-    expect(html).toContain("Make things with people who <span data-gs-text=\"accent\" class=\"text-primary\">know your name</span>");
+    expect(html).toContain("Make things with people who <span data-gs-text=\"accent\" class=\"text-[hsl(var(--primary-display,var(--primary-text)))]\">know your name</span>");
     const second = renderToStaticMarkup(render({ ...sectionProps.hero, id: "other", _v: 1, puck: { metadata: meta, isEditing: true } }));
     expect(second).toContain("<h2");
   });
