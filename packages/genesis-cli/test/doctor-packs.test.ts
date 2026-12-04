@@ -935,6 +935,9 @@ describe("security pack: data-api-schemas", () => {
       // api.w is an applied view nothing on this branch touched.
       // Findings stay where the object was created (so allow entries keep matching); the disable is where RLS went off.
       expect(subjects(r.findings)).toEqual(["api.moved", "api.v", "api.t"]);
+      // The ratchet doesn't lower them to info, though api.moved and api.v sit in an untouched migration.
+      const ratcheted = await runDoctor({ root, config: { ...BOTH, ratchet: true }, base: "main" });
+      expect(levels(ratcheted.findings, RULE)).toEqual(["error", "error", "error"]);
     });
 
     it("a schema this branch's config.toml starts serving is checked in every migration", async () => {
