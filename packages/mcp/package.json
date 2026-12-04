@@ -1,0 +1,237 @@
+{
+  "name": "@marktiderman/genesis-mcp",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "A remote MCP server for a Genesis app: tools declared once (defineTool: kind, annotations, zod input and output), served statelessly over streamable HTTP as the signed-in person (createMcpHandler: Origin check, a pluggable token verifier returning the MCP SDK's AuthInfo, a body limit, tool timeouts, JSON-RPC errors), the OAuth protected resource metadata (RFC 9728), and paging and Markdown answers. /supabase verifies Supabase Auth OAuth 2.1 tokens (audience, client_id, live check) and makes a client acting as the caller under row security; /web is the consent page (a redirect allowlist, loopback warning, no framing) and the connected-apps list on genesis-ui; /testing runs a real OAuth flow and MCP client against a local stack. Ships the access-token hook as a migration with its pgTAP test. Part of the Genesis framework.",
+  "keywords": [
+    "genesis",
+    "genesis-framework",
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "oauth",
+    "supabase",
+    "agents",
+    "ai-tools"
+  ],
+  "homepage": "https://github.com/marktiderman/genesis/tree/main/packages/mcp#readme",
+  "bugs": {
+    "url": "https://github.com/marktiderman/genesis/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marktiderman/genesis.git",
+    "directory": "packages/mcp"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "provenance": false
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "source": "./src/index.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./supabase": {
+      "types": "./dist/supabase.d.ts",
+      "import": "./dist/supabase.js"
+    },
+    "./web": {
+      "types": "./dist/web.d.ts",
+      "import": "./dist/web.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./blocks": {
+      "types": "./dist/blocks.d.ts",
+      "import": "./dist/blocks.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/__tests__",
+    "migrations",
+    "README.md",
+    "SKILL.md"
+  ],
+  "scripts": {
+    "build": "tsup && node ../../scripts/check-exports-resolve.mjs",
+    "clean": "rm -rf dist",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@marktiderman/genesis-config": "workspace:^",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "@marktiderman/genesis-core": "workspace:>=2.0.0 <3.0.0",
+    "@marktiderman/genesis-ui": "workspace:>=3.0.0 <4.0.0",
+    "@supabase/supabase-js": "^2.118.0",
+    "@tanstack/react-query": "^5.0.0",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@marktiderman/genesis-ui": {
+      "optional": true
+    },
+    "@supabase/supabase-js": {
+      "optional": true
+    },
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@marktiderman/genesis-core": "workspace:^",
+    "@marktiderman/genesis-ui": "workspace:^",
+    "@supabase/supabase-js": "^2.118.0",
+    "@tanstack/react-query": "^5.105.0",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^22",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "happy-dom": "^21.0.4",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "tsup": "^8.3.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.5"
+  },
+  "genesis": {
+    "layer": "primitive",
+    "group": "ai",
+    "owner": "@marktiderman",
+    "blocks": {
+      "mcp-server": {
+        "feature": {
+          "name": "MCP server",
+          "summary": "A remote MCP server: an app's tools as the signed-in person, for MCP clients that sign in through Supabase Auth's OAuth 2.1 server, with a consent page and a connected-apps list.",
+          "keywords": [
+            "mcp",
+            "mcp server",
+            "model context protocol",
+            "ai tools",
+            "connector",
+            "oauth",
+            "connected apps"
+          ],
+          "audience": [
+            "developer",
+            "agent"
+          ]
+        },
+        "platforms": [
+          "web",
+          "server"
+        ],
+        "migrations": [
+          {
+            "file": "migrations/0001_genesis_mcp.sql",
+            "test": "migrations/tests/0001_genesis_mcp.test.sql"
+          }
+        ],
+        "steps": [
+          "First apply genesis-supabase's settings migrations, 0020_genesis_settings to 0025_genesis_settings_pattern. Until they are applied the access-token hook stamps no audience and the server rejects every token (sign-in to the app still works).",
+          "Supabase dashboard, Authentication → OAuth Server: turn the server on, set the authorization path to your consent route (/oauth/consent) and the Site URL. Turn on dynamic client registration only once the hook and the consent page are live.",
+          "Authentication → Hooks → Customize Access Token: choose private.genesis_mcp_access_token_hook, or call private.genesis_mcp_claims(claims) from your own hook. Check that signing in to the app still works right after.",
+          "Settings: set mcp.resources to the endpoint's URL (production first) and mcp.enabled to true; mcp.httpsRedirects to your MCP clients' exact https callbacks; mcp.allowedOrigins if a browser client calls.",
+          "Routes: POST /api/mcp → createMcpHandler; /.well-known/oauth-protected-resource/api/mcp → createResourceMetadataHandler; /oauth/consent → a page rendering OAuthConsentPage, sent with Content-Security-Policy: frame-ancestors 'none'.",
+          "Refuse isOAuthClientToken(claims) on every server route of yours that uses the service key: an MCP client's token must work only under row security."
+        ]
+      }
+    },
+    "settings": [
+      {
+        "namespace": "mcp",
+        "keys": {
+          "enabled": {
+            "type": "boolean",
+            "default": false,
+            "feature": "mcp-server",
+            "summary": "The MCP server. Off until the app turns it on; the access-token hook stamps no audience while it is off, so the server accepts no token."
+          },
+          "resources": {
+            "type": "list",
+            "default": [],
+            "summary": "The MCP endpoint's canonical URLs, production first: the audiences the access-token hook stamps on an OAuth client's token and the server accepts."
+          },
+          "allowedOrigins": {
+            "type": "list",
+            "default": [],
+            "summary": "Browser origins that may call the endpoint, besides the endpoint's own. A request with no Origin (a server, a CLI) is always fine; any other origin gets 403."
+          },
+          "livenessCacheSeconds": {
+            "type": "number",
+            "default": 0,
+            "min": 0,
+            "max": 60,
+            "integer": true,
+            "summary": "How long a token's live check at Supabase Auth is remembered. 0 checks on every call, so a connection the person ended stops at once."
+          },
+          "scopesSupported": {
+            "type": "list",
+            "default": [
+              "openid",
+              "email",
+              "profile"
+            ],
+            "summary": "scopes_supported in the protected resource metadata. Leave offline_access out (the MCP specification says so)."
+          },
+          "httpsRedirects": {
+            "type": "list",
+            "default": [],
+            "summary": "The exact https callbacks (origin and path) the consent page may send the browser back to. Anything else gets no Allow button."
+          },
+          "loopback": {
+            "type": "string",
+            "default": "any-port",
+            "options": [
+              "any-port",
+              "off"
+            ],
+            "summary": "Loopback callbacks (http on 127.0.0.1, [::1] or localhost, any port), as desktop and command-line clients use: allowed with a warning, or off."
+          },
+          "acceptAppSessions": {
+            "type": "boolean",
+            "default": false,
+            "summary": "Accept the app's own sign-in tokens (no client_id), as a first-party command-line client sends. Off: only OAuth clients' tokens."
+          }
+        }
+      }
+    ],
+    "doctor": {
+      "enforce": false,
+      "reason": "None yet, pending approval: a rule that apps serve MCP through createMcpHandler (not the SDK's server classes directly) is a guard, and waits for the maintainer's yes.",
+      "catalog": [
+        {
+          "need": "a remote MCP server (an app's tools for Claude and other MCP clients, as the signed-in person)",
+          "use": "defineTool and createMcpHandler, with createSupabaseTokenVerifier from /supabase",
+          "import": "@marktiderman/genesis-mcp",
+          "docs": "https://github.com/marktiderman/genesis/blob/main/packages/mcp/README.md"
+        },
+        {
+          "need": "the OAuth consent page or the connected-apps list for an MCP server",
+          "use": "OAuthConsentPage and ConnectedAppsPanel",
+          "import": "@marktiderman/genesis-mcp/web",
+          "docs": "https://github.com/marktiderman/genesis/blob/main/packages/mcp/README.md#web"
+        }
+      ]
+    }
+  }
+}
