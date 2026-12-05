@@ -1,5 +1,12 @@
 # @marktiderman/genesis-sites
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [fd2f186]
+  - @marktiderman/genesis-config@0.14.0
+
 ## 0.9.0
 
 ### Minor Changes

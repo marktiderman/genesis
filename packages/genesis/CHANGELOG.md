@@ -1,5 +1,19 @@
 # @marktiderman/genesis
 
+## 0.11.17
+
+### Patch Changes
+
+- Updated dependencies [da50ac8]
+- Updated dependencies [da50ac8]
+- Updated dependencies [8861bc3]
+- Updated dependencies [fd2f186]
+  - @marktiderman/genesis-core@2.26.0
+  - @marktiderman/genesis-ui@3.6.0
+  - @marktiderman/genesis-ui-native@3.21.0
+  - @marktiderman/genesis-config@0.14.0
+  - @marktiderman/genesis-native@0.17.1
+
 ## 0.11.16
 
 ### Patch Changes

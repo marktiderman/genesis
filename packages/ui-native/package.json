@@ -1,6 +1,6 @@
 {
   "name": "@marktiderman/genesis-ui-native",
-  "version": "3.20.0",
+  "version": "3.21.0",
   "private": false,
   "type": "module",
   "sideEffects": false,

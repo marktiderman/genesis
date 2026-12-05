@@ -1,5 +1,11 @@
 # @marktiderman/genesis-core
 
+## 2.26.0
+
+### Minor Changes
+
+- da50ac8: `actionsOfView` takes `run`, the screen's own executor for a view action (its `onAction`), used in place of the provider for a row and for each row of a bulk run. `viewActionId(view, name)` gives the id a view action's definition gets (`tasks.markPaid`).
+
 ## 2.25.0
 
 ### Minor Changes

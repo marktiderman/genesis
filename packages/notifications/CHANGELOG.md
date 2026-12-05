@@ -1,5 +1,12 @@
 # @marktiderman/genesis-notifications
 
+## 0.4.8
+
+### Patch Changes
+
+- Updated dependencies [fd2f186]
+  - @marktiderman/genesis-config@0.14.0
+
 ## 0.4.7
 
 ### Patch Changes

@@ -4,7 +4,7 @@
 
 > **Source:** [`scripts/gen-component-reference.mjs`](../scripts/gen-component-reference.mjs). Reads every entry point in each published package's `exports`, follows it to its source barrel, and reads the adjacent JSDoc and `<Name>Props` types with a lightweight regex parser.
 
-**Totals:** 933 components · 5505 other exports · 4663 standalone types across 240 entry points in 34 packages.
+**Totals:** 933 components · 5553 other exports · 4720 standalone types across 245 entry points in 34 packages.
 
 **Cross-link:** [`docs/README.md`](./README.md) — canonical Genesis docs entry point.
 
@@ -313,7 +313,7 @@ Chat for Genesis apps, in the app's own Supabase: conversations of kinds the app
 
 **Barrel:** [`packages/chat/src/index.ts`](../packages/chat/src/index.ts)
 
-### Other exports (66)
+### Other exports (67)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -328,6 +328,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`CHAT_LIMITS`](../packages/chat/src/core/media.ts) | const | — | Default limits (decision 5): an app may lower them, not raise them past the bucket's 100 MB. |
 | [`CHAT_SCHEMA`](../packages/chat/src/core/client.ts) | const | — | _(no summary)_ |
 | [`ChatError`](../packages/chat/src/core/client.ts) | class | — | A refusal from the database, with its SQLSTATE (`42501` not allowed, `22023` bad input, `GS429` too many). |
+| [`chatKeys`](../packages/chat/src/core/keys.ts) | const | — | _(no summary)_ |
 | [`conversationInbox`](../packages/chat/src/core/inbox.ts) | function | — | A list of conversations as a Genesis view's inbox (`<ResourceView type="inbox">`): a plain block an app passes to `defineView` over its conversations (rows shaped like genesis_chat's `inbox` function: `title`, `other_user_id`, `last_mess... |
 | [`conversationTopic`](../packages/chat/src/core/client.ts) | const | — | _(no summary)_ |
 | [`createChatClient`](../packages/chat/src/core/client.ts) | function | — | _(no summary)_ |
@@ -452,6 +453,39 @@ export type { WorkingHours };
 
 ---
 
+## @marktiderman/genesis-chat/actions
+
+**Barrel:** [`packages/chat/src/core/actions.ts`](../packages/chat/src/core/actions.ts)
+
+### Other exports (3)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`chatActions`](../packages/chat/src/core/actions.ts) | function | — | Chat's verbs as genesis-core actions, one per write, each running exactly the client's call: |
+| [`chatActionWords`](../packages/chat/src/core/actions.ts) | const | — | The English words of the two confirmations, which the screens show by default. |
+| [`withoutConfirm`](../packages/chat/src/core/actions.ts) | function | — | An action with its confirmation taken out: for a screen that has already asked. Same id. |
+
+### Types (10)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { ChatAction };
+export type { ChatActions };
+export type { ChatActionsOptions };
+export type { ChatConversationRef };
+export type { ChatMessageRef };
+export type { ChatMySettingsInput };
+export type { ChatReportReason };
+export type { ChatScheduledRef };
+export type { ChatSendActionInput };
+export type { ChatStartActionInput };
+```
+
+---
+
 ## @marktiderman/genesis-chat/react
 
 **Barrel:** [`packages/chat/src/react/index.tsx`](../packages/chat/src/react/index.tsx)
@@ -462,7 +496,7 @@ export type { WorkingHours };
 | --- | --- | --- | --- |
 | [`ChatProvider`](../packages/chat/src/react/index.tsx) | `ChatProviderProps` | — | Puts chat in reach of every hook below it. Needs a TanStack QueryClientProvider above it. |
 
-### Other exports (26)
+### Other exports (30)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -471,7 +505,9 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`belongsTo`](../packages/chat/src/react/index.tsx) | function | — | Does a messages list (`[genesis-chat, conversation, id, messages, threadRootId, topic]`) hold this message? |
 | [`CATCH_UP_MAX_PAGES`](../packages/chat/src/react/index.tsx) | const | — | _(no summary)_ |
 | [`CATCH_UP_PAGE`](../packages/chat/src/react/index.tsx) | const | — | How many messages a catch-up asks for at a time, and how many pages before it gives up and jumps to the newest. |
-| [`chatKeys`](../packages/chat/src/react/index.tsx) | const | — | _(no summary)_ |
+| [`chatActions`](../packages/chat/src/core/actions.ts) | function | — | Chat's verbs as genesis-core actions, one per write, each running exactly the client's call: |
+| [`chatActionWords`](../packages/chat/src/core/actions.ts) | const | — | The English words of the two confirmations, which the screens show by default. |
+| [`chatKeys`](../packages/chat/src/core/keys.ts) | const | — | _(no summary)_ |
 | [`defaultInboxActionLabels`](../packages/chat/src/react/inbox-actions.ts) | const | — | The English words, which the native copy starts from too. |
 | [`hostedUploadFrom`](../packages/chat/src/react/index.tsx) | function | — | The outbox's `hostedUpload` from a `ChatVideoUpload`: mints the upload (or, resuming, reuses the one minted before), resolves at once with its id, and PUTs the whole file to its URL in the background (XMLHttpRequest where there is one, f... |
 | [`inboxRowActions`](../packages/chat/src/react/inbox-actions.ts) | function | — | One inbox row's actions: Messages' set, in its order and colors. |
@@ -479,13 +515,14 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useAvailability`](../packages/chat/src/react/index.tsx) | function | — | Availability: yours (`mine`, `setMine`) and, given a conversation, its members' (`members`, `forUser`). Pair with `awayLine` and `isWithinWorkingHours` from the core. |
 | [`useBroadcast`](../packages/chat/src/react/index.tsx) | function | — | Sends one message into many conversations (replies come back privately in each). |
 | [`useChat`](../packages/chat/src/react/index.tsx) | function | — | _(no summary)_ |
+| [`useChatActions`](../packages/chat/src/react/index.tsx) | function | — | Chat's verbs as genesis-core actions (`chatActions`), bound to this provider's client and outbox: run one from a screen of your own with `useAction(useChatActions().pin)`, or list them in a palette. The chat hooks run the same definitions. |
 | [`useConversation`](../packages/chat/src/react/index.tsx) | function | — | _(no summary)_ |
 | [`useDebouncedValue`](../packages/chat/src/react/index.tsx) | function | — | The value, once it has stopped changing for `ms`. |
 | [`useFileUrls`](../packages/chat/src/react/index.tsx) | function | — | Signed links for files (cached by the client until shortly before they expire). While a new set of paths loads (a photo arrives), the links already signed stay: the photos on screen don't blank. |
 | [`useInbox`](../packages/chat/src/react/index.tsx) | function | — | Your conversations, live. `kind` narrows to one kind; `archived` shows the archived ones. |
 | [`useInboxActions`](../packages/chat/src/react/index.tsx) | function | — | Your own actions on one inbox row (Mark as Unread or Read, Pin, Hide Alerts, Archive, Delete for me), refreshing the inbox and badge afterwards. Each takes the row's item and returns the call's promise, so a failure reaches the caller to... |
 | [`useLinkPreviews`](../packages/chat/src/react/index.tsx) | function | — | Link previews for these messages, by message id, in link order (only those the server has fetched). Pass the messages whose text has links (`extractLinks(body).length > 0`). One query per message, so a new message asks only for its own, ... |
-| [`useMessageActions`](../packages/chat/src/react/index.tsx) | function | — | Edit, delete, react, pin, save and report, refreshing what they change. |
+| [`useMessageActions`](../packages/chat/src/react/index.tsx) | function | — | Edit, delete, react, pin, save and report, refreshing what they change: chat's actions (`chat.edit`, `chat.remove`, …) run through genesis-core's runner. Each returns the call's promise: it rejects with the client's error, and Delete res... |
 | [`usePeople`](../packages/chat/src/react/index.tsx) | function | — | Names and avatars for these people, from the provider's `loadPeople`, fetched as one batch per set of ids and cached. Unknown ids are left out. |
 | [`usePerson`](../packages/chat/src/react/index.tsx) | function | — | One person's name and avatar (see usePeople). |
 | [`usePins`](../packages/chat/src/react/index.tsx) | function | — | The pinned message ids of a conversation. |
@@ -494,23 +531,31 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useStartConversation`](../packages/chat/src/react/index.tsx) | function | — | Starts (or finds again) a conversation, then refreshes the inbox. |
 | [`useTopics`](../packages/chat/src/react/index.tsx) | function | — | A conversation's topics, live (set_topic's hint refreshes them), and `setTopic` for owners and admins: add one (`setTopic("week-1", { title: "Week 1" })`), close or reopen it. |
 | [`useUnreadTotal`](../packages/chat/src/react/index.tsx) | function | — | How many messages wait for you everywhere (for a badge), live. |
+| [`withoutConfirm`](../packages/chat/src/core/actions.ts) | function | — | An action with its confirmation taken out: for a screen that has already asked. Same id. |
 
-### Types (11)
+### Types (18)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { ChatAction };
+export type { ChatActionConfirm };
+export type { ChatActions };
+export type { ChatActionsOptions };
 export type { ChatAttachmentKind };
 export type { ChatCardContext };
 export type { ChatConfirm };
 export type { ChatInboxActionLabels };
 export type { ChatInboxActions };
+export type { ChatInboxActionsAsking };
 export type { ChatPerson };
 export type { ChatVideoUpload };
 export type { ConversationState };
 export type { InboxRowActionsOptions };
 export type { MessagesData };
 export type { UseConversationOptions };
+export type { UseInboxActionsOptions };
+export type { UseMessageActionsOptions };
 ```
 
 ---
@@ -2547,7 +2592,7 @@ export type { RowSwipeAction };
 
 **Barrel:** [`packages/core/src/actions/index.ts`](../packages/core/src/actions/index.ts)
 
-### Other exports (10)
+### Other exports (11)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -2562,9 +2607,10 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`defineEvent`](../packages/core/src/actions/index.ts) | function | Beta | A committed fact (ADR 0030, point 5): recorded by the database function that performs the write, in its transaction, and read by clients as a hint (Realtime). An action lists what it `emits`. |
 | [`resolveAvailability`](../packages/core/src/actions/index.ts) | function | Beta | An availability, read. @stability Beta |
 | [`resourceActions`](../packages/core/src/actions/index.ts) | function | Beta | A resource's default actions, derived from its view (ADR 0030, point 2): `<resource>.create` (the resource's name without its schema) (target none, input the form's values), `<resource>.update` (one row, input the changes) and `<resource... |
+| [`viewActionId`](../packages/core/src/actions/index.ts) | function | Beta | The id `actionsOfView` gives a view's named action: `<resource>.<name as a camelCase segment>` (`"mark paid"` on `invoices` → `invoices.markPaid`); its bulk form is the id with `Many` after. Undefined for a blank name. |
 | [`withActions`](../packages/core/src/actions/index.ts) | function | Beta | Defaults with the app's own over them (ADR 0013's Own level): an action of the same id replaces the default in its place; a new id is added after. Two of your own with one id throw. |
 
-### Types (23)
+### Types (24)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -2583,6 +2629,7 @@ export type { ActionRunnerOptions };
 export type { ActionTargetKind };
 export type { ActionTargetOf };
 export type { ActionTargetOfDefinition };
+export type { ActionsOfViewOptions };
 export type { AnyActionDefinition };
 export type { ConfirmSpec };
 export type { DefaultActionConfig };
@@ -3643,11 +3690,11 @@ export type { UseThemeReturn };
 
 ## @marktiderman/genesis-extension
 
-Build Chrome extensions (Manifest V3) with Genesis: checked messaging, settings storage, the UI as a floating panel, a top bar or Chrome's side panel, an in-page bar, native-helper jobs, React pieces built on Genesis UI, and a Chrome fake for tests. Part of the Genesis framework.
+Build Chrome extensions (Manifest V3) with Genesis: checked messaging, settings storage, the UI as a floating panel, a top bar or Chrome's side panel, an in-page bar, the side panel on matching tabs, a Supabase session, native-helper jobs, React pieces built on Genesis UI, and a Chrome fake for tests. Part of the Genesis framework.
 
 **Barrel:** [`packages/extension/src/index.ts`](../packages/extension/src/index.ts)
 
-### Other exports (16)
+### Other exports (19)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -3662,19 +3709,23 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`isFromContentScript`](../packages/extension/src/messaging.ts) | function | — | Sent by this extension's script inside a web page (a content script). |
 | [`isFromExtensionPage`](../packages/extension/src/messaging.ts) | function | — | Sent by one of this extension's own pages (not a script inside a web page). |
 | [`isMac`](../packages/extension/src/keys.ts) | function | — | _(no summary)_ |
+| [`matchesUrl`](../packages/extension/src/tabs.ts) | function | — | Whether `url` matches any of `patterns` (Chrome match patterns or RegExps). |
+| [`onActiveTabUrl`](../packages/extension/src/tabs.ts) | function | — | Call `listener` with the active tab's address now, and again whenever it changes: the tab navigates (single-page navigation included: Chrome reports every address change), or another tab is switched to. For the side panel (which belongs ... |
 | [`openSurface`](../packages/extension/src/surfaces.ts) | function | — | Toggle (or open) the surface on this tab. |
 | [`pingNativeHost`](../packages/extension/src/native.ts) | function | — | Whether a native messaging host is installed and answers `ping` (with `pong`). |
 | [`request`](../packages/extension/src/messaging.ts) | function | — | Ask the service worker; resolves with its answer, throws its error. |
 | [`shortcutKeys`](../packages/extension/src/keys.ts) | function | — | The keys of a shortcut, each a label, e.g. ["⌥ Option", "⇧ Shift", "S"]. |
 | [`showPageBar`](../packages/extension/src/page-bar.ts) | function | — | Show the bar on this tab, or take it away with `null`. Pages Chrome won't touch are skipped. |
+| [`sidePanelOn`](../packages/extension/src/tabs.ts) | function | — | Show the side panel only on tabs whose address matches `patterns`: turn it off for every other tab, and on for each matching one, following each tab as it navigates (single-page navigation included) and as tabs are switched. Call it at t... |
 | [`startNativeJob`](../packages/extension/src/native.ts) | function | — | _(no summary)_ |
 | [`syncSidePanel`](../packages/extension/src/surfaces.ts) | function | — | Tell Chrome whether the icon and shortcut open the side panel. Call when the setting changes and on start. |
 
-### Types (20)
+### Types (23)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { ActiveTab };
 export type { ChromeLike };
 export type { ContentContext };
 export type { Handler };
@@ -3691,10 +3742,12 @@ export type { PageContext };
 export type { Port };
 export type { Prefs };
 export type { Router };
+export type { SidePanelOnOptions };
 export type { StorageArea };
 export type { Surface };
 export type { SurfaceMode };
 export type { Tab };
+export type { UrlPattern };
 ```
 
 ---
@@ -3703,7 +3756,7 @@ export type { Tab };
 
 **Barrel:** [`packages/extension/src/react/index.tsx`](../packages/extension/src/react/index.tsx)
 
-### Other exports (8)
+### Other exports (9)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -3714,6 +3767,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`ListSkeleton`](../packages/extension/src/react/index.tsx) | function | — | Rows of placeholders while a list's first page loads. |
 | [`ShortcutKeys`](../packages/extension/src/react/index.tsx) | function | — | A shortcut as keys, in Mac names on a Mac. With `command`, shows the keys Chrome has for it now (people can change them), else `keys`. |
 | [`SurfaceModePicker`](../packages/extension/src/react/index.tsx) | function | — | Choose where the extension's main page opens. |
+| [`useActiveTabUrl`](../packages/extension/src/react/index.tsx) | function | — | The active tab and its address, kept current as it navigates (single-page navigation included) or another tab is switched to; see `onActiveTabUrl`. For the side panel. `null` until known. |
 | [`useLazyList`](../packages/extension/src/react/index.tsx) | function | — | A list loaded a page at a time as it's scrolled, for a library of hundreds of items: the first page shows at once, the rest follow. `load` gets the offset and page size; a page shorter than the size is the last. A newer reset drops answe... |
 | [`usePrefs`](../packages/extension/src/react/index.tsx) | function | — | The extension's settings, kept current when any page changes them. `null` until loaded. |
 | [`useSurface`](../packages/extension/src/react/index.tsx) | function | — | This page as a surface (panel, bar, side panel or popup); see `connectSurface`. |
@@ -3725,6 +3779,59 @@ Type-only exports not consumed as a component's `Props`.
 ```ts
 export type { LazyList };
 export type { SettingsTab };
+```
+
+---
+
+## @marktiderman/genesis-extension/supabase
+
+**Barrel:** [`packages/extension/src/supabase/index.ts`](../packages/extension/src/supabase/index.ts)
+
+### Other exports (5)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`chromeSessionStorage`](../packages/extension/src/supabase/index.ts) | function | — | supabase-js `auth.storage` on `chrome.storage.local` (or `.session`). |
+| [`DEFAULT_SESSION_KEY`](../packages/extension/src/supabase/index.ts) | const | — | The storage key the session is kept under, unless you choose another. |
+| [`extensionAuthOptions`](../packages/extension/src/supabase/index.ts) | function | — | The `auth` options for `createClient` in an extension: the session in `chrome.storage`, the PKCE flow, refreshed automatically, and never read from the page's address (an extension page's address isn't a callback). supabase-js saves the ... |
+| [`onExtensionSession`](../packages/extension/src/supabase/index.ts) | function | — | Call `listener` with the session now, and again whenever it changes: here (sign-in, token refresh, sign-out) or in another context of the extension (the service worker refreshed it, the options page signed in or out), which supabase-js d... |
+| [`signInWithWebAuthFlow`](../packages/extension/src/supabase/index.ts) | function | — | Sign in with `chrome.identity.launchWebAuthFlow`: open the provider's sign-in in Chrome's own window, take the address it comes back to, and turn its code into a session. Resolves with the session; throws when the user cancels or the pro... |
+
+### Types (6)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { AuthClient };
+export type { ExtensionAuthOptions };
+export type { SessionArea };
+export type { SessionStorage };
+export type { SessionStorageOptions };
+export type { WebAuthFlowOptions };
+```
+
+---
+
+## @marktiderman/genesis-extension/supabase/react
+
+**Barrel:** [`packages/extension/src/supabase/react.tsx`](../packages/extension/src/supabase/react.tsx)
+
+### Other exports (1)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`useExtensionSession`](../packages/extension/src/supabase/react.tsx) | function | — | The extension's Supabase session in a React page (side panel, options), kept current as it's signed in, refreshed or signed out here or in any other page or the service worker; see `onExtensionSession`. Pass the same `storageKey` and `ar... |
+
+### Types (1)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { ExtensionSession };
 ```
 
 ---
@@ -3741,13 +3848,15 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | --- | --- | --- | --- |
 | [`installChromeFake`](../packages/extension/src/testing/index.ts) | function | — | _(no summary)_ |
 
-### Types (2)
+### Types (4)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
 export type { ChromeFake };
+export type { ChromeFakeOptions };
 export type { NativeHostScript };
+export type { SidePanelOptions };
 ```
 
 ---
@@ -4146,7 +4255,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`SettingsProtocolError`](../packages/features/src/settings-protocol.ts) | class | Beta | A failed request, as the client throws it. @stability Beta |
 | [`settingWritability`](../packages/features/src/settings-protocol.ts) | function | Beta | The write rules, in one place, for the screen and a host's handler alike: |
 
-### Types (37)
+### Types (42)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -4164,8 +4273,12 @@ export type { SettingsCapabilities };
 export type { SettingsClient };
 export type { SettingsClientMessages };
 export type { SettingsClientOptions };
+export type { SettingsConfigEntry };
+export type { SettingsConfigView };
+export type { SettingsDoctorRun };
 export type { SettingsErrorCode };
 export type { SettingsErrorResponse };
+export type { SettingsException };
 export type { SettingsFinding };
 export type { SettingsFindingLevel };
 export type { SettingsFixKind };
@@ -4181,6 +4294,7 @@ export type { SettingsProposalEntry };
 export type { SettingsProposalStatus };
 export type { SettingsRequest };
 export type { SettingsResponses };
+export type { SettingsRuleInfo };
 export type { SettingsSecretStatus };
 export type { SettingsState };
 export type { SettingsUpgrades };
@@ -4591,7 +4705,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`SettingsProtocolError`](../packages/features/src/settings-protocol.ts) | class | Beta | A failed request, as the client throws it. @stability Beta |
 | [`settingWritability`](../packages/features/src/settings-protocol.ts) | function | Beta | The write rules, in one place, for the screen and a host's handler alike: |
 
-### Types (37)
+### Types (42)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -4609,8 +4723,12 @@ export type { SettingsCapabilities };
 export type { SettingsClient };
 export type { SettingsClientMessages };
 export type { SettingsClientOptions };
+export type { SettingsConfigEntry };
+export type { SettingsConfigView };
+export type { SettingsDoctorRun };
 export type { SettingsErrorCode };
 export type { SettingsErrorResponse };
+export type { SettingsException };
 export type { SettingsFinding };
 export type { SettingsFindingLevel };
 export type { SettingsFixKind };
@@ -4626,6 +4744,7 @@ export type { SettingsProposalEntry };
 export type { SettingsProposalStatus };
 export type { SettingsRequest };
 export type { SettingsResponses };
+export type { SettingsRuleInfo };
 export type { SettingsSecretStatus };
 export type { SettingsState };
 export type { SettingsUpgrades };
@@ -6336,7 +6455,7 @@ export type { WriteState };
 | [`ChoiceCard`](../packages/ui/src/components/ui/choice-card.tsx) | `ChoiceCardProps` | Beta | ChoiceCard — one option as a card a person picks (a plan, a class, an answer with a picture): the twin of genesis-ui-native's NativeChoiceCard, with the same `title`, `description`, `media`, `multiple`, `invalid` and `disabled`. |
 | [`ColorInput`](../packages/ui/src/components/ui/color-input.tsx) | `ColorInputProps` | — | _(no summary)_ |
 | [`Combobox`](../packages/ui/src/components/ui/combobox.tsx) | `ComboboxProps` | Beta | Combobox — pick one option from a list you can search: the twin of genesis-ui-native's NativeCombobox, built from Command in a Popover. The trigger is a button that opens a listbox; the search box inside is the combobox (arrow keys move,... |
-| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
+| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it also lists the declared actions the screens on show offer (`actions`), run through their ru... |
 | [`ComposerBar`](../packages/ui/src/components/patterns/messaging/composer-bar.tsx) | `ComposerBarProps` | — | _(no summary)_ |
 | [`ConfirmDialog`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | `ConfirmDialogProps` | Beta | The confirm step in front of an action: an `AlertDialog` (Radix owns the focus trap, Escape and focus return) with the action's words, a busy state while it runs, and a failure shown in place rather than swallowed. `ConfirmDeleteDialog` ... |
 | [`Container`](../packages/ui/src/components/layout/container.tsx) | `ContainerProps` | Beta | Container — the page gutter: a centered column with a named maximum width and responsive side padding. |
@@ -6398,7 +6517,7 @@ export type { WriteState };
 | [`VisuallyHidden`](../packages/ui/src/components/ui/visually-hidden.tsx) | `VisuallyHiddenProps` | Beta | VisuallyHidden — content removed from the visual layout but kept in the accessibility tree. |
 | [`WhatsNewSheet`](../packages/ui/src/components/patterns/whats-new-sheet.tsx) | `WhatsNewSheetProps` | Beta | WhatsNewSheet — a release's notes after an update, in a dialog: the twin of genesis-ui-native's NativeWhatsNewSheet, with the same `notes`, `dismiss`, `onOpenNote` and labels. On a phone-width screen it rises as a sheet (`mobileLayout="s... |
 
-### Other exports (278)
+### Other exports (282)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -6408,6 +6527,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`AccordionContent`](../packages/ui/src/components/ui/accordion.tsx) | value | — | _(no summary)_ |
 | [`AccordionItem`](../packages/ui/src/components/ui/accordion.tsx) | value | — | _(no summary)_ |
 | [`AccordionTrigger`](../packages/ui/src/components/ui/accordion.tsx) | value | — | _(no summary)_ |
+| [`ActionsProvider`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | Where the palette finds the actions the screens on show offer: mount it once, around the app shell and its CommandPalette. ResourceView and RecordView register their actions inside it with no screen code; `useRegisterActions` does the sa... |
 | [`Alert`](../packages/ui/src/components/ui/alert.tsx) | value | — | _(no summary)_ |
 | [`AlertDescription`](../packages/ui/src/components/ui/alert.tsx) | value | — | _(no summary)_ |
 | [`AlertDialog`](../packages/ui/src/components/ui/alert-dialog.tsx) | value | — | _(no summary)_ |
@@ -6677,17 +6797,21 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`toolbarVariants`](../packages/ui/src/components/ui/toolbar.tsx) | const | — | _(no summary)_ |
 | [`touchTarget`](../packages/ui/src/utils.ts) | const | — | A 44×44px hit area on a coarse pointer (touch), centred on a control that draws smaller (a 24px switch, a 16px checkbox, a chip): an invisible `::after` that taps reach, while the control keeps its visual size and desktop density (WCAG 2... |
 | [`UiMessagesProvider`](../packages/ui/src/messages.tsx) | function | — | Rewords or translates Genesis UI's components below it. Nested providers build on the one above, so a section can change a few words. |
+| [`useActionCommands`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | The actions on show as palette commands: `none` actions always, `one` actions on the record a screen shows; hidden ones left out, refused ones disabled with their reason. CommandPalette adds them itself; use this for a palette of your own. |
+| [`useActionRegistry`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | The registry of the actions on show, by id (`get("tasks.archive")`), for a keyboard shortcut. Null outside an ActionsProvider. @stability Beta |
 | [`useBrowserSearchParams`](../packages/ui/src/navigation.tsx) | function | Beta | Browser-native {@link SearchParamsAdapter} built on the History API. Reads the current query string and writes updates via `pushState`/`replaceState`, staying reactive to `popstate` events. No router required. |
 | [`useCommandPaletteHotkey`](../packages/ui/src/components/ui/command-palette.tsx) | function | — | Toggle a command palette with Cmd/Ctrl+K. Returns `[open, setOpen]` — pass into `<CommandPalette open onOpenChange />`. |
-| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled. A second ask while ... |
+| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled (`testID` names the ... |
 | [`userAvatarVariants`](../packages/ui/src/components/patterns/user-avatar.tsx) | value | — | _(no summary)_ |
+| [`useRegisterActions`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | Offer actions to the palette while this component is mounted. Pass a memoised list: the source is registered again when `actions` or the target's item changes, and `run` and `availability` are read when the palette asks. Does nothing out... |
 | [`useUiMessages`](../packages/ui/src/messages.tsx) | function | — | The catalogue in effect: English unless a `UiMessagesProvider` says otherwise. |
 
-### Types (85)
+### Types (86)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { ActionSource };
 export type { AuthFormClient };
 export type { AuthFormError };
 export type { AuthFormMode };
@@ -6839,7 +6963,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
-| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
+| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it also lists the declared actions the screens on show offer (`actions`), run through their ru... |
 
 ### Other exports (16)
 
@@ -8832,7 +8956,7 @@ export type { ScaffoldResult };
 
 **Barrel:** [`packages/genesis-cli/src/doctor/index.ts`](../packages/genesis-cli/src/doctor/index.ts)
 
-### Other exports (84)
+### Other exports (85)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -8869,7 +8993,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | `FixError` | value | — | _(no summary)_ |
 | `formatGuards` | value | — | _(no summary)_ |
 | `formatPrimitives` | value | — | _(no summary)_ |
-| [`formatReport`](../packages/genesis-cli/src/doctor/index.ts) | function | — | The human-readable report. `verbose` lists the components no file imports; otherwise only their count. |
+| [`formatReport`](../packages/genesis-cli/src/doctor/index.ts) | function | — | The human-readable report. `verbose` lists the components no file imports and each opportunity (`actions/*`); otherwise only their counts. |
 | `GenesisConfigError` | value | — | _(no summary)_ |
 | `genesisInstalls` | value | — | _(no summary)_ |
 | [`genesisSummary`](../packages/genesis-cli/src/doctor/index.ts) | function | — | What `--print-genesis` shows: the facts every rule is derived from. |
@@ -8896,6 +9020,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | `readPackageExports` | value | — | _(no summary)_ |
 | `readReleaseManifest` | value | — | _(no summary)_ |
 | `readUpgradeStatus` | value | — | _(no summary)_ |
+| `RECOMMENDATION_RULES` | value | — | _(no summary)_ |
 | `renderAgentsBlock` | value | — | _(no summary)_ |
 | `renderSkill` | value | — | _(no summary)_ |
 | `REQUIRED_GUARDS` | value | — | _(no summary)_ |
@@ -8959,6 +9084,39 @@ export type { RouteFile };
 export type { RunDoctorOptions };
 export type { UpgradeStatus };
 export type { VerifyResult };
+```
+
+---
+
+## @marktiderman/genesis-cli/inventory
+
+**Barrel:** [`packages/genesis-cli/src/inventory/index.ts`](../packages/genesis-cli/src/inventory/index.ts)
+
+### Other exports (9)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`buildInventory`](../packages/genesis-cli/src/inventory/index.ts) | function | — | The inventory of the app at `root`: its files (the doctor's scan, with the app's doctor config), its migrations and its tests. Reads files, writes nothing, never throws for what it finds. |
+| [`checkServed`](../packages/genesis-cli/src/inventory/index.ts) | function | — | `--check`: asks the provider's `describe()` for each resource the provider declares (and each resource an action names). A refusal marks the resource, its actions and its functions `not-served`. Without `describe`, the inventory comes ba... |
+| `declaredFunctionsOf` | value | — | _(no summary)_ |
+| [`formatInventory`](../packages/genesis-cli/src/inventory/index.ts) | function | — | The Markdown report (`genesis inventory`, the default). |
+| `handWrites` | value | — | _(no summary)_ |
+| [`inventoryFromScan`](../packages/genesis-cli/src/inventory/index.ts) | function | — | The inventory from a scan already made. Pure: no file is read. |
+| `isActionModule` | value | — | _(no summary)_ |
+| `scanApp` | value | — | _(no summary)_ |
+| `unqualified` | value | — | _(no summary)_ |
+
+### Types (4)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { AppScan };
+export type { BuildInventoryOptions };
+export type { DescribingProvider };
+export type { HandWrite };
 ```
 
 ---
@@ -12987,7 +13145,7 @@ Shadcn-based web components. Use in Vite / RR7 / Next surfaces.
 | [`ChoiceCard`](../packages/ui/src/components/ui/choice-card.tsx) | `ChoiceCardProps` | Beta | ChoiceCard — one option as a card a person picks (a plan, a class, an answer with a picture): the twin of genesis-ui-native's NativeChoiceCard, with the same `title`, `description`, `media`, `multiple`, `invalid` and `disabled`. |
 | [`ColorInput`](../packages/ui/src/components/ui/color-input.tsx) | `ColorInputProps` | — | _(no summary)_ |
 | [`Combobox`](../packages/ui/src/components/ui/combobox.tsx) | `ComboboxProps` | Beta | Combobox — pick one option from a list you can search: the twin of genesis-ui-native's NativeCombobox, built from Command in a Popover. The trigger is a button that opens a listbox; the search box inside is the combobox (arrow keys move,... |
-| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
+| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it also lists the declared actions the screens on show offer (`actions`), run through their ru... |
 | [`ComposerBar`](../packages/ui/src/components/patterns/messaging/composer-bar.tsx) | `ComposerBarProps` | — | _(no summary)_ |
 | [`ConfirmDialog`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | `ConfirmDialogProps` | Beta | The confirm step in front of an action: an `AlertDialog` (Radix owns the focus trap, Escape and focus return) with the action's words, a busy state while it runs, and a failure shown in place rather than swallowed. `ConfirmDeleteDialog` ... |
 | [`Container`](../packages/ui/src/components/layout/container.tsx) | `ContainerProps` | Beta | Container — the page gutter: a centered column with a named maximum width and responsive side padding. |
@@ -13049,7 +13207,7 @@ Shadcn-based web components. Use in Vite / RR7 / Next surfaces.
 | [`VisuallyHidden`](../packages/ui/src/components/ui/visually-hidden.tsx) | `VisuallyHiddenProps` | Beta | VisuallyHidden — content removed from the visual layout but kept in the accessibility tree. |
 | [`WhatsNewSheet`](../packages/ui/src/components/patterns/whats-new-sheet.tsx) | `WhatsNewSheetProps` | Beta | WhatsNewSheet — a release's notes after an update, in a dialog: the twin of genesis-ui-native's NativeWhatsNewSheet, with the same `notes`, `dismiss`, `onOpenNote` and labels. On a phone-width screen it rises as a sheet (`mobileLayout="s... |
 
-### Other exports (278)
+### Other exports (282)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -13059,6 +13217,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`AccordionContent`](../packages/ui/src/components/ui/accordion.tsx) | value | — | _(no summary)_ |
 | [`AccordionItem`](../packages/ui/src/components/ui/accordion.tsx) | value | — | _(no summary)_ |
 | [`AccordionTrigger`](../packages/ui/src/components/ui/accordion.tsx) | value | — | _(no summary)_ |
+| [`ActionsProvider`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | Where the palette finds the actions the screens on show offer: mount it once, around the app shell and its CommandPalette. ResourceView and RecordView register their actions inside it with no screen code; `useRegisterActions` does the sa... |
 | [`Alert`](../packages/ui/src/components/ui/alert.tsx) | value | — | _(no summary)_ |
 | [`AlertDescription`](../packages/ui/src/components/ui/alert.tsx) | value | — | _(no summary)_ |
 | [`AlertDialog`](../packages/ui/src/components/ui/alert-dialog.tsx) | value | — | _(no summary)_ |
@@ -13328,17 +13487,21 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`toolbarVariants`](../packages/ui/src/components/ui/toolbar.tsx) | const | — | _(no summary)_ |
 | [`touchTarget`](../packages/ui/src/utils.ts) | const | — | A 44×44px hit area on a coarse pointer (touch), centred on a control that draws smaller (a 24px switch, a 16px checkbox, a chip): an invisible `::after` that taps reach, while the control keeps its visual size and desktop density (WCAG 2... |
 | [`UiMessagesProvider`](../packages/ui/src/messages.tsx) | function | — | Rewords or translates Genesis UI's components below it. Nested providers build on the one above, so a section can change a few words. |
+| [`useActionCommands`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | The actions on show as palette commands: `none` actions always, `one` actions on the record a screen shows; hidden ones left out, refused ones disabled with their reason. CommandPalette adds them itself; use this for a palette of your own. |
+| [`useActionRegistry`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | The registry of the actions on show, by id (`get("tasks.archive")`), for a keyboard shortcut. Null outside an ActionsProvider. @stability Beta |
 | [`useBrowserSearchParams`](../packages/ui/src/navigation.tsx) | function | Beta | Browser-native {@link SearchParamsAdapter} built on the History API. Reads the current query string and writes updates via `pushState`/`replaceState`, staying reactive to `popstate` events. No router required. |
 | [`useCommandPaletteHotkey`](../packages/ui/src/components/ui/command-palette.tsx) | function | — | Toggle a command palette with Cmd/Ctrl+K. Returns `[open, setOpen]` — pass into `<CommandPalette open onOpenChange />`. |
-| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled. A second ask while ... |
+| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled (`testID` names the ... |
 | [`userAvatarVariants`](../packages/ui/src/components/patterns/user-avatar.tsx) | value | — | _(no summary)_ |
+| [`useRegisterActions`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | Offer actions to the palette while this component is mounted. Pass a memoised list: the source is registered again when `actions` or the target's item changes, and `run` and `availability` are read when the palette asks. Does nothing out... |
 | [`useUiMessages`](../packages/ui/src/messages.tsx) | function | — | The catalogue in effect: English unless a `UiMessagesProvider` says otherwise. |
 
-### Types (85)
+### Types (86)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { ActionSource };
 export type { AuthFormClient };
 export type { AuthFormError };
 export type { AuthFormMode };
@@ -13436,7 +13599,7 @@ export type { WhatsNewNote };
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
-| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
+| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it also lists the declared actions the screens on show offer (`actions`), run through their ru... |
 | [`ConfirmDeleteDialog`](../packages/ui/src/components/data/ConfirmDeleteDialog.tsx) | `ConfirmDeleteDialogProps` | Beta | The confirm step in front of a destructive delete: `ConfirmDialog` with a delete's words (the title, by `kind` the description, "Delete"), busy while it runs and the failure shown in place. `ResourcePage` renders it for `allowDelete` / `... |
 | [`ConflictSheet`](../packages/ui/src/components/data/ConflictSheet.tsx) | `ConflictSheetProps` | Beta | Shown when a save met someone else's change: their value beside the one this person tried to save, for each field where the two differ, theirs first. "Keep mine" saves over theirs at the new version; "Take theirs" drops the changes. Reso... |
 | [`CustomView`](../packages/ui/src/components/data/resource-view/CustomView.tsx) | `CustomViewProps` | Beta | A screen an app draws itself over a view (ADR 0019): Genesis loads the view's data with its scope, filters, URL state, live updates and permissions, and draws loading, empty and error; the app draws the rest. |
@@ -13464,12 +13627,13 @@ export type { WhatsNewNote };
 | [`WidgetGrid`](../packages/ui/src/components/data/widget/WidgetGrid.tsx) | `WidgetGridProps` | Beta | A dashboard's widgets on a responsive grid: one column on a phone, `columns` at the widest, with a chart or a list spanning more. For the stat row of a `DashboardPage`, pass `<Widget>`s to its `stats` instead: that row is a grid already. |
 | [`WidgetTile`](../packages/ui/src/components/data/widget/WidgetTile.tsx) | `WidgetTileProps` | Beta | The tile every widget draws. Use the component that names the job (`StatCard`, `HeadlineNumbers`, `SummaryCard`, `<Widget>`); reach for this one for a tile none of them draws, so it still wears the app style's tile parts. |
 
-### Other exports (76)
+### Other exports (79)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
 | Name | Kind | Stability | Summary |
 | --- | --- | --- | --- |
+| [`ActionButton`](../packages/ui/src/components/data/action-surface.tsx) | function | Beta | One declared action as a button: hidden when it isn't offered, disabled with its reason when it's refused (the reason is its title and its accessible description, so screen readers hear it), and busy while it runs. |
 | [`AppShell`](../packages/ui/src/components/data/index.ts) | const | Deprecated | _(no summary)_ |
 | [`BadgeCell`](../packages/ui/src/components/data/cell-formatters.tsx) | function | — | BadgeCell -- status badge with configurable color map. |
 | [`BOARD_NONE`](../packages/core/src/hooks/use-board-columns.ts) | const | — | The column for rows whose field is empty. |
@@ -13478,6 +13642,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`CALENDAR_LIMIT`](../packages/core/src/hooks/use-view-calendar-range.ts) | const | — | Most rows one request loads (a calendar with an `endField` makes two, so up to twice this). A month grid is six weeks: 500 is about a dozen a day, more than a busy shared calendar holds, and still one quick request. Past it the calendar ... |
 | [`calendarLanes`](../packages/core/src/resource-view/calendar.ts) | function | Beta | The lanes a `lanes` layout draws: the ones given, in order, then any an event names that weren't given (labelled by key). @stability Beta |
 | [`calendarWindow`](../packages/core/src/resource-view/calendar.ts) | function | Beta | The days a layout shows around `anchor`: a month grid's whole weeks, or `weeks` weeks from the week `anchor` is in. This is the window a calendar asks its data for. @stability Beta |
+| [`canOfferAction`](../packages/ui/src/components/data/action-surface.tsx) | function | Beta | Whether a surface can offer this action: one that takes input needs a way to ask for it, its own `form`. An `input` schema without a form is run from code (`useAction`), not offered on a button: the generated dialog is planned (ADR 0030,... |
 | [`CurrencyCell`](../packages/ui/src/components/data/cell-formatters.tsx) | function | — | CurrencyCell -- currency formatting with string-safe parsing. |
 | [`DataBulkBar`](../packages/ui/src/components/data/DataBulkBar.tsx) | function | — | _(no summary)_ |
 | [`DataFilters`](../packages/ui/src/components/data/DataFilters.tsx) | function | — | _(no summary)_ |
@@ -13520,6 +13685,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`showWriteErrorToast`](../packages/ui/src/components/data/undo-toast.ts) | function | — | The default error report for writes that fail after the form has closed. |
 | [`ThumbnailCell`](../packages/ui/src/components/data/DataTable.tsx) | function | — | _(no summary)_ |
 | [`timeStorage`](../packages/core/src/resource-view/calendar.ts) | function | Beta | How a field stores time, from its database type (an unknown type with a time counts as an instant). @stability Beta |
+| [`useActionSurface`](../packages/ui/src/components/data/action-surface.tsx) | function | Beta | Declared actions on a surface of your own (ADR 0030): a toolbar, a drawer, a page header. ResourceView and RecordView use it for their `actions`; the runner is core's `createActionRunner`, so it behaves as `useAction` does, with genesis-... |
 | [`useBoardColumns`](../packages/core/src/hooks/use-board-columns.ts) | function | Beta | Load a board: one request per column page, each with the shared filters, sort and search plus the column's value. Columns page on their own (`loadMore`), and the pages a column has loaded reset when the filters, sort or search change. |
 | [`useCommandPaletteHotkey`](../packages/ui/src/components/ui/command-palette.tsx) | function | — | Toggle a command palette with Cmd/Ctrl+K. Returns `[open, setOpen]` — pass into `<CommandPalette open onOpenChange />`. |
 | [`useCustomView`](../packages/ui/src/components/data/resource-view/CustomView.tsx) | function | Beta | A custom view's data and states, headless (ADR 0019). `<CustomView>` calls it and draws the states; call it yourself only to draw them yourself too, and the doctor's `custom-view-states` rule will ask why. |
@@ -13547,11 +13713,14 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`WizardForm`](../packages/ui/src/components/data/WizardForm.tsx) | function | — | _(no summary)_ |
 | `X` | value | — | _(no summary)_ |
 
-### Types (94)
+### Types (97)
 
 Type-only exports not consumed as a component's `Props`.
 
 ```ts
+export type { ActionFormProps };
+export type { ActionSurface };
+export type { ActionSurfaceOptions };
 export type { BoardColumnData };
 export type { BuiltInViewType };
 export type { BulkAction };
@@ -13709,7 +13878,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`readReceiptFor`](../packages/core/src/conversation/format.ts) | function | — | The newest of my messages the other side has read, or null. Events and undelivered messages never count. |
 | [`statusBadgeVariants`](../packages/ui/src/components/patterns/status-badge.tsx) | const | — | _(no summary)_ |
 | [`THREAD_AT_BOTTOM_PX`](../packages/ui/src/components/patterns/messaging/thread-list.tsx) | const | — | Pixels from the bottom that still count as "at the bottom". |
-| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled. A second ask while ... |
+| [`useConfirm`](../packages/ui/src/components/patterns/confirm-dialog.tsx) | function | Beta | Ask a question as a promise, outside a view (a view action carries its own `confirm`): render `dialog` once, then `await confirm({...})`, which answers `true` when the action ran and `false` when the person cancelled (`testID` names the ... |
 | [`userAvatarVariants`](../packages/ui/src/components/patterns/user-avatar.tsx) | value | — | _(no summary)_ |
 | [`ViewSettings`](../packages/ui/src/components/patterns/view-settings.tsx) | function | — | _(no summary)_ |
 | [`ViewToggle`](../packages/ui/src/components/patterns/view-toggle.tsx) | function | — | _(no summary)_ |
@@ -14041,7 +14210,7 @@ export type { SaveState };
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
-| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
+| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it also lists the declared actions the screens on show offer (`actions`), run through their ru... |
 
 ### Other exports (16)
 
@@ -14438,6 +14607,31 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 
 ---
 
+## @marktiderman/genesis-ui/action-commands
+
+**Barrel:** [`packages/ui/src/components/ui/action-commands.tsx`](../packages/ui/src/components/ui/action-commands.tsx)
+
+### Other exports (4)
+
+Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
+
+| Name | Kind | Stability | Summary |
+| --- | --- | --- | --- |
+| [`ActionsProvider`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | Where the palette finds the actions the screens on show offer: mount it once, around the app shell and its CommandPalette. ResourceView and RecordView register their actions inside it with no screen code; `useRegisterActions` does the sa... |
+| [`useActionCommands`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | The actions on show as palette commands: `none` actions always, `one` actions on the record a screen shows; hidden ones left out, refused ones disabled with their reason. CommandPalette adds them itself; use this for a palette of your own. |
+| [`useActionRegistry`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | The registry of the actions on show, by id (`get("tasks.archive")`), for a keyboard shortcut. Null outside an ActionsProvider. @stability Beta |
+| [`useRegisterActions`](../packages/ui/src/components/ui/action-commands.tsx) | function | Beta | Offer actions to the palette while this component is mounted. Pass a memoised list: the source is registered again when `actions` or the target's item changes, and `run` and `availability` are read when the palette asks. Does nothing out... |
+
+### Types (1)
+
+Type-only exports not consumed as a component's `Props`.
+
+```ts
+export type { ActionSource };
+```
+
+---
+
 ## @marktiderman/genesis-ui/badge
 
 **Barrel:** [`packages/ui/src/components/ui/badge.tsx`](../packages/ui/src/components/ui/badge.tsx)
@@ -14585,7 +14779,7 @@ export type { ColorInputProps };
 
 | Name | Props | Stability | Summary |
 | --- | --- | --- | --- |
-| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. |
+| [`CommandPalette`](../packages/ui/src/components/ui/command-palette.tsx) | `CommandPaletteProps` | — | Thin action registry over `CommandDialog` / cmdk. Consumers register flat commands; optional `group` buckets them. Inside an `ActionsProvider` it also lists the declared actions the screens on show offer (`actions`), run through their ru... |
 
 ### Other exports (1)
 
@@ -15657,7 +15851,7 @@ export type { ThreadRowInfo };
 | [`NativeResourceWorkspace`](../packages/ui-native/src/data/resource-view/NativeRecordView.tsx) | `NativeResourceWorkspaceProps` | — | _(no summary)_ |
 | [`NativeWizardForm`](../packages/ui-native/src/data/NativeFormFields.tsx) | `NativeWizardFormProps` | — | A form in steps (genesis-core's `useWizard`): the step's fields, its progress, Back and Next, and Create or Save on the last step. |
 
-### Other exports (46)
+### Other exports (50)
 
 Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props` type).
 
@@ -15680,8 +15874,10 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`getNativeRecordViewStackOptions`](../packages/ui-native/src/data/resource-view/NativeRecordView.tsx) | function | — | `<Stack.Screen options>` for a record view: the record's title in the navigation bar and the actions in the header menu. |
 | [`getNativeResourceWorkspaceStackOptions`](../packages/ui-native/src/data/resource-view/NativeRecordView.tsx) | function | — | _(no summary)_ |
 | [`NATIVE_VIEW_TYPES`](../packages/ui-native/src/data/resource-view/list-controls.tsx) | const | Beta | The view types the phone draws. @stability Beta |
+| [`nativeConfirm`](../packages/ui-native/src/data/resource-view/actions.ts) | function | Beta | The runner's confirm on the phone (ADR 0030, point 3): the system alert, Cancel and the action's button (red for a destructive action). Answers `true` only when the person presses the action; Cancel, or dismissing the alert (Android's ba... |
 | [`nativeDisplayRenderers`](../packages/ui-native/src/data/resource-view/display.tsx) | const | — | Genesis's native renderers. Every one shows text it can't draw, never a broken row. |
 | [`NativeRecordViewMenu`](../packages/ui-native/src/data/resource-view/NativeRecordView.tsx) | function | — | The header menu: a button that lists the record view's actions. On iOS an action sheet (ActionSheetIOS, destructive ones in red); elsewhere a sheet of rows, since Android's alert shows at most three buttons. A refused action stays listed... |
+| [`nativeResourceActions`](../packages/ui-native/src/data/resource-view/actions.ts) | function | Beta | A native list's actions (ADR 0030, stage c): the view's defaults (`resourceActions`: create, update, delete) with the phone's words and writers, the view's own (`actionsOfView`), and the app's own merged over them (`withActions`). In the... |
 | [`NativeResourceBoard`](../packages/ui-native/src/data/resource-view/list-controls.tsx) | function | — | The view as a board on the phone: its columns side by side, scrolled across; a card opens on a press, and a long press offers its moves ("Move to …", one for every other column, in NativeContextMenu's sheet), each through the view's guar... |
 | [`NativeResourceCalendar`](../packages/ui-native/src/data/resource-view/list-controls.tsx) | function | — | The view as a calendar on the phone: an agenda (the window's days with their events) or a month (a grid of days with dots; a tap shows that day's events below). Rows come through core's useViewCalendarRange and calendarEvents, and land b... |
 | [`NativeResourceViewMessagesProvider`](../packages/ui-native/src/data/resource-view/display.tsx) | const | — | The words NativeResourceView shows, for everything below. Pass a stable object. |
@@ -15693,6 +15889,7 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`openableUrl`](../packages/ui-native/src/data/resource-view/display.tsx) | function | — | A link a row may open: http(s), mailto or tel that passes `isSafeUrl`. Root-relative paths mean nothing on a phone. |
 | [`parseSettingNumber`](../packages/ui-native/src/data/resource-view/NativeRecordView.tsx) | function | — | A number as typed: "1.5" or, with a comma as the decimal mark, "1,5". Anything else (an empty string aside) is an error, never NaN. |
 | [`resolveZone`](../packages/ui-native/src/data/resource-view/display.tsx) | function | — | A column's clock: "viewer" (the default) and "scope" from `zones`, else a valid IANA name. Anything else throws (`defineView` refuses it first): drawing it on the viewer's clock instead would show the wrong times with nothing to say so. |
+| [`rowActionsFromEntries`](../packages/ui-native/src/data/resource-view/actions.ts) | function | Beta | A row's actions from the definitions: the one-row ones, in order, each hidden or refused with its reason as `available` says (a screen reader hears the reason). Edit and Delete swipe trailing (never on a full swipe), a view action where ... |
 | [`rowItem`](../packages/ui-native/src/data/resource-view/mapping.ts) | function | — | A row as NativeListItem draws it: `view.summary(row)`'s title, subtitle and chips, and nothing else. A view that wants a second line says so in its summary. |
 | [`screenValues`](../packages/ui-native/src/data/resource-view/use-native-resource-view.ts) | function | — | The values a create takes from the screen: every non-null equality filter, the screen's over the tab's. |
 | [`SEARCH_DEBOUNCE_MS`](../packages/ui-native/src/data/resource-view/use-native-resource-view.ts) | const | — | How long typing waits before the search goes to the server. |
@@ -15708,9 +15905,10 @@ Hooks, utilities, factories, and component sub-parts (no top-level `<Name>Props`
 | [`useNativeResourceView`](../packages/ui-native/src/data/resource-view/use-native-resource-view.ts) | function | — | _(no summary)_ |
 | [`useNativeResourceViewMessages`](../packages/ui-native/src/data/resource-view/display.tsx) | function | — | _(no summary)_ |
 | [`validateValues`](../packages/ui-native/src/data/resource-view/mapping.ts) | function | — | Field errors for a save: required fields with no value, and text over `max`. |
+| [`viewActionEntries`](../packages/ui-native/src/data/resource-view/actions.ts) | function | Beta | The view's own actions as definitions (core's `actionsOfView`, its one-row forms), each beside the view action it came from. With `onAction`, each runs through it. |
 | [`writableValues`](../packages/ui-native/src/data/resource-view/mapping.ts) | function | — | What a save sends: only the keys `view.writable(mode)` lists and the form shows. Read-only, generated, key and scope fields, and anything else the values carry (joined columns), never go. An edit passes `dirty`, the fields the person cha... |
 
-### Types (29)
+### Types (36)
 
 Type-only exports not consumed as a component's `Props`.
 
@@ -15720,15 +15918,20 @@ export type { DisplayContext };
 export type { DisplayRenderer };
 export type { DisplayRenderers };
 export type { DisplayTimeZones };
+export type { NativeActionEntry };
+export type { NativeActionRole };
 export type { NativeCardFieldDef };
+export type { NativeConfirmOptions };
 export type { NativeConflictSheetMessages };
 export type { NativeCustomViewState };
+export type { NativeDefaultWriters };
 export type { NativeDetailField };
 export type { NativeFormField };
 export type { NativeFormFieldKind };
 export type { NativeListMessages };
 export type { NativeRecordViewHeaderProps };
 export type { NativeRecordViewMessages };
+export type { NativeResourceActionsOptions };
 export type { NativeResourceCardActions };
 export type { NativeResourceCardPressableProps };
 export type { NativeResourceRowItem };
@@ -15742,8 +15945,10 @@ export type { NativeResourceViewOptions };
 export type { NativeResourceViewType };
 export type { NativeResourceWorkspaceHeaderProps };
 export type { NativeResourceWorkspaceMessages };
+export type { RowActionsFromEntriesOptions };
 export type { SaveResult };
 export type { UseNativeResourceViewReturn };
+export type { ViewActionsOptions };
 ```
 
 ---
