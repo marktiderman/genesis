@@ -31,6 +31,19 @@ document.querySelectorAll<HTMLElement>('[data-gs-island="form"]').forEach((islan
   }
   const layout = island.dataset.gsLayout === "focus" ? "focus" : "classic";
   const submitLabel = island.dataset.gsSubmitLabel;
+  // The section's params (form-embed `params`), as the form's link: a choice question with
+  // `props.prefill` starts picked. Only plain text values are kept.
+  let linkParams: Record<string, string> | undefined;
+  if (island.dataset.gsParams) {
+    try {
+      const raw = JSON.parse(island.dataset.gsParams) as unknown;
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        linkParams = Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string"));
+      }
+    } catch {
+      console.error(`[genesis-sites] the form "${slug}" has unreadable params; it starts without them.`);
+    }
+  }
   root.replaceChildren();
   createRoot(root).render(
     <Form
@@ -38,6 +51,7 @@ document.querySelectorAll<HTMLElement>('[data-gs-island="form"]').forEach((islan
       layout={layout}
       presentation="embedded"
       slots={siteFormSlots}
+      {...(linkParams ? { linkParams } : {})}
       {...(submitLabel ? { submitLabel } : {})}
       onSubmit={async (engine) => {
         const res = await fetch(submit, {

@@ -152,6 +152,27 @@ describe("section markup rules", () => {
     expect(preview).toContain("isn&#x27;t available");
   });
 
+  it("passes the section's params to a framed form's URL and to a form drawn on the page", () => {
+    const def = getSection("form-embed")!;
+    const params = [{ name: "program", value: "riverside" }, { name: "program", value: "ignored" }, { name: "source", value: "" }];
+    const hosted = render(def, "card", { ...sectionProps["form-embed"], form: "hosted", params }, {
+      forms: new Map([["hosted", { kind: "embed", url: "https://forms.example/sign-up?program=old", title: "Sign up" }]]),
+    });
+    expect(hosted).toContain('<iframe src="https://forms.example/sign-up?program=riverside"');
+    // A light form can't read a link, so with params it is drawn as the island.
+    const drawn = render(def, "card", { ...sectionProps["form-embed"], params });
+    expect(drawn).toContain('data-gs-island="form"');
+    expect(drawn).toContain("data-gs-params=\"{&quot;program&quot;:&quot;riverside&quot;}\"");
+    const plain = render(def, "card");
+    expect(plain).not.toContain("data-gs-params");
+  });
+
+  it("refuses a param name that isn't a plain identifier", () => {
+    const def = getSection("form-embed")!;
+    expect(def.schema.safeParse({ ...sectionProps["form-embed"], params: [{ name: "Bad Name", value: "x" }] }).success).toBe(false);
+    expect(def.schema.safeParse({ ...sectionProps["form-embed"], params: [{ name: "program", value: "x" }] }).success).toBe(true);
+  });
+
   it("keeps the embedded form's title below the section heading", () => {
     const html = render(getSection("form-embed")!, "split");
     expect(html).not.toContain("<h1");

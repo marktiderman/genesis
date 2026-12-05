@@ -594,6 +594,12 @@ forms: (slug) =>
 - `embed` shows an https URL in a sandboxed iframe. An http URL on this
   computer (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) is framed too,
   so a local stack's forms show while you build.
+- `params` (up to six `{ name, value }` pairs, such as `program=riverside`)
+  lets one form serve many pages. An `embed` URL gets them in its query (a
+  parameter already there is replaced). A definition reads them as its link,
+  so a choice question with `props.prefill: { param }` starts picked (and
+  with `hideWhenPrefilled` isn't shown); such a form is always drawn with
+  `<Form>`, since a plain HTML form can't read a link.
 
 Either way, your endpoint checks the answers again (`validateSubmission` from
 genesis-forms). An unknown slug renders nothing and logs.
