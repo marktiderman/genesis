@@ -89,6 +89,12 @@ export interface SiteEditorProps {
    * tab is already guarded, and unmounting the editor saves what it can but can't ask.
    */
   onDirtyChange?: (dirty: boolean) => void;
+  /**
+   * The page the editor has open, each time it opens another or the open page's path changes
+   * (`{ id, path }`): for the host's own panels about the page, since the editor switches pages
+   * without the host's route changing.
+   */
+  onPageChange?: (page: { id: string; path: string }) => void;
   /** Paths the site can't use (default: the store's own rule). */
   reserved?: ReservedPaths;
   /** Where new landing pages go on a site that hasn't chosen (`site.landing` unset); default `/go`. */
@@ -430,7 +436,7 @@ function PagesTab(props: Omit<React.ComponentProps<typeof PagesPanel>, "onEditFo
  *
  * @stability Beta
  */
-export function SiteEditor({ siteId, store, brand, forms, listForms, checks, assets, onPublish, brandSettingsHref, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, className }: SiteEditorProps) {
+export function SiteEditor({ siteId, store, brand, forms, listForms, checks, assets, onPublish, brandSettingsHref, reserved, landingDirectory: defaultLanding, destinations, previewUrl, autosaveDelay, initialPageId, siteStylesheet, readOnly = false, onDirtyChange, onPageChange, className }: SiteEditorProps) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [site, setSite] = React.useState<SiteDoc | null>(null);
   const [pages, setPages] = React.useState<PageMeta[]>([]);
@@ -586,6 +592,14 @@ export function SiteEditor({ siteId, store, brand, forms, listForms, checks, ass
     dirtyReported.current = dirty;
     onDirtyChangeRef.current?.(dirty);
   }, [dirty]);
+
+  const onPageChangeRef = React.useRef(onPageChange);
+  onPageChangeRef.current = onPageChange;
+  const openId = open?.id;
+  const openPath = open?.path;
+  React.useEffect(() => {
+    if (openId !== undefined && openPath !== undefined) onPageChangeRef.current?.({ id: openId, path: openPath });
+  }, [openId, openPath]);
 
   // Forms on the page, for the canvas.
   const formSlugs = React.useMemo(() => {

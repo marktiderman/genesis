@@ -20,27 +20,73 @@ const schema = z.object({
     .string()
     .regex(/^[a-z0-9][a-z0-9-]{0,79}$/, "A form slug is lowercase letters, digits and hyphens.")
     .meta({ "x-genesis-kind": "form" }),
+  /**
+   * Query parameters for the form's link, such as `program=riverside`, so one
+   * form serves many pages. An iframe form gets them on its URL; a form drawn
+   * on the page reads them as its link (a choice question's `props.prefill`).
+   */
+  params: z
+    .array(
+      z.object({
+        name: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/, "A parameter name is lowercase letters, digits, hyphens and underscores."),
+        value: z.string().max(200),
+      }),
+    )
+    .max(6)
+    .optional(),
   surface: Surface.default("base"),
   anchor: Anchor.default("contact"),
 });
 
+type Param = { name: string; value: string };
+
+/** The params as a link's query, each name once (the first wins), empty values left out. */
+export function formParamsRecord(params: readonly Param[] | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of params ?? []) {
+    if (p.value === "" || Object.prototype.hasOwnProperty.call(out, p.name)) continue;
+    out[p.name] = p.value;
+  }
+  return out;
+}
+
+/**
+ * An embed URL with the params added to its query. A parameter the host's resolver already put on
+ * the URL wins: the host's own (such as the page a response came from) can't be overridden by a
+ * section.
+ */
+export function withFormParams(url: string, params: Readonly<Record<string, string>>): string {
+  const names = Object.keys(params);
+  if (!names.length) return url;
+  const parsed = new URL(url);
+  for (const name of names) if (!parsed.searchParams.has(name)) parsed.searchParams.set(name, params[name]!);
+  return parsed.toString();
+}
+
 /**
  * How a resolved form draws: `light` (a plain HTML form the islands loader
  * sends), `island` (forms-web's `<Form>`, made live by the form bundle),
- * `embed` (an iframe), or null (it can't be shown).
+ * `embed` (an iframe), or null (it can't be shown). `params` are the section's
+ * (form-embed `params`): a definition with any is drawn as the island, since
+ * the light form can't read a link.
  */
-export function formDrawMode(resolved: ResolvedForm | null | undefined): "light" | "island" | "embed" | "mailto" | null {
+export function formDrawMode(
+  resolved: ResolvedForm | null | undefined,
+  params?: readonly Param[] | undefined,
+): "light" | "island" | "embed" | "mailto" | null {
   if (!resolved) return null;
   if (resolved.kind === "embed") return "embed";
   if (resolved.kind === "mailto") return mailtoHref(resolved) ? "mailto" : null;
   const parsed = parseForm(resolved.definition);
   if (!parsed.ok) return null;
-  return isLightForm(parsed.form) ? "light" : "island";
+  return Object.keys(formParamsRecord(params)).length === 0 && isLightForm(parsed.form) ? "light" : "island";
 }
 
 /** The form itself, from the host's resolver: server-rendered with an island, or an iframe. */
-function EmbeddedForm({ slug, heading, ctx }: { slug: string; heading: string; ctx: RenderContext }) {
+function EmbeddedForm({ slug, heading, params, ctx }: { slug: string; heading: string; params?: readonly Param[] | undefined; ctx: RenderContext }) {
   const resolved = ctx.forms.get(slug);
+  const link = formParamsRecord(params);
+  const hasLink = Object.keys(link).length > 0;
   if (!resolved) {
     console.error(`[genesis-sites] the form "${slug}" on ${ctx.pagePath} is unknown to the host's forms resolver; the form embed renders nothing.`);
     return ctx.mode === "preview" ? (
@@ -70,7 +116,7 @@ function EmbeddedForm({ slug, heading, ctx }: { slug: string; heading: string; c
     }
     return (
       <iframe
-        src={resolved.url}
+        src={withFormParams(resolved.url, link)}
         title={resolved.title || heading}
         loading="lazy"
         referrerPolicy="strict-origin-when-cross-origin"
@@ -90,7 +136,7 @@ function EmbeddedForm({ slug, heading, ctx }: { slug: string; heading: string; c
     return null;
   }
   const submitUrl = resolved.submitUrl.startsWith("/") ? ctx.href(resolved.submitUrl) : resolved.submitUrl;
-  if (isLightForm(parsed.form)) {
+  if (!hasLink && isLightForm(parsed.form)) {
     // The usual case: a plain HTML form the islands loader sends. No React on the page.
     return (
       <div className="rounded-xl border border-border bg-background p-4 text-foreground sm:p-6">
@@ -107,10 +153,11 @@ function EmbeddedForm({ slug, heading, ctx }: { slug: string; heading: string; c
       data-gs-submit={submitUrl}
       {...(resolved.layout ? { "data-gs-layout": resolved.layout } : {})}
       {...(resolved.submitLabel ? { "data-gs-submit-label": resolved.submitLabel } : {})}
+      {...(hasLink ? { "data-gs-params": JSON.stringify(link) } : {})}
       className="rounded-xl border border-border bg-background p-4 text-foreground sm:p-6"
     >
       <div data-gs-form-root="">
-        <Form form={parsed.form} layout={resolved.layout ?? "classic"} presentation="embedded" slots={siteFormSlots} {...(resolved.submitLabel ? { submitLabel: resolved.submitLabel } : {})} />
+        <Form form={parsed.form} layout={resolved.layout ?? "classic"} presentation="embedded" slots={siteFormSlots} {...(hasLink ? { linkParams: link } : {})} {...(resolved.submitLabel ? { submitLabel: resolved.submitLabel } : {})} />
       </div>
       <script type="application/json" data-gs-form-definition="" dangerouslySetInnerHTML={{ __html: safeJsonForHtml(parsed.form) }} />
       <noscript>
@@ -151,7 +198,7 @@ export const formEmbedSection = defineSection({
         <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface}>
           <div className="grid gap-10 md:grid-cols-2 md:gap-12">
             {copy}
-            <EmbeddedForm slug={props.form} heading={props.heading} ctx={ctx} />
+            <EmbeddedForm slug={props.form} heading={props.heading} params={props.params} ctx={ctx} />
           </div>
         </SectionBand>
       );
@@ -160,7 +207,7 @@ export const formEmbedSection = defineSection({
       <SectionBand node={node} ctx={ctx} anchor={props.anchor} surface={props.surface} width="sm">
         {copy}
         <div className="mt-8">
-          <EmbeddedForm slug={props.form} heading={props.heading} ctx={ctx} />
+          <EmbeddedForm slug={props.form} heading={props.heading} params={props.params} ctx={ctx} />
         </div>
       </SectionBand>
     );
