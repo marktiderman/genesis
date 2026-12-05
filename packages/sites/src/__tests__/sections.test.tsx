@@ -156,9 +156,14 @@ describe("section markup rules", () => {
     const def = getSection("form-embed")!;
     const params = [{ name: "program", value: "riverside" }, { name: "program", value: "ignored" }, { name: "source", value: "" }];
     const hosted = render(def, "card", { ...sectionProps["form-embed"], form: "hosted", params }, {
-      forms: new Map([["hosted", { kind: "embed", url: "https://forms.example/sign-up?program=old", title: "Sign up" }]]),
+      forms: new Map([["hosted", { kind: "embed", url: "https://forms.example/sign-up?page=%2Fjoin", title: "Sign up" }]]),
     });
-    expect(hosted).toContain('<iframe src="https://forms.example/sign-up?program=riverside"');
+    expect(hosted).toContain('<iframe src="https://forms.example/sign-up?page=%2Fjoin&amp;program=riverside"');
+    // The host's own parameters win: a section can't move a response to another page.
+    const forged = render(def, "card", { ...sectionProps["form-embed"], form: "hosted", params: [{ name: "page", value: "/other" }] }, {
+      forms: new Map([["hosted", { kind: "embed", url: "https://forms.example/sign-up?page=%2Fjoin", title: "Sign up" }]]),
+    });
+    expect(forged).toContain('<iframe src="https://forms.example/sign-up?page=%2Fjoin"');
     // A light form can't read a link, so with params it is drawn as the island.
     const drawn = render(def, "card", { ...sectionProps["form-embed"], params });
     expect(drawn).toContain('data-gs-island="form"');

@@ -21,7 +21,7 @@ const schema = z.object({
     .regex(/^[a-z0-9][a-z0-9-]{0,79}$/, "A form slug is lowercase letters, digits and hyphens.")
     .meta({ "x-genesis-kind": "form" }),
   /**
-   * Query parameters for the form's link, such as `program=fuel-lab`, so one
+   * Query parameters for the form's link, such as `program=riverside`, so one
    * form serves many pages. An iframe form gets them on its URL; a form drawn
    * on the page reads them as its link (a choice question's `props.prefill`).
    */
@@ -50,27 +50,36 @@ export function formParamsRecord(params: readonly Param[] | undefined): Record<s
   return out;
 }
 
-/** An embed URL with the params added to its query (a param already on the URL is replaced). */
+/**
+ * An embed URL with the params added to its query. A parameter the host's resolver already put on
+ * the URL wins: the host's own (such as the page a response came from) can't be overridden by a
+ * section.
+ */
 export function withFormParams(url: string, params: Readonly<Record<string, string>>): string {
   const names = Object.keys(params);
   if (!names.length) return url;
   const parsed = new URL(url);
-  for (const name of names) parsed.searchParams.set(name, params[name]!);
+  for (const name of names) if (!parsed.searchParams.has(name)) parsed.searchParams.set(name, params[name]!);
   return parsed.toString();
 }
 
 /**
  * How a resolved form draws: `light` (a plain HTML form the islands loader
  * sends), `island` (forms-web's `<Form>`, made live by the form bundle),
- * `embed` (an iframe), or null (it can't be shown).
+ * `embed` (an iframe), or null (it can't be shown). `params` are the section's
+ * (form-embed `params`): a definition with any is drawn as the island, since
+ * the light form can't read a link.
  */
-export function formDrawMode(resolved: ResolvedForm | null | undefined): "light" | "island" | "embed" | "mailto" | null {
+export function formDrawMode(
+  resolved: ResolvedForm | null | undefined,
+  params?: readonly Param[] | undefined,
+): "light" | "island" | "embed" | "mailto" | null {
   if (!resolved) return null;
   if (resolved.kind === "embed") return "embed";
   if (resolved.kind === "mailto") return mailtoHref(resolved) ? "mailto" : null;
   const parsed = parseForm(resolved.definition);
   if (!parsed.ok) return null;
-  return isLightForm(parsed.form) ? "light" : "island";
+  return Object.keys(formParamsRecord(params)).length === 0 && isLightForm(parsed.form) ? "light" : "island";
 }
 
 /** The form itself, from the host's resolver: server-rendered with an island, or an iframe. */

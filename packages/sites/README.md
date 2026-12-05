@@ -595,11 +595,16 @@ forms: (slug) =>
   computer (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) is framed too,
   so a local stack's forms show while you build.
 - `params` (up to six `{ name, value }` pairs, such as `program=riverside`)
-  lets one form serve many pages. An `embed` URL gets them in its query (a
-  parameter already there is replaced). A definition reads them as its link,
-  so a choice question with `props.prefill: { param }` starts picked (and
-  with `hideWhenPrefilled` isn't shown); such a form is always drawn with
-  `<Form>`, since a plain HTML form can't read a link.
+  lets one form serve many pages. An `embed` URL gets them in its query; a
+  parameter your resolver already put there wins, so the host keeps its own
+  (such as the page a response came from). A definition reads them as its
+  link, so a choice question with `props.prefill: { param }` starts picked
+  (and with `hideWhenPrefilled` isn't shown); such a form is always drawn
+  with `<Form>`, and its page loads the form stylesheet, since a plain HTML
+  form can't read a link.
+- `SiteEditor`'s `onPageChange({ id, path })` says which page the editor has
+  open, for the host's own panels about it: the editor switches pages without
+  the host's route changing.
 
 Either way, your endpoint checks the answers again (`validateSubmission` from
 genesis-forms). An unknown slug renders nothing and logs.

@@ -126,6 +126,7 @@ interface Rendered {
   key: string;
   element: React.ReactNode;
   type: string;
+  props: Record<string, unknown>;
 }
 
 function renderNodes(nodes: readonly SectionNode[], base: Omit<RenderContext, "headingLevel" | "idPrefix">, h1: { given: boolean }, where: "header" | "body" | "footer"): Rendered[] {
@@ -154,7 +155,7 @@ function renderNodes(nodes: readonly SectionNode[], base: Omit<RenderContext, "h
         if (headingLevel === 1) h1.given = false;
         continue;
       }
-      out.push({ key: node.id, type: node.type, element });
+      out.push({ key: node.id, type: node.type, element, props: node.props });
     } catch (err) {
       if (headingLevel === 1) h1.given = false;
       console.error(`[genesis-sites] ${base.pagePath}: section ${node.id} (${node.type}) failed to render and was left out.`, err);
@@ -199,7 +200,10 @@ export function SiteRenderer({ snapshot, page, notFound = !page || isNotFoundPag
   const body = page ? renderNodes(page.doc.content, base, h1, "body") : [];
   const footer = chrome ? renderNodes(site.footer, base, { given: true }, "footer") : [];
   // Light forms need only the islands loader; a form that needs the engine also gets the form stylesheet and bundle.
-  const formModes = body.some((r) => r.type === "form-embed") ? [...forms.values()].map(formDrawMode) : [];
+  // Each Form section's own mode: a form with the section's params is drawn as the island.
+  const formModes = body
+    .filter((r) => r.type === "form-embed" && typeof r.props.form === "string")
+    .map((r) => formDrawMode(forms.get(r.props.form as string), r.props.params as never));
   const hasForm = formModes.includes("light") || formModes.includes("island");
   const hasFormBundle = formModes.includes("island");
   const hasMenu = header.some((r) => r.type === "nav") && site.nav.length > 0;
