@@ -159,6 +159,16 @@ describe("SiteEditor unsaved changes", () => {
   });
 });
 
+describe("SiteEditor open page", () => {
+  it("tells the host which page is open", async () => {
+    const { store, siteId, home } = await publishableSite();
+    const onPageChange = vi.fn();
+    await mount({ siteId, store, onPageChange });
+    await waitFor(() => onPageChange.mock.calls.length > 0, "the page to open");
+    expect(onPageChange).toHaveBeenLastCalledWith({ id: home, path: "/" });
+  });
+});
+
 describe("SiteEditor publishing", () => {
   it("holds the canvas and the autosaves while a publish runs, then saves on the new revision", async () => {
     const { store, siteId, home } = await publishableSite();

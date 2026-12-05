@@ -84,6 +84,21 @@ describe("serving a page", () => {
     expect(csp).toContain("form-action 'self' https://forms.example");
   });
 
+  it("serves a simple form with a section's params as an island, with the form stylesheet", async () => {
+    const store = await seededStore();
+    const home = (await store.listPages("landing")).find((p) => p.path === "/")!;
+    const draft = (await store.getPageDraft(home.id))!;
+    const content = draft.doc.content.map((n) =>
+      n.type === "form-embed" ? { ...n, props: { ...n.props, params: [{ name: "program", value: "riverside" }] } } : n,
+    );
+    await store.savePageDraft(home.id, draft.rev, { ...draft.doc, content });
+    await store.publish("landing", { brand });
+    const html = await (await handleSiteRequest(get("/"), await opts({ store })))!.text();
+    expect(html).toContain('data-gs-island="form"');
+    expect(html).not.toContain('data-gs-island="light-form"');
+    expect(html).toContain(`href="${ASSETS_PREFIX}/${ASSETS.formsCss.name}"`);
+  });
+
   it("keeps the islands loader, light-form sending included, under 5 KB", () => {
     expect(new TextEncoder().encode(ASSETS.islands.body).length).toBeLessThan(5 * 1024);
     expect(ASSETS.islands.body).toContain("light-form");
