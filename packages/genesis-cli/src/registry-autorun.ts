@@ -2,10 +2,10 @@
  * The registry runs itself: install, dev and build rebuild it, and nothing they do ever fails
  * because of it.
  *
- * - `runRegistryBuild` is the one call into the registry engine (`genesis registry build`). The
- *   Vite plugin (`genesisRegistry()`, vite.ts) and `genesis upgrade` call it; repoint it here if the
- *   engine's entry moves. It runs the CLI in a child process, so a hung collector is killed past
- *   the time budget and a crash can't take the dev server down. It never throws.
+ * - `spawnRegistryBuild` runs the engine (`genesis registry build`, whose code is the engine's
+ *   `runRegistryBuild`) for the Vite plugin (`genesisRegistry()`, vite.ts) and `genesis upgrade`.
+ *   It runs the CLI in a child process, so a hung collector is killed past the time budget and a
+ *   crash can't take the dev server down. It never throws.
  * - `registryAutorunEdits` is what `genesis init` and `genesis upgrade` write into an app: a
  *   `postinstall` that builds it and always exits 0, the `.gitignore` line for an output outside
  *   `node_modules`, and `genesisRegistry()` beside `genesisDoctor()` in a Vite config that has it.
@@ -14,30 +14,17 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { configuredRegistryOut, DEFAULT_BUDGET_MS } from "./registry/path.js";
 
-/** Where the engine writes the registry unless `genesis.config.json` → `registry.out` says otherwise. */
-export const REGISTRY_DEFAULT_OUT = "node_modules/.genesis/registry.json";
-/** The engine's own time budget (`--budget`), in ms. */
-export const REGISTRY_BUDGET_MS = 20_000;
 /** The install hook. `|| true`: an install without the CLI (a production-only install) still succeeds. */
 export const REGISTRY_POSTINSTALL = "genesis registry build || true";
-
-/** The registry's output path, app-relative (POSIX), from `genesis.config.json` → `registry.out`. */
-export function registryOut(root: string, configPath?: string): string {
-  try {
-    const file = path.resolve(root, configPath ?? "genesis.config.json");
-    const out = (JSON.parse(readFileSync(file, "utf8")) as { registry?: { out?: unknown } }).registry?.out;
-    if (typeof out === "string" && out.trim()) return path.relative(root, path.resolve(root, out)).split(path.sep).join("/");
-  } catch {
-    // No config, or one the doctor reports: the default.
-  }
-  return REGISTRY_DEFAULT_OUT;
-}
 
 export interface RegistryRunOptions {
   configPath?: string;
   /** The engine's time budget. The child is killed 5 s past it. */
   budgetMs?: number;
+  /** The CLI to run. Default: this package's own `cli.js`. */
+  cli?: string;
 }
 
 export interface RegistryRun {
@@ -49,11 +36,17 @@ export interface RegistryRun {
 
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
 
-/** Build the registry: `genesis registry build`, in a child process with a hard time limit. Never throws. */
-export function runRegistryBuild(root: string, options: RegistryRunOptions = {}): Promise<RegistryRun> {
-  const budget = options.budgetMs ?? REGISTRY_BUDGET_MS;
-  if (!existsSync(CLI)) return Promise.resolve({ ok: false, output: `the Genesis CLI isn't built (${CLI})` });
-  const args = [CLI, "registry", "build", "-d", root, "--budget", String(budget), ...(options.configPath ? ["-c", options.configPath] : [])];
+/**
+ * Build the registry from a running dev server or build: `genesis registry build` (the engine's
+ * `runRegistryBuild`) in a child process with a hard time limit. The engine scans files
+ * synchronously, so in-process it could stall Vite's event loop; in a child, a hung collector is
+ * killed and the dev server never waits on it. Never throws.
+ */
+export function spawnRegistryBuild(root: string, options: RegistryRunOptions = {}): Promise<RegistryRun> {
+  const budget = options.budgetMs ?? DEFAULT_BUDGET_MS;
+  const cli = options.cli ?? CLI;
+  if (!existsSync(cli)) return Promise.resolve({ ok: false, output: `the Genesis CLI isn't built (${cli})` });
+  const args = [cli, "registry", "build", "-d", root, "--budget", String(budget), ...(options.configPath ? ["-c", options.configPath] : [])];
   return new Promise((resolve) => {
     let output = "";
     let done = false;
@@ -113,14 +106,8 @@ export function registryAutorunEdits(read: (rel: string) => string | null): { ed
   }
 
   // The default output is under node_modules, which every app ignores already.
-  let config: string | null = null;
-  try {
-    const cfg = read("genesis.config.json");
-    const out = cfg === null ? undefined : (JSON.parse(cfg) as { registry?: { out?: unknown } }).registry?.out;
-    if (typeof out === "string" && out.trim()) config = path.posix.normalize(out.trim().replace(/^\.\//, ""));
-  } catch {
-    // The doctor reports a broken config.
-  }
+  const configured = configuredRegistryOut(read("genesis.config.json"));
+  const config = configured ? path.posix.normalize(configured.replace(/^\.\//, "")) : null;
   if (config && !config.startsWith("node_modules/") && !config.startsWith("../")) {
     const ignore = read(".gitignore");
     const listed = (ignore ?? "").split(/\r?\n/).some((l) => l.trim() === config || l.trim() === `/${config}`);

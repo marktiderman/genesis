@@ -1,9 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+// @feat:cli-registry
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { build } from "vite";
 import { describe, expect, it, vi } from "vitest";
-import { REGISTRY_POSTINSTALL, registryAutorunEdits, runRegistryBuild, withRegistryPlugin, writeRegistryAutorun, type RegistryRun } from "../src/registry-autorun.js";
+import { REGISTRY_POSTINSTALL, registryAutorunEdits, spawnRegistryBuild, withRegistryPlugin, writeRegistryAutorun, type RegistryRun } from "../src/registry-autorun.js";
 import { runScaffold, type FileSystem } from "../src/scaffolder.js";
 import { genesisRegistry } from "../src/vite.js";
 
@@ -124,8 +126,41 @@ describe("genesisRegistry() for Vite", () => {
     expect(builds).not.toHaveBeenCalled();
   });
 
-  it("runRegistryBuild never throws, even with no CLI to run", async () => {
-    await expect(runRegistryBuild(tempApp())).resolves.toMatchObject({ ok: false });
+  it("spawnRegistryBuild never throws, even with no CLI to run", async () => {
+    await expect(spawnRegistryBuild(tempApp(), { cli: "/nowhere/cli.js" })).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe("the autorun on the real engine", () => {
+  const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const fixture = () =>
+    tempApp({
+      "package.json": JSON.stringify({ name: "acme-app" }),
+      "supabase/migrations/20260101000000_init.sql": "create table public.tasks (id uuid primary key, title text);\n",
+      "src/views/tasks.view.ts": [
+        'import { defineView } from "@marktiderman/genesis-core/resource-view";',
+        "declare const tasksResource: never;",
+        "/** Every task, newest first. */",
+        'export const tasksView = defineView(tasksResource, { form: ["title"] });',
+      ].join("\n"),
+    });
+  const built = (root: string, rel = "node_modules/.genesis/registry.json") => JSON.parse(readFileSync(path.join(root, rel), "utf8")) as { schema: number; app: string; nodes: Array<{ id: string }> };
+
+  it.skipIf(!existsSync(CLI))("spawnRegistryBuild runs `genesis registry build` and writes the app's registry", async () => {
+    const root = fixture();
+    const run = await spawnRegistryBuild(root, { cli: CLI });
+    expect(run.ok).toBe(true);
+    const registry = built(root);
+    expect(registry).toMatchObject({ schema: 1, app: "acme-app" });
+    expect(registry.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(["table:public.tasks", "view:tasksView"]));
+  });
+
+  it.skipIf(!existsSync(CLI))("genesisRegistry() in a vite build writes it, at registry.out when the config says so", async () => {
+    const root = fixture();
+    writeFileSync(path.join(root, "genesis.config.json"), JSON.stringify({ registry: { out: "build/registry.json" } }));
+    const { warnings } = await viteBuild(root, (r) => spawnRegistryBuild(r, { cli: CLI }));
+    expect(warnings.join("\n")).not.toMatch(/not rebuilt/);
+    expect(built(root, "build/registry.json").nodes.map((n) => n.id)).toContain("view:tasksView");
   });
 });
 

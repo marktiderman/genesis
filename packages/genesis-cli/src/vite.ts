@@ -16,7 +16,8 @@
 import * as path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { formatReport, loadConfig, loadGenesis, runDoctor, type DoctorResult, type GenesisFacts } from "./doctor/index.js";
-import { registryOut, runRegistryBuild, type RegistryRun, type RegistryRunOptions } from "./registry-autorun.js";
+import { spawnRegistryBuild, type RegistryRun, type RegistryRunOptions } from "./registry-autorun.js";
+import { registryPath } from "./registry/path.js";
 
 export interface GenesisDoctorOptions {
   /** The app root. Default: Vite's `root`. */
@@ -164,7 +165,7 @@ export interface GenesisRegistryOptions {
  */
 export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] {
   let root = options.root ?? process.cwd();
-  const build = options.build ?? runRegistryBuild;
+  const build = options.build ?? spawnRegistryBuild;
   const runOptions = (): RegistryRunOptions => ({ ...(options.configPath ? { configPath: options.configPath } : {}), ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}) });
   /** The build; any failure is a warning. */
   const attempt = async (warn: (message: string) => void) => {
@@ -213,7 +214,7 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
           }
         };
         // Its own output never triggers a rebuild, wherever registry.out puts it.
-        const out = path.resolve(root, registryOut(root, options.configPath));
+        const out = path.resolve(root, registryPath(root));
         const config = path.resolve(root, options.configPath ?? "genesis.config.json");
         const schedule = (file: string) => {
           const abs = path.resolve(file);

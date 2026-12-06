@@ -22,16 +22,13 @@ import { componentsCollector } from "./collectors/components.js";
 import { featuresCollector } from "./collectors/features.js";
 import { inventoryCollector } from "./collectors/inventory.js";
 import { settingsCollector } from "./collectors/settings.js";
+import { DEFAULT_BUDGET_MS, DEFAULT_REGISTRY_OUT, registryPath } from "./path.js";
 import { REGISTRY_SCHEMA, type NodeId, type NodeTypeInfo, type Registry, type RegistryEdge, type RegistryNode, type RegistryNote } from "./types.js";
 
 /** Genesis's own collectors, in order: later ones see earlier nodes. */
 export const CORE_COLLECTORS: readonly Collector[] = [inventoryCollector, featuresCollector, settingsCollector, componentsCollector];
 
-/** Where the registry is written when nothing says otherwise: inside node_modules, which every app ignores. */
-export const DEFAULT_REGISTRY_OUT = "node_modules/.genesis/registry.json";
-
-/** How long a build may take before the collectors left are skipped. */
-export const DEFAULT_BUDGET_MS = 20_000;
+export { DEFAULT_REGISTRY_OUT, DEFAULT_BUDGET_MS, registryPath };
 
 export interface BuildRegistryOptions {
   /** The doctor config to scan with. Default: the app's. */
@@ -66,18 +63,6 @@ function appName(root: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** The output path, app-relative: `--out`, then genesis.config.json `registry.out`, then the default. */
-export function registryPath(root: string, out?: string): string {
-  if (out) return out;
-  try {
-    const raw = JSON.parse(readFileSync(path.join(root, "genesis.config.json"), "utf8")) as { registry?: { out?: unknown } };
-    if (typeof raw.registry?.out === "string" && raw.registry.out) return raw.registry.out;
-  } catch {
-    /* no config, or not JSON: the default */
-  }
-  return DEFAULT_REGISTRY_OUT;
 }
 
 /** An empty registry, for an app the build couldn't read at all. */
@@ -214,7 +199,7 @@ export function serializeRegistry(registry: Registry): string {
 /** The registry last written, or null when there is none or it can't be read. */
 export function readRegistry(root: string, out?: string): Registry | null {
   try {
-    const r = JSON.parse(readFileSync(path.join(path.resolve(root), registryPath(root, out)), "utf8")) as Registry;
+    const r = JSON.parse(readFileSync(path.resolve(root, registryPath(root, out)), "utf8")) as Registry;
     return r && r.schema === REGISTRY_SCHEMA && Array.isArray(r.nodes) ? r : null;
   } catch {
     return null;
@@ -224,7 +209,7 @@ export function readRegistry(root: string, out?: string): Registry | null {
 /** Write the registry, only when its bytes change (so a watcher isn't woken for nothing). */
 export function writeRegistry(root: string, registry: Registry, out?: string): { path: string; changed: boolean } {
   const rel = registryPath(root, out);
-  const file = path.join(path.resolve(root), rel);
+  const file = path.resolve(root, rel);
   const text = serializeRegistry(registry);
   if (existsSync(file) && readFileSync(file, "utf8") === text) return { path: rel, changed: false };
   mkdirSync(path.dirname(file), { recursive: true });

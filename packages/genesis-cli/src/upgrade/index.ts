@@ -889,7 +889,7 @@ export async function runUpgrade(options: UpgradeOptions): Promise<UpgradeReport
       }
     }
     if (options.registryBuild !== false) {
-      const { runRegistryBuild, writeRegistryAutorun } = await import("../registry-autorun.js");
+      const { spawnRegistryBuild, writeRegistryAutorun } = await import("../registry-autorun.js");
       try {
         const wired = writeRegistryAutorun(root);
         for (const f of wired.files) {
@@ -901,7 +901,7 @@ export async function runUpgrade(options: UpgradeOptions): Promise<UpgradeReport
         warnings.push(`The registry's install and Vite hooks weren't written: ${err instanceof Error ? err.message : String(err)}`);
       }
       // Never fails the upgrade: the last registry stays, and the next install or dev server rebuilds it.
-      const run = await runRegistryBuild(root);
+      const run = await spawnRegistryBuild(root);
       if (!run.ok) log(`genesis registry build didn't run (the last registry stays): ${run.output}`);
     }
   }

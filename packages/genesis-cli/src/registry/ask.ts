@@ -4,7 +4,8 @@
  */
 import * as path from "node:path";
 import type { Command } from "commander";
-import { buildRegistry, emptyRegistry, readRegistry, registryPath, writeRegistry, type Registry } from "./contract.js";
+import { buildRegistry, emptyRegistry, readRegistry, registryPath, writeRegistry } from "./build.js";
+import type { Registry } from "./types.js";
 import { resolveFind, resolveShow, resolveSimilar, resolveUses, type Dependent, type FindResult, type ShowResult } from "./query.js";
 
 /**
@@ -12,22 +13,22 @@ import { resolveFind, resolveShow, resolveSimilar, resolveUses, type Dependent, 
  * Never throws; what went wrong is in `note`.
  */
 export async function openRegistry(root: string, options: { configPath?: string } = {}): Promise<{ registry: Registry; note?: string }> {
-  const out = registryPath(root, options.configPath);
-  const built = readRegistry(root, out);
+  const out = registryPath(root);
+  const built = readRegistry(root);
   if (built) return { registry: built };
   try {
     const { registry } = await buildRegistry(root, options);
     if (registry.nodes.length) {
       try {
-        writeRegistry(root, registry, out);
+        writeRegistry(root, registry);
       } catch {
         // Can't write it: answer from memory this time.
       }
     }
     const failed = registry.notes.find((n) => n.code === "collector-failed");
-    return { registry, note: `No registry was built at ${path.relative(root, out) || out}; built it now.${failed ? ` ${failed.message}` : ""}` };
+    return { registry, note: `No registry was built at ${out}; built it now.${failed ? ` ${failed.message}` : ""}` };
   } catch (err) {
-    return { registry: emptyRegistry(), note: `No registry was built, and building it failed: ${(err as Error).message}` };
+    return { registry: emptyRegistry(null), note: `No registry was built, and building it failed: ${(err as Error).message}` };
   }
 }
 

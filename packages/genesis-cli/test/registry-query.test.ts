@@ -1,13 +1,13 @@
-// @feat:cli-inventory @feat:genesis-mcp
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// @feat:cli-registry @feat:genesis-mcp
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { Registry } from "../src/registry/contract.js";
-import { readRegistry, registryPath } from "../src/registry/contract.js";
+import type { Registry } from "../src/registry/types.js";
+import { readRegistry, registryPath } from "../src/registry/build.js";
 import { formatFind, formatShow, formatUses, openRegistry } from "../src/registry/ask.js";
 import { resolveFind, resolveNode, resolveShow, resolveSimilar, resolveUses, toWords, type ShowResult } from "../src/registry/query.js";
 import { createGenesisMcpServer } from "../src/mcp/server.js";
@@ -23,7 +23,7 @@ afterEach(cleanupApps);
 /** An app whose registry is built at the default path. */
 function appWithRegistry(): string {
   const root = makeApp(null, { "package.json": JSON.stringify({ name: "fixture-app" }) });
-  const out = registryPath(root);
+  const out = path.resolve(root, registryPath(root));
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, readFileSync(FIXTURE, "utf8"));
   return root;
@@ -139,18 +139,28 @@ describe("openRegistry", () => {
     expect(read.nodes).toHaveLength(registry.nodes.length);
   });
 
-  it("never fails when there is none: it builds, and says so in a note", async () => {
+  it("never fails when there is none: it builds it with the engine, keeps it for next time, and says so in a note", async () => {
     const root = makeApp(null, { "package.json": JSON.stringify({ name: "bare" }) });
     const { registry: built, note } = await openRegistry(root);
     expect(note).toMatch(/No registry was built/);
-    expect(built.schema).toBe(1);
-    // An empty build isn't kept as if it were the app's registry.
+    expect(built).toMatchObject({ schema: 1, app: "bare" });
+    // The installed Genesis packages' components are in it, used or not.
+    expect(built.nodes.some((n) => n.id === "component:@marktiderman/genesis-ui/Button")).toBe(true);
+    expect(readRegistry(root)?.nodes).toHaveLength(built.nodes.length);
+    expect((await openRegistry(root)).note).toBeUndefined();
+  });
+
+  it("an empty build isn't kept as if it were the app's registry", async () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "bare" }) });
+    rmSync(path.join(root, "node_modules"), { recursive: true, force: true });
+    const { registry: built } = await openRegistry(root);
+    expect(built.nodes).toEqual([]);
     expect(readRegistry(root)).toBeNull();
   });
 
   it("reads registry.out from the config", async () => {
     const root = makeApp(null, { "genesis.config.json": JSON.stringify({ registry: { out: "out/reg.json" } }), "out/reg.json": readFileSync(FIXTURE, "utf8") });
-    expect(registryPath(root)).toBe(path.join(root, "out/reg.json"));
+    expect(registryPath(root)).toBe("out/reg.json");
     expect((await openRegistry(root)).registry.nodes.length).toBe(registry.nodes.length);
   });
 });

@@ -3,7 +3,7 @@
  * use it?", "what depends on it?" and "what looks like it?". No I/O: `genesis registry
  * find|show|uses|similar` and the MCP tools load the registry and call these.
  */
-import type { EdgeType, NodeId, NodeOption, Registry, RegistryEdge, RegistryNode, Where } from "./contract.js";
+import type { EdgeType, NodeId, NodeLocation, NodeOption, Registry, RegistryEdge, RegistryNode } from "./types.js";
 
 /** Words that say nothing about a need. */
 const STOP = new Set(["a", "an", "the", "of", "for", "to", "in", "on", "and", "or", "with", "that", "this", "it", "is", "be", "i", "we", "my", "our", "some", "something", "thing", "need", "want", "like", "use", "using", "how", "do", "does", "can", "from", "by", "as", "at"]);
@@ -45,7 +45,7 @@ export interface FindResult {
   title?: string;
   purpose?: string;
   layer: string;
-  at?: Where;
+  at?: NodeLocation;
   score: number;
   options?: NodeOption[];
 }
@@ -117,7 +117,7 @@ export interface ShowResult {
   purpose?: string;
   variant?: string;
   layer: string;
-  at?: Where;
+  at?: NodeLocation;
   options: NodeOption[];
   data: Record<string, unknown>;
   /** How it is used: a snippet when one can be written from its options, and where it is used today. */

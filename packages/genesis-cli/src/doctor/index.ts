@@ -575,7 +575,6 @@ export function genesisSummary(g: GenesisFacts) {
 
 export { subagentContext, subagentHookOutput, mergeAgentHooks, writeAgentHooks, agentHooksEdit, agentHooksState, SETTINGS_PATH, SUBAGENT_HOOK_COMMAND, SESSION_START_HOOK_COMMAND, PRE_TOOL_USE_HOOK_COMMAND, DENY_RULES } from "./agent-hooks.js";
 export { sessionStartContext, preToolUseContext, classifyNewFile, hookOutput, type HookInput, type NewPiece } from "./registry-hooks.js";
-export { loadRegistry, cliRegistryQuery, queryHits, registryFilePath, type RegistryLite, type RegistryNodeLite, type RegistryQuery } from "./registry-port.js";
 export { readUpgradeStatus, type UpgradeStatus, type Advisory, type RegistryDeps } from "../upgrade/registry.js";
 export { defineFix, builtinFixes, loadFixes, allFixes } from "../fix/registry.js";
 export { applyPlan, attachFixes, planFix, StalePlanError, FileConflictError, FixError } from "../fix/engine.js";

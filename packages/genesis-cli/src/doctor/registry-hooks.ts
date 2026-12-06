@@ -11,7 +11,8 @@
  */
 import { existsSync } from "node:fs";
 import * as path from "node:path";
-import { queryHits, type RegistryLite, type RegistryNodeLite, type RegistryQuery } from "./registry-port.js";
+import { resolveFind } from "../registry/query.js";
+import type { Registry, RegistryNode } from "../registry/types.js";
 
 /** The fields of Claude Code's hook input the hooks read. */
 export interface HookInput {
@@ -25,7 +26,7 @@ const ASK = "Before building anything, run `genesis registry find <need>` to see
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") ? "es" : "s"}`;
 
 /** Where a node was read, for one line of text. */
-function where(n: RegistryNodeLite): string {
+function where(n: Pick<RegistryNode, "at">): string {
   const at = n.at;
   if (!at) return "";
   if ("file" in at) return ` (${at.file}:${at.line})`;
@@ -34,18 +35,19 @@ function where(n: RegistryNodeLite): string {
 }
 
 /** One line per node: its id, where it is, its purpose and the first of its options. */
-function nodeLine(n: RegistryNodeLite): string {
+function nodeLine(n: Pick<RegistryNode, "id" | "at" | "purpose" | "options">): string {
   const options = (n.options ?? []).slice(0, 8).map((o) => o.name);
   const more = (n.options?.length ?? 0) > options.length ? ", …" : "";
   return [
     `- ${n.id}${where(n)}`,
-    n.purpose ? `: ${n.purpose}` : "",
+    // The engine keeps a purpose's own full stop; the line adds its own.
+    n.purpose ? `: ${n.purpose.replace(/\.$/, "")}` : "",
     options.length ? `. Options: ${options.join(", ")}${more}` : "",
   ].join("");
 }
 
 /** `genesis agents --hook session-start`: the brief, or "" when there is no registry. */
-export function sessionStartContext(root: string, registry: RegistryLite | null, input: HookInput = {}): string {
+export function sessionStartContext(root: string, registry: Registry | null, input: HookInput = {}): string {
   if (!registry || !registry.nodes.length) return "";
   const byType = new Map<string, number>();
   for (const n of registry.nodes) byType.set(n.type, (byType.get(n.type) ?? 0) + 1);
@@ -109,19 +111,20 @@ export function classifyNewFile(rel: string, content = ""): NewPiece | null {
   return null;
 }
 
-/** The existing pieces of a type, those sharing a word with the noun first. Used when no query answers. */
-function sameType(registry: RegistryLite, piece: NewPiece): RegistryNodeLite[] {
+/** The existing pieces of a type, those sharing a word with the noun first. Used when the search finds nothing. */
+function sameType(registry: Registry, piece: NewPiece): RegistryNode[] {
   const words = piece.noun.split(" ").filter((w) => w.length > 2);
   const all = registry.nodes.filter((n) => n.type === piece.type);
-  const matches = (n: RegistryNodeLite) => words.some((w) => `${n.name} ${n.title ?? ""}`.toLowerCase().includes(w));
+  const matches = (n: RegistryNode) => words.some((w) => `${n.name} ${n.title ?? ""}`.toLowerCase().includes(w));
   return [...all.filter(matches), ...all.filter((n) => !matches(n))];
 }
 
 /**
  * `genesis agents --hook pre-tool-use`: the context for a Write or Edit that creates a new piece,
  * or "" when the call creates nothing the registry holds, there is no registry, or nothing is close.
+ * It searches in-process with the same reader as `genesis registry find`.
  */
-export function preToolUseContext(root: string, registry: RegistryLite | null, input: HookInput, query: RegistryQuery | null): string {
+export function preToolUseContext(root: string, registry: Registry | null, input: HookInput): string {
   if (!registry) return "";
   if (input.tool_name !== "Write" && input.tool_name !== "Edit") return "";
   const file = input.tool_input?.file_path;
@@ -134,8 +137,8 @@ export function preToolUseContext(root: string, registry: RegistryLite | null, i
   const piece = classifyNewFile(rel, content);
   if (!piece) return "";
   const need = [piece.noun, piece.type].filter(Boolean).join(" ");
-  const asked = query ? queryHits(query(["find", need])) : [];
-  const hits = (asked.length ? asked : sameType(registry, piece)).slice(0, 6);
+  const found = resolveFind(registry, need, { limit: 6 }).results;
+  const hits = (found.length ? found : sameType(registry, piece)).slice(0, 6);
   if (!hits.length) return "";
   return [
     `${rel} adds a new ${piece.type}. The registry already has these; reuse or extend one before writing a new one:`,

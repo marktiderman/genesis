@@ -38,7 +38,7 @@ import { distance, readUpgradeStatus, type RegistryDeps } from "../upgrade/regis
 import { boundedJson, clip, hasSecretLiteral, scrub, scrubStream, secretValues, secretVault, showInvisible } from "./bounds.js";
 import { guardChildStdio } from "./stdio.js";
 import { openRegistry } from "../registry/ask.js";
-import type { Registry } from "../registry/contract.js";
+import type { Registry } from "../registry/types.js";
 import { resolveFind, resolveShow, resolveSimilar, resolveUses } from "../registry/query.js";
 import { boundedPlan, catalogSearch, cliPackageDir, explainRule, findingsReport, resolveFixTarget, slimFinding, ToolInputError, type FixTarget } from "./doctor.js";
 import {
