@@ -295,13 +295,15 @@ export interface RunRegistryBuildResult {
   path: string;
   /** Whether the file changed. */
   changed: boolean;
-  /** True when the build failed and the last good registry (or an empty one) was kept. */
+  /** True when the build failed or didn't finish and the last good registry (or an empty one) was kept. */
   kept: boolean;
 }
 
 /**
  * What `genesis registry build` runs: build and write, and never throw. When the build fails, the
- * last good registry is kept with a `collector-failed` note added (or an empty one is written).
+ * last good registry is kept with a `collector-failed` note added (or an empty one is written). When
+ * it isn't complete (`isCompleteRegistry`) and the last one is, the last one stays on disk, and the
+ * result is the incomplete build, whose notes say what didn't finish.
  */
 export async function runRegistryBuild(root: string, options: BuildRegistryOptions & { out?: string } = {}): Promise<RunRegistryBuildResult> {
   const abs = path.resolve(root);
@@ -314,6 +316,10 @@ export async function runRegistryBuild(root: string, options: BuildRegistryOptio
     const note: RegistryNote = { by: "registry", code: "collector-failed", message: `the build failed, so the last good registry is kept: ${err instanceof Error ? err.message : String(err)}` };
     const last = readRegistry(abs, options.out, options.configPath);
     registry = last ? { ...last, notes: [...last.notes.filter((n) => n.by !== "registry"), note] } : emptyRegistry(appName(abs), [note]);
+  }
+  if (!kept && !isCompleteRegistry(registry)) {
+    const last = readRegistry(abs, options.out, options.configPath);
+    if (last && isCompleteRegistry(last)) return { registry, path: registryPath(abs, options.out, options.configPath), changed: false, kept: true };
   }
   try {
     const written = writeRegistry(abs, registry, options.out, options.configPath);

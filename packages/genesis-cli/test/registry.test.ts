@@ -207,6 +207,17 @@ describe("genesis registry", () => {
     expect(kept.registry.notes.at(-1)).toMatchObject({ by: "registry", code: "collector-failed" });
   });
 
+  it("keeps the last complete registry when a build doesn't finish, and answers with that build's notes", async () => {
+    const root = makeApp(null, APP);
+    await runRegistryBuild(root, { config: {} });
+    const bytes = readFileSync(path.join(root, DEFAULT_REGISTRY_OUT), "utf8");
+    const broken: Collector = { name: "broken", layer: "app", collect: () => { throw new Error("mid-edit"); } };
+    const run = await runRegistryBuild(root, { config: {}, collectors: [broken] });
+    expect(run).toMatchObject({ kept: true, changed: false, path: DEFAULT_REGISTRY_OUT });
+    expect(run.registry.notes).toEqual(expect.arrayContaining([expect.objectContaining({ by: "broken", code: "collector-failed" })]));
+    expect(readFileSync(path.join(root, DEFAULT_REGISTRY_OUT), "utf8")).toBe(bytes);
+  });
+
   it("gives genesis inventory the same inventory it built before", async () => {
     const root = makeApp(null, APP);
     const { inventory } = await buildRegistry(root, { config: {}, collectors: [inventoryCollector] });
