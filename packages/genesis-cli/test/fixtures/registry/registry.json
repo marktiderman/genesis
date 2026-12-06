@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "app": "fixture-app",
+  "inputs": { "hash": "fixture", "files": 6 },
+  "types": {
+    "action": { "title": "Action", "layer": "genesis" },
+    "component": { "title": "Component", "layer": "genesis" },
+    "feature": { "title": "Feature", "layer": "genesis" },
+    "nav-item": { "title": "Nav item", "layer": "app" },
+    "resource": { "title": "Resource", "layer": "genesis" },
+    "route": { "title": "Route", "layer": "genesis" },
+    "setting": { "title": "Setting", "layer": "genesis" },
+    "table": { "title": "Table", "layer": "genesis" },
+    "view": { "title": "View", "layer": "genesis" }
+  },
+  "nodes": [
+    {
+      "id": "action:courses.archive",
+      "type": "action",
+      "name": "courses.archive",
+      "title": "Archive a course",
+      "at": { "file": "src/lib/views/courses.view.ts", "line": 30 },
+      "layer": "app",
+      "by": "actions",
+      "data": {}
+    },
+    {
+      "id": "component:@marktiderman/genesis-ui/Combobox",
+      "type": "component",
+      "name": "@marktiderman/genesis-ui/Combobox",
+      "title": "Combobox",
+      "purpose": "A choice from a long list the person can search.",
+      "options": [
+        { "name": "options", "kind": "prop", "type": "ComboboxOption[]", "required": true },
+        { "name": "value", "kind": "prop", "type": "string | null", "required": true },
+        { "name": "onChange", "kind": "prop", "type": "(value: string | null) => void", "required": true },
+        { "name": "placeholder", "kind": "prop", "type": "string" }
+      ],
+      "at": { "package": "@marktiderman/genesis-ui" },
+      "layer": "package:@marktiderman/genesis-ui",
+      "by": "components",
+      "data": { "import": "@marktiderman/genesis-ui" }
+    },
+    {
+      "id": "component:@marktiderman/genesis-ui/DatePicker",
+      "type": "component",
+      "name": "@marktiderman/genesis-ui/DatePicker",
+      "title": "DatePicker",
+      "purpose": "A calendar date in a form.",
+      "options": [
+        { "name": "value", "kind": "prop", "type": "Date | null", "required": true },
+        { "name": "onChange", "kind": "prop", "type": "(value: Date | null) => void", "required": true },
+        { "name": "min", "kind": "prop", "type": "Date" },
+        { "name": "max", "kind": "prop", "type": "Date" },
+        { "name": "disabled", "kind": "prop", "type": "boolean", "default": false }
+      ],
+      "at": { "package": "@marktiderman/genesis-ui" },
+      "layer": "package:@marktiderman/genesis-ui",
+      "by": "components",
+      "data": { "import": "@marktiderman/genesis-ui" }
+    },
+    {
+      "id": "component:@marktiderman/genesis-ui/NumberInput",
+      "type": "component",
+      "name": "@marktiderman/genesis-ui/NumberInput",
+      "title": "NumberInput",
+      "purpose": "A number with minus and plus buttons.",
+      "options": [
+        { "name": "value", "kind": "prop", "type": "number", "required": true },
+        { "name": "onChange", "kind": "prop", "type": "(value: number) => void", "required": true },
+        { "name": "step", "kind": "prop", "type": "number", "default": 1 }
+      ],
+      "at": { "package": "@marktiderman/genesis-ui" },
+      "layer": "package:@marktiderman/genesis-ui",
+      "by": "components",
+      "data": { "import": "@marktiderman/genesis-ui" }
+    },
+    {
+      "id": "component:@marktiderman/genesis-ui/TimePicker",
+      "type": "component",
+      "name": "@marktiderman/genesis-ui/TimePicker",
+      "title": "TimePicker",
+      "purpose": "A time of day in a form: an \"HH:MM\" string or a Date, read on a set time zone's clock.",
+      "options": [
+        { "name": "value", "kind": "prop", "type": "string | Date", "required": true, "description": "\"HH:MM\", or a Date" },
+        { "name": "onChange", "kind": "prop", "type": "(value: string) => void", "required": true },
+        { "name": "timeZone", "kind": "prop", "type": "string", "description": "Read a Date on this zone's clock" },
+        { "name": "step", "kind": "prop", "type": "number", "default": 15, "description": "Minutes between choices" },
+        { "name": "size", "kind": "variant", "values": ["sm", "md"], "default": "md" },
+        { "name": "disabled", "kind": "prop", "type": "boolean", "default": false }
+      ],
+      "at": { "package": "@marktiderman/genesis-ui" },
+      "layer": "package:@marktiderman/genesis-ui",
+      "by": "components",
+      "data": { "import": "@marktiderman/genesis-ui", "needs": ["a time of day in a form"] }
+    },
+    {
+      "id": "feature:courses",
+      "type": "feature",
+      "name": "courses",
+      "title": "Courses",
+      "purpose": "Courses and their lessons.",
+      "at": { "file": "src/features.ts", "line": 12 },
+      "layer": "app",
+      "by": "features",
+      "data": { "status": "live" }
+    },
+    {
+      "id": "nav-item:courses",
+      "type": "nav-item",
+      "name": "courses",
+      "title": "Courses",
+      "at": { "file": "src/lib/navigation.ts", "line": 40 },
+      "layer": "app",
+      "by": "app:menus",
+      "data": {}
+    },
+    {
+      "id": "resource:course_catalog",
+      "type": "resource",
+      "name": "course_catalog",
+      "purpose": "Courses with their lesson counts.",
+      "options": [
+        { "name": "id", "kind": "column", "type": "uuid", "required": true },
+        { "name": "title", "kind": "column", "type": "text", "required": true },
+        { "name": "status", "kind": "column", "type": "text", "values": ["draft", "published"] },
+        { "name": "lesson_count", "kind": "column", "type": "integer" }
+      ],
+      "at": { "file": "src/lib/resources.ts", "line": 8 },
+      "layer": "app",
+      "by": "resources",
+      "data": {}
+    },
+    {
+      "id": "route:/courses",
+      "type": "route",
+      "name": "/courses",
+      "at": { "file": "src/routes/courses.tsx", "line": 1 },
+      "layer": "app",
+      "by": "routes",
+      "data": {}
+    },
+    {
+      "id": "setting:support.inbox",
+      "type": "setting",
+      "name": "support.inbox",
+      "purpose": "The support inbox.",
+      "at": { "package": "@marktiderman/genesis-support" },
+      "layer": "package:@marktiderman/genesis-support",
+      "by": "settings",
+      "data": { "default": true }
+    },
+    {
+      "id": "table:public.courses",
+      "type": "table",
+      "name": "public.courses",
+      "title": "Courses",
+      "options": [
+        { "name": "id", "kind": "column", "type": "uuid", "required": true },
+        { "name": "title", "kind": "column", "type": "text", "required": true },
+        { "name": "status", "kind": "column", "type": "text", "values": ["draft", "published"] },
+        { "name": "starts_on", "kind": "column", "type": "date" }
+      ],
+      "at": { "file": "supabase/migrations/20260101000000_courses.sql", "line": 1 },
+      "layer": "app",
+      "by": "tables",
+      "data": {}
+    },
+    {
+      "id": "table:public.lessons",
+      "type": "table",
+      "name": "public.lessons",
+      "title": "Lessons",
+      "options": [
+        { "name": "id", "kind": "column", "type": "uuid", "required": true },
+        { "name": "course_id", "kind": "column", "type": "uuid", "required": true },
+        { "name": "body", "kind": "column", "type": "text" }
+      ],
+      "at": { "file": "supabase/migrations/20260101000000_courses.sql", "line": 20 },
+      "layer": "app",
+      "by": "tables",
+      "data": {}
+    },
+    {
+      "id": "view:coursesView",
+      "type": "view",
+      "name": "coursesView",
+      "title": "Courses",
+      "at": { "file": "src/lib/views/courses.view.ts", "line": 12 },
+      "layer": "app",
+      "by": "views",
+      "data": {}
+    }
+  ],
+  "edges": [
+    { "from": "action:courses.archive", "to": "table:public.courses", "type": "actsOn", "confidence": "exact", "via": { "file": "src/lib/views/courses.view.ts", "line": 30 } },
+    { "from": "nav-item:courses", "to": "feature:courses", "type": "gatedBy", "confidence": "exact", "via": { "file": "src/lib/navigation.ts", "line": 42 } },
+    { "from": "nav-item:courses", "to": "route:/courses", "type": "opens", "confidence": "exact", "via": { "file": "src/lib/navigation.ts", "line": 41 } },
+    { "from": "route:/courses", "to": "component:@marktiderman/genesis-ui/TimePicker", "type": "uses", "confidence": "heuristic", "via": { "file": "src/routes/courses.tsx", "line": 3 } },
+    { "from": "route:/courses", "to": "view:coursesView", "type": "uses", "confidence": "heuristic", "via": { "file": "src/routes/courses.tsx", "line": 2 } },
+    { "from": "table:public.lessons", "to": "table:public.courses", "type": "uses", "confidence": "exact", "via": { "file": "supabase/migrations/20260101000000_courses.sql", "line": 22 } },
+    { "from": "view:coursesView", "to": "feature:courses", "type": "partOf", "confidence": "heuristic", "via": { "file": "src/lib/views/courses.view.ts", "line": 1 } },
+    { "from": "view:coursesView", "to": "table:public.courses", "type": "uses", "confidence": "exact", "via": { "file": "src/lib/views/courses.view.ts", "line": 12 } }
+  ],
+  "notes": []
+}

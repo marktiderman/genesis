@@ -1,0 +1,124 @@
+/**
+ * Asking the registry from the CLI and the MCP server: load the built registry (building it when
+ * there is none, never failing), run a reader, and print its answer for a person.
+ */
+import * as path from "node:path";
+import type { Command } from "commander";
+import { buildRegistry, emptyRegistry, readRegistry, registryPath, writeRegistry, type Registry } from "./contract.js";
+import { resolveFind, resolveShow, resolveSimilar, resolveUses, type Dependent, type FindResult, type ShowResult } from "./query.js";
+
+/**
+ * The app's registry: the built file, or a fresh build when there is none (written for next time).
+ * Never throws; what went wrong is in `note`.
+ */
+export async function openRegistry(root: string, options: { configPath?: string } = {}): Promise<{ registry: Registry; note?: string }> {
+  const out = registryPath(root, options.configPath);
+  const built = readRegistry(root, out);
+  if (built) return { registry: built };
+  try {
+    const { registry } = await buildRegistry(root, options);
+    if (registry.nodes.length) {
+      try {
+        writeRegistry(root, registry, out);
+      } catch {
+        // Can't write it: answer from memory this time.
+      }
+    }
+    const failed = registry.notes.find((n) => n.code === "collector-failed");
+    return { registry, note: `No registry was built at ${path.relative(root, out) || out}; built it now.${failed ? ` ${failed.message}` : ""}` };
+  } catch (err) {
+    return { registry: emptyRegistry(), note: `No registry was built, and building it failed: ${(err as Error).message}` };
+  }
+}
+
+const where = (at: FindResult["at"]) => (!at ? "" : "file" in at ? `${at.file}:${at.line}` : "package" in at ? at.package : at.contract);
+
+export function formatFind(need: string, answer: ReturnType<typeof resolveFind>): string {
+  if (!answer.results.length) return `Nothing in the registry matches "${need}". Before building it, try other words or \`genesis catalog\`.`;
+  const lines: string[] = [];
+  for (const r of answer.results) {
+    lines.push(`${r.id}${r.title && r.title !== r.name ? `  (${r.title})` : ""}${r.at ? `  ${where(r.at)}` : ""}`);
+    if (r.purpose) lines.push(`  ${r.purpose}`);
+    const options = r.options ?? [];
+    if (options.length) lines.push(`  options: ${options.slice(0, 12).map((o) => `${o.name}${o.required ? "" : "?"}`).join(", ")}${options.length > 12 ? `, … (${options.length - 12} more)` : ""}`);
+  }
+  if (answer.more) lines.push(`… ${answer.more} more (--limit)`);
+  lines.push("", "`genesis registry show <id>` says how to use one.");
+  return lines.join("\n");
+}
+
+const notFound = (ref: string, candidates: string[]) =>
+  `No node "${ref}" in the registry.${candidates.length ? ` Did you mean:\n${candidates.map((c) => `  ${c}`).join("\n")}` : " `genesis registry find <words>` searches it."}`;
+
+export function formatShow(ref: string, answer: ReturnType<typeof resolveShow>): string {
+  if (answer.id === null) return notFound(ref, answer.candidates);
+  const a = answer as ShowResult;
+  const lines = [`${a.id}${a.title && a.title !== a.name ? `  (${a.title})` : ""}`, `  type ${a.type}${a.variant ? ` (${a.variant})` : ""}, from ${a.layer}${a.at ? `, at ${where(a.at)}` : ""}`];
+  if (a.purpose) lines.push("", a.purpose);
+  if (a.options.length) {
+    lines.push("", "Options:");
+    for (const o of a.options) {
+      const bits = [o.kind, o.type, o.required ? "required" : undefined, o.default !== undefined ? `default ${JSON.stringify(o.default)}` : undefined, o.values?.length ? `one of ${o.values.join(" | ")}` : undefined].filter(Boolean);
+      lines.push(`  ${o.name}  ${bits.join(", ")}${o.description ? `: ${o.description}` : ""}`);
+    }
+  }
+  if (a.example.code) lines.push("", "Example:", ...a.example.code.split("\n").map((l) => (l ? `  ${l}` : "")));
+  if (a.example.seenAt.length) lines.push("", "In use at:", ...a.example.seenAt.map((s) => `  ${s.file}:${s.line}  (${s.id})`));
+  if (a.uses.length) lines.push("", `Uses: ${a.uses.join(", ")}`);
+  lines.push(`Used by ${a.usedBy} node${a.usedBy === 1 ? "" : "s"}${a.usedBy ? ` (\`genesis registry uses ${a.id}\`)` : ""}.`);
+  return lines.join("\n");
+}
+
+export function formatUses(ref: string, answer: ReturnType<typeof resolveUses>): string {
+  if (answer.id === null) return notFound(ref, answer.candidates);
+  const { direct, indirect } = answer as { id: string; direct: Dependent[]; indirect: Dependent[] };
+  if (!direct.length) return `Nothing in the registry depends on ${answer.id}.`;
+  const line = (d: Dependent) => `  ${d.id}  ${d.edge}${d.confidence === "heuristic" ? " (heuristic)" : ""}${"file" in d.via ? `  ${d.via.file}:${d.via.line}` : ""}${d.through ? `  through ${d.through}` : ""}`;
+  return [`What depends on ${answer.id}:`, ...direct.map(line), ...(indirect.length ? ["", "Through those:", ...indirect.map(line)] : [])].join("\n");
+}
+
+export function formatSimilar(ref: string, answer: ReturnType<typeof resolveSimilar>): string {
+  if (answer.id === null) return notFound(ref, answer.candidates);
+  if (!answer.results.length) return `Nothing in the registry looks like ${answer.id}.`;
+  return [`Like ${answer.id}:`, ...answer.results.map((r) => `  ${r.id}  ${r.score.toFixed(2)}${r.reasons.length ? `  ${r.reasons.join("; ")}` : ""}`)].join("\n");
+}
+
+type AskOptions = { json: boolean; dir: string; config?: string };
+
+/** Load, ask, print. Exit 0 whatever the answer: a query is never a gate. */
+async function ask(opts: AskOptions, run: (registry: Registry) => unknown, format: (answer: never) => string): Promise<void> {
+  const root = path.resolve(opts.dir);
+  const { registry, note } = await openRegistry(root, opts.config ? { configPath: opts.config } : {});
+  if (note) console.error(`! ${note}`);
+  const answer = run(registry);
+  console.log(opts.json ? JSON.stringify(answer, null, 2) : (format as (a: unknown) => string)(answer));
+}
+
+/** `genesis registry find|show|uses|similar`, added to the `registry` command. */
+export function addRegistryQueries(registry: Command): void {
+  const common = (command: Command) =>
+    command
+      .option("--json", "Print the answer as JSON", false)
+      .option("-c, --config <path>", "Config file (default: genesis.config.json), for registry.out")
+      .option("-d, --dir <dir>", "The app's folder", process.cwd());
+  const count = (value: string) => Math.max(1, Number.parseInt(value, 10) || 10);
+
+  common(registry.command("find <need...>").description("Does something like this exist? The registry's nodes that answer a need (\"a time of day picker\"), best first, with their options"))
+    .option("-t, --type <type>", "Only nodes of this type (component, table, view…)")
+    .option("-n, --limit <n>", "How many results", count, 10)
+    .action(async (need: string[], opts: AskOptions & { type?: string; limit: number }) => {
+      const text = need.join(" ");
+      await ask(opts, (r) => resolveFind(r, text, { ...(opts.type ? { type: opts.type } : {}), limit: opts.limit }), (a) => formatFind(text, a));
+    });
+
+  common(registry.command("show <id>").description("How to use a node: its purpose, its options, an example, and where it is used today"))
+    .action(async (id: string, opts: AskOptions) => ask(opts, (r) => resolveShow(r, id), (a) => formatShow(id, a)));
+
+  common(registry.command("uses <id>").description("What depends on a node (a table's views, actions, routes and nav items), with file, line and confidence"))
+    .option("--depth <n>", "How many hops to follow", count, 3)
+    .action(async (id: string, opts: AskOptions & { depth: number }) => ask(opts, (r) => resolveUses(r, id, { depth: opts.depth }), (a) => formatUses(id, a)));
+
+  common(registry.command("similar <id>").description("Nodes that look like this one: the same shape under another name"))
+    .option("-n, --limit <n>", "How many results", count, 10)
+    .action(async (id: string, opts: AskOptions & { limit: number }) => ask(opts, (r) => resolveSimilar(r, id, { limit: opts.limit }), (a) => formatSimilar(id, a)));
+}
