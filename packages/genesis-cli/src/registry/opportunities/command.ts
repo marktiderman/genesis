@@ -3,18 +3,15 @@
  * opportunities, and prints them (text, or `--json`) or sends them to the configured reporter
  * (`--report`; `stdout` when none is configured).
  *
- * A report, not a gate: what it finds never fails it. It exits non-zero only when it can't do what
- * was asked (a reporter that can't be loaded or throws, a `registry.reporter` of the wrong shape).
+ * A report, not a gate: it always exits 0. What it can't do (no registry, a `registry.reporter` of
+ * the wrong shape, a reporter that can't be loaded or throws) is a note on stderr.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { readGenesisConfig } from "../../doctor/config.js";
-import type { RegistryLike } from "./contract.js";
+import { readRegistry, registryPath } from "../build.js";
 import { BUILTIN_REPORTERS, toOpportunityText, type OpportunityReporter } from "./reporter.js";
 import { resolveOpportunities } from "./resolve.js";
-
-/** Where the registry build writes by default (REGISTRY-CONTRACT: `node_modules/.genesis/registry.json`). */
-export const DEFAULT_REGISTRY_PATH = "node_modules/.genesis/registry.json";
 
 export interface OpportunitiesCommandOptions {
   root: string;
@@ -31,27 +28,25 @@ export interface OpportunitiesCommandOptions {
 /** `registry.reporter` in genesis.config.json: a built-in name or a module path, alone or with options. */
 export type ReporterSpec = string | [string, Record<string, unknown>];
 
-/** Runs the command; returns the exit code. */
-export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions): Promise<number> {
+/** Runs the command. Never throws and never fails: what it couldn't do is a note through `error`. */
+export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions): Promise<void> {
   const log = opts.log ?? ((l: string) => console.log(l));
   const error = opts.error ?? ((l: string) => console.error(l));
-  let block: Record<string, unknown>;
+  let block: Record<string, unknown> = {};
   try {
     block = registryBlock(opts.root);
   } catch (err) {
-    error(`✗ ${(err as Error).message}`);
-    return 2;
+    error(`! ${(err as Error).message}; reading the default registry.`);
   }
-  const file = path.resolve(opts.root, opts.from ?? (typeof block.out === "string" ? block.out : DEFAULT_REGISTRY_PATH));
-  const registry = readRegistryFile(file);
+  const registry = readRegistry(opts.root, opts.from);
   if (!registry) {
-    error(`No registry at ${path.relative(opts.root, file) || file}: run \`genesis registry build\` first (or pass --from <file>).`);
-    return opts.from ? 1 : 0;
+    error(`! No registry at ${registryPath(opts.root, opts.from)}: run \`genesis registry build\` first (or pass --from <file>).`);
+    return;
   }
   const opportunities = resolveOpportunities(registry, { scope: opts.all ? "all" : "app" });
   if (!opts.report) {
     log(opts.json ? JSON.stringify(opportunities, null, 2) : toOpportunityText(opportunities).trimEnd());
-    return 0;
+    return;
   }
   let spec: ReporterSpec;
   let reporter: OpportunityReporter;
@@ -59,8 +54,8 @@ export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions)
     spec = toReporterSpec(block.reporter ?? (opts.json ? "json" : "stdout"));
     reporter = await loadReporter(opts.root, spec);
   } catch (err) {
-    error(`✗ ${(err as Error).message}`);
-    return 2;
+    error(`! ${(err as Error).message}; nothing was reported.`);
+    return;
   }
   try {
     await reporter.report(opportunities, {
@@ -70,10 +65,8 @@ export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions)
       log,
     });
   } catch (err) {
-    error(`✗ The ${reporter.name} reporter failed: ${(err as Error).message}`);
-    return 1;
+    error(`! The ${reporter.name} reporter failed: ${(err as Error).message}`);
   }
-  return 0;
 }
 
 function registryBlock(root: string): Record<string, unknown> {
@@ -103,14 +96,4 @@ async function loadReporter(root: string, spec: ReporterSpec): Promise<Opportuni
   const r = (mod.reporter ?? mod.default) as Partial<OpportunityReporter> | undefined;
   if (!r || typeof r.report !== "function") throw new Error(`registry.reporter: ${name} exports no reporter (export defineOpportunityReporter({ name, report }) as default or as \`reporter\`)`);
   return { name: typeof r.name === "string" ? r.name : name, report: r.report.bind(r) };
-}
-
-function readRegistryFile(file: string): RegistryLike | null {
-  if (!existsSync(file)) return null;
-  try {
-    const r = JSON.parse(readFileSync(file, "utf8")) as RegistryLike;
-    return Array.isArray(r?.nodes) ? r : null;
-  } catch {
-    return null;
-  }
 }

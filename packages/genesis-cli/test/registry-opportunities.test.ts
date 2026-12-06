@@ -1,5 +1,6 @@
-// @feat:cli-inventory
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// @feat:cli-registry
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,8 +11,8 @@ const {
   defineOpportunityReporter,
   toOpportunityText,
   runOpportunitiesCommand,
-  DEFAULT_REGISTRY_PATH,
 } = await import("../src/registry/opportunities/index.js");
+const { DEFAULT_REGISTRY_OUT } = await import("../src/registry/index.js");
 type RegistryLike = import("../src/registry/opportunities/index.js").RegistryLike;
 type RegistryNode = import("../src/registry/opportunities/index.js").RegistryNode;
 
@@ -41,7 +42,7 @@ const REGISTRY: RegistryLike = {
       at: { file: "supabase/migrations/003_billing.sql", line: 1 },
       options: [col("id"), col("amount"), col("due_on"), col("customer_id"), col("created_at")],
     }),
-    node("collection:courses", { at: { file: "src/lib/collections.ts", line: 3 }, options: [field("label"), field("table"), field("icon"), field("route"), field("bin")] }),
+    node("list:courses", { at: { file: "src/lib/lists.ts", line: 3 }, options: [field("label"), field("table"), field("icon"), field("route"), field("bin")] }),
     node("menu:coursesMenu", { at: { file: "src/lib/menus.ts", line: 10 }, options: [field("label"), field("table"), field("icon"), field("route")] }),
     // Two views of one table share their fields, and that is expected.
     node("view:invoicesView", { options: [field("amount"), field("due_on"), field("customer")] }),
@@ -56,12 +57,15 @@ const REGISTRY: RegistryLike = {
   ],
 };
 
+/** REGISTRY as `genesis registry build` writes it. */
+const BUILT = JSON.stringify({ schema: 1, types: {}, notes: [], ...REGISTRY });
+
 describe("resolveOpportunities", () => {
   it("finds the two near-identical tables and the two lists with the same fields, with evidence", () => {
     const opps = resolveOpportunities(REGISTRY);
     expect(opps.map((o) => [o.kind, o.nodes])).toEqual([
       ["same-columns", ["table:public.articles", "table:public.posts"]],
-      ["same-fields", ["collection:courses", "menu:coursesMenu"]],
+      ["same-fields", ["list:courses", "menu:coursesMenu"]],
     ]);
     const tables = opps.find((o) => o.kind === "same-columns")!;
     expect(tables.shared).toEqual(["author_id", "body", "published_at", "status", "title"]);
@@ -71,7 +75,7 @@ describe("resolveOpportunities", () => {
     expect(tables.proposal).toContain("only public.posts has slug");
     const lists = opps.find((o) => o.kind === "same-fields")!;
     expect(lists.confidence).toBe(0.8);
-    expect(lists.evidence.map((e) => e.at)).toEqual(["src/lib/collections.ts:3", "src/lib/menus.ts:10"]);
+    expect(lists.evidence.map((e) => e.at)).toEqual(["src/lib/lists.ts:3", "src/lib/menus.ts:10"]);
   });
 
   it("gives each opportunity a stable id, whatever the node order", () => {
@@ -124,9 +128,9 @@ describe("the reporter port", () => {
   function app(config?: unknown, files: Record<string, string> = {}): string {
     const root = mkdtempSync(path.join(tmpdir(), "genesis-opps-"));
     roots.push(root);
-    const at = path.join(root, DEFAULT_REGISTRY_PATH);
+    const at = path.join(root, DEFAULT_REGISTRY_OUT);
     mkdirSync(path.dirname(at), { recursive: true });
-    writeFileSync(at, JSON.stringify(REGISTRY));
+    writeFileSync(at, BUILT);
     if (config !== undefined) writeFileSync(path.join(root, "genesis.config.json"), JSON.stringify(config));
     for (const [f, body] of Object.entries(files)) writeFileSync(path.join(root, f), body);
     return root;
@@ -134,8 +138,8 @@ describe("the reporter port", () => {
   const run = async (root: string, extra: { json?: boolean; report?: boolean; from?: string } = {}) => {
     const out: string[] = [];
     const err: string[] = [];
-    const code = await runOpportunitiesCommand({ root, ...extra, log: (l) => out.push(l), error: (l) => err.push(l) });
-    return { code, out: out.join("\n"), err: err.join("\n") };
+    await runOpportunitiesCommand({ root, ...extra, log: (l) => out.push(l), error: (l) => err.push(l) });
+    return { out: out.join("\n"), err: err.join("\n") };
   };
 
   it("defineOpportunityReporter freezes a reporter and refuses one without report or name", () => {
@@ -145,10 +149,10 @@ describe("the reporter port", () => {
     expect(() => defineOpportunityReporter({ name: "", report() {} })).toThrow(/name/);
   });
 
-  it("prints text by default and JSON with --json, exit 0", async () => {
+  it("prints text by default and JSON with --json", async () => {
     const root = app();
     const text = await run(root);
-    expect(text.code).toBe(0);
+    expect(text.err).toBe("");
     expect(text.out).toBe(toOpportunityText(resolveOpportunities(REGISTRY)).trimEnd());
     const json = await run(root, { json: true });
     expect(JSON.parse(json.out)).toEqual(resolveOpportunities(REGISTRY));
@@ -171,7 +175,7 @@ describe("the reporter port", () => {
       },
     );
     const r = await run(root, { report: true });
-    expect(r).toMatchObject({ code: 0, out: "filed 2" });
+    expect(r).toMatchObject({ err: "", out: "filed 2" });
     const filed = JSON.parse(readFileSync(path.join(root, "filed.json"), "utf8"));
     expect(filed).toEqual({ ids: resolveOpportunities(REGISTRY).map((o) => o.id), options: { board: "decisions" }, registry: { app: "acme-app", hash: "abc" } });
   });
@@ -186,17 +190,31 @@ describe("the reporter port", () => {
   it("reads registry.out, and says how to build when there is no registry", async () => {
     const root = app({ registry: { out: "build/registry.json" } });
     const missing = await run(root);
-    expect(missing.code).toBe(0);
+    expect(missing.out).toBe("");
     expect(missing.err).toContain("genesis registry build");
     mkdirSync(path.join(root, "build"));
-    writeFileSync(path.join(root, "build/registry.json"), JSON.stringify(REGISTRY));
+    writeFileSync(path.join(root, "build/registry.json"), BUILT);
     expect((await run(root)).out).toContain("2 opportunities");
   });
 
-  it("fails only when it can't do what was asked: a bad reporter config or a reporter that throws", async () => {
-    expect((await run(app({ registry: { reporter: 3 } }), { report: true })).code).toBe(2);
-    expect((await run(app({ registry: { reporter: "./nope.mjs" } }), { report: true })).code).toBe(2);
+  it("never fails: a bad reporter config, a missing reporter or one that throws is a note, and the run goes on", async () => {
+    expect((await run(app({ registry: { reporter: 3 } }), { report: true })).err).toMatch(/^! genesis.config.json: "registry.reporter" must be .*; nothing was reported\.$/);
+    expect((await run(app({ registry: { reporter: "./nope.mjs" } }), { report: true })).err).toMatch(/^! registry.reporter: .\/nope.mjs not found/);
     const throws = await run(app({ registry: { reporter: "./r.mjs" } }, { "r.mjs": 'export const reporter = { name: "r", report() { throw new Error("offline"); } };' }), { report: true });
-    expect(throws).toMatchObject({ code: 1, err: "✗ The r reporter failed: offline" });
+    expect(throws.err).toBe("! The r reporter failed: offline");
+    // A "registry" block of the wrong shape is a note too; the default registry is still read.
+    const bad = await run(app({ registry: "nope" }));
+    expect(bad.err).toMatch(/^! genesis.config.json: "registry" must be an object/);
+    expect(bad.out).toContain("2 opportunities");
+  });
+
+  it("the CLI exits 0 whatever goes wrong", async () => {
+    const cli = path.join(path.dirname(new URL(import.meta.url).pathname), "../dist/cli.js");
+    if (!existsSync(cli)) return;
+    const root = app({ registry: { reporter: "./r.mjs" } }, { "r.mjs": 'export default { name: "r", report() { throw new Error("offline"); } };' });
+    const r = spawnSync(process.execPath, [cli, "registry", "opportunities", "--report", "-d", root], { encoding: "utf8" });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("The r reporter failed: offline");
+    expect(spawnSync(process.execPath, [cli, "registry", "opportunities", "--from", "nope.json", "-d", root], { encoding: "utf8" }).status).toBe(0);
   });
 });

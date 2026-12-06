@@ -530,7 +530,7 @@ addRegistryQueries(registryCommand);
 
 registryCommand
   .command("opportunities")
-  .description("The same shape under different names (tables, components, declarations, value lists, synonyms), each a merge proposal with a stable id for a person to decide. Never fails for what it finds")
+  .description("The same shape under different names (tables, components, declarations, value lists, synonyms), each a merge proposal with a stable id for a person to decide. A report, never a gate: exits 0")
   .option("--json", "Print the opportunities as JSON", false)
   .option("--report", "Send them to the reporter genesis.config.json names (registry.reporter; stdout when none)", false)
   .option("--all", "Include pairs inside the installed packages, not only those with an app node", false)
@@ -538,7 +538,8 @@ registryCommand
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
   .action(async (opts: { json: boolean; report: boolean; all: boolean; from?: string; dir: string }) => {
     const { runOpportunitiesCommand } = await import("./registry/opportunities/command.js");
-    process.exitCode = await runOpportunitiesCommand({ root: path.resolve(opts.dir), json: opts.json, report: opts.report, all: opts.all, from: opts.from });
+    // A report, never a gate: exit 0 whatever it finds or can't do.
+    await runOpportunitiesCommand({ root: path.resolve(opts.dir), json: opts.json, report: opts.report, all: opts.all, from: opts.from });
   });
 
 program
@@ -613,16 +614,16 @@ program
           const doctor = await import("./doctor/index.js");
           console.log(doctor.subagentHookOutput(root, doctor.discoverPackages(root)));
         } else if (opts.hook === "session-start" || opts.hook === "pre-tool-use") {
-          const { loadRegistry, cliRegistryQuery } = await import("./doctor/registry-port.js");
+          const { readRegistry } = await import("./registry/build.js");
           const { sessionStartContext, preToolUseContext, hookOutput } = await import("./doctor/registry-hooks.js");
           // No registry, no output: the hooks stay silent until `genesis registry build` has run.
-          const registry = loadRegistry(root);
+          const registry = readRegistry(root);
           if (!registry) return;
           const input = readHookInput();
           const out =
             opts.hook === "session-start"
               ? hookOutput("SessionStart", sessionStartContext(root, registry, input))
-              : hookOutput("PreToolUse", preToolUseContext(root, registry, input, process.argv[1] ? cliRegistryQuery(root, process.argv[1]) : null));
+              : hookOutput("PreToolUse", preToolUseContext(root, registry, input));
           if (out) console.log(out);
         }
       } catch {

@@ -20,7 +20,10 @@
  * kind and its nodes, so a tracker can tell one it has already filed. A pair is only reported
  * once: a shape match hides that pair's value-list and name matches.
  */
-import type { NodeAt, NodeId, RegistryLike, RegistryNode } from "./contract.js";
+import type { NodeId, NodeLocation, Registry, RegistryNode } from "../types.js";
+
+/** What the opportunities are read from: a built registry, of which only the nodes are required. */
+export type RegistryLike = Pick<Registry, "nodes"> & Partial<Pick<Registry, "app" | "inputs" | "edges">>;
 
 export type OpportunityKind = "same-columns" | "same-props" | "same-fields" | "same-values" | "similar-names";
 
@@ -368,7 +371,7 @@ function list(xs: string[], max = 8): string {
   return xs.length <= max ? xs.join(", ") : `${xs.slice(0, max).join(", ")} and ${xs.length - max} more`;
 }
 
-function atText(at: NodeAt | undefined): string {
+function atText(at: NodeLocation | undefined): string {
   if (!at) return "";
   if ("file" in at) return `${at.file}:${at.line}`;
   if ("package" in at) return `package ${at.package}`;
