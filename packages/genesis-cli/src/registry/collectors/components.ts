@@ -433,8 +433,17 @@ function namesIn(text: string): Set<string> {
 /** `const Name: React.ForwardRefExoticComponent<Props …>` and the like; group 1 is a plain props type name. */
 const COMPONENT_TYPE = /^const\s+[\w$]+\s*:\s*(?:React\.)?(?:ForwardRefExoticComponent|FC|FunctionComponent|ComponentType|NamedExoticComponent|MemoExoticComponent)\s*<\s*(?:Omit\s*<\s*)?([A-Z][\w$]*(?![\w$.]))?/;
 
-/** `function Name(…): React.JSX.Element;` (or `ReactNode`, `ReactElement`). */
-const RETURNS_JSX = /^function\s+[\w$]+\s*(?:<[^>]*>)?\s*\([^;]*?\)\s*:\s*(?:React\.)?(?:JSX\.Element|ReactNode|ReactElement)\b[^;]*;/;
+/** A return type of JSX: `React.JSX.Element`, `react_jsx_runtime.JSX.Element`, `ReactNode`, `ReactElement`. */
+const RETURNS_JSX = /^\s*:\s*(?:(?:[\w$]+\.)*JSX\.Element|(?:React\.)?(?:ReactNode|ReactElement))\b/;
+
+/** Whether the `function Name(…)` declared at `at` returns JSX; its parameters may hold an inline props type. */
+function returnsJsx(blank: string, at: number): boolean {
+  const head = /^function\s+[\w$]+\s*(?:<[^>]*>)?\s*\(/.exec(blank.slice(at));
+  if (!head) return false;
+  const open = at + head[0].length - 1;
+  const params = balancedAt(blank, open);
+  return !!params && RETURNS_JSX.test(blank.slice(open + params.length));
+}
 
 export const componentsCollector: Collector = {
   name: "components",
@@ -465,7 +474,7 @@ export const componentsCollector: Collector = {
             // No `<Name>Props`: a const declared as a React component (`forwardRef`, `FC`, `memo`) is one,
             // with its options from its props type when that is exported here, else none; so is a
             // function declared to return JSX, with none.
-            const typed = d.kind === "const" ? COMPONENT_TYPE.exec(f.blank.slice(d.at)) : d.kind === "function" && RETURNS_JSX.test(f.blank.slice(d.at)) ? [""] : null;
+            const typed = d.kind === "const" ? COMPONENT_TYPE.exec(f.blank.slice(d.at)) : d.kind === "function" && returnsJsx(f.blank, d.at) ? [""] : null;
             if (!typed) continue;
             props = (typed[1] && exported.get(typed[1])) || null;
           }

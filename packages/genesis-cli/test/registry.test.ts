@@ -168,13 +168,16 @@ describe("genesis registry", () => {
         "declare const Sizes: readonly string[];",
         "declare function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element;",
         "declare function Format(value: number): string;",
-        "export { Input, Field, Sizes, Card, Format, type FieldOptions };",
+        "declare function RelativeTime({ value, timeZone }: { value: unknown; timeZone?: string | undefined; }): react_jsx_runtime.JSX.Element;",
+        "export { Input, Field, Sizes, Card, Format, RelativeTime, type FieldOptions };",
       ].join("\n"),
     });
     const { registry: r } = await buildRegistry(root, { config: {} });
     expect(r.nodes.find((n) => n.id === `component:${pkg}/Input`)).toMatchObject({ title: "Input", purpose: "A one-line text field.", options: [] });
     expect(r.nodes.find((n) => n.id === `component:${pkg}/Field`)?.options).toEqual([expect.objectContaining({ name: "label" })]);
     expect(r.nodes.find((n) => n.id === `component:${pkg}/Card`)).toMatchObject({ options: [] });
+    // Its props typed inline, members split by `;`, and JSX under the runtime's namespace.
+    expect(r.nodes.find((n) => n.id === `component:${pkg}/RelativeTime`)).toMatchObject({ options: [] });
     expect(r.nodes.some((n) => n.id === `component:${pkg}/Sizes` || n.id === `component:${pkg}/Format`)).toBe(false);
   });
 
