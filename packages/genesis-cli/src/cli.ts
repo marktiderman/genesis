@@ -520,13 +520,24 @@ program
     if (broken.length) process.exitCode = 1;
   });
 
+/** Claude Code's hook input, from stdin; {} when there is none or it isn't JSON. */
+function readHookInput(): import("./doctor/registry-hooks.js").HookInput {
+  if (process.stdin.isTTY) return {};
+  try {
+    const json: unknown = JSON.parse(readFileSync(0, "utf8"));
+    return json && typeof json === "object" && !Array.isArray(json) ? json : {};
+  } catch {
+    return {};
+  }
+}
+
 program
   .command("agents")
   .description(`Write the agent guide from the installed Genesis packages: .claude/skills/genesis/SKILL.md and a marked block in AGENTS.md`)
   .option("--check", "Write nothing; exit 1 if either is missing or out of date (for CI)", false)
   .option("--rules", "Check the repo against the agent rules of engagement a script can check (docs/agents/RULES.md); exit 1 on a break", false)
-  .option("--hooks", "Also write the agent hooks into .claude/settings.json: the Genesis rules for Explore and Plan subagents, and deny rules for secret files", false)
-  .option("--hook <name>", "Run as a Claude Code hook and print its output (subagent-start); never fails")
+  .option("--hooks", "Also write the agent hooks into .claude/settings.json: the Genesis rules for Explore and Plan subagents, the registry's brief at session start and its closest pieces before a new file is written (they inform, never block), and deny rules for secret files", false)
+  .option("--hook <name>", "Run as a Claude Code hook and print its output (subagent-start, session-start, pre-tool-use); never fails")
   .option("--mcp", "Also write the genesis mcp server's entry into .mcp.json (other servers are kept); with --check, check it", false)
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
   .action(async (opts: { check: boolean; rules: boolean; dir: string; hooks: boolean; hook?: string; mcp: boolean }) => {
@@ -537,6 +548,18 @@ program
         if (opts.hook === "subagent-start") {
           const doctor = await import("./doctor/index.js");
           console.log(doctor.subagentHookOutput(root, doctor.discoverPackages(root)));
+        } else if (opts.hook === "session-start" || opts.hook === "pre-tool-use") {
+          const { loadRegistry, cliRegistryQuery } = await import("./doctor/registry-port.js");
+          const { sessionStartContext, preToolUseContext, hookOutput } = await import("./doctor/registry-hooks.js");
+          // No registry, no output: the hooks stay silent until `genesis registry build` has run.
+          const registry = loadRegistry(root);
+          if (!registry) return;
+          const input = readHookInput();
+          const out =
+            opts.hook === "session-start"
+              ? hookOutput("SessionStart", sessionStartContext(root, registry, input))
+              : hookOutput("PreToolUse", preToolUseContext(root, registry, input, process.argv[1] ? cliRegistryQuery(root, process.argv[1]) : null));
+          if (out) console.log(out);
         }
       } catch {
         /* fail open */

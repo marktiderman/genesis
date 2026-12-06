@@ -1822,6 +1822,19 @@ session: with no local `genesis` binary (before an install), the subagent simply
 them. Settings are written only with `--hooks`, so a plain run never touches them; an older hook
 command is flagged instead (below), and `genesis agents --hooks` updates it.
 
+It also writes the registry's two hooks, which inform and never block (each exits 0, prints only
+context, has a 10-second limit, and prints nothing until `genesis registry build` has written a
+registry):
+
+- **`SessionStart`** (`genesis agents --hook session-start`): a short brief of what the app
+  already has (node counts by type, app against Genesis and its packages, the pieces in the folder
+  the session started in) and the commands to ask: `genesis registry find <need>` and
+  `genesis registry show <id>`.
+- **`PreToolUse`** on `Write|Edit` (`genesis agents --hook pre-tool-use`): when the call creates a
+  new view, route, component, migration or `define*` file, the closest existing pieces from
+  `genesis registry find`, with their options, as `additionalContext`. It never sets a permission
+  decision.
+
 Package guides are listed only at paths that stay put: a local package's folder, or
 `node_modules/<package>/SKILL.md` at the app or a workspace folder above it, up to the repo root,
 and only when that copy is the one the app resolved.
