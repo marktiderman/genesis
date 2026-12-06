@@ -1352,7 +1352,7 @@ document library has its views, forms and settings the moment it exists.
 - `toDefaultRecordView(contractOrView, definition?)` is the record page: the `document` template
   with every readable field as a property (to read), and a "Details" settings section with every
   field the view writes in place (to edit). Given an app's view, it uses that view.
-- `<ResourceSettings view>` (genesis-ui/data) is the standard settings page, read-only: General,
+- `<ListSettings view>` (genesis-ui/data) is the standard settings page, read-only: General,
   Columns (each column's field type and rules), Kinds (from enums), Views (the view, its record page
   and people's saved views from the app's store), Actions, and Data (Export CSV, and Open in grid
   with `onOpenGrid`). The app fills the rest: `navigation` (the feature's switch), `describeAccess`,
@@ -1364,7 +1364,7 @@ An app's own view replaces the default: `ownView ?? toDefaultView(contract)`.
 const view = toDefaultView(courses);
 <ResourceView view={view} />;
 <RecordView view={toDefaultRecordView(view)} row={course} presentation="peek" />;
-<ResourceSettings view={view} onOpenGrid={() => openGrid(view.resource)} />;
+<ListSettings view={view} onOpenGrid={() => openGrid(view.resource)} />;
 ```
 
 ## Custom views

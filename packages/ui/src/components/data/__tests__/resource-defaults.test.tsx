@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryStorageAdapter, defineResource, GenesisProvider, type DataProvider } from "@marktiderman/genesis-core";
 import { createLocalSavedViewStore, toDefaultRecordView, toDefaultView, type SavedViewStore } from "@marktiderman/genesis-core/resource-view";
-import { RecordView, ResourceSettings, ResourceView, ResourceViewDefaultsProvider } from "../resource-view";
+import { RecordView, ListSettings, ResourceView, ResourceViewDefaultsProvider } from "../resource-view";
 
 type Article = { id: string; title: string; status: "draft" | "live"; pinned: boolean; author_id: string | null; created_at: string };
 
@@ -90,7 +90,7 @@ describe("a contract with no view written", () => {
     await store.forViewer!(null).save({ name: "Pinned only", scope: "personal", resource: "articles", version: 1, state: {} });
     const onOpenGrid = vi.fn();
     render(
-      <ResourceSettings
+      <ListSettings
         view={view}
         recordView={toDefaultRecordView(view)}
         navigation={<p>Shown in Content</p>}
@@ -131,7 +131,7 @@ describe("a contract with no view written", () => {
   });
 
   it("leaves out the sections the app gives nothing for", () => {
-    render(<ResourceSettings view={view} />, { wrapper: wrap(provider()) });
+    render(<ListSettings view={view} />, { wrapper: wrap(provider()) });
     const nav = screen.getByRole("navigation", { name: "On this page" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["General", "Columns", "Kinds", "Views", "Data"]);
     expect(screen.getByText("This app doesn't keep saved views.")).toBeTruthy();

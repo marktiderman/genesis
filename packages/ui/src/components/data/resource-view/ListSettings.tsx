@@ -15,7 +15,7 @@ import { useResourceViewDefaults } from "./defaults";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any contract and row, by design
 type AnyView = ResourceViewDef<ResourceContract<any>, any>;
 
-export interface ResourceSettingsProps {
+export interface ListSettingsProps {
   /** The list's view: the app's own, or `toDefaultView(contract)` from genesis-core. */
   view: AnyView;
   /** Its record page, listed under Views (`toDefaultRecordView`, or the app's own). */
@@ -47,12 +47,12 @@ export interface ResourceSettingsProps {
  * gives nothing for is left out.
  *
  * ```tsx
- * <ResourceSettings view={toDefaultView(contracts["public.courses"])} onOpenGrid={() => openGrid("courses")} />
+ * <ListSettings view={toDefaultView(contracts["public.courses"])} onOpenGrid={() => openGrid("courses")} />
  * ```
  *
  * Built on `ResourceSettingsPage`. @stability Beta
  */
-export function ResourceSettings({
+export function ListSettings({
   view,
   recordView,
   description,
@@ -64,7 +64,7 @@ export function ResourceSettings({
   onOpenGrid,
   sections: extra,
   className,
-}: ResourceSettingsProps) {
+}: ListSettingsProps) {
   const m = useUiMessages().resourceSettings;
   const viewer = useViewer();
   const base = useResourceViewDefaults().savedViews ?? undefined;

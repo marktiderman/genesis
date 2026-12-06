@@ -457,7 +457,7 @@ export const uiMessages = {
     checkTodo: "To do",
     notANumber: "Enter a number.",
   },
-  /** `ResourceSettings`: the standard settings page every list gets. */
+  /** `ListSettings`: the standard settings page every list gets. */
   resourceSettings: {
     general: "General",
     generalAbout: "What this list is and what one row is called.",
