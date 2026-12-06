@@ -258,8 +258,9 @@ export function isRegistry(value: unknown): value is Registry {
 }
 
 /**
- * Whether every collector ran to the end: no `collector-failed` or `time-budget` note. A registry
- * that isn't complete answers the query that built it, and isn't kept as the app's registry.
+ * Whether every collector ran to the end: no `collector-failed` or `time-budget` note. One that
+ * isn't complete is still written; what a failed collector found last time is carried into it
+ * (`runRegistryBuild`), and its notes say so.
  */
 export function isCompleteRegistry(registry: Registry): boolean {
   return !registry.notes.some((n) => n.code === "collector-failed" || n.code === "time-budget");
@@ -295,15 +296,46 @@ export interface RunRegistryBuildResult {
   path: string;
   /** Whether the file changed. */
   changed: boolean;
-  /** True when the build failed or didn't finish and the last good registry (or an empty one) was kept. */
+  /** True when the build failed and the last good registry (or an empty one) was kept. */
   kept: boolean;
+}
+
+/**
+ * The nodes each collector that failed or ran out of time this build had in `last` (they came from
+ * its last good build, or were carried from it), with the edges from them whose target is still
+ * there, and a note per collector naming what was carried.
+ */
+function carryForward(registry: Registry, last: Registry): Registry {
+  const failed = new Map<string, RegistryNote["code"]>();
+  for (const n of registry.notes) if (n.code === "collector-failed" || n.code === "time-budget") failed.set(n.by, n.code);
+  const ids = new Set(registry.nodes.map((n) => n.id));
+  const carried = last.nodes.filter((n) => n.by !== undefined && failed.has(n.by) && !ids.has(n.id));
+  if (!carried.length) return registry;
+  for (const n of carried) ids.add(n.id);
+  const from = new Set(carried.map((n) => n.id));
+  const have = new Set(registry.edges.map((e) => `${e.from}\n${e.type}\n${e.to}`));
+  const edges = last.edges.filter((e) => from.has(e.from) && ids.has(e.to) && !have.has(`${e.from}\n${e.type}\n${e.to}`));
+  const types = { ...registry.types };
+  for (const n of carried) if (!types[n.type] && last.types[n.type]) types[n.type] = last.types[n.type]!;
+  const notes: RegistryNote[] = [...failed].flatMap(([by, code]) => {
+    const count = carried.filter((n) => n.by === by).length;
+    return count ? [{ by, code, message: `${count} of its nodes are from the last good build` }] : [];
+  });
+  return {
+    ...registry,
+    types: Object.fromEntries(Object.keys(types).sort().map((t) => [t, types[t]!])),
+    nodes: [...registry.nodes, ...carried].sort(byId),
+    edges: [...registry.edges, ...edges].sort((a, b) => cmp(a.from, b.from) || cmp(a.type, b.type) || cmp(a.to, b.to)),
+    notes: [...registry.notes, ...notes],
+  };
 }
 
 /**
  * What `genesis registry build` runs: build and write, and never throw. When the build fails, the
  * last good registry is kept with a `collector-failed` note added (or an empty one is written). When
- * it isn't complete (`isCompleteRegistry`) and the last one is, the last one stays on disk, and the
- * result is the incomplete build, whose notes say what didn't finish.
+ * a collector fails or runs out of time, the build is written all the same, with the nodes that
+ * collector had in the last registry (and their edges) carried into it and a note saying so: the
+ * rest stays current, and the gap is visible.
  */
 export async function runRegistryBuild(root: string, options: BuildRegistryOptions & { out?: string } = {}): Promise<RunRegistryBuildResult> {
   const abs = path.resolve(root);
@@ -319,7 +351,7 @@ export async function runRegistryBuild(root: string, options: BuildRegistryOptio
   }
   if (!kept && !isCompleteRegistry(registry)) {
     const last = readRegistry(abs, options.out, options.configPath);
-    if (last && isCompleteRegistry(last)) return { registry, path: registryPath(abs, options.out, options.configPath), changed: false, kept: true };
+    if (last) registry = carryForward(registry, last);
   }
   try {
     const written = writeRegistry(abs, registry, options.out, options.configPath);

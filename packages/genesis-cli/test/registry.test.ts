@@ -234,15 +234,33 @@ describe("genesis registry", () => {
     expect(kept.registry.notes.at(-1)).toMatchObject({ by: "registry", code: "collector-failed" });
   });
 
-  it("keeps the last complete registry when a build doesn't finish, and answers with that build's notes", async () => {
+  it("when a collector keeps failing, writes every build, carrying that collector's last nodes with a note", async () => {
     const root = makeApp(null, APP);
-    await runRegistryBuild(root, { config: {} });
-    const bytes = readFileSync(path.join(root, DEFAULT_REGISTRY_OUT), "utf8");
-    const broken: Collector = { name: "broken", layer: "app", collect: () => { throw new Error("mid-edit"); } };
-    const run = await runRegistryBuild(root, { config: {}, collectors: [broken] });
-    expect(run).toMatchObject({ kept: true, changed: false, path: DEFAULT_REGISTRY_OUT });
-    expect(run.registry.notes).toEqual(expect.arrayContaining([expect.objectContaining({ by: "broken", code: "collector-failed" })]));
-    expect(readFileSync(path.join(root, DEFAULT_REGISTRY_OUT), "utf8")).toBe(bytes);
+    let broken = false;
+    const flaky: Collector = {
+      name: "flaky",
+      layer: "app",
+      collect: (_c, out) => {
+        if (broken) throw new Error("its plugin can't load");
+        out.type("thing", { title: "Thing", layer: "app" });
+        out.node({ id: "thing:old", type: "thing", name: "old", data: {} });
+        out.edge("thing:old", "uses", "table:public.tasks", "exact", { file: "src/contracts.ts", line: 1 });
+      },
+    };
+    const options = { config: {}, collectors: [inventoryCollector, flaky] };
+    await runRegistryBuild(root, options);
+    broken = true;
+    for (const table of ["notes", "tags"]) {
+      // A code change, then a build with the collector still failing: twice, so a carried node carries again.
+      writeFileSync(path.join(root, `supabase/migrations/2026010200000${table === "notes" ? 0 : 1}_${table}.sql`), `create table public.${table} (id uuid primary key);\n`);
+      const run = await runRegistryBuild(root, options);
+      expect(run).toMatchObject({ kept: false, changed: true });
+      const r = readRegistry(root)!;
+      expect(r.nodes.map((n) => n.id)).toEqual(expect.arrayContaining([`table:public.${table}`, "thing:old"]));
+      expect(r.edges).toEqual(expect.arrayContaining([expect.objectContaining({ from: "thing:old", type: "uses", to: "table:public.tasks" })]));
+      expect(r.types.thing).toBeDefined();
+      expect(r.notes).toEqual(expect.arrayContaining([expect.objectContaining({ by: "flaky", code: "collector-failed", message: "1 of its nodes are from the last good build" })]));
+    }
   });
 
   it("gives genesis inventory the same inventory it built before", async () => {

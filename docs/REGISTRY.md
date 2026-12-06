@@ -88,8 +88,9 @@ The registry is the inventory's scan (docs/INVENTORY.md) turned into nodes, plus
 what the inventory doesn't read. There is one scan: `genesis inventory` prints the inventory of the
 same build. A collector is `{ name, layer, collect(ctx, out) }`; it runs in order, sees the nodes
 earlier ones found, and hands back nodes, edges and notes. A collector that throws, or a build past
-its time budget (20 seconds by default), is a note, and the rest of the registry is kept. When the
-whole build fails, the last good file is kept with a note (or an empty one written).
+its time budget (20 seconds by default), is a note, and the rest of the registry is kept; the nodes
+that collector had in the last registry are carried into the new one, with a note saying so. When
+the whole build fails, the last good file is kept with a note (or an empty one written).
 
 ## Adding a collector
 
