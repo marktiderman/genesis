@@ -101,6 +101,11 @@ export interface UpgradeOptions {
   agents?: boolean;
   /** Run `features build` after, when the app has a registry (default true). */
   featuresBuild?: boolean;
+  /**
+   * Make the app's registry build itself (a postinstall, and genesisRegistry() beside genesisDoctor()
+   * in its Vite config), then rebuild it: packages bring collectors (default true).
+   */
+  registryBuild?: boolean;
   /** Leave every owned file the app changed as it is (the new text goes to .genesis-next), without merging. */
   keepMine?: boolean;
   /** Open a pull request. */
@@ -858,6 +863,7 @@ export async function runUpgrade(options: UpgradeOptions): Promise<UpgradeReport
 
   // 4. What's generated from the packages now installed, and what the release added that the app hand-builds.
   const generated = new Set<string>();
+  const autorun: string[] = [];
   if (!options.dryRun) {
     clearPackageRulesCache();
     if (options.agents !== false) {
@@ -881,6 +887,22 @@ export async function runUpgrade(options: UpgradeOptions): Promise<UpgradeReport
       } catch (err) {
         warnings.push(`features build failed: ${err instanceof Error ? err.message : String(err)}`);
       }
+    }
+    if (options.registryBuild !== false) {
+      const { runRegistryBuild, writeRegistryAutorun } = await import("../registry-autorun.js");
+      try {
+        const wired = writeRegistryAutorun(root);
+        for (const f of wired.files) {
+          autorun.push(f);
+          files.add(f);
+        }
+        warnings.push(...wired.notes);
+      } catch (err) {
+        warnings.push(`The registry's install and Vite hooks weren't written: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      // Never fails the upgrade: the last registry stays, and the next install or dev server rebuilds it.
+      const run = await runRegistryBuild(root);
+      if (!run.ok) log(`genesis registry build didn't run (the last registry stays): ${run.output}`);
     }
   }
   for (const f of generated) files.add(f);
@@ -913,6 +935,7 @@ export async function runUpgrade(options: UpgradeOptions): Promise<UpgradeReport
   if (breaks.length) lines.push("", "Major moves with no codemod:", "", ...(await breakLines(root, breaks, lookup)));
   if (swaps.length) lines.push("", "New exports this app builds by hand (`shadowed-export` reports each until it's swapped or renamed):", "", ...swapLines(swaps));
   if (generated.size) lines.push("", `Regenerated from the installed packages: ${[...generated].join(", ")}.`);
+  if (autorun.length) lines.push("", `The registry builds itself from now on (on install, in vite dev and at every build): ${autorun.join(", ")}.`);
   const touched = refreshed.filter((r) => r.outcome !== "unchanged");
   if (touched.length || added.length) {
     lines.push("", options.dryRun ? "Files Genesis owns (against the packages installed now; a real run compares with the new versions after the install):" : "Files Genesis owns:", "", ...touched.map((r) => `- ${r.path}: ${r.outcome}${r.detail ? ` (${r.detail})` : ""}`), ...added.map((a) => `- ${a}: added`));

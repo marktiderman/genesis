@@ -16,6 +16,7 @@
 import * as path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { formatReport, loadConfig, loadGenesis, runDoctor, type DoctorResult, type GenesisFacts } from "./doctor/index.js";
+import { registryOut, runRegistryBuild, type RegistryRun, type RegistryRunOptions } from "./registry-autorun.js";
 
 export interface GenesisDoctorOptions {
   /** The app root. Default: Vite's `root`. */
@@ -133,6 +134,102 @@ export function genesisDoctor(options: GenesisDoctorOptions = {}): Plugin[] {
         });
         server.httpServer?.once("listening", () => void check());
         if (!server.httpServer) void check();
+      },
+    },
+  ];
+}
+
+export interface GenesisRegistryOptions {
+  /** The app root. Default: Vite's `root`. */
+  root?: string;
+  /** Explicit config file. */
+  configPath?: string;
+  /** Rebuild delay after a change, in ms. Default 500. */
+  debounceMs?: number;
+  /** The engine's time budget, in ms. Default 20 000. */
+  budgetMs?: number;
+  /** The build. Default `genesis registry build` (registry-autorun.ts). */
+  build?: (root: string, options: RegistryRunOptions) => Promise<RegistryRun>;
+}
+
+/**
+ * `genesisRegistry()` for Vite: keeps the app's registry (`genesis registry build`) current with no
+ * one remembering to. It builds at `buildStart`, so every deploy and preview ships its own commit's
+ * registry, and in `vite dev` at start and again after a change (debounced). It never fails
+ * anything: a build that throws or runs out of time is a warning, and the last registry stays. Its
+ * own output isn't watched, and the engine writes only when the content changes, so it can't loop.
+ *
+ *   import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";
+ *   export default defineConfig({ plugins: [genesisDoctor(), genesisRegistry()] });
+ */
+export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] {
+  let root = options.root ?? process.cwd();
+  const build = options.build ?? runRegistryBuild;
+  const runOptions = (): RegistryRunOptions => ({ ...(options.configPath ? { configPath: options.configPath } : {}), ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}) });
+  /** The build; any failure is a warning. */
+  const attempt = async (warn: (message: string) => void) => {
+    try {
+      const run = await build(root, runOptions());
+      if (!run.ok) warn(`Genesis registry not rebuilt (the last one stays): ${run.output}`);
+    } catch (err) {
+      warn(`Genesis registry not rebuilt (the last one stays): ${(err as Error).message}`);
+    }
+  };
+  return [
+    {
+      name: "genesis-registry:build",
+      apply: "build",
+      configResolved(config) {
+        root = options.root ?? config.root;
+      },
+      async buildStart() {
+        await attempt((message) => this.warn(message));
+      },
+    },
+    {
+      name: "genesis-registry:serve",
+      apply: "serve",
+      configResolved(config) {
+        root = options.root ?? config.root;
+      },
+      configureServer(server: ViteDevServer) {
+        // Vitest runs a dev server for every test run; the registry isn't a test's business.
+        if (server.config.mode === "test") return;
+        const warn = (message: string) => server.config.logger.warn(message, { timestamp: true });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let running = false;
+        let again = false;
+        const rebuild = async () => {
+          if (running) {
+            again = true;
+            return;
+          }
+          running = true;
+          await attempt(warn);
+          running = false;
+          if (again) {
+            again = false;
+            void rebuild();
+          }
+        };
+        // Its own output never triggers a rebuild, wherever registry.out puts it.
+        const out = path.resolve(root, registryOut(root, options.configPath));
+        const config = path.resolve(root, options.configPath ?? "genesis.config.json");
+        const schedule = (file: string) => {
+          const abs = path.resolve(file);
+          if (abs === out) return;
+          if (abs !== config) {
+            const rel = path.relative(root, abs).split(path.sep).join("/");
+            if (rel.startsWith("..") || /(^|\/)(node_modules|\.git|dist)\//.test(rel)) return;
+          }
+          clearTimeout(timer);
+          timer = setTimeout(() => void rebuild(), options.debounceMs ?? 500);
+        };
+        server.watcher.unwatch(out);
+        server.watcher.on("change", schedule);
+        server.watcher.on("add", schedule);
+        server.watcher.on("unlink", schedule);
+        void rebuild();
       },
     },
   ];

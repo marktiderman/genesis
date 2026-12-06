@@ -1732,6 +1732,21 @@ browsers that connect later, and reloads once everything passes. Neither runs `c
 which reads the database; run `genesis doctor` in CI for it. Options: `root`, `configPath`,
 `strict`, `debounceMs`. `vite` is an optional peer dependency.
 
+`genesisRegistry()` keeps the app's registry (`genesis registry build`) current by itself: it
+builds at the start of every `vite build`, and in `vite dev` at start and once after each burst of
+changes. It never fails anything: a build that throws or runs past its time budget is a warning,
+and the last registry stays. It doesn't watch its own output, and the build writes only when the
+content changes, so it can't loop. `genesis init` and `genesis upgrade` add it beside
+`genesisDoctor()` in a Vite config that has the doctor, plus a `postinstall` of
+`genesis registry build || true`, and a `.gitignore` line when `registry.out` puts the output
+outside `node_modules`. Options: `root`, `configPath`, `debounceMs`, `budgetMs`.
+
+```ts
+import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";
+
+export default defineConfig({ plugins: [genesisDoctor(), genesisRegistry()] });
+```
+
 ### Programmatic use
 
 ```ts

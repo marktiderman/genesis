@@ -94,7 +94,7 @@ describe("genesis.lock.json is checked like a manifest", () => {
       },
     });
     const before = snapshot(root);
-    const report = await runUpgrade({ root, lookup, install: false, doctor: false });
+    const report = await runUpgrade({ root, lookup, install: false, doctor: false, registryBuild: false });
     expect(report.refreshed.map((r) => r.outcome)).toEqual(["refused", "refused", "refused"]);
     expect(snapshot(root)).toEqual({ ...before, "genesis.lock.json": before["genesis.lock.json"] });
   });

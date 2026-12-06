@@ -10,6 +10,8 @@
  *   - `tailwind.config.ts`                       (genesis preset import)
  *   - `app/global.css`                            (genesis tokens import)
  *   - `CLAUDE.md`                                 (cross-link + workflow)
+ *   - the app's `package.json` and Vite config, so the registry builds itself
+ *     (a `postinstall`, and `genesisRegistry()` beside `genesisDoctor()`)
  *
  * Idempotent: existing files are NOT overwritten. The scaffolder reads
  * each target path first; if present, it appends a `.genesis-next` sibling
@@ -22,6 +24,8 @@
  *
  * @stability Beta
  */
+
+import { REGISTRY_AUTORUN_READS, registryAutorunEdits } from "./registry-autorun.js";
 
 export interface FileSystem {
   exists(path: string): Promise<boolean>;
@@ -180,6 +184,20 @@ export async function runScaffold(
       );
     }
   }
+
+  // The registry builds itself from here on: a postinstall, and genesisRegistry() beside genesisDoctor().
+  const read = new Map<string, string | null>();
+  for (const rel of REGISTRY_AUTORUN_READS) {
+    const full = joinPath(opts.targetDir, rel);
+    read.set(rel, (await fs.exists(full)) ? await fs.readFile(full) : null);
+  }
+  const autorun = registryAutorunEdits((rel) => read.get(rel) ?? null);
+  for (const edit of autorun.edits) {
+    await fs.writeFile(joinPath(opts.targetDir, edit.path), edit.content);
+    written.push(edit.path);
+    log.info(`✔ updated ${edit.path} (${edit.why})`);
+  }
+  for (const note of autorun.notes) log.warn(`! ${note}`);
 
   return { written, skipped, conflicts };
 }
