@@ -9,7 +9,7 @@ import { createJiti } from "jiti";
 import { DEFAULT_CONTRACT_OUT } from "../../doctor/contracts.js";
 import { unqualified } from "../../inventory/scan.js";
 import type { Collector, CollectContext, CollectOutput } from "../collector.js";
-import { leadingDoc } from "../docs.js";
+import { headerDoc, leadingDoc } from "../docs.js";
 import { readSqlFunctions, type SqlFunction } from "./sql-functions.js";
 import type { NodeId, NodeOption } from "../types.js";
 
@@ -180,7 +180,9 @@ export const inventoryCollector: Collector = {
     for (const v of scan.views) if (v.name) named.set(v.name, (named.get(v.name) ?? 0) + 1);
     for (const v of scan.views) {
       const id: NodeId = !v.name ? `view:${v.file}:${v.line}` : named.get(v.name)! > 1 ? `view:${v.name}@${v.file}` : `view:${v.name}`;
-      const purpose = docAt(v.file, v.line);
+      // Its own JSDoc, else its file's header: view files mostly describe their view there.
+      const header = fileOf.get(v.file);
+      const purpose = docAt(v.file, v.line) ?? (header ? headerDoc(header.text) : undefined);
       out.node({
         id,
         type: "view",

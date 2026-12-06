@@ -1846,9 +1846,12 @@ registry):
   the session started in) and the commands to ask: `genesis registry find <need>` and
   `genesis registry show <id>`.
 - **`PreToolUse`** on `Write|Edit` (`genesis agents --hook pre-tool-use`): when the call creates a
-  new view, route, component, migration or `define*` file, the closest existing pieces from
-  `genesis registry find`, with their options, as `additionalContext`. It never sets a permission
-  decision.
+  new view, route, component, migration or `define*` file, the four closest existing pieces from
+  `genesis registry find` (each its id, its purpose's first sentence and three options), as
+  `additionalContext`. It searches by the file's name and what its own doc comment says it is,
+  ranks up pieces from the Genesis packages it imports (a migration: the schemas it calls into) and
+  from its folder's area, and lists only the types that could stand in for it (for a migration,
+  tables and functions). It never sets a permission decision.
 
 Package guides are listed only at paths that stay put: a local package's folder, or
 `node_modules/<package>/SKILL.md` at the app or a workspace folder above it, up to the repo root,

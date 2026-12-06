@@ -11,6 +11,7 @@
  */
 import { existsSync } from "node:fs";
 import * as path from "node:path";
+import { jsdocBody, summaryOf } from "../registry/docs.js";
 import { resolveFind } from "../registry/query.js";
 import type { Registry, RegistryNode } from "../registry/types.js";
 
@@ -21,28 +22,37 @@ export interface HookInput {
   tool_input?: { file_path?: unknown; content?: unknown };
 }
 
-const ASK = "Before building anything, run `genesis registry find <need>` to see whether it exists, and `genesis registry show <id>` for how to configure it: reuse, then extend, then invent.";
+const ASK =
+  "Before you write a new component, screen, view, route, table or migration, run `genesis registry find \"<what it does>\"` (for example `genesis registry find \"members of a conversation\"`) and reuse or extend what it lists; `genesis registry show <id>` prints one's options and an example.";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") ? "es" : "s"}`;
 
 /** Where a node was read, for one line of text. */
-function where(n: Pick<RegistryNode, "at">): string {
+function where(n: Pick<RegistryNode, "id" | "at">): string {
   const at = n.at;
   if (!at) return "";
-  if ("file" in at) return ` (${at.file}:${at.line})`;
-  if ("package" in at) return ` (${at.package})`;
+  // The id often says it already: a package's component, an app component's file.
+  if ("file" in at) return n.id.includes(at.file.replace(/\.[a-z]+$/, "")) ? "" : ` (${at.file}:${at.line})`;
+  if ("package" in at) return n.id.includes(at.package) ? "" : ` (${at.package})`;
   return "";
 }
 
-/** One line per node: its id, where it is, its purpose and the first of its options. */
+/** A purpose's first sentence, at most `max` characters. */
+function firstSentence(text: string, max = 110): string {
+  const cut = /\.(\s|$)/.exec(text);
+  const one = (cut ? text.slice(0, cut.index) : text).replace(/\.$/, "").trim();
+  return one.length > max ? `${one.slice(0, max - 1).replace(/\s+\S*$/, "")}…` : one;
+}
+
+/** One line per node: its id, where it is, its purpose's first sentence and its first three options. */
 function nodeLine(n: Pick<RegistryNode, "id" | "at" | "purpose" | "options">): string {
-  const options = (n.options ?? []).slice(0, 8).map((o) => o.name);
+  const options = (n.options ?? []).slice(0, 3).map((o) => o.name);
   const more = (n.options?.length ?? 0) > options.length ? ", …" : "";
+  const purpose = n.purpose ? firstSentence(n.purpose) : "";
   return [
     `- ${n.id}${where(n)}`,
-    // The engine keeps a purpose's own full stop; the line adds its own.
-    n.purpose ? `: ${n.purpose.replace(/\.$/, "")}` : "",
-    options.length ? `. Options: ${options.join(", ")}${more}` : "",
+    purpose ? `: ${purpose}` : "",
+    options.length ? `${purpose.endsWith("…") ? " " : ". "}Options: ${options.join(", ")}${more}` : "",
   ].join("");
 }
 
@@ -119,10 +129,71 @@ function sameType(registry: Registry, piece: NewPiece): RegistryNode[] {
   return [...all.filter(matches), ...all.filter((n) => !matches(n))];
 }
 
+/** The types worth showing for a new piece: what could stand in for it, or what it would be built on. */
+const RELATED: Record<string, readonly string[]> = {
+  table: ["table", "function", "resource"],
+  view: ["view", "record-view", "resource", "table"],
+  route: ["route", "view", "record-view", "component"],
+  component: ["component", "view", "record-view", "widget"],
+};
+
+/** How many pieces a hint lists. */
+const HINT_SIZE = 4;
+
+/** Folder names that say nothing about a file's area. */
+const PLAIN_FOLDERS = new Set(["src", "app", "apps", "lib", "components", "component", "routes", "views", "supabase", "migrations", "packages", "shared", "client", "ui", "web", "native", "mobile", "_authenticated", "_shell"]);
+
+/** The folders a file sits in that name its area: `apps/mobile/src/components/messages/X.tsx` → "messages". */
+function areaOf(rel: string): string {
+  return rel
+    .split("/")
+    .slice(0, -1)
+    .filter((s) => s && !PLAIN_FOLDERS.has(s) && !/^[_$(.[]/.test(s))
+    .join(" ");
+}
+
+/**
+ * What a new file says it is: the summary of its first doc comment (a JSDoc block in code, the
+ * leading `--` lines of a migration), first sentence only.
+ */
+function ownSummary(rel: string, content: string): string {
+  let body = "";
+  if (rel.endsWith(".sql")) {
+    const lines: string[] = [];
+    for (const line of content.replace(/^\s+/, "").split("\n")) {
+      if (!line.trim().startsWith("--")) break;
+      lines.push(line.trim().replace(/^--\s?/, ""));
+    }
+    body = lines.join("\n");
+  } else {
+    const doc = /\/\*\*([\s\S]*?)\*\//.exec(content)?.[0];
+    if (doc) body = jsdocBody(doc);
+  }
+  const summary = summaryOf(body.split("\n").filter((l) => !/^\s*@feat:/.test(l)).join("\n")) ?? "";
+  const cut = /\.(\s|$)/.exec(summary);
+  return cut ? summary.slice(0, cut.index) : summary;
+}
+
+/** Where the content's own building blocks come from: the Genesis packages it imports, the schemas its SQL names. */
+function sourcesOf(rel: string, content: string): string[] {
+  const out = new Set<string>();
+  for (const m of content.matchAll(/from\s+["'](@marktiderman\/genesis-[\w-]+)/g)) out.add(`component:${m[1]}/`);
+  if (rel.endsWith(".sql")) {
+    for (const m of content.matchAll(/\b([a-z_][a-z0-9_]*)\.[a-z_][a-z0-9_]*\s*\(/g)) {
+      if (m[1] === "public" || m[1] === "private" || m[1] === "auth") continue;
+      out.add(`function:${m[1]}.`);
+      out.add(`table:${m[1]}.`);
+    }
+  }
+  return [...out];
+}
+
 /**
  * `genesis agents --hook pre-tool-use`: the context for a Write or Edit that creates a new piece,
  * or "" when the call creates nothing the registry holds, there is no registry, or nothing is close.
- * It searches in-process with the same reader as `genesis registry find`.
+ * It searches in-process with the same reader as `genesis registry find`: the file's name and what
+ * its own doc comment says it is, ranked up by its area (its folders) and the packages it imports,
+ * among the types that could stand in for it.
  */
 export function preToolUseContext(root: string, registry: Registry | null, input: HookInput): string {
   if (!registry) return "";
@@ -136,14 +207,20 @@ export function preToolUseContext(root: string, registry: Registry | null, input
   const content = typeof input.tool_input?.content === "string" ? input.tool_input.content : "";
   const piece = classifyNewFile(rel, content);
   if (!piece) return "";
-  const need = [piece.noun, piece.type].filter(Boolean).join(" ");
-  const found = resolveFind(registry, need, { limit: 6 }).results;
-  const hits = (found.length ? found : sameType(registry, piece)).slice(0, 6);
+  const types = RELATED[piece.type] ?? [piece.type];
+  const byId = new Map(registry.nodes.map((n) => [n.id, n]));
+  const found = resolveFind(registry, piece.noun, { limit: 60, context: ownSummary(rel, content), near: areaOf(rel), prefer: sourcesOf(rel, content) })
+    .results.filter((r) => types.includes(r.type))
+    // Among the close ones, a piece of the same type first: it is what the new file would stand beside.
+    .map((r, i) => ({ r, i, score: r.score * (r.type === piece.type ? 1.15 : 1) }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map(({ r }) => byId.get(r.id)!);
+  const hits = (found.length ? found : sameType(registry, piece)).slice(0, HINT_SIZE);
   if (!hits.length) return "";
   return [
-    `${rel} adds a new ${piece.type}. The registry already has these; reuse or extend one before writing a new one:`,
+    `${rel} adds a new ${piece.type}. Reuse or extend one of these first:`,
     ...hits.map(nodeLine),
-    `\`genesis registry show <id>\` prints one's options and an example; \`genesis registry find <need>\` searches everything else.`,
+    "`genesis registry show <id>`: its options and an example. `genesis registry find <need>`: anything else.",
   ].join("\n");
 }
 

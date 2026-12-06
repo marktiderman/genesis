@@ -21,7 +21,7 @@ import { primitivesCatalog } from "../../doctor/primitives.js";
 import { blankStrings } from "../../doctor/source.js";
 import type { DeclaringPackage } from "../../doctor/types.js";
 import type { Collector } from "../collector.js";
-import { jsdocBody, summaryOf, tagOf } from "../docs.js";
+import { headerDoc, jsdocBody, leadingDoc, summaryOf, tagOf } from "../docs.js";
 import type { NodeId, NodeOption } from "../types.js";
 
 /** One declaration file, read once. */
@@ -51,10 +51,47 @@ function readDts(abs: string): DtsFile | null {
   return file;
 }
 
+/** Each bundle's sources, from its source map (`x.d.ts` → `x.js.map`'s `sourcesContent`). */
+const sourcesCache = new Map<string, string[]>();
+
 /** Forget what was read (tests, and each build: packages change between builds). */
 export function clearDeclarationCache(): void {
   cache.clear();
   exportsCache.clear();
+  sourcesCache.clear();
+}
+
+function bundledSources(dts: string): string[] {
+  const map = dts.replace(/\.d\.([cm]?)ts$/, ".$1js.map");
+  if (sourcesCache.has(map)) return sourcesCache.get(map)!;
+  let sources: string[] = [];
+  try {
+    const json = JSON.parse(readFileSync(map, "utf8")) as { sourcesContent?: unknown };
+    if (Array.isArray(json.sourcesContent)) sources = json.sourcesContent.filter((x): x is string => typeof x === "string");
+  } catch {
+    sources = [];
+  }
+  sourcesCache.set(map, sources);
+  return sources;
+}
+
+/**
+ * A component's purpose from its package's source, when its declaration file carries none (a
+ * bundler drops a module's header comment): the JSDoc above `export function Name` in the source
+ * the source map ships, else that file's header when it is the file's first exported component.
+ */
+function sourcePurpose(dts: string, name: string): string | undefined {
+  const decl = new RegExp(`^export\\s+(?:default\\s+)?(?:async\\s+)?(?:function|const|class)\\s+${name.replace(/\$/g, "\\$")}\\b`, "m");
+  for (const text of bundledSources(dts)) {
+    const m = decl.exec(text);
+    if (!m) continue;
+    const own = leadingDoc(text, text.slice(0, m.index).split("\n").length);
+    if (own) return own;
+    // The header describes the file's main component: its first exported one (not a CONSTANT).
+    const first = [...text.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?(?:function|const|class)\s+([A-Z][\w$]*)/gm)].map((x) => x[1]!).find((x) => /[a-z]/.test(x));
+    return first === name ? headerDoc(text) : undefined;
+  }
+  return undefined;
 }
 
 /** `./x.js` from `file` → the declaration file beside it. */
@@ -431,7 +468,7 @@ export const componentsCollector: Collector = {
         const d = declaration(f, c.local)!;
         const propsDecl = pf ? declaration(pf, c.props.local) : null;
         const props = pf ? propsOf(pf, c.props.local) : { members: [], external: [] };
-        const purpose = (d.doc && summaryOf(d.doc)) || (propsDecl?.doc && summaryOf(propsDecl.doc)) || undefined;
+        const purpose = (d.doc && summaryOf(d.doc)) || (propsDecl?.doc && summaryOf(propsDecl.doc)) || sourcePurpose(c.file, c.local) || undefined;
         const stability = (d.doc && tagOf(d.doc, "stability")) || (propsDecl?.doc && tagOf(propsDecl.doc, "stability")) || undefined;
         const deprecated = (d.doc && /(^|\n)\s*@deprecated\b/.test(d.doc)) || undefined;
         const id = out.node({

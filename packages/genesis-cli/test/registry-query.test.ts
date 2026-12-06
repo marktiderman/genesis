@@ -49,7 +49,7 @@ describe("resolveFind", () => {
 
   it("filters by type, limits and says how many more", () => {
     // The lessons table matches too, weakly, by its course_id column.
-    expect(resolveFind(registry, "courses", { type: "table" }).results.map((r) => `${r.id} ${r.score}`)).toEqual(["table:public.courses 3", "table:public.lessons 1"]);
+    expect(resolveFind(registry, "courses", { type: "table" }).results.map((r) => `${r.id} ${r.score}`)).toEqual(["table:public.courses 6", "table:public.lessons 2"]);
     const some = resolveFind(registry, "courses", { limit: 2 });
     expect(some.results).toHaveLength(2);
     expect(some.more).toBeGreaterThan(0);
@@ -59,6 +59,37 @@ describe("resolveFind", () => {
     expect(resolveFind(registry, "pickers for dates").results[0]?.id).toBe("component:@marktiderman/genesis-ui/DatePicker");
     expect(resolveFind(registry, "a the of").results).toEqual([]);
     expect(resolveFind(registry, "spaceship").results).toEqual([]);
+  });
+});
+
+describe("resolveFind: ranking", () => {
+  const node = (id: string, extra: Partial<Registry["nodes"][number]> = {}): Registry["nodes"][number] => ({ id: id as never, type: id.slice(0, id.indexOf(":")), name: id.slice(id.indexOf(":") + 1), layer: "app", by: "test", data: {}, ...extra });
+  const filler = Array.from({ length: 40 }, (_, i) => node(`component:src/components/admin/Panel${i}/Panel${i}`, { purpose: "A table of rows in a list." }));
+  const small: Registry = {
+    schema: 1,
+    app: "x",
+    inputs: { hash: "", files: 0 },
+    types: {},
+    nodes: [
+      ...filler,
+      node("view:workoutsView", { purpose: "The workouts, newest first." }),
+      node("component:src/components/gym/WorkoutsTable/WorkoutsTable", { purpose: "The workouts list in a table." }),
+      node("feature:workouts", { purpose: "Workouts: a table of workouts and their parts." }),
+    ],
+    edges: [{ from: "component:src/components/gym/WorkoutsTable/WorkoutsTable" as never, to: "view:workoutsView" as never, type: "uses", confidence: "exact", via: { file: "src/components/gym/WorkoutsTable.tsx", line: 1 } }],
+    notes: [],
+  };
+  it("counts a rare word for more than one most nodes carry", () => {
+    expect(resolveFind(small, "a table of workouts").results.slice(0, 3).map((r) => r.id)).not.toContain("component:src/components/admin/Panel0/Panel0");
+  });
+  it("ranks a view with the best screen that renders it, and a feature below the pieces", () => {
+    const ids = resolveFind(small, "a table of workouts").results.map((r) => r.id);
+    expect(ids[0]).toBe("view:workoutsView");
+    expect(ids.indexOf("feature:workouts")).toBeGreaterThan(ids.indexOf("component:src/components/gym/WorkoutsTable/WorkoutsTable"));
+  });
+  it("lets context words find and rank, but never outvote the need", () => {
+    const { results } = resolveFind(small, "workouts", { context: "a table of rows in a list, the rows in a table, a list of rows" });
+    expect(results[0]?.id).toBe("view:workoutsView");
   });
 });
 
