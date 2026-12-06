@@ -103,7 +103,7 @@ const agentHooks: Fix = {
     const content = agentHooksEdit(ctx.root);
     return {
       summary: content === null ? "genesis agents --hooks: the hooks are current" : `genesis agents --hooks: rewrites ${SETTINGS_PATH}`,
-      files: content === null ? [] : [plannedFile(ctx.root, SETTINGS_PATH, content, "Genesis's SubagentStart hook and deny rules for secret files, the app's own entries kept")],
+      files: content === null ? [] : [plannedFile(ctx.root, SETTINGS_PATH, content, "Genesis's SubagentStart and registry hooks and deny rules for secret files, the app's own entries kept")],
     };
   },
 };
