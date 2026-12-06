@@ -25,3 +25,4 @@ export { inventoryCollector } from "./collectors/inventory.js";
 export { featuresCollector } from "./collectors/features.js";
 export { settingsCollector } from "./collectors/settings.js";
 export { componentsCollector } from "./collectors/components.js";
+export { routesCollector, declarationsCollector, navigationCollector, usageCollector, attributionCollector, SCREEN_COLLECTORS } from "./collectors/screens.js";

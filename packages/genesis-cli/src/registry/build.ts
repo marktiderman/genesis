@@ -21,12 +21,13 @@ import type { Collector, CollectContext, CollectOutput } from "./collector.js";
 import { componentsCollector } from "./collectors/components.js";
 import { featuresCollector } from "./collectors/features.js";
 import { inventoryCollector } from "./collectors/inventory.js";
+import { SCREEN_COLLECTORS } from "./collectors/screens.js";
 import { settingsCollector } from "./collectors/settings.js";
 import { DEFAULT_BUDGET_MS, DEFAULT_REGISTRY_OUT, registryPath } from "./path.js";
 import { REGISTRY_SCHEMA, type NodeId, type NodeTypeInfo, type Registry, type RegistryEdge, type RegistryNode, type RegistryNote } from "./types.js";
 
 /** Genesis's own collectors, in order: later ones see earlier nodes. */
-export const CORE_COLLECTORS: readonly Collector[] = [inventoryCollector, featuresCollector, settingsCollector, componentsCollector];
+export const CORE_COLLECTORS: readonly Collector[] = [inventoryCollector, featuresCollector, settingsCollector, componentsCollector, ...SCREEN_COLLECTORS];
 
 export { DEFAULT_REGISTRY_OUT, DEFAULT_BUDGET_MS, registryPath };
 

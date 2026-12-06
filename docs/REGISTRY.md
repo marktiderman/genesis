@@ -48,13 +48,39 @@ import { buildRegistry, type Registry } from "@marktiderman/genesis-cli/registry
 | table | `table:<schema>.<name>` | the migrations; columns from the generated contract. A database view the contract lists is variant `view` |
 | resource | `resource:<name>` | a resource that isn't a migration table |
 | view, action, event | `view:<name>`, `action:<id>`, `event:<id>` | `defineView`, `defineAction` and the defaults, `defineEvent` |
-| function | `function:<name>` | the database functions the provider declares |
+| function | `function:<schema>.<name>` | the migrations' `create [or replace] function`, a later replace winning and a `drop function` removing it; its options are its parameters (kind `param`), its purpose the `comment on function` or the `--` lines above it. One only the provider names keeps `function:<name>`; one the provider doesn't declare has `data.declared: false` |
 | setting | `setting:<key>` | installed packages' `defineSettings` |
 | component | `component:<package>/<Name>` | every installed Genesis package's types: an export `Name` with a `NameProps` type |
+| component (app) | `component:<file without extension>/<Name>` | an exported PascalCase function or component const in the app's `.tsx`/`.jsx` files (not routes, tests or stories) |
+| route | `route:<path>` | TanStack `createFileRoute`, a React Router `routes.ts` config, Expo Router's `app/` folder. Pathless (`_x`) and group (`(x)`) segments drop out of the path; a pathless layout, or a path two routes share, is `route:<route id>` |
+| record-view | `record-view:<name>` | `defineRecordView`: its template is the variant, its sections in `data` |
+| widget | `widget:<id>` | `defineWidget` |
+| nav-item | `nav-item:<id or path>` | in a navigation file (named nav, navigation, menus, destinations or sidebar, or importing `NavItem`, `NavigationNode` or `AppShell`), any object with a `label` or `title` and a `to`, `path`, `route` or `href` starting with `/` |
 
 A component's options are its props: a union of two or more string literals is a `variant` with its
 `values`, a `ReactNode`, element or component type is a `slot`, the rest a `prop`. `@default` in a
 prop's JSDoc gives its default. Its purpose is its JSDoc, else the catalog's need that names it.
+
+## Edges
+
+Each edge is `exact` when the code names its target, with the file and line (`via`), or
+`heuristic` when it is inferred.
+
+| Edge | Exact when | Heuristic when |
+| --- | --- | --- |
+| route or component `uses` view, record view, widget, action, component | it imports the target (relative, tsconfig `paths`, index files, re-exports) and references it | it imports a hook or function whose file references a view (one step through a helper) |
+| route or component `uses` function | `.rpc("name")` with a literal name | |
+| view `uses` table or resource | its contract traces to a `name` (through `defineResource`, spreads, imports and aliases) | |
+| view `uses` action, view `opens` record view | its `actions` and `recordView` | |
+| record view, widget `uses` view | its view argument | |
+| resource `uses` function, function `actsOn` resource | the provider's `writes` and `actions` | |
+| nav item `opens` route | its path is a route's path | its path matches a route's `$param` segments |
+| nav item `gatedBy` / `partOf` feature | its `feature` or `access.feature` | |
+| component `gatedBy` / `partOf` feature | `useFeature`, `featureOn`, `requireFeature` or `<FeatureGate feature>` names it | |
+| node `partOf` feature | | its file is under the feature's `links.code` (migrations and generated files left out), or every node that reaches it is one feature's |
+
+Attribution takes the strongest way only: a node a gate or nav item names gets no `links.code` or
+reach edge beside it. A path no route has is an `unresolved-ref` note.
 
 ## How it's built
 
@@ -69,6 +95,11 @@ whole build fails, the last good file is kept with a note (or an empty one writt
 
 - `genesis registry find|show|uses|similar` (and the MCP tools `registry_find`, `registry_show`,
   `registry_uses`, `registry_similar`) answer from the built file: the genesis-cli README has them.
+- `genesis registry map <feature>` (MCP `registry_map`, `resolveMap`) is the feature's chain: its
+  nav items, routes with the views and components each renders, views with their tables, actions
+  and where they're rendered, and the functions it calls. `uses` walks 5 steps by default, and
+  stops at a table or resource, so a table's dependents aren't every screen of the tables it
+  references.
 - `genesisRegistry()` in the Vite config and a `postinstall` of `genesis registry build || true`
   rebuild it with no one remembering to; `genesis init` and `genesis upgrade` add both.
 - `genesis agents --hooks` installs a session-start brief and a hint before a new file is written;

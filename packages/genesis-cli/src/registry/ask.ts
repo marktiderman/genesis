@@ -6,7 +6,7 @@ import * as path from "node:path";
 import type { Command } from "commander";
 import { buildRegistry, emptyRegistry, readRegistry, registryPath, writeRegistry } from "./build.js";
 import type { Registry } from "./types.js";
-import { resolveFind, resolveShow, resolveSimilar, resolveUses, type Dependent, type FindResult, type ShowResult } from "./query.js";
+import { resolveFind, resolveMap, resolveShow, resolveSimilar, resolveUses, type Dependent, type FeatureMap, type FindResult, type MapLink, type ShowResult } from "./query.js";
 
 /**
  * The app's registry: the built file, or a fresh build when there is none (written for next time).
@@ -84,6 +84,41 @@ export function formatSimilar(ref: string, answer: ReturnType<typeof resolveSimi
   return [`Like ${answer.id}:`, ...answer.results.map((r) => `  ${r.id}  ${r.score.toFixed(2)}${r.reasons.length ? `  ${r.reasons.join("; ")}` : ""}`)].join("\n");
 }
 
+const at = (l: MapLink) => `${l.confidence === "heuristic" ? " (heuristic)" : ""}${"file" in l.via ? `  ${l.via.file}:${l.via.line}` : ""}`;
+
+/** A feature's chain as an indented outline: routes → views and components, views → tables. */
+export function formatMap(ref: string, answer: ReturnType<typeof resolveMap>): string {
+  if (answer.id === null) return notFound(ref, answer.candidates);
+  const m = answer as FeatureMap;
+  const lines = [`${m.id}${m.title ? `  (${m.title})` : ""}`];
+  if (m.purpose) lines.push(`  ${m.purpose}`);
+  const counts = Object.entries(m.parts).sort(([a], [b]) => a.localeCompare(b)).map(([t, l]) => `${l.length} ${t}`);
+  lines.push(`  Part of it: ${counts.length ? counts.join(", ") : "nothing yet"}.`);
+  if (m.navItems.length) lines.push("", "Nav items:", ...m.navItems.map((n) => `  ${n.id}${at(n)}`));
+  if (m.routes.length) {
+    lines.push("", "Routes:");
+    for (const r of m.routes) {
+      lines.push(`  ${r.id}${at(r)}`);
+      for (const v of r.views) lines.push(`    uses ${v.id}`);
+      const genesis = r.components.filter((c) => c.id.startsWith("component:@"));
+      const own = r.components.filter((c) => !c.id.startsWith("component:@"));
+      if (own.length) lines.push(`    components: ${own.map((c) => c.title ?? c.id).join(", ")}`);
+      if (genesis.length) lines.push(`    Genesis: ${genesis.map((c) => c.title ?? c.id).join(", ")}`);
+    }
+  }
+  if (m.views.length) {
+    lines.push("", "Views:");
+    for (const v of m.views) {
+      lines.push(`  ${v.id}${at(v)}`);
+      if (v.tables.length) lines.push(`    reads ${v.tables.map((t) => t.id).join(", ")}`);
+      if (v.actions.length) lines.push(`    actions ${v.actions.map((a) => a.id.slice("action:".length)).join(", ")}`);
+      if (v.renderedBy.length) lines.push(`    rendered by ${v.renderedBy.map((c) => c.title ?? c.id).join(", ")}`);
+    }
+  }
+  if (m.functions.length) lines.push("", "Database functions:", ...m.functions.map((f) => `  ${f.id}`));
+  return lines.join("\n");
+}
+
 type AskOptions = { json: boolean; dir: string; config?: string };
 
 /** Load, ask, print. Exit 0 whatever the answer: a query is never a gate. */
@@ -95,7 +130,7 @@ async function ask(opts: AskOptions, run: (registry: Registry) => unknown, forma
   console.log(opts.json ? JSON.stringify(answer, null, 2) : (format as (a: unknown) => string)(answer));
 }
 
-/** `genesis registry find|show|uses|similar`, added to the `registry` command. */
+/** `genesis registry find|show|uses|similar|map`, added to the `registry` command. */
 export function addRegistryQueries(registry: Command): void {
   const common = (command: Command) =>
     command
@@ -115,8 +150,11 @@ export function addRegistryQueries(registry: Command): void {
   common(registry.command("show <id>").description("How to use a node: its purpose, its options, an example, and where it is used today"))
     .action(async (id: string, opts: AskOptions) => ask(opts, (r) => resolveShow(r, id), (a) => formatShow(id, a)));
 
+  common(registry.command("map <feature>").description("A feature's chain: its routes, the views and components they use, each view's tables and actions, its nav items"))
+    .action(async (feature: string, opts: AskOptions) => ask(opts, (r) => resolveMap(r, feature), (a) => formatMap(feature, a)));
+
   common(registry.command("uses <id>").description("What depends on a node (a table's views, actions, routes and nav items), with file, line and confidence"))
-    .option("--depth <n>", "How many hops to follow", count, 3)
+    .option("--depth <n>", "How many hops to follow", count, 5)
     .action(async (id: string, opts: AskOptions & { depth: number }) => ask(opts, (r) => resolveUses(r, id, { depth: opts.depth }), (a) => formatUses(id, a)));
 
   common(registry.command("similar <id>").description("Nodes that look like this one: the same shape under another name"))

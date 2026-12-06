@@ -118,12 +118,12 @@ describe("genesis registry", () => {
     expect(node(r, "view:tasksView")).toMatchObject({ purpose: "Every task, newest first.", options: [{ name: "archive", kind: "action" }, { name: "form", kind: "option" }] });
     expect(node(r, "action:tasks.assign")).toMatchObject({ variant: "defined", purpose: "Give tasks to someone." });
     expect(node(r, "event:tasks.assigned")).toMatchObject({ purpose: "Someone was given tasks." });
-    expect(node(r, "function:save_task")).toMatchObject({ data: { inMigrations: true } });
+    expect(node(r, "function:public.save_task")).toMatchObject({ data: { inMigrations: true } });
     expect(r.edges).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ from: "view:tasksView", type: "uses", to: "table:public.tasks", confidence: "exact" }),
         expect.objectContaining({ from: "action:tasks.assign", type: "actsOn", to: "table:public.tasks" }),
-        expect.objectContaining({ from: "function:save_task", type: "actsOn", to: "table:public.tasks", confidence: "exact" }),
+        expect.objectContaining({ from: "function:public.save_task", type: "actsOn", to: "table:public.tasks", confidence: "exact" }),
       ]),
     );
   });

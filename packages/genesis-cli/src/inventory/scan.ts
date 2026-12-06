@@ -25,20 +25,20 @@ export function unqualified(name: string): string {
 }
 
 /** A string literal's contents, when `text` (trimmed) is one with no interpolation. */
-function literal(text: string): string | null {
+export function literal(text: string): string | null {
   const m = /^\s*(["'`])((?:(?!\1)[^\\$]|\\.)*)\1\s*$/.exec(text);
   return m ? m[2]! : null;
 }
 
 /** One segment of a bracketed text, split at its top level. */
-interface Segment {
+export interface Segment {
   text: string;
   /** Offset of the segment's first character inside the bracketed text. */
   at: number;
 }
 
 /** The comma-separated parts of a `{…}`, `(…)` or `[…]` text at its own top level. */
-function splitTop(bracketed: string): Segment[] {
+export function splitTop(bracketed: string): Segment[] {
   const blank = blankStrings(bracketed);
   const out: Segment[] = [];
   let depth = 0;
@@ -89,14 +89,14 @@ function fnOf(seg: Segment | undefined): string | null {
 }
 
 /** The name a call's result is assigned to (`const x = call(`), from the text before the call. */
-function assignedName(blank: string, at: number): string | null {
+export function assignedName(blank: string, at: number): string | null {
   const before = blank.slice(Math.max(0, at - 300), at);
   const m = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(?:await\s+)?$/.exec(before);
   return m ? m[1]! : null;
 }
 
 /** Each call of `name(…)` in the file: where it starts and its (last) argument list. Generics and `f()(…)` chains are skipped through. */
-function calls(file: SourceFile, name: string): Array<{ at: number; args: string; argsAt: number; end: number }> {
+export function calls(file: SourceFile, name: string): Array<{ at: number; args: string; argsAt: number; end: number }> {
   const blank = blankStrings(file.code);
   const out: Array<{ at: number; args: string; argsAt: number; end: number }> = [];
   const re = new RegExp(`(?<![\\w$.])${name}\\s*(?:<[^()]*?>)?\\s*\\(`, "g");

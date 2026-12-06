@@ -225,15 +225,19 @@ export function resolveUses(registry: Registry, ref: string, options: { depth?: 
     direct.push(toDependent(e));
   }
   const indirect: Dependent[] = [];
-  let frontier = direct.filter((d) => DEPENDS.has(d.edge)).map((d) => d.id);
-  for (let hop = 1; hop < (options.depth ?? 3) && frontier.length; hop++) {
+  // A table that references this one (a foreign key) is a dependent, but its own views and screens
+  // aren't: the walk doesn't go on through tables and resources.
+  const walks = (d: Dependent) => DEPENDS.has(d.edge) && d.type !== "table" && d.type !== "resource";
+  let frontier = direct.filter(walks).map((d) => d.id);
+  for (let hop = 1; hop < (options.depth ?? 5) && frontier.length; hop++) {
     const next: NodeId[] = [];
     for (const at of frontier) {
       for (const e of into.get(at) ?? []) {
         if (!DEPENDS.has(e.type) || seen.has(e.from)) continue;
         seen.add(e.from);
-        indirect.push(toDependent(e, at));
-        next.push(e.from);
+        const d = toDependent(e, at);
+        indirect.push(d);
+        if (walks(d)) next.push(e.from);
       }
     }
     frontier = next;
@@ -296,4 +300,116 @@ export function resolveSimilar(
     .slice(0, options.limit ?? 10)
     .map((r) => ({ id: r.node.id, type: r.node.type, score: r.score, reasons: r.reasons }));
   return { id: target.id, results };
+}
+
+/** One link of a chain: the node, and the edge that reached it. */
+export interface MapLink {
+  id: NodeId;
+  type: string;
+  title?: string;
+  edge: EdgeType;
+  confidence: "exact" | "heuristic";
+  via: RegistryEdge["via"];
+}
+
+export interface MapView extends MapLink {
+  /** The tables and resources it reads. */
+  tables: MapLink[];
+  /** The actions it offers. */
+  actions: MapLink[];
+  /** The routes and components that render it. */
+  renderedBy: MapLink[];
+}
+
+export interface MapRoute extends MapLink {
+  views: MapLink[];
+  /** Components it uses, directly or through the app's own components (to three levels). */
+  components: MapLink[];
+}
+
+export interface FeatureMap {
+  id: NodeId;
+  title?: string;
+  purpose?: string;
+  /** Everything that is part of it, by type. */
+  parts: Record<string, MapLink[]>;
+  routes: MapRoute[];
+  views: MapView[];
+  navItems: MapLink[];
+  /** Database functions its tables' resources and its screens use. */
+  functions: MapLink[];
+}
+
+/**
+ * Mark's chain for one feature, read off the graph: what is part of it, its routes and the views
+ * and components they use, each view's tables, actions and the screens that render it. A view is
+ * the feature's when it is part of it or one of its routes or components uses it.
+ */
+export function resolveMap(registry: Registry, ref: string): FeatureMap | { id: null; candidates: NodeId[] } {
+  const found = resolveNode(registry, ref.includes(":") ? ref : `feature:${ref}`);
+  const lookup = found.node ? found : resolveNode(registry, ref);
+  if (!lookup.node) return { id: null, candidates: lookup.candidates };
+  const feature = lookup.node;
+  const byId = new Map(registry.nodes.map((n) => [n.id, n]));
+  const from = new Map<NodeId, RegistryEdge[]>();
+  const into = new Map<NodeId, RegistryEdge[]>();
+  for (const e of registry.edges) {
+    from.set(e.from, [...(from.get(e.from) ?? []), e]);
+    into.set(e.to, [...(into.get(e.to) ?? []), e]);
+  }
+  const link = (id: NodeId, e: RegistryEdge): MapLink => {
+    const n = byId.get(id);
+    return { id, type: n?.type ?? id.slice(0, id.indexOf(":")), ...(n?.title ? { title: n.title } : {}), edge: e.type, confidence: e.confidence, via: e.via };
+  };
+  const order = (a: MapLink, b: MapLink) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id);
+  const uniq = (links: MapLink[]) => [...new Map(links.map((l) => [l.id, l])).values()].sort(order);
+  const typeOf = (id: NodeId) => byId.get(id)?.type;
+
+  const partEdges = (into.get(feature.id) ?? []).filter((e) => e.type === "partOf");
+  const parts: Record<string, MapLink[]> = {};
+  for (const e of partEdges) (parts[typeOf(e.from) ?? "other"] ??= []).push(link(e.from, e));
+  for (const k of Object.keys(parts)) parts[k] = uniq(parts[k]!);
+
+  /** What a route or component uses, following the app's own components down to `depth`. */
+  const reach = (id: NodeId, depth: number, seen = new Set<NodeId>()): MapLink[] => {
+    if (depth < 0 || seen.has(id)) return [];
+    seen.add(id);
+    const out: MapLink[] = [];
+    for (const e of from.get(id) ?? []) {
+      if (e.type !== "uses") continue;
+      out.push(link(e.to, e));
+      if (typeOf(e.to) === "component" && byId.get(e.to)?.layer === "app") out.push(...reach(e.to, depth - 1, seen));
+    }
+    return out;
+  };
+  const routes: MapRoute[] = [];
+  const viewLinks: MapLink[] = [...(parts.view ?? [])];
+  for (const r of parts.route ?? []) {
+    const used = reach(r.id, 3);
+    const views = uniq(used.filter((l) => l.type === "view" || l.type === "record-view" || l.type === "widget"));
+    viewLinks.push(...views.filter((v) => v.type === "view"));
+    routes.push({ ...r, views, components: uniq(used.filter((l) => l.type === "component")) });
+  }
+  for (const c of parts.component ?? []) viewLinks.push(...reach(c.id, 3).filter((l) => l.type === "view"));
+  const views: MapView[] = uniq(viewLinks).map((v) => {
+    const out = from.get(v.id) ?? [];
+    return {
+      ...v,
+      tables: uniq(out.filter((e) => e.type === "uses" && (typeOf(e.to) === "table" || typeOf(e.to) === "resource")).map((e) => link(e.to, e))),
+      actions: uniq(out.filter((e) => e.type === "uses" && typeOf(e.to) === "action").map((e) => link(e.to, e))),
+      renderedBy: uniq((into.get(v.id) ?? []).filter((e) => e.type === "uses" && (typeOf(e.from) === "route" || typeOf(e.from) === "component")).map((e) => link(e.from, e))),
+    };
+  });
+  const functions = uniq([...(parts.route ?? []), ...(parts.component ?? []), ...views.flatMap((v) => v.tables)].flatMap((l) => (from.get(l.id) ?? []).filter((e) => e.type === "uses" && typeOf(e.to) === "function").map((e) => link(e.to, e))));
+  const navItems = uniq([...(parts["nav-item"] ?? []), ...(into.get(feature.id) ?? []).filter((e) => e.type === "gatedBy" && typeOf(e.from) === "nav-item").map((e) => link(e.from, e))]);
+  return {
+    id: feature.id,
+    ...(feature.title ? { title: feature.title } : {}),
+    ...(feature.purpose ? { purpose: feature.purpose } : {}),
+    parts,
+    routes,
+    views,
+    navItems,
+    functions,
+  };
 }
