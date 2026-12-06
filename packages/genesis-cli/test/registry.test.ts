@@ -247,7 +247,17 @@ describe("genesis registry", () => {
         out.edge("thing:old", "uses", "table:public.tasks", "exact", { file: "src/contracts.ts", line: 1 });
       },
     };
-    const options = { config: {}, collectors: [inventoryCollector, flaky] };
+    // A healthy collector's edge into the failing one's node.
+    const healthy: Collector = {
+      name: "healthy",
+      layer: "app",
+      collect: (_c, out) => {
+        out.type("user", { title: "User", layer: "app" });
+        out.node({ id: "user:a", type: "user", name: "a", data: {} });
+        out.edge("user:a", "uses", "thing:old", "exact", { file: "src/contracts.ts", line: 2 });
+      },
+    };
+    const options = { config: {}, collectors: [inventoryCollector, flaky, healthy] };
     await runRegistryBuild(root, options);
     broken = true;
     for (const table of ["notes", "tags"]) {
@@ -258,6 +268,8 @@ describe("genesis registry", () => {
       const r = readRegistry(root)!;
       expect(r.nodes.map((n) => n.id)).toEqual(expect.arrayContaining([`table:public.${table}`, "thing:old"]));
       expect(r.edges).toEqual(expect.arrayContaining([expect.objectContaining({ from: "thing:old", type: "uses", to: "table:public.tasks" })]));
+      expect(r.edges.filter((e) => e.from === "user:a" && e.to === "thing:old")).toHaveLength(1);
+      expect(r.notes.filter((n) => n.code === "unresolved-ref")).toEqual([]);
       expect(r.types.thing).toBeDefined();
       expect(r.notes).toEqual(expect.arrayContaining([expect.objectContaining({ by: "flaky", code: "collector-failed", message: "1 of its nodes are from the last good build" })]));
     }
