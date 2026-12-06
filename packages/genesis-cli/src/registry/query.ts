@@ -185,7 +185,18 @@ function exampleCode(node: RegistryNode): string | undefined {
     return `${from ? `import { ${tag} } from "${from}";\n\n` : ""}${element}`;
   }
   if (node.type === "setting") {
-    const value = node.data && "default" in node.data ? node.data.default : null;
+    // Where the settings collector writes it: the setting's option, or data.defaults by preset
+    // (the standard one shown). data.default is a collector of another shape's.
+    const option = (node.options ?? []).find((o) => o.kind === "setting" && o.name === node.name) ?? (node.options ?? []).find((o) => o.kind === "setting");
+    const byPreset = node.data?.defaults && typeof node.data.defaults === "object" && !Array.isArray(node.data.defaults) ? (node.data.defaults as Record<string, unknown>) : undefined;
+    const value =
+      option?.default !== undefined
+        ? option.default
+        : byPreset
+          ? ("standard" in byPreset ? byPreset.standard : Object.values(byPreset)[0])
+          : node.data && "default" in node.data
+            ? node.data.default
+            : null;
     return `// genesis.config.json\n{ "settings": { ${JSON.stringify(node.name)}: ${JSON.stringify(value ?? null)} } }`;
   }
   return undefined;

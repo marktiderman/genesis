@@ -303,6 +303,23 @@ describe("genesis registry, at its edges", () => {
     for (const id of ["setting:ui.glow", "setting:nobody.hush"]) expect(node(r, id)).toMatchObject({ at: { package: "@marktiderman/genesis-extras" }, layer: "package:@marktiderman/genesis-extras" });
   });
 
+  it("shows a setting's example with the default the settings collector wrote", async () => {
+    const root = makeApp(null, {
+      "package.json": JSON.stringify({ name: "x" }),
+      "node_modules/@marktiderman/genesis-extras/package.json": JSON.stringify({
+        name: "@marktiderman/genesis-extras",
+        version: "1.0.0",
+        genesis: { settings: { namespace: "extras", keys: { days: { type: "number", default: 30 }, desk: { type: "boolean", default: { max: true, standard: false, min: false } } } } },
+      }),
+    });
+    const { settingsCollector } = registry;
+    const { resolveShow } = await import("../src/registry/query.js");
+    const { registry: r } = await buildRegistry(root, { config: {}, collectors: [settingsCollector] });
+    expect((resolveShow(r, "setting:extras.days") as { example: { code?: string } }).example.code).toBe('// genesis.config.json\n{ "settings": { "extras.days": 30 } }');
+    // A default by preset: the standard one.
+    expect((resolveShow(r, "setting:extras.desk") as { example: { code?: string } }).example.code).toBe('// genesis.config.json\n{ "settings": { "extras.desk": false } }');
+  });
+
   it("drops what a collector hands back after it timed out", async () => {
     const root = makeApp(null, { "package.json": JSON.stringify({ name: "x" }) });
     const late: Collector = {

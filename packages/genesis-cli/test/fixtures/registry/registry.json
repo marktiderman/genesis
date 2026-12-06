@@ -148,7 +148,8 @@
       "at": { "package": "@marktiderman/genesis-support" },
       "layer": "package:@marktiderman/genesis-support",
       "by": "settings",
-      "data": { "default": true }
+      "options": [{ "name": "support.inbox", "kind": "setting", "type": "boolean", "default": true }],
+      "data": { "namespace": "support", "scope": "app" }
     },
     {
       "id": "table:public.courses",
