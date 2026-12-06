@@ -935,7 +935,10 @@ export async function runUpgrade(options: UpgradeOptions): Promise<UpgradeReport
   if (breaks.length) lines.push("", "Major moves with no codemod:", "", ...(await breakLines(root, breaks, lookup)));
   if (swaps.length) lines.push("", "New exports this app builds by hand (`shadowed-export` reports each until it's swapped or renamed):", "", ...swapLines(swaps));
   if (generated.size) lines.push("", `Regenerated from the installed packages: ${[...generated].join(", ")}.`);
-  if (autorun.length) lines.push("", `The registry builds itself from now on (on install, in vite dev and at every build): ${autorun.join(", ")}.`);
+  if (autorun.length) {
+    const when = autorun.some((f) => f.startsWith("vite.config.")) ? "on install, in vite dev and at every build" : "on install";
+    lines.push("", `The registry builds itself from now on (${when}): ${autorun.join(", ")}.`);
+  }
   const touched = refreshed.filter((r) => r.outcome !== "unchanged");
   if (touched.length || added.length) {
     lines.push("", options.dryRun ? "Files Genesis owns (against the packages installed now; a real run compares with the new versions after the install):" : "Files Genesis owns:", "", ...touched.map((r) => `- ${r.path}: ${r.outcome}${r.detail ? ` (${r.detail})` : ""}`), ...added.map((a) => `- ${a}: added`));

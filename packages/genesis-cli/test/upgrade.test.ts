@@ -65,8 +65,19 @@ describe("genesis upgrade", () => {
   });
 
   it("makes the registry build itself: a postinstall, and genesisRegistry() beside genesisDoctor()", async () => {
+    const VITE = 'import { genesisDoctor } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [genesisDoctor()] };\n';
+    // The genesis-cli the upgrade installed: its /vite entry has genesisRegistry, or (an older release) doesn't.
+    const cli = (root: string, vite: string) => fakePackage(root, "@marktiderman/genesis-cli", { exports: { "./vite": { import: "./dist/vite.js" } } }, { "dist/vite.js": vite });
+    const older = app(TEMPLATE_V1, TEMPLATE_V2);
+    writeFileSync(path.join(older, "vite.config.ts"), VITE);
+    cli(older, "export function genesisDoctor() {}\n");
+    const kept = await upgrade(older);
+    expect(read(older, "vite.config.ts")).toBe(VITE);
+    expect(JSON.parse(read(older, "package.json")).scripts.postinstall).toBe("genesis registry build || true");
+    expect(kept.summary).toContain("The registry builds itself from now on (on install): package.json.");
     const root = app(TEMPLATE_V1, TEMPLATE_V2);
-    writeFileSync(path.join(root, "vite.config.ts"), 'import { genesisDoctor } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [genesisDoctor()] };\n');
+    writeFileSync(path.join(root, "vite.config.ts"), VITE);
+    cli(root, "export function genesisDoctor() {}\nexport function genesisRegistry() {}\n");
     const report = await upgrade(root);
     expect(JSON.parse(read(root, "package.json")).scripts.postinstall).toBe("genesis registry build || true");
     expect(read(root, "vite.config.ts")).toBe('import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [genesisDoctor(), genesisRegistry()] };\n');

@@ -84,7 +84,16 @@ export interface AutorunEdit {
  * returns an app-relative file's text, or null. Nothing is created that isn't there: no
  * package.json, no .gitignore, no Vite config.
  */
-export function registryAutorunEdits(read: (rel: string) => string | null): { edits: AutorunEdit[]; notes: string[] } {
+export function registryAutorunEdits(
+  read: (rel: string) => string | null,
+  options: {
+    /**
+     * Whether the genesis-cli the app will run exports `genesisRegistry` from `/vite`. Default true
+     * (`genesis init` installs this release); `genesis upgrade` checks the installed one.
+     */
+    vitePlugin?: boolean;
+  } = {},
+): { edits: AutorunEdit[]; notes: string[] } {
   const edits: AutorunEdit[] = [];
   const notes: string[] = [];
 
@@ -119,7 +128,15 @@ export function registryAutorunEdits(read: (rel: string) => string | null): { ed
 
   for (const rel of VITE_CONFIGS) {
     const text = read(rel);
-    if (text === null || !/\bgenesisDoctor\s*\(/.test(text) || /\bgenesisRegistry\b/.test(text)) continue;
+    if (text === null || /\bgenesisRegistry\b/.test(text)) continue;
+    if (!/\bgenesisDoctor\s*\(/.test(text)) {
+      notes.push(`${rel}: no genesisDoctor(), so genesisRegistry() wasn't added; add it (from @marktiderman/genesis-cli/vite) to the plugins by hand to rebuild the registry in vite dev and at every build.`);
+      continue;
+    }
+    if (options.vitePlugin === false) {
+      notes.push(`${rel}: the installed @marktiderman/genesis-cli has no genesisRegistry() yet, so the registry rebuilds only on install; after upgrading it, add genesisRegistry() beside genesisDoctor() by hand.`);
+      continue;
+    }
     const next = withRegistryPlugin(text);
     if (next) edits.push({ path: rel, content: next, why: "genesisRegistry() rebuilds the registry in vite dev and at every build, beside genesisDoctor()" });
     else notes.push(`${rel}: add genesisRegistry() (from @marktiderman/genesis-cli/vite) beside genesisDoctor() by hand.`);
@@ -127,29 +144,131 @@ export function registryAutorunEdits(read: (rel: string) => string | null): { ed
   return { edits, notes };
 }
 
-/** The Vite config with `genesisRegistry()` imported and called right after `genesisDoctor(…)`; null when its shape isn't the usual one. */
+/**
+ * The text with comments and string contents blanked to spaces (quotes and newlines kept), so a
+ * scan for brackets and calls never reads one inside them. A light scan, not a parser.
+ */
+function blankCode(text: string): string {
+  const out = text.split("");
+  const blank = (from: number, to: number) => {
+    for (let x = from; x < to && x < text.length; x++) if (text[x] !== "\n") out[x] = " ";
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === "/" && text[i + 1] === "/") {
+      const end = text.indexOf("\n", i);
+      const stop = end < 0 ? text.length : end;
+      blank(i, stop);
+      i = stop;
+    } else if (ch === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      const stop = end < 0 ? text.length : end + 2;
+      blank(i, stop);
+      i = stop - 1;
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      let k = i + 1;
+      for (; k < text.length; k++) {
+        if (text[k] === "\\") k++;
+        else if (text[k] === ch || (text[k] === "\n" && ch !== "`")) break;
+      }
+      blank(i + 1, k);
+      i = k;
+    }
+  }
+  return out.join("");
+}
+
+/**
+ * The Vite config with `genesisRegistry()` imported and added right after `genesisDoctor(…)` in its
+ * plugin array; null when its shape isn't the usual one (the call isn't an element of a
+ * `plugins` array, say `const doctor = genesisDoctor()`), so the caller asks for it by hand.
+ */
 export function withRegistryPlugin(text: string): string | null {
-  const imp = /import\s*\{([^}]*)\}\s*from\s*(["'])@marktiderman\/genesis-cli\/vite\2/.exec(text);
+  const code = blankCode(text);
+  // The import is read from the text (its module name is a string); it must be code, not a comment.
+  const importRe = /import\s*\{([^}]*)\}\s*from\s*(["'])@marktiderman\/genesis-cli\/vite\2/g;
+  let imp: RegExpExecArray | null = null;
+  for (let m = importRe.exec(text); m; m = importRe.exec(text)) {
+    if (code.startsWith("import", m.index)) {
+      imp = m;
+      break;
+    }
+  }
   if (!imp || !/(^|[\s,])genesisDoctor(\s*,|\s*$)/.test(imp[1]!)) return null;
   const call = /\bgenesisDoctor\s*\(/g;
   call.lastIndex = imp.index + imp[0].length;
-  const at = call.exec(text);
+  const at = call.exec(code);
   if (!at) return null;
   let depth = 0;
   let end = -1;
-  for (let i = at.index + at[0].length - 1; i < text.length; i++) {
-    if (text[i] === "(") depth++;
-    else if (text[i] === ")" && --depth === 0) {
+  for (let i = at.index + at[0].length - 1; i < code.length; i++) {
+    if (code[i] === "(") depth++;
+    else if (code[i] === ")" && --depth === 0) {
       end = i + 1;
       break;
     }
   }
   if (end < 0) return null;
+  // Only an element of a plugin array: `plugins: [ …, genesisDoctor(…), … ]` (or `plugins = [ … ]`).
+  const before = code.slice(0, at.index).trimEnd();
+  const after = code.slice(end).trimStart();
+  if (!/[[,]$/.test(before) || !/^[,\]]/.test(after)) return null;
+  let open = -1;
+  for (let i = at.index - 1, d = 0; i >= 0; i--) {
+    const c = code[i]!;
+    if (c === ")" || c === "]" || c === "}") d++;
+    else if (c === "(" || c === "[" || c === "{") {
+      if (d === 0) {
+        open = i;
+        break;
+      }
+      d--;
+    }
+  }
+  if (open < 0 || code[open] !== "[" || !/\bplugins\s*[:=]\s*$/.test(code.slice(0, open))) return null;
   const names = imp[1]!.trimEnd();
   const specifiers = `${names}${names.endsWith(",") ? "" : ","} genesisRegistry${imp[1]!.slice(names.length)}`;
   const withCall = `${text.slice(0, end)}, genesisRegistry()${text.slice(end)}`;
   const start = imp.index + imp[0].indexOf("{") + 1;
   return `${withCall.slice(0, start)}${specifiers}${withCall.slice(start + imp[1]!.length)}`;
+}
+
+/**
+ * Whether the app's installed genesis-cli has `genesisRegistry` in its `/vite` entry: an upgrade to
+ * a release without it must not import it. False when the package can't be found or read.
+ */
+export function installedViteHasRegistry(root: string): boolean {
+  try {
+    // Found the way Node finds it (node_modules up the folders), without its `exports` map.
+    let pkgFile: string | null = null;
+    for (let dir = path.resolve(root); ; dir = path.dirname(dir)) {
+      const candidate = path.join(dir, "node_modules", "@marktiderman", "genesis-cli", "package.json");
+      if (existsSync(candidate)) {
+        pkgFile = candidate;
+        break;
+      }
+      if (path.dirname(dir) === dir) break;
+    }
+    if (!pkgFile) return false;
+    const dir = path.dirname(pkgFile);
+    const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as { exports?: Record<string, unknown> };
+    const entry = pkg.exports?.["./vite"];
+    const files = new Set<string>();
+    const collect = (v: unknown) => {
+      if (typeof v === "string") files.add(v);
+      else if (v && typeof v === "object") for (const x of Object.values(v)) collect(x);
+    };
+    collect(entry);
+    return [...files].some((f) => {
+      try {
+        return /\bgenesisRegistry\b/.test(readFileSync(path.join(dir, f), "utf8"));
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
 }
 
 /** Apply `registryAutorunEdits` to an app on disk. Returns the files written. */
@@ -161,7 +280,7 @@ export function writeRegistryAutorun(root: string): { files: string[]; notes: st
       return null;
     }
   };
-  const { edits, notes } = registryAutorunEdits(read);
+  const { edits, notes } = registryAutorunEdits(read, { vitePlugin: installedViteHasRegistry(root) });
   for (const e of edits) writeFileSync(path.join(root, e.path), e.content);
   return { files: edits.map((e) => e.path), notes };
 }

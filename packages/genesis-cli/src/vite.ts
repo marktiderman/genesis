@@ -214,7 +214,7 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
           }
         };
         // Its own output never triggers a rebuild, wherever registry.out puts it.
-        const out = path.resolve(root, registryPath(root));
+        const out = path.resolve(root, registryPath(root, undefined, options.configPath));
         const config = path.resolve(root, options.configPath ?? "genesis.config.json");
         const schedule = (file: string) => {
           const abs = path.resolve(file);

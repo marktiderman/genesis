@@ -88,6 +88,7 @@ describe("genesisRegistry() for Vite", () => {
   it("in dev: doesn't loop on its own writes, wherever registry.out puts them", async () => {
     const root = tempApp({ "genesis.config.json": JSON.stringify({ registry: { out: "src/registry.genesis.json" } }) });
     const out = path.join(root, "src/registry.genesis.json");
+    mkdirSync(path.dirname(out), { recursive: true });
     const { server, fire } = fakeServer(root);
     // The build writes its output, and the watcher reports that write, as chokidar would.
     const builds = vi.fn(async () => {
@@ -101,6 +102,29 @@ describe("genesisRegistry() for Vite", () => {
     await new Promise((r) => setTimeout(r, 60));
     expect(builds).toHaveBeenCalledTimes(1);
     expect(server.watcher.unwatch).toHaveBeenCalledWith(out);
+    // The build wrote and fired its events: it didn't fail before them.
+    expect(existsSync(out)).toBe(true);
+    expect(server.config.logger.warn).not.toHaveBeenCalled();
+  });
+
+  it("in dev: reads registry.out from the config it was given, not only genesis.config.json", async () => {
+    const root = tempApp({ "config/genesis.json": JSON.stringify({ registry: { out: "src/registry.generated.json" } }) });
+    const out = path.join(root, "src/registry.generated.json");
+    mkdirSync(path.dirname(out), { recursive: true });
+    const { server, fire } = fakeServer(root);
+    const builds = vi.fn(async () => {
+      writeFileSync(out, "{}\n");
+      fire("change", out);
+      return ok();
+    });
+    serve({ root, configPath: "config/genesis.json", debounceMs: 10, build: builds }, server);
+    await vi.waitFor(() => expect(builds).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(builds).toHaveBeenCalledTimes(1);
+    expect(server.watcher.unwatch).toHaveBeenCalledWith(out);
+    // An ordinary source change still rebuilds.
+    fire("change", path.join(root, "src/lib/a.ts"));
+    await vi.waitFor(() => expect(builds).toHaveBeenCalledTimes(2));
   });
 
   it("in dev: a throwing build is a warning, and the next change builds again", async () => {
@@ -209,9 +233,53 @@ export default defineConfig({
   });
 
   it("leaves a Vite config without genesisDoctor alone, and says so when the doctor's import isn't the usual one", () => {
-    expect(registryAutorunEdits((rel) => (rel === "vite.config.ts" ? "export default {};\n" : null)).edits).toEqual([]);
+    const plain = registryAutorunEdits((rel) => (rel === "vite.config.ts" ? "export default {};\n" : null));
+    expect(plain.edits).toEqual([]);
+    expect(plain.notes).toEqual([expect.stringMatching(/vite\.config\.ts: no genesisDoctor\(\), so genesisRegistry\(\) wasn't added/)]);
     const odd = 'import * as g from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [g.genesisDoctor()] };\n';
     expect(registryAutorunEdits((rel) => (rel === "vite.config.ts" ? odd : null)).notes).toEqual([expect.stringMatching(/vite\.config\.ts: add genesisRegistry\(\)/)]);
+  });
+
+  it("reads the call past comments and strings", () => {
+    const tricky = `import { genesisDoctor } from "@marktiderman/genesis-cli/vite";
+// genesisDoctor() is the doctor
+export default { plugins: [genesisDoctor(/* ) */ { note: ")" })] };
+`;
+    expect(withRegistryPlugin(tricky)).toBe(`import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";
+// genesisDoctor() is the doctor
+export default { plugins: [genesisDoctor(/* ) */ { note: ")" }), genesisRegistry()] };
+`);
+    expect(withRegistryPlugin(`import { genesisDoctor } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [genesisDoctor()] };\n`)).toBe(
+      `import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [genesisDoctor(), genesisRegistry()] };\n`,
+    );
+  });
+
+  it("adds the plugin only inside a plugin array, else asks for it by hand", () => {
+    const assigned = `import { genesisDoctor } from "@marktiderman/genesis-cli/vite";
+const doctor = genesisDoctor();
+export default defineConfig({ plugins: [doctor] });
+`;
+    expect(withRegistryPlugin(assigned)).toBeNull();
+    expect(registryAutorunEdits((rel) => (rel === "vite.config.ts" ? assigned : null))).toEqual({ edits: [], notes: [expect.stringMatching(/vite\.config\.ts: add genesisRegistry\(\)/)] });
+    const nested = `import { genesisDoctor } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [wrap(genesisDoctor())] };\n`;
+    expect(withRegistryPlugin(nested)).toBeNull();
+  });
+
+  it("doesn't import genesisRegistry when the installed release has none (an upgrade to an older one)", () => {
+    const read = (rel: string) => (rel === "vite.config.ts" ? VITE : null);
+    expect(registryAutorunEdits(read, { vitePlugin: false })).toEqual({ edits: [], notes: [expect.stringMatching(/has no genesisRegistry\(\) yet/)] });
+    const old = tempApp({
+      "package.json": JSON.stringify({ name: "app", scripts: { postinstall: REGISTRY_POSTINSTALL } }),
+      "vite.config.ts": VITE,
+      "node_modules/@marktiderman/genesis-cli/package.json": JSON.stringify({ name: "@marktiderman/genesis-cli", exports: { "./vite": { types: "./dist/vite.d.ts", import: "./dist/vite.js" } } }),
+      "node_modules/@marktiderman/genesis-cli/dist/vite.js": "export function genesisDoctor() {}\n",
+      "node_modules/@marktiderman/genesis-cli/dist/vite.d.ts": "export declare function genesisDoctor(): unknown;\n",
+    });
+    expect(writeRegistryAutorun(old).files).toEqual([]);
+    expect(readFileSync(path.join(old, "vite.config.ts"), "utf8")).toBe(VITE);
+    // The same app on a release that has it.
+    writeFileSync(path.join(old, "node_modules/@marktiderman/genesis-cli/dist/vite.js"), "export function genesisDoctor() {}\nexport function genesisRegistry() {}\n");
+    expect(writeRegistryAutorun(old).files).toEqual(["vite.config.ts"]);
   });
 
   it("genesis init (the scaffold) writes them into the app", async () => {

@@ -118,8 +118,12 @@ kinds this way.
 
 - `genesis registry find|show|uses|similar` (and the MCP tools `registry_find`, `registry_show`,
   `registry_uses`, `registry_similar`) answer from the built file: the genesis-cli README has them.
-- `genesisRegistry()` in the Vite config and a `postinstall` of `genesis registry build || true`
-  rebuild it with no one remembering to; `genesis init` and `genesis upgrade` add both.
+- A `postinstall` of `genesis registry build || true` rebuilds it at every install, and
+  `genesisRegistry()` in the Vite config in `vite dev` and at every build. `genesis init` and
+  `genesis upgrade` add the `postinstall` to any app, and `genesisRegistry()` only beside a
+  `genesisDoctor()` in a plugin array (an upgrade, only when the release it installs has it). Where
+  they can't (no `genesisDoctor()`, or a config of another shape), they say so, and the app adds
+  `genesisRegistry()` to its plugins by hand; until then the registry rebuilds only at install.
 - `genesis agents --hooks` installs a session-start brief and a hint before a new file is written;
   they only add context.
 - `genesis registry opportunities` proposes merges of the same shape under two names
