@@ -18,8 +18,14 @@ const SEGMENT_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 type Facts = FieldSchema & { readonly sensitive?: boolean };
 
 /** Whether a field may be offered to narrow a list: readable, not sensitive, not the key or scope. */
+/** Whether a person may see a field on a record page: not a key or scope field, not sensitive, readable. */
+function displayable(field: Facts, hidden: ReadonlySet<string>): boolean {
+  return !hidden.has(field.name) && !field.sensitive && field.permissions?.read !== false;
+}
+
+/** A field a list can narrow by (a tab, a filter): one it displays, holding one value, not a list. */
 function narrowable(field: Facts, hidden: ReadonlySet<string>): boolean {
-  return !hidden.has(field.name) && !field.sensitive && field.permissions?.read !== false && !field.array;
+  return displayable(field, hidden) && !field.array;
 }
 
 /** The field whose values become tabs: a lifecycle-named enum first, else the first enum. */
@@ -112,12 +118,14 @@ export function toDefaultRecordView<C extends ResourceContract, Row extends Data
   const view: ResourceView<C, Row> = isView(source) ? (source as ResourceView<C, Row>) : toDefaultView<C, Row>(source as C);
   const hidden = new Set<string>([...keyFields(view.contract), ...((view.definition.scope ?? []) as readonly string[])]);
   const properties = (view.contract.fields as readonly Facts[])
-    .filter((f) => narrowable(f, hidden) && f.name !== view.labelField && view.column(f.name) !== undefined)
+    .filter((f) => displayable(f, hidden) && f.name !== view.labelField && view.column(f.name) !== undefined)
     .map((f) => f.name as FieldNameOf<C>);
   const editable = view.writable("edit").filter((name) => settable(view.field(name) as Facts | undefined)) as FieldNameOf<C>[];
+  const template = definition.template ?? "document";
   const derived: RecordViewDefinition<C, Row> = {
-    template: "document",
-    document: { properties },
+    template,
+    // The derived properties belong to the document template only: another template has none.
+    ...(template === "document" ? { document: { properties } } : {}),
     sections: editable.length ? [{ id: "details", label: "Details", settings: editable }] : [],
   };
   return defineRecordView<C, Row>(view, { ...derived, ...definition });

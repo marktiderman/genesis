@@ -161,7 +161,12 @@ export function ListSettings({
             {view.title}
           </SettingsRow>
           {recordView ? <SettingsRow label={m.recordPage} description={m.recordPageAbout}>{recordView.sections.map((s) => s.label).join(", ") || null}</SettingsRow> : null}
-          <SettingsRow label={m.savedViews} description={!store ? m.savedViewsOff : saved.data?.length ? undefined : m.noSavedViews} testID="resource-settings-saved-views">
+          <SettingsRow
+            label={m.savedViews}
+            // Off, loading, failed and empty are four states: "none yet" only after a read that found none.
+            description={!store ? m.savedViewsOff : saved.isError ? m.savedViewsFailed : saved.isPending ? m.savedViewsLoading : saved.data?.length ? undefined : m.noSavedViews}
+            testID="resource-settings-saved-views"
+          >
             {saved.data?.length ? (
               <div className="flex flex-wrap justify-end gap-1">
                 {saved.data.map((s) => (

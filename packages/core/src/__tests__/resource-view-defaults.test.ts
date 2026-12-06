@@ -130,4 +130,27 @@ describe("toDefaultRecordView", () => {
     expect(page.sections).toEqual([]);
     expect(page.document.properties).toEqual(["at"]);
   });
+
+  it("shows a readable list field as a property, though a list can't narrow or be edited in place", () => {
+    const tagged = defineResource<{ id: string; title: string; tags: string[]; secrets: string[] }>()({
+      name: "tagged",
+      key: "id",
+      labelField: "title",
+      fields: [
+        { name: "id", type: "string" },
+        { name: "title", type: "string" },
+        { name: "tags", type: "string", array: true },
+        { name: "secrets", type: "string", array: true, sensitive: true },
+      ],
+    });
+    const page = toDefaultRecordView(tagged);
+    expect(page.document.properties).toEqual(["tags"]);
+    expect(page.settingsFields().map((f) => f.field.name)).toEqual(["title"]);
+  });
+
+  it("drops the derived document when the app picks another template", () => {
+    const page = toDefaultRecordView(courses, { template: "standard", sections: [{ id: "main", label: "Main", settings: ["title"] }] });
+    expect(page.template).toBe("standard");
+    expect(page.sections.map((s) => s.id)).toEqual(["main"]);
+  });
 });

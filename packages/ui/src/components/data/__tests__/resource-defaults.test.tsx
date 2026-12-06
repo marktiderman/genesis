@@ -130,6 +130,15 @@ describe("a contract with no view written", () => {
     expect(onOpenGrid).toHaveBeenCalled();
   });
 
+  it("says when the saved views couldn't be read, rather than that there are none", async () => {
+    const failing = { list: vi.fn(async () => { throw new Error("offline"); }), save: vi.fn(), remove: vi.fn() } as unknown as SavedViewStore;
+    render(<ListSettings view={view} />, { wrapper: wrap(provider(), failing) });
+    const row = screen.getByTestId("resource-settings-saved-views");
+    expect(within(row).getByText("Loading saved views…")).toBeTruthy();
+    expect(await within(row).findByText("The saved views couldn't be loaded.")).toBeTruthy();
+    expect(within(row).queryByText("No saved views yet.")).toBeNull();
+  });
+
   it("leaves out the sections the app gives nothing for", () => {
     render(<ListSettings view={view} />, { wrapper: wrap(provider()) });
     const nav = screen.getByRole("navigation", { name: "On this page" });

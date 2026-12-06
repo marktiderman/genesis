@@ -506,6 +506,8 @@ export const uiMessages = {
     savedViews: "Saved views",
     noSavedViews: "No saved views yet.",
     savedViewsOff: "This app doesn't keep saved views.",
+    savedViewsLoading: "Loading saved views…",
+    savedViewsFailed: "The saved views couldn't be loaded.",
     personal: "Personal",
     team: "Team",
     actions: "Actions",
