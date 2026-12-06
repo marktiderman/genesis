@@ -430,6 +430,12 @@ function namesIn(text: string): Set<string> {
   return new Set([...text.matchAll(/\b([A-Z][A-Za-z0-9]+)\b/g)].map((m) => m[1]!));
 }
 
+/** `const Name: React.ForwardRefExoticComponent<Props …>` and the like; group 1 is a plain props type name. */
+const COMPONENT_TYPE = /^const\s+[\w$]+\s*:\s*(?:React\.)?(?:ForwardRefExoticComponent|FC|FunctionComponent|ComponentType|NamedExoticComponent|MemoExoticComponent)\s*<\s*(?:Omit\s*<\s*)?([A-Z][\w$]*(?![\w$.]))?/;
+
+/** `function Name(…): React.JSX.Element;` (or `ReactNode`, `ReactElement`). */
+const RETURNS_JSX = /^function\s+[\w$]+\s*(?:<[^>]*>)?\s*\([^;]*?\)\s*:\s*(?:React\.)?(?:JSX\.Element|ReactNode|ReactElement)\b[^;]*;/;
+
 export const componentsCollector: Collector = {
   name: "components",
   layer: "genesis",
@@ -446,16 +452,23 @@ export const componentsCollector: Collector = {
         out.note({ code: "unreadable", message: `${pkg.name} has no type declarations on disk (not built?), so its components aren't listed` });
         continue;
       }
-      const components = new Map<string, { file: string; local: string; props: { file: string; local: string }; subpaths: string[] }>();
+      const components = new Map<string, { file: string; local: string; props: { file: string; local: string } | null; subpaths: string[] }>();
       for (const e of found) {
         const exported = exportsOf(e.file);
         for (const [name, where] of exported) {
           if (!/^[A-Z]/.test(name) || name.endsWith("Props")) continue;
-          const props = exported.get(`${name}Props`);
-          if (!props) continue;
           const f = readDts(where.file);
           const d = f && declaration(f, where.local);
           if (!d || (d.kind !== "function" && d.kind !== "const" && d.kind !== "class")) continue;
+          let props = exported.get(`${name}Props`) ?? null;
+          if (!props) {
+            // No `<Name>Props`: a const declared as a React component (`forwardRef`, `FC`, `memo`) is one,
+            // with its options from its props type when that is exported here, else none; so is a
+            // function declared to return JSX, with none.
+            const typed = d.kind === "const" ? COMPONENT_TYPE.exec(f.blank.slice(d.at)) : d.kind === "function" && RETURNS_JSX.test(f.blank.slice(d.at)) ? [""] : null;
+            if (!typed) continue;
+            props = (typed[1] && exported.get(typed[1])) || null;
+          }
           const had = components.get(name);
           if (had) had.subpaths.push(e.subpath);
           else components.set(name, { file: where.file, local: where.local, props, subpaths: [e.subpath] });
@@ -464,10 +477,10 @@ export const componentsCollector: Collector = {
       const ids = new Map<string, NodeId>();
       for (const [name, c] of [...components].sort(([a], [b]) => a.localeCompare(b))) {
         const f = readDts(c.file)!;
-        const pf = readDts(c.props.file);
+        const pf = c.props ? readDts(c.props.file) : null;
         const d = declaration(f, c.local)!;
-        const propsDecl = pf ? declaration(pf, c.props.local) : null;
-        const props = pf ? propsOf(pf, c.props.local) : { members: [], external: [] };
+        const propsDecl = pf && c.props ? declaration(pf, c.props.local) : null;
+        const props = pf && c.props ? propsOf(pf, c.props.local) : { members: [], external: [] };
         const purpose = (d.doc && summaryOf(d.doc)) || (propsDecl?.doc && summaryOf(propsDecl.doc)) || sourcePurpose(c.file, c.local) || undefined;
         const stability = (d.doc && tagOf(d.doc, "stability")) || (propsDecl?.doc && tagOf(propsDecl.doc, "stability")) || undefined;
         const deprecated = (d.doc && /(^|\n)\s*@deprecated\b/.test(d.doc)) || undefined;

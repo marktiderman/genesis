@@ -154,6 +154,30 @@ describe("genesis registry", () => {
     expect(node(r, "component:@marktiderman/genesis-ui/Button")).toBeDefined();
   });
 
+  it("lists a component declared as a React component type with no <Name>Props, like a forwardRef Input", async () => {
+    const pkg = "@marktiderman/genesis-inputs";
+    const root = makeApp(null, {
+      ...APP,
+      [`node_modules/${pkg}/package.json`]: JSON.stringify({ name: pkg, version: "1.0.0", exports: { ".": { types: "./dist/index.d.ts" } } }),
+      [`node_modules/${pkg}/dist/index.d.ts`]: [
+        "import * as React from 'react';",
+        "/** A one-line text field. */",
+        "declare const Input: React.ForwardRefExoticComponent<Omit<React.DetailedHTMLProps<React.InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, \"ref\"> & React.RefAttributes<HTMLInputElement>>;",
+        "interface FieldOptions { /** Its label. */ label: string }",
+        "declare const Field: React.FC<FieldOptions>;",
+        "declare const Sizes: readonly string[];",
+        "declare function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element;",
+        "declare function Format(value: number): string;",
+        "export { Input, Field, Sizes, Card, Format, type FieldOptions };",
+      ].join("\n"),
+    });
+    const { registry: r } = await buildRegistry(root, { config: {} });
+    expect(r.nodes.find((n) => n.id === `component:${pkg}/Input`)).toMatchObject({ title: "Input", purpose: "A one-line text field.", options: [] });
+    expect(r.nodes.find((n) => n.id === `component:${pkg}/Field`)?.options).toEqual([expect.objectContaining({ name: "label" })]);
+    expect(r.nodes.find((n) => n.id === `component:${pkg}/Card`)).toMatchObject({ options: [] });
+    expect(r.nodes.some((n) => n.id === `component:${pkg}/Sizes` || n.id === `component:${pkg}/Format`)).toBe(false);
+  });
+
   it("keeps going when a collector throws, and notes it", async () => {
     const root = makeApp(null, APP);
     const broken: Collector = { name: "broken", layer: "app", collect: () => { throw new Error("boom"); } };
