@@ -28,6 +28,9 @@ export interface OpportunitiesCommandOptions {
 /** `registry.reporter` in genesis.config.json: a built-in name or a module path, alone or with options. */
 export type ReporterSpec = string | [string, Record<string, unknown>];
 
+/** A caught value's message, whatever was thrown (an Error, a string, null, undefined). */
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
 /** Runs the command. Never throws and never fails: what it couldn't do is a note through `error`. */
 export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions): Promise<void> {
   const log = opts.log ?? ((l: string) => console.log(l));
@@ -36,14 +39,20 @@ export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions)
   try {
     block = registryBlock(opts.root);
   } catch (err) {
-    error(`! ${(err as Error).message}; reading the default registry.`);
+    error(`! ${messageOf(err)}; reading the default registry.`);
   }
   const registry = readRegistry(opts.root, opts.from);
   if (!registry) {
     error(`! No registry at ${registryPath(opts.root, opts.from)}: run \`genesis registry build\` first (or pass --from <file>).`);
     return;
   }
-  const opportunities = resolveOpportunities(registry, { scope: opts.all ? "all" : "app" });
+  let opportunities: ReturnType<typeof resolveOpportunities>;
+  try {
+    opportunities = resolveOpportunities(registry, { scope: opts.all ? "all" : "app" });
+  } catch (err) {
+    error(`! The registry at ${registryPath(opts.root, opts.from)} couldn't be read for opportunities: ${messageOf(err)}`);
+    return;
+  }
   if (!opts.report) {
     log(opts.json ? JSON.stringify(opportunities, null, 2) : toOpportunityText(opportunities).trimEnd());
     return;
@@ -54,7 +63,7 @@ export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions)
     spec = toReporterSpec(block.reporter ?? (opts.json ? "json" : "stdout"));
     reporter = await loadReporter(opts.root, spec);
   } catch (err) {
-    error(`! ${(err as Error).message}; nothing was reported.`);
+    error(`! ${messageOf(err)}; nothing was reported.`);
     return;
   }
   try {
@@ -65,7 +74,7 @@ export async function runOpportunitiesCommand(opts: OpportunitiesCommandOptions)
       log,
     });
   } catch (err) {
-    error(`! The ${reporter.name} reporter failed: ${(err as Error).message}`);
+    error(`! The ${reporter.name} reporter failed: ${messageOf(err)}`);
   }
 }
 

@@ -115,6 +115,21 @@ describe("resolveOpportunities", () => {
     expect(opps.find((o) => o.nodes.includes("table:public.clients"))!.proposal).toContain("synonyms");
   });
 
+  it("leaves out the props every component has, written as their names are", () => {
+    const common = [prop("className"), prop("asChild"), prop("children"), prop("value")];
+    const opps = resolveOpportunities({ nodes: [node("component:app/A", { options: common }), node("component:app/B", { options: common })] });
+    expect(opps.filter((o) => o.kind !== "similar-names")).toEqual([]);
+  });
+
+  it("joins synonym groups that share a word into one", () => {
+    const opps = resolveOpportunities({ nodes: [node("view:customerCard", {}), node("view:buyerCard", {}), node("view:clientCard", {})] }, { synonyms: [["customer", "buyer"]] });
+    expect(opps.filter((o) => o.kind === "similar-names").map((o) => o.nodes).sort((a, b) => a.join().localeCompare(b.join()))).toEqual([
+      ["view:buyerCard", "view:clientCard"],
+      ["view:buyerCard", "view:customerCard"],
+      ["view:clientCard", "view:customerCard"],
+    ]);
+  });
+
   it("finds nothing in unrelated pieces", () => {
     expect(resolveOpportunities({ nodes: [node("table:public.a", { options: [col("x"), col("y"), col("z")] }), node("table:public.b", { options: [col("p"), col("q"), col("r")] })] })).toEqual([]);
   });
@@ -206,6 +221,18 @@ describe("the reporter port", () => {
     const bad = await run(app({ registry: "nope" }));
     expect(bad.err).toMatch(/^! genesis.config.json: "registry" must be an object/);
     expect(bad.out).toContain("2 opportunities");
+  });
+
+  it("never throws on what it reads or what a reporter throws: an odd registry, undefined or null", async () => {
+    const odd = app();
+    writeFileSync(path.join(odd, "odd.json"), JSON.stringify({ schema: 1, types: {}, notes: [], edges: [], nodes: [{ id: "table:public.x", type: "table", name: "x", layer: "app", data: {}, options: [null] }] }));
+    const read = await run(odd, { from: "odd.json" });
+    expect(read.err).toMatch(/^! The registry at odd\.json couldn't be read for opportunities: /);
+    expect(read.out).toBe("");
+    const undef = await run(app({ registry: { reporter: "./r.mjs" } }, { "r.mjs": 'export const reporter = { name: "r", report() { return Promise.reject(undefined); } };' }), { report: true });
+    expect(undef.err).toBe("! The r reporter failed: undefined");
+    const nul = await run(app({ registry: { reporter: "./r.mjs" } }, { "r.mjs": "throw null;" }), { report: true });
+    expect(nul.err).toBe("! null; nothing was reported.");
   });
 
   it("the CLI exits 0 whatever goes wrong", async () => {

@@ -85,7 +85,7 @@ export const SYNONYMS: ReadonlyArray<readonly string[]> = [
 /** Columns every table has: they say nothing about what the table is. */
 const BOOKKEEPING_COLUMNS = new Set(["id", "created_at", "updated_at", "deleted_at", "created_by", "updated_by"]);
 /** Props every component has. */
-const COMMON_PROPS = new Set(["classname", "children", "style", "ref", "key", "id", "aschild"]);
+const COMMON_PROPS = new Set(["className", "children", "style", "ref", "key", "id", "asChild"].map((p) => normal(p)));
 /** Words in a name that say what type it is, not what it is about. */
 const TYPE_WORDS = new Set(["view", "views", "list", "table", "resource", "page", "screen", "props"]);
 
@@ -238,13 +238,28 @@ function singular(w: string): string {
   return w;
 }
 
+/**
+ * Each word's canonical word: groups that share a word are one class (`[client, customer]` and an
+ * app's `[customer, buyer]` make client, customer and buyer one).
+ */
 function synonymIndex(groups: ReadonlyArray<readonly string[]>): Map<string, string> {
-  const out = new Map<string, string>();
+  const parent = new Map<string, string>();
+  const find = (w: string): string => {
+    let root = w;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    parent.set(w, root);
+    return root;
+  };
   for (const g of groups) {
-    const head = singular(g[0]!.toLowerCase());
-    for (const w of g) out.set(singular(w.toLowerCase()), out.get(singular(w.toLowerCase())) ?? head);
+    const words = g.map((w) => singular(w.toLowerCase()));
+    for (const w of words) if (!parent.has(w)) parent.set(w, w);
+    for (const w of words.slice(1)) {
+      const a = find(words[0]!);
+      const b = find(w);
+      if (a !== b) parent.set(b, a);
+    }
   }
-  return out;
+  return new Map([...parent.keys()].map((w) => [w, find(w)]));
 }
 
 type NameReason = { confidence: number; because: string };
