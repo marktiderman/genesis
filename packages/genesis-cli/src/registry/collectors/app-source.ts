@@ -27,6 +27,7 @@ import { blankStrings } from "../../doctor/source.js";
 import type { SourceFile } from "../../doctor/types.js";
 import { assignedName, calls, entries, splitTop } from "../../inventory/scan.js";
 import type { CollectContext } from "../collector.js";
+import { appOf, nestedApps } from "../apps.js";
 import { leadingDoc } from "../docs.js";
 import type { NodeId, RegistryEdge, RegistryNode } from "../types.js";
 
@@ -95,11 +96,14 @@ interface Alias {
   targets: string[];
 }
 
-/** tsconfig.json `compilerOptions.paths` (and `baseUrl`), app-relative; comments and trailing commas allowed. */
-function readAliases(root: string): Alias[] {
+/**
+ * tsconfig.json `compilerOptions.paths` (and `baseUrl`) of the app in `dir` (root-relative, "" for
+ * the root app), targets root-relative; comments and trailing commas allowed.
+ */
+function readAliases(root: string, dir = ""): Alias[] {
   let text: string;
   try {
-    text = readFileSync(path.join(root, "tsconfig.json"), "utf8");
+    text = readFileSync(path.join(root, dir, "tsconfig.json"), "utf8");
   } catch {
     return [];
   }
@@ -121,7 +125,7 @@ function readAliases(root: string): Alias[] {
       prefix: star < 0 ? pattern : pattern.slice(0, star),
       suffix: star < 0 ? "" : pattern.slice(star + 1),
       wildcard: star >= 0,
-      targets: targets.filter((t): t is string => typeof t === "string").map((t) => path.posix.normalize(path.posix.join(base, t))),
+      targets: targets.filter((t): t is string => typeof t === "string").map((t) => path.posix.normalize(path.posix.join(dir, base, t))),
     });
   }
   // Longest prefix first, as TypeScript matches.
@@ -131,20 +135,21 @@ function readAliases(root: string): Alias[] {
 interface Resolver {
   /** The scanned file an import names, app-relative, or null (a package, or a path it can't find). */
   file(from: string, spec: string): string | null;
-  /** Whether a specifier is the app's own (relative or an alias), not a package. */
-  local(spec: string): boolean;
+  /** Whether a specifier in a file is the app's own (relative or an alias), not a package. */
+  local(from: string, spec: string): boolean;
 }
 
-function makeResolver(root: string, files: ReadonlyMap<string, SourceFile>): Resolver {
-  const aliases = readAliases(root);
+/** Each file resolves with its own app's tsconfig paths: the root app's, or a nested app's (`apps/x/`). */
+function makeResolver(root: string, files: ReadonlyMap<string, SourceFile>, apps: readonly string[]): Resolver {
+  const aliasesOf = new Map([["", readAliases(root)], ...apps.map((a) => [a, readAliases(root, a)] as const)]);
   const tryPath = (p: string): string | null => {
     const clean = path.posix.normalize(p).replace(/^\.\//, "");
     const stem = clean.replace(/\.(?:[cm]?js|jsx)$/, "");
     for (const c of [clean, ...RESOLVE_EXTS.map((e) => `${stem}${e}`), ...RESOLVE_EXTS.map((e) => `${clean}/index${e}`)]) if (files.has(c)) return c;
     return null;
   };
-  const aliasTargets = (spec: string): string[] | null => {
-    for (const a of aliases) {
+  const aliasTargets = (from: string, spec: string): string[] | null => {
+    for (const a of aliasesOf.get(appOf(from, apps))!) {
       if (a.wildcard) {
         if (spec.startsWith(a.prefix) && spec.endsWith(a.suffix) && spec.length >= a.prefix.length + a.suffix.length) {
           const mid = spec.slice(a.prefix.length, spec.length - a.suffix.length);
@@ -155,10 +160,10 @@ function makeResolver(root: string, files: ReadonlyMap<string, SourceFile>): Res
     return null;
   };
   return {
-    local: (spec) => spec.startsWith(".") || spec.startsWith("/") || aliasTargets(spec) !== null,
+    local: (from, spec) => spec.startsWith(".") || spec.startsWith("/") || aliasTargets(from, spec) !== null,
     file(from, spec) {
       if (spec.startsWith(".")) return tryPath(path.posix.join(path.posix.dirname(from), spec));
-      const targets = aliasTargets(spec);
+      const targets = aliasTargets(from, spec);
       if (!targets) return null;
       for (const t of targets) {
         const hit = tryPath(t);
@@ -378,19 +383,25 @@ function reactRouterRoutes(files: readonly SourceFile[]): RouteFound[] {
   return out;
 }
 
-/** Expo Router: every module under `app/` is a route; `(group)` folders and `index` drop out, `_layout` is its folder's layout. */
-function expoRoutes(root: string, files: readonly SourceFile[]): RouteFound[] {
+/**
+ * Expo Router: every module under `app/` is a route; `(group)` folders and `index` drop out, `_layout`
+ * is its folder's layout. `dir` is the app's folder, root-relative ("" for the root app); a nested
+ * app's route ids name it (`route:apps/mobile:/settings`), so they never meet the root app's.
+ */
+function expoRoutes(root: string, files: readonly SourceFile[], dir = "", apps: readonly string[] = []): RouteFound[] {
   let deps: Record<string, unknown> = {};
   try {
-    const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { dependencies?: Record<string, unknown>; devDependencies?: Record<string, unknown> };
+    const pkg = JSON.parse(readFileSync(path.join(root, dir, "package.json"), "utf8")) as { dependencies?: Record<string, unknown>; devDependencies?: Record<string, unknown> };
     deps = { ...pkg.devDependencies, ...pkg.dependencies };
   } catch {
     return [];
   }
   if (!("expo-router" in deps)) return [];
   const out: RouteFound[] = [];
+  const idPrefix = dir ? `${dir.replace(/\/$/, "")}:` : "";
   for (const file of files) {
-    const m = /^(?:src\/)?app\/(.+)\.[jt]sx?$/.exec(file.path);
+    if (appOf(file.path, apps) !== dir) continue;
+    const m = /^(?:src\/)?app\/(.+)\.[jt]sx?$/.exec(file.path.slice(dir.length));
     if (!m || /(^|\/)\+(?:html|native-intent)$/.test(m[1]!) || /(^|\/)\+api$/.test(m[1]!)) continue;
     const segs = m[1]!.split("/").filter((s) => !/^\(.*\)$/.test(s));
     const last = segs[segs.length - 1] ?? "";
@@ -399,7 +410,7 @@ function expoRoutes(root: string, files: readonly SourceFile[]): RouteFound[] {
     else if (last === "index") p = segs.length > 1 ? `/${segs.slice(0, -1).join("/")}/` : "/";
     else p = `/${segs.join("/")}`;
     const url = p.startsWith("layout:") ? p.slice("layout:".length) : p;
-    out.push({ id: `route:${p}`, path: url, file: file.path, at: { file: file.path, line: 1 }, router: "expo-router" });
+    out.push({ id: `route:${idPrefix}${p}`, path: url, file: file.path, at: { file: file.path, line: 1 }, router: "expo-router" });
   }
   return out;
 }
@@ -429,14 +440,15 @@ function analyse(ctx: CollectContext): AppScreens {
   const allScripts = ctx.files.filter((f) => SCRIPT_EXTS.has(f.ext));
   const scripts = allScripts.filter((f) => !f.text.startsWith("// Generated by"));
   const byPath = new Map(allScripts.map((f) => [f.path, f]));
-  const resolver = makeResolver(ctx.root, byPath);
+  const apps = nestedApps(ctx.root);
+  const resolver = makeResolver(ctx.root, byPath, apps);
   const exportsOf = makeExports(byPath, resolver);
   const imports = new Map(allScripts.map((f) => [f.path, importsOf(f)]));
   const packages = [...ctx.packages].map((p) => p.name).sort((a, b) => b.length - a.length);
   const packageOf = (spec: string) => packages.find((p) => spec === p || spec.startsWith(`${p}/`)) ?? null;
 
   // Routes.
-  const routesFound = [...tanstackRoutes(scripts), ...reactRouterRoutes(scripts), ...expoRoutes(ctx.root, scripts)];
+  const routesFound = [...tanstackRoutes(scripts), ...reactRouterRoutes(scripts), ...["", ...apps].flatMap((dir) => expoRoutes(ctx.root, scripts, dir, apps))];
   const routes: ScreenNode[] = [];
   const owners = new Map<string, Owners>();
   const addOwner = (file: string, id: NodeId) => {
@@ -606,7 +618,7 @@ function analyse(ctx: CollectContext): AppScreens {
     }
     // The app's own path it couldn't follow: matched by name, when only one declaration has it.
     // Another package's import (react, the router) is never matched.
-    if (b.imported === "default" || !resolver.local(b.spec)) return null;
+    if (b.imported === "default" || !resolver.local(file, b.spec)) return null;
     const same = declNames.get(b.imported) ?? [];
     return same.length === 1 ? { id: same[0]!, confidence: "heuristic", line: b.line } : null;
   };
@@ -797,21 +809,25 @@ function analyse(ctx: CollectContext): AppScreens {
   const navNodes: ScreenNode[] = [];
   const navEdges: ScreenEdge[] = [];
   const unresolved: AppScreens["navigation"]["unresolved"] = [];
+  // Keyed by app and path: a nav item opens a route of its own app (the root app, or a nested one).
   const routeByPath = new Map<string, NodeId>();
   const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p).replace(/\?.*$|#.*$/, "") || "/";
   // An index route wins over its layout for the same path: it is the page shown.
   for (const r of [...routes].sort((a, b) => Number(String(a.data.path).endsWith("/")) - Number(String(b.data.path).endsWith("/")))) {
-    if (!r.id.startsWith("route:layout:") && r.id !== "route:__root__") routeByPath.set(norm(String(r.data.path)), r.id);
+    if (!/^route:(?:[^:]+:)?layout:/.test(r.id) && r.id !== "route:__root__") routeByPath.set(`${appOf(String(r.data.file), apps)}\0${norm(String(r.data.path))}`, r.id);
   }
   // A path no route has as written: the route whose params match it (`/settings/profile` is `/settings/$section`), when one fits best.
-  const patterns = [...routeByPath].map(([p, rid]) => ({ segs: p.split("/").filter(Boolean), id: rid }));
-  const patternRoute = (target: string): NodeId | null => {
+  const patterns = [...routeByPath].map(([key, rid]) => {
+    const [app, p] = key.split("\0") as [string, string];
+    return { app, segs: p.split("/").filter(Boolean), id: rid };
+  });
+  const patternRoute = (app: string, target: string): NodeId | null => {
     const want = target.split("/").filter(Boolean);
     let best: NodeId | null = null;
     let bestScore = -1;
     let tie = false;
     for (const r of patterns) {
-      if (r.segs.length !== want.length) continue;
+      if (r.app !== app || r.segs.length !== want.length) continue;
       let score = 0;
       let fits = true;
       for (let i = 0; i < want.length && fits; i++) {
@@ -872,8 +888,9 @@ function analyse(ctx: CollectContext): AppScreens {
       navNodes.push({ id, type: "nav-item", name: own ?? target, title: label, at: { file: f.path, line }, data: { path: target, ...(featureId ? { feature: featureId } : {}) } });
       const routeKey = ["to", "route", "path", "href"].find((k) => textLiteral(e.get(k)?.text ?? "") === target)!;
       const targetLine = lineAt(f.code, start + e.get(routeKey)!.at);
-      const exactRoute = routeByPath.get(norm(target));
-      const routeId = exactRoute ?? patternRoute(norm(target));
+      const navApp = appOf(f.path, apps);
+      const exactRoute = routeByPath.get(`${navApp}\0${norm(target)}`);
+      const routeId = exactRoute ?? patternRoute(navApp, norm(target));
       if (routeId) navEdges.push({ from: id, type: "opens", to: routeId, confidence: exactRoute ? "exact" : "heuristic", via: { file: f.path, line: targetLine } });
       else if (routes.length) unresolved.push({ message: `${id} opens ${target}, and no route has that path`, at: { file: f.path, line: targetLine } });
       if (featureId) {

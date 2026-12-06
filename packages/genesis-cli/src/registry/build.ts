@@ -29,6 +29,7 @@ import { inventoryCollector } from "./collectors/inventory.js";
 import { SCREEN_COLLECTORS } from "./collectors/screens.js";
 import { settingsCollector } from "./collectors/settings.js";
 import { loadExtensionCollectors } from "./extension.js";
+import { nestedApps } from "./apps.js";
 import { DEFAULT_BUDGET_MS, DEFAULT_REGISTRY_OUT, registryPath } from "./path.js";
 import { REGISTRY_SCHEMA, type NodeId, type NodeTypeInfo, type Registry, type RegistryEdge, type RegistryNode, type RegistryNote } from "./types.js";
 
@@ -108,8 +109,8 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
   const started = Date.now();
   const budget = options.budgetMs ?? DEFAULT_BUDGET_MS;
   const config = readConfig(abs, options);
-  const files = scanFiles(abs, config);
-  const scan = scanApp(abs, files, config);
+  const rootFiles = scanFiles(abs, config);
+  const scan = scanApp(abs, rootFiles, config);
   const app = appName(abs);
   const inventory = inventoryFromScan(scan, app);
   let packages: CollectContext["packages"] = [];
@@ -118,6 +119,27 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
     packages = discoverPackages(abs);
   } catch (err) {
     notes.push({ by: "packages", code: "unreadable", message: `the installed Genesis packages couldn't be read: ${(err as Error).message}` });
+  }
+  // A nested app (apps/<name> with its own package.json) is read with its own config and packages,
+  // its files named from the root. The inventory stays the root app's.
+  const files = [...rootFiles];
+  const seenFiles = new Set(rootFiles.map((f) => f.path));
+  for (const nested of nestedApps(abs)) {
+    const dir = path.join(abs, nested);
+    try {
+      for (const f of scanFiles(dir, readConfig(dir, {}))) {
+        const rel = path.relative(abs, f.absolutePath).split(path.sep).join("/");
+        if (rel.startsWith("../") || seenFiles.has(rel)) continue;
+        seenFiles.add(rel);
+        files.push({ ...f, path: rel });
+      }
+      // A package the root app also has keeps the root's copy: a component's id names its package.
+      const have = new Set(packages.map((p) => p.name));
+      const more = discoverPackages(dir).filter((p) => !have.has(p.name));
+      if (more.length) packages = [...packages, ...more].sort((a, b) => cmp(a.name, b.name));
+    } catch (err) {
+      notes.push({ by: "packages", code: "unreadable", message: `${nested} couldn't be read: ${(err as Error).message}` });
+    }
   }
 
   const collectors = options.collectors ?? [...CORE_COLLECTORS, ...(await loadExtensionCollectors(abs, packages, notes))];

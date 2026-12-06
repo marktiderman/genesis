@@ -359,3 +359,41 @@ describe("registry edges and the map", () => {
     expect(r2.nodes.filter((n) => n.type === "route").map((n) => n.id)).toEqual(["route:/", "route:/settings", "route:layout:/"]);
   });
 });
+
+describe("a nested app", () => {
+  it("reads apps/<name> with its own config, tsconfig paths, routes and installed packages", async () => {
+    const root = makeApp(null, {
+      "package.json": JSON.stringify({ name: "web-and-phone" }),
+      "src/routes/__root.tsx": 'import { createRootRoute } from "@tanstack/react-router";\nexport const Route = createRootRoute({});\n',
+      "src/routes/settings.tsx": 'import { createFileRoute } from "@tanstack/react-router";\nexport const Route = createFileRoute("/settings")({ component: () => null });\n',
+      "src/shared/format.tsx": "export function Money() {\n  return null;\n}\n",
+      "apps/phone/package.json": JSON.stringify({ name: "phone", dependencies: { "expo-router": "1" } }),
+      "apps/phone/genesis.config.json": JSON.stringify({ doctor: { src: ["src"], packs: ["native"] } }),
+      "apps/phone/tsconfig.json": JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"], "@shared/*": ["../../src/shared/*"] } } }),
+      "apps/phone/node_modules/@marktiderman/genesis-phone-kit/package.json": JSON.stringify({ name: "@marktiderman/genesis-phone-kit", version: "2.0.0", exports: { ".": { types: "./dist/index.d.ts" } } }),
+      "apps/phone/node_modules/@marktiderman/genesis-phone-kit/dist/index.d.ts": [
+        "/** A round picture of a person. */",
+        "export interface PhoneBadgeProps { size?: number }",
+        "export declare function PhoneBadge(props: PhoneBadgeProps): unknown;",
+      ].join("\n"),
+      "apps/phone/src/components/Inbox.tsx": [
+        'import { PhoneBadge } from "@marktiderman/genesis-phone-kit";',
+        'import { Money } from "@shared/format";',
+        "export function Inbox() {",
+        "  return <PhoneBadge size={2}><Money /></PhoneBadge>;",
+        "}",
+      ].join("\n"),
+      "apps/phone/src/app/_layout.tsx": "export default function Layout() { return null; }\n",
+      "apps/phone/src/app/settings.tsx": 'import { Inbox } from "@/components/Inbox";\nexport default function Settings() { return <Inbox />; }\n',
+    });
+    const { registry } = await buildRegistry(root);
+    const ids = registry.nodes.map((n) => n.id);
+    // The phone's routes name their app, beside the web's own /settings.
+    expect(ids).toEqual(expect.arrayContaining(["route:/settings", "route:apps/phone:/settings", "route:apps/phone:layout:/"]));
+    // Its own components, and a Genesis package installed only under it.
+    expect(ids).toEqual(expect.arrayContaining(["component:apps/phone/src/components/Inbox/Inbox", "component:@marktiderman/genesis-phone-kit/PhoneBadge"]));
+    const uses = (from: string) => registry.edges.filter((e) => e.from === from && e.type === "uses").map((e) => `${e.to} ${e.confidence}`).sort();
+    expect(uses("route:apps/phone:/settings")).toEqual(["component:apps/phone/src/components/Inbox/Inbox exact"]);
+    expect(uses("component:apps/phone/src/components/Inbox/Inbox")).toEqual(["component:@marktiderman/genesis-phone-kit/PhoneBadge exact", "component:src/shared/format/Money exact"]);
+  });
+});
