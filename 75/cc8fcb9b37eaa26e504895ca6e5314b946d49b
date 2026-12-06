@@ -1,0 +1,51 @@
+.changeset/registry.md
+  s_c0536bc38407da::t_d422b4990db31c 14
+docs/REGISTRY.md
+  s_c0536bc38407da::t_f6e9e672ed79ef 51,54-58,64-84,153-159
+packages/genesis-cli/README.md
+  s_c0536bc38407da::t_00e8f8364ec9a1 2005,2089,2091,2094-2095
+packages/genesis-cli/src/inventory/scan.ts
+  s_c0536bc38407da::t_c4e14db822651f 28,34,41,92,99
+packages/genesis-cli/src/mcp/server.ts
+  s_c0536bc38407da::t_37fafef6c4db0d 7,42,172,348-355
+packages/genesis-cli/src/registry/ask.ts
+  s_c0536bc38407da::t_5c99da64db6ae6 9,106-140,152,172-174,176
+packages/genesis-cli/src/registry/build.ts
+  s_c0536bc38407da::t_cc055e89583590 29,36
+packages/genesis-cli/src/registry/collectors/app-source.ts
+  s_c0536bc38407da::t_cfcff9af7dd0f2 1-911
+packages/genesis-cli/src/registry/collectors/inventory.ts
+  s_c0536bc38407da::t_7ac52784f6431e 13,197-211,215,217-218,220,222-223,225,233,236-240,243-247,263
+packages/genesis-cli/src/registry/collectors/screens.ts
+  s_c0536bc38407da::t_af83b352aa94fb 1-153
+packages/genesis-cli/src/registry/collectors/sql-functions.ts
+  s_c0536bc38407da::t_c6789390775e40 1-131
+packages/genesis-cli/src/registry/index.ts
+  s_c0536bc38407da::t_d2256c3d848caa 29
+packages/genesis-cli/src/registry/query.ts
+  s_c0536bc38407da::t_b4fea5057cd3dc 247-251,257-259,323-434
+packages/genesis-cli/src/registry/types.ts
+  s_c0536bc38407da::t_d37b9f86d0929d 48,50
+packages/genesis-cli/test/mcp.test.ts
+  s_c0536bc38407da::t_520953262e3253 88
+packages/genesis-cli/test/registry-edges.test.ts
+  s_c0536bc38407da::t_91fb5288c0ada7 1-292
+packages/genesis-cli/test/registry.test.ts
+  s_c0536bc38407da::t_4169f9047edd52 121,126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "75cc8fcb9b37eaa26e504895ca6e5314b946d49b",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
