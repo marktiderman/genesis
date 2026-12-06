@@ -17,7 +17,6 @@ const SEGMENT_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 
 type Facts = FieldSchema & { readonly sensitive?: boolean };
 
-/** Whether a field may be offered to narrow a list: readable, not sensitive, not the key or scope. */
 /** Whether a person may see a field on a record page: not a key or scope field, not sensitive, readable. */
 function displayable(field: Facts, hidden: ReadonlySet<string>): boolean {
   return !hidden.has(field.name) && !field.sensitive && field.permissions?.read !== false;

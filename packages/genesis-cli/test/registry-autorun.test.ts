@@ -60,6 +60,16 @@ describe("genesisRegistry() for Vite", () => {
     expect(calls).toEqual([root]);
   });
 
+  it("builds once per process when Vite starts a build per environment (client and SSR)", async () => {
+    const calls: string[] = [];
+    const plugin = genesisRegistry({ root: "/app", build: async (r) => (calls.push(r), ok()) }).find((p) => p.apply === "build")!;
+    const ctx = { warn: vi.fn() };
+    const start = plugin.buildStart as (this: unknown) => Promise<void>;
+    await Promise.all([start.call(ctx), start.call(ctx)]);
+    await start.call(ctx);
+    expect(calls).toEqual(["/app"]);
+  });
+
   it("a build that throws or fails still finishes, with a warning", async () => {
     const thrown = await viteBuild(tempApp(), async () => {
       throw new Error("collector exploded");
@@ -94,6 +104,9 @@ describe("genesisRegistry() for Vite", () => {
     const builds = vi.fn(async () => {
       writeFileSync(out, "{}\n");
       fire("change", out);
+      // The engine writes `<out>.<pid>.tmp` and renames it over `out`.
+      fire("add", `${out}.123.tmp`);
+      fire("unlink", `${out}.123.tmp`);
       fire("change", path.join(root, "node_modules/.genesis/registry.json"));
       return ok();
     });

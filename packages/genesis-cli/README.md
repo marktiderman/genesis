@@ -1733,7 +1733,9 @@ which reads the database; run `genesis doctor` in CI for it. Options: `root`, `c
 `strict`, `debounceMs`. `vite` is an optional peer dependency.
 
 `genesisRegistry()` keeps the app's registry (`genesis registry build`) current by itself: it
-builds at the start of every `vite build`, and in `vite dev` at start and once after each burst of
+builds once at the start of every `vite build` (one build for its client and SSR environments),
+so each deploy builds its own commit's registry, which a planned database mirror is to publish; and
+in `vite dev` at start and once after each burst of
 changes. It never fails anything: a build that throws or runs past its time budget is a warning,
 and the last registry stays. It doesn't watch its own output, and the build writes only when the
 content changes, so it can't loop. `genesis init` and `genesis upgrade` add it beside

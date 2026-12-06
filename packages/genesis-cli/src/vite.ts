@@ -155,8 +155,10 @@ export interface GenesisRegistryOptions {
 
 /**
  * `genesisRegistry()` for Vite: keeps the app's registry (`genesis registry build`) current with no
- * one remembering to. It builds at `buildStart`, so every deploy and preview ships its own commit's
- * registry, and in `vite dev` at start and again after a change (debounced). It never fails
+ * one remembering to. It builds at `buildStart`, once per process (Vite 6+ starts a build per
+ * environment, client and SSR, and they share it), so each deploy and preview builds its own commit's
+ * registry, which a planned database mirror is to publish for readers outside the repo. In `vite dev`
+ * it builds at start and again after a change (debounced). It never fails
  * anything: a build that throws or runs out of time is a warning, and the last registry stays. Its
  * own output isn't watched, and the engine writes only when the content changes, so it can't loop.
  *
@@ -176,6 +178,8 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
       warn(`Genesis registry not rebuilt (the last one stays): ${(err as Error).message}`);
     }
   };
+  /** The production build's one registry build, shared by every build environment. */
+  let built: Promise<void> | undefined;
   return [
     {
       name: "genesis-registry:build",
@@ -184,7 +188,8 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
         root = options.root ?? config.root;
       },
       async buildStart() {
-        await attempt((message) => this.warn(message));
+        built ??= attempt((message) => this.warn(message));
+        await built;
       },
     },
     {
@@ -218,7 +223,8 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
         const config = path.resolve(root, options.configPath ?? "genesis.config.json");
         const schedule = (file: string) => {
           const abs = path.resolve(file);
-          if (abs === out) return;
+          // `out` and the engine's temporary file beside it (`<out>.<pid>.tmp`).
+          if (abs === out || abs.startsWith(`${out}.`)) return;
           if (abs !== config) {
             const rel = path.relative(root, abs).split(path.sep).join("/");
             if (rel.startsWith("..") || /(^|\/)(node_modules|\.git|dist)\//.test(rel)) return;

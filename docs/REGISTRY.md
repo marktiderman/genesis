@@ -145,7 +145,8 @@ kinds this way.
 - `genesis registry find|show|uses|similar` (and the MCP tools `registry_find`, `registry_show`,
   `registry_uses`, `registry_similar`) answer from the built file: the genesis-cli README has them.
 - A `postinstall` of `genesis registry build || true` rebuilds it at every install, and
-  `genesisRegistry()` in the Vite config in `vite dev` and at every build. `genesis init` and
+  `genesisRegistry()` in the Vite config in `vite dev` and once per `vite build`, so each deploy builds
+  its own commit's registry (for the planned database mirror to publish). `genesis init` and
   `genesis upgrade` add the `postinstall` to any app, and `genesisRegistry()` only beside a
   `genesisDoctor()` in a plugin array (an upgrade, only when the release it installs has it). Where
   they can't (no `genesisDoctor()`, or a config of another shape), they say so, and the app adds
