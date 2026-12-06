@@ -56,7 +56,7 @@ export function spawnRegistryBuild(root: string, options: RegistryRunOptions = {
       clearTimeout(timer);
       resolve(run);
     };
-    const child = spawn(process.execPath, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, FORCE_COLOR: "0" } });
+    const child = spawn(process.execPath, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, FORCE_COLOR: "0", npm_lifecycle_event: undefined } }); // the child builds in-process, not as a postinstall again
     child.stdout.on("data", (b: Buffer) => (output += b.toString()));
     child.stderr.on("data", (b: Buffer) => (output += b.toString()));
     const timer = setTimeout(() => {

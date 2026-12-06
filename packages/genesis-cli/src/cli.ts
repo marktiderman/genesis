@@ -513,8 +513,16 @@ registryCommand
   .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
   .action(async (opts: { json: boolean; out?: string; budget: string; config?: string; dir: string }) => {
-    const registry = await import("./registry/index.js");
     const budget = Number(opts.budget);
+    if (process.env.npm_lifecycle_event === "postinstall" && !opts.json && !opts.out) {
+      // An install: the build runs in a child that is killed past its budget, as in Vite, since a
+      // collector that spins synchronously can't be stopped in-process and would hang the install.
+      const { spawnRegistryBuild } = await import("./registry-autorun.js");
+      const run = await spawnRegistryBuild(path.resolve(opts.dir), { ...(opts.config ? { configPath: opts.config } : {}), ...(Number.isFinite(budget) && budget > 0 ? { budgetMs: budget } : {}) });
+      console.log(run.ok ? run.output : `Genesis registry not rebuilt (the last one stays): ${run.output}`);
+      return;
+    }
+    const registry = await import("./registry/index.js");
     const result = await registry.runRegistryBuild(path.resolve(opts.dir), {
       ...(opts.config ? { configPath: opts.config } : {}),
       ...(opts.out ? { out: opts.out } : {}),

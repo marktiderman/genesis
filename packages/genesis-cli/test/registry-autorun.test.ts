@@ -1,4 +1,5 @@
 // @feat:cli-registry
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -199,6 +200,20 @@ describe("the autorun on the real engine", () => {
     expect(warnings.join("\n")).not.toMatch(/not rebuilt/);
     expect(built(root, "build/registry.json").nodes.map((n) => n.id)).toContain("view:tasksView");
   });
+});
+
+describe("the postinstall on the real engine", () => {
+  const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  it.skipIf(!existsSync(CLI))("a collector that spins doesn't hang the install: it is killed past the budget, and the install goes on", () => {
+    const root = tempApp({
+      "package.json": JSON.stringify({ name: "spins" }),
+      "genesis.config.json": JSON.stringify({ registry: { plugins: ["./registry/spin.mjs"] } }),
+      "registry/spin.mjs": 'export default { name: "spin", collect() { for (;;) {} } };\n',
+    });
+    const run = spawnSync(process.execPath, [CLI, "registry", "build", "-d", root, "--budget", "100"], { env: { ...process.env, npm_lifecycle_event: "postinstall" }, encoding: "utf8", timeout: 30_000 });
+    expect(run.status).toBe(0);
+    expect(run.stdout).toMatch(/not rebuilt \(the last one stays\): stopped after 5100 ms/);
+  }, 40_000);
 });
 
 describe("what init and upgrade write into an app", () => {
