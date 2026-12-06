@@ -1339,6 +1339,34 @@ export const noteRecordView = defineRecordView(notesView, {
   `record-peek` (`data-open`), `record-page-cover`, `record-page-icon`, `record-page-title`,
   `record-page-properties` and `record-page-body`.
 
+## Free by default
+
+A resource contract is a working list before anyone writes a view for it, the way a new list in a
+document library has its views, forms and settings the moment it exists.
+
+- `toDefaultView(contract, definition?)` (genesis-core/resource-view) is `defineView` with what the
+  contract alone says: its default columns and form, a tab per value of its lifecycle enum
+  (`status`, `state` or `stage`, else its first enum, up to eight values, "All" first), a choice
+  filter for each other enum and yes/no field, and Export CSV. A `definition` merges over it key by
+  key, so an app names tones or labels without writing the rest.
+- `toDefaultRecordView(contractOrView, definition?)` is the record page: the `document` template
+  with every readable field as a property (to read), and a "Details" settings section with every
+  field the view writes in place (to edit). Given an app's view, it uses that view.
+- `<ResourceSettings view>` (genesis-ui/data) is the standard settings page, read-only: General,
+  Columns (each column's field type and rules), Kinds (from enums), Views (the view, its record page
+  and people's saved views from the app's store), Actions, and Data (Export CSV, and Open in grid
+  with `onOpenGrid`). The app fills the rest: `navigation` (the feature's switch), `describeAccess`,
+  `recycleBin` and `history`; a section it gives nothing for is left out. `sections` adds its own.
+
+An app's own view replaces the default: `ownView ?? toDefaultView(contract)`.
+
+```tsx
+const view = toDefaultView(courses);
+<ResourceView view={view} />;
+<RecordView view={toDefaultRecordView(view)} row={course} presentation="peek" />;
+<ResourceSettings view={view} onOpenGrid={() => openGrid(view.resource)} />;
+```
+
 ## Custom views
 
 <!-- api: CustomViewProps<any>, UseViewListOptions<any> -->

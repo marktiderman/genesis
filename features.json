@@ -1164,6 +1164,55 @@
       "flags": []
     },
     {
+      "id": "resource-defaults",
+      "name": "Lists free by default",
+      "summary": "Any resource contract is a working list with no view written: toDefaultView derives an all-items view (defineView's columns and form, tabs from its lifecycle enum, a choice filter per other enum and yes/no field, Export CSV), toDefaultRecordView a record page (every readable field to read, every in-place editable field in a Details form), and <ResourceSettings> the standard settings page (General, Columns with each field type, Kinds, Views with saved views, Actions, then the app's Navigation, Who can see, Recycle bin, History and Open in grid). An app's own view replaces the default.",
+      "status": "building",
+      "claimedBy": "claude/registry-defaults",
+      "kind": "pattern",
+      "keywords": [
+        "default view",
+        "all items",
+        "free by default",
+        "list settings",
+        "toDefaultView",
+        "toDefaultRecordView",
+        "ResourceSettings",
+        "generated list"
+      ],
+      "platforms": {
+        "web": "building"
+      },
+      "entry": {
+        "web": "@marktiderman/genesis-ui/data"
+      },
+      "extends": "resource-page",
+      "owner": "mark",
+      "apps": [
+        "web"
+      ],
+      "audience": [
+        "developer"
+      ],
+      "acceptance": [
+        "A contract with no view written renders as a list, a record page with its display and edit forms, and a settings page.",
+        "An app's definition passed to toDefaultView wins key by key, and an app's own view replaces it."
+      ],
+      "reviewedAt": "2026-12-06",
+      "links": {
+        "code": [
+          "packages/core/src/resource-view/defaults.ts",
+          "packages/ui/src/components/data/resource-view/ResourceSettings.tsx"
+        ],
+        "docs": [
+          "docs/RESOURCE-VIEW.md"
+        ]
+      },
+      "visibility": "customer",
+      "access": "all",
+      "flags": []
+    },
+    {
       "id": "list-emphasis",
       "name": "Row tone, emphasis and column hints",
       "summary": "A view's rowTone(row) gives a row a leading bar and a tinted surface from the status tokens; a field's emphasis (title, secondary, muted) sets how strongly its column reads; a field's sortable, hideBelow and width reach the table. DataTable gains rowTone, rowClassName, groups, footer and rowContextMenu, and a column's emphasis.",

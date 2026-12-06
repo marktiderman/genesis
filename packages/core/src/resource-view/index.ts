@@ -4,6 +4,7 @@
 
 export { boardChoices, boardProblems, calendarProblems, defineView, galleryProblems, inboxProblems, deriveDisplay, plural, singular, valueText, ViewDefinitionError } from "./define-view";
 export { initialsOf, rowPicture } from "./picture";
+export { toDefaultRecordView, toDefaultView } from "./defaults";
 export { groupRows, groupTotals, type GroupRowsOptions, type RowGroup } from "./group";
 export {
   decodeFilterValue,
