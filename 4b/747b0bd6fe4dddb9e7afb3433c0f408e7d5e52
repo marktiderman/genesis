@@ -1,0 +1,40 @@
+packages/genesis-cli/src/registry/contract.ts
+  s_c0536bc38407da::t_5b039b5db981dd 1-125
+  s_c0536bc38407da::t_e6023006fb6752 126-135
+packages/genesis-cli/test/registry-query.test.ts
+  s_c0536bc38407da::t_f0d9f0ffffe92a 1-201
+  s_c0536bc38407da::t_bcf4e2c6064277 202
+packages/genesis-cli/src/registry/ask.ts
+  s_c0536bc38407da::t_1f90debab62761 1-124
+packages/genesis-cli/test/fixtures/registry/registry.json
+  s_c0536bc38407da::t_d3487ed62a1379 1-206
+packages/genesis-cli/src/registry/query.ts
+  s_c0536bc38407da::t_1115ce22a9c986 1-294
+  s_c0536bc38407da::t_37004858a306a9 295-299
+.changeset/registry-query.md
+  s_c0536bc38407da::t_a5b788c6f4a0ab 1-5
+packages/genesis-cli/README.md
+  s_c0536bc38407da::t_2970436e0f5fa4 1973-1976,2049-2066
+packages/genesis-cli/src/cli.ts
+  s_c0536bc38407da::t_25f9bfe85b607f 15,38,482-484
+packages/genesis-cli/src/mcp/server.ts
+  s_c0536bc38407da::t_4a1de174b87bc0 6-7,40-42,172,306-350,469
+packages/genesis-cli/test/mcp.test.ts
+  s_c0536bc38407da::t_a4b8c8b24628c6 88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4b747b0bd6fe4dddb9e7afb3433c0f408e7d5e52",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
