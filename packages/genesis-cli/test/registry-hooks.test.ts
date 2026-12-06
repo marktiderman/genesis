@@ -262,7 +262,7 @@ describe("purposes the declarations don't carry", () => {
         sourcesContent: [
           [
             "/**",
-            " * @feat:talk",
+            " * @" + "feat:talk", // split, so the features check doesn't read the fixture as this test's tag
             " * A room's details: its picture, its name and its members.",
             " */",
             "export const SLACK = 4;",
