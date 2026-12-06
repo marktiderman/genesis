@@ -1,0 +1,27 @@
+/**
+ * The registry (`genesis registry build`): every piece an app has, generated from its code each
+ * time as nodes and edges, with each node's purpose and options. A build output and a report,
+ * never a gate. See docs/REGISTRY.md and ADR 0032.
+ */
+export * from "./types.js";
+export type { Collector, CollectContext, CollectOutput } from "./collector.js";
+export {
+  buildRegistry,
+  runRegistryBuild,
+  readRegistry,
+  writeRegistry,
+  serializeRegistry,
+  registryPath,
+  emptyRegistry,
+  formatRegistrySummary,
+  CORE_COLLECTORS,
+  DEFAULT_REGISTRY_OUT,
+  DEFAULT_BUDGET_MS,
+  type BuildRegistryOptions,
+  type RegistryBuild,
+  type RunRegistryBuildResult,
+} from "./build.js";
+export { inventoryCollector } from "./collectors/inventory.js";
+export { featuresCollector } from "./collectors/features.js";
+export { settingsCollector } from "./collectors/settings.js";
+export { componentsCollector } from "./collectors/components.js";

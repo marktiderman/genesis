@@ -149,6 +149,8 @@ export interface ScannedView extends InventoryLocation {
   /** The contract argument as written. */
   contract: string;
   actions: string[];
+  /** The keys its options object sets (`segments`, `filters`, `open`…), in order. */
+  keys: string[];
 }
 
 export interface ScannedDefaults extends InventoryLocation {
@@ -201,6 +203,8 @@ export interface AppScan {
   tables: Map<string, InventoryLocation & { schema: string }>;
   /** Functions a migration creates, unqualified; null when there is no migrations folder. */
   migrationFunctions: Set<string> | null;
+  /** Database views a migration creates (and doesn't drop later), by unqualified name. */
+  migrationViews: Map<string, InventoryLocation & { schema: string }>;
   migrationCount: number;
   /** Function names an `accessRules` spec in a test names. */
   testedFunctions: Set<string>;
@@ -215,10 +219,11 @@ export interface AppScan {
 const TARGETS = new Set(["none", "one", "many"]);
 
 /** The migrations' tables (created and not dropped later) and functions. */
-function readMigrations(root: string, config: DoctorConfig): Pick<AppScan, "tables" | "migrationFunctions" | "migrationCount"> {
+function readMigrations(root: string, config: DoctorConfig): Pick<AppScan, "tables" | "migrationFunctions" | "migrationViews" | "migrationCount"> {
   const dir = path.join(root, config.supabase?.migrations ?? DEFAULT_MIGRATIONS);
   const tables = new Map<string, InventoryLocation & { schema: string }>();
-  if (!existsSync(dir)) return { tables, migrationFunctions: null, migrationCount: 0 };
+  const views = new Map<string, InventoryLocation & { schema: string }>();
+  if (!existsSync(dir)) return { tables, migrationFunctions: null, migrationViews: views, migrationCount: 0 };
   const functions = new Set<string>();
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
   const name = String.raw`((?:"?[\w$]+"?\s*\.\s*)?"?[\w$]+"?)`;
@@ -226,7 +231,9 @@ function readMigrations(root: string, config: DoctorConfig): Pick<AppScan, "tabl
     const rel = path.relative(root, path.join(dir, f)).split(path.sep).join("/");
     // `--` comments blanked to spaces, line numbers kept.
     const sql = readFileSync(path.join(dir, f), "utf8").replace(/--[^\n]*/g, (c) => " ".repeat(c.length));
-    const events: Array<{ at: number; kind: "create" | "drop" | "fn"; name: string }> = [];
+    const events: Array<{ at: number; kind: "create" | "drop" | "fn" | "view" | "dropView"; name: string }> = [];
+    for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?${name}`, "gi"))) events.push({ at: m.index ?? 0, kind: "view", name: m[1]!.replace(/\s/g, "") });
+    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?${name}`, "gi"))) events.push({ at: m.index ?? 0, kind: "dropView", name: m[1]!.replace(/\s/g, "") });
     for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:(?:global\s+|local\s+)?(?:temp|temporary)\s+|unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?${name}`, "gi"))) {
       if (/\b(?:temp|temporary)\b/i.test(m[0])) continue;
       events.push({ at: m.index ?? 0, kind: "create", name: m[1]!.replace(/\s/g, "") });
@@ -238,10 +245,12 @@ function readMigrations(root: string, config: DoctorConfig): Pick<AppScan, "tabl
       const bare = unqualified(clean);
       if (e.kind === "fn") functions.add(bare);
       else if (e.kind === "drop") tables.delete(bare);
+      else if (e.kind === "dropView") views.delete(bare);
+      else if (e.kind === "view") views.set(bare, { file: rel, line: lineAt(sql, e.at), schema: clean.includes(".") ? clean.slice(0, clean.lastIndexOf(".")) : "public" });
       else tables.set(bare, { file: rel, line: lineAt(sql, e.at), schema: clean.includes(".") ? clean.slice(0, clean.lastIndexOf(".")) : "public" });
     }
   }
-  return { tables, migrationFunctions: functions, migrationCount: files.length };
+  return { tables, migrationFunctions: functions, migrationViews: views, migrationCount: files.length };
 }
 
 /** The function names `accessRules` specs in the app's tests name. */
@@ -375,7 +384,7 @@ export function scanApp(root: string, files: readonly SourceFile[], config: Doct
           if (n) names.push(n);
         }
       }
-      views.push({ name: assignedName(blank, c.at), resource: resourceOfContract(first.text), contract: first.text.trim(), actions: names, file: file.path, line: lineAt(file.code, c.at) });
+      views.push({ name: assignedName(blank, c.at), resource: resourceOfContract(first.text), contract: first.text.trim(), actions: names, keys: options ? [...entries(options).keys()] : [], file: file.path, line: lineAt(file.code, c.at) });
     }
     // resourceActions(view, options?) and actionsOfView(view).
     for (const c of calls(file, "resourceActions")) {

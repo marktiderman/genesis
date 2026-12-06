@@ -3874,6 +3874,45 @@
       "flags": []
     },
     {
+      "id": "cli-registry",
+      "name": "genesis registry",
+      "summary": "A generated map of what an app has (ADR 0032): features, flags, tables with their columns, resources, views, actions, database functions, events, settings, and every component of every installed Genesis package, used or not, each with its purpose and options. Written as JSON by genesis registry build from the inventory's one scan; a build output, never a gate.",
+      "status": "building",
+      "kind": "tool",
+      "keywords": [
+        "registry",
+        "map",
+        "components",
+        "options",
+        "purpose"
+      ],
+      "owner": "mark",
+      "apps": [
+        "cli"
+      ],
+      "audience": [
+        "developer"
+      ],
+      "acceptance": [
+        "genesis registry build writes the registry and exits 0 whatever it finds; what it can't read is a note.",
+        "A component no file imports is in it with its options.",
+        "genesis inventory --json is unchanged."
+      ],
+      "reviewedAt": "2026-12-06",
+      "links": {
+        "code": [
+          "packages/genesis-cli/src/registry"
+        ],
+        "docs": [
+          "docs/REGISTRY.md",
+          "docs/adr/0032-registry.md"
+        ]
+      },
+      "visibility": "customer",
+      "access": "all",
+      "flags": []
+    },
+    {
       "id": "cli-introspect",
       "name": "genesis introspect",
       "summary": "Writes a checked-in contract of every table from the Postgres catalog or a PostgREST OpenAPI document; --check catches drift in CI.",

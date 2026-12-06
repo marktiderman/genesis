@@ -39,6 +39,7 @@ export default defineConfig([
       scaffolder: "src/scaffolder.ts",
       doctor: "src/doctor/index.ts",
       inventory: "src/inventory/index.ts",
+      registry: "src/registry/index.ts",
       verify: "src/verify/index.ts",
       vite: "src/vite.ts",
       expo: "src/expo.ts",

@@ -122,3 +122,13 @@ The ten pieces of how an app looks and works (ADR 0018). Each combines freely wi
 | **action** | a user-invoked operation on a record (RecordView `actions`, `runAction`). |  |
 | **step** | always qualified: boot step, install step, form step. |  |
 | **status vs stability** | a *feature* has a `status` (idea … retired). An exported *symbol* has a `@stability` (Experimental, Beta, Stable, Deprecated). Never mix the two. |  |
+
+## The registry (tooling)
+
+| Term | Definition | Don't use |
+|---|---|---|
+| **registry** | the generated map of what an app has, written by `genesis registry build` (ADR 0032). A build output: never kept by hand, never committed. The feature registry (`defineFeatures`) is always called that in full. | catalog (the catalog is the CLI's list of needs and primitives), index, manifest. |
+| **node** | one thing in the registry, with an id `type:name` (`table:public.orders`, `component:<package>/TimePicker`), a purpose and its options. | entry, item, symbol. |
+| **edge** | a typed link between two nodes (`partOf`, `uses`, `actsOn`, `opens`, `gatedBy`), `exact` or `heuristic`. | relation, link (as a type). |
+| **gap** | a need nothing in Genesis or the app covers yet. A piece an app invented is not a gap: it is a node of layer `app`. | missing primitive, hole. |
+| **collector** | a function that reads one part of an app and returns nodes, edges and notes (`Collector`). Genesis ships the core ones. | scanner (the doctor's file scan is the one scanner), plugin, extractor. |

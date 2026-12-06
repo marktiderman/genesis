@@ -1,0 +1,66 @@
+# The registry: every piece an app has, generated from its code
+
+`genesis registry build` reads an app once and writes what it has as JSON: its features and flags,
+tables (with their columns), resources, views, actions, database functions, events and settings,
+and every component of every installed Genesis package, used or not, each with what it is for
+(`purpose`) and how to configure it (`options`). ADR 0032 is where it comes from.
+
+**A build output, not a gate.** Like a compiler's output it is generated from the code each time,
+never written by hand and never committed. It never exits non-zero: what it can't read is a note.
+
+## Use
+
+```sh
+genesis registry build                 # write it; print counts and notes
+genesis registry build --json          # print the registry itself
+genesis registry build --out reg.json --budget 5000 -d apps/web
+genesis registry                       # the last build's summary (builds when there is none)
+```
+
+It writes `node_modules/.genesis/registry.json`, which every app already ignores. Set another
+path with `--out`, or in `genesis.config.json`:
+
+```json
+{ "registry": { "out": ".genesis/registry.json" } }
+```
+
+The file changes only when what it records changes, so a watcher isn't woken for nothing.
+
+## What's in it
+
+```ts
+import { buildRegistry, type Registry } from "@marktiderman/genesis-cli/registry";
+```
+
+- `nodes`, sorted by id (`type:name`). Each has a `type`, a `layer` (`genesis`, `package:<name>` or
+  `app`), the collector that found it (`by`), where it is (`at`), `purpose`, `options` and `data`.
+- `edges` between nodes: `partOf`, `uses`, `actsOn`, `opens`, `gatedBy`, each `exact` or
+  `heuristic`, with where it was read (`via`).
+- `notes`: what couldn't be read. `unresolved-ref` (a reference to nothing found),
+  `duplicate-id`, `collector-failed`, `stale-contract` (the generated contract and the migrations
+  disagree: re-run `genesis introspect`), `unreadable`, `time-budget`.
+- `inputs.hash`: a hash of what was read. There are no timestamps, so the same code gives the same
+  bytes.
+
+| Node type | Id | Read from |
+| --- | --- | --- |
+| feature, flag | `feature:<id>`, `flag:<name>` | the feature registry (`defineFeatures`) |
+| table | `table:<schema>.<name>` | the migrations; columns from the generated contract. A database view the contract lists is variant `view` |
+| resource | `resource:<name>` | a resource that isn't a migration table |
+| view, action, event | `view:<name>`, `action:<id>`, `event:<id>` | `defineView`, `defineAction` and the defaults, `defineEvent` |
+| function | `function:<name>` | the database functions the provider declares |
+| setting | `setting:<key>` | installed packages' `defineSettings` |
+| component | `component:<package>/<Name>` | every installed Genesis package's types: an export `Name` with a `NameProps` type |
+
+A component's options are its props: a union of two or more string literals is a `variant` with its
+`values`, a `ReactNode`, element or component type is a `slot`, the rest a `prop`. `@default` in a
+prop's JSDoc gives its default. Its purpose is its JSDoc, else the catalog's need that names it.
+
+## How it's built
+
+The registry is the inventory's scan (docs/INVENTORY.md) turned into nodes, plus collectors for
+what the inventory doesn't read. There is one scan: `genesis inventory` prints the inventory of the
+same build. A collector is `{ name, layer, collect(ctx, out) }`; it runs in order, sees the nodes
+earlier ones found, and hands back nodes, edges and notes. A collector that throws, or a build past
+its time budget (20 seconds by default), is a note, and the rest of the registry is kept. When the
+whole build fails, the last good file is kept with a note (or an empty one written).

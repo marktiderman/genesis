@@ -12,6 +12,7 @@
  *   npx @marktiderman/genesis-cli fix [rule|fixId] [--plan] [--yes] [--expect <hash>] [--json] [--offline]
  *   npx @marktiderman/genesis-cli primitives [--json]
  *   npx @marktiderman/genesis-cli inventory [--json|--md] [--check --provider <module>] [-d <dir>]
+ *   npx @marktiderman/genesis-cli registry [build] [--json] [--out <file>] [-d <dir>]
  *   npx @marktiderman/genesis-cli agents [--check] [--hooks] [--mcp]
  *   npx @marktiderman/genesis-cli mcp [--offline]
  *   npx @marktiderman/genesis-cli features build|check|find [--registry <file>] [--flags-file <file>]
@@ -457,8 +458,10 @@ program
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
   .action(async (opts: { json: boolean; md: boolean; check: boolean; provider?: string; config?: string; dir: string }) => {
     const inventory = await import("./inventory/index.js");
+    const registry = await import("./registry/index.js");
     const root = path.resolve(opts.dir);
-    let result = inventory.buildInventory(root, opts.config ? { configPath: opts.config } : {});
+    // The inventory is read from the registry's one scan; its JSON is unchanged.
+    let result = (await registry.buildRegistry(root, { ...(opts.config ? { configPath: opts.config } : {}), collectors: [registry.inventoryCollector] })).inventory;
     if (opts.check) {
       let provider: unknown = null;
       if (opts.provider) {
@@ -475,6 +478,48 @@ program
     }
     // A report, not a gate: exit 0 whatever it finds.
     console.log(opts.json ? JSON.stringify(result, null, 2) : inventory.formatInventory(result).trimEnd());
+  });
+
+const registryCommand = program
+  .command("registry")
+  .description("The registry: every piece the app has (features, flags, tables, resources, views, actions, functions, events, settings, and every installed Genesis component with its options), generated from the code. A build output and a report, never a gate")
+  .option("--json", "Print the registry as JSON", false)
+  .option("--out <file>", "The registry file, app-relative (default: genesis.config.json registry.out, else node_modules/.genesis/registry.json)")
+  .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .action(async (opts: { json: boolean; out?: string; config?: string; dir: string }) => {
+    // The summary of the last build; builds first when there is none. Exit 0 whatever it finds.
+    const registry = await import("./registry/index.js");
+    const root = path.resolve(opts.dir);
+    let current = registry.readRegistry(root, opts.out);
+    let where = registry.registryPath(root, opts.out);
+    if (!current) {
+      const built = await registry.runRegistryBuild(root, { ...(opts.config ? { configPath: opts.config } : {}), ...(opts.out ? { out: opts.out } : {}) });
+      current = built.registry;
+      where = built.path;
+    }
+    console.log(opts.json ? registry.serializeRegistry(current).trimEnd() : registry.formatRegistrySummary(current, where));
+  });
+
+registryCommand
+  .command("build")
+  .description("Build the registry from the code and write it (only when it changed). Never fails: a collector that throws becomes a note, and a failed build keeps the last good registry")
+  .option("--json", "Print the registry as JSON instead of the summary", false)
+  .option("--out <file>", "The registry file, app-relative (default: genesis.config.json registry.out, else node_modules/.genesis/registry.json)")
+  .option("--budget <ms>", "The time budget in milliseconds; collectors past it are skipped with a note", String(20_000))
+  .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .action(async (opts: { json: boolean; out?: string; budget: string; config?: string; dir: string }) => {
+    const registry = await import("./registry/index.js");
+    const budget = Number(opts.budget);
+    const result = await registry.runRegistryBuild(path.resolve(opts.dir), {
+      ...(opts.config ? { configPath: opts.config } : {}),
+      ...(opts.out ? { out: opts.out } : {}),
+      ...(Number.isFinite(budget) && budget > 0 ? { budgetMs: budget } : {}),
+    });
+    if (opts.json) console.log(registry.serializeRegistry(result.registry).trimEnd());
+    else console.log(`${result.changed ? "✔ Wrote" : "= Unchanged:"} ${result.path}${result.kept ? " (the build failed; the last good registry is kept)" : ""}\n\n${registry.formatRegistrySummary(result.registry)}`);
+    // A build output, never a gate: exit 0.
   });
 
 program

@@ -2,8 +2,9 @@
 
 `genesis inventory` maps an app's resources and actions from its code: which writes are declared
 (an action, or the provider's named functions), which go around them, and which declared database
-functions have no access-rule test. There is no registry file to keep: it is read from the code
-each time, so it can't drift from it. ADR 0030 (point 7) is where it comes from.
+functions have no access-rule test. There is no file to keep: it is read from the code each time,
+so it can't drift from it. ADR 0030 (point 7) is where it comes from. Its scan is the registry's
+(docs/REGISTRY.md): `genesis inventory` prints the inventory of the same build.
 
 **A report, not a gate.** It never exits non-zero for what it finds, nothing in CI runs it, and the
 doctor's recommendations built on it are `info` only (below). It exits non-zero only when it can't
