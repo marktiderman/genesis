@@ -45,8 +45,9 @@ export interface NodeOption {
    * - `setting`: a setting's value (`defineSettings`).
    * - `action`: a view's named action.
    * - `option`: a key a declaration sets (a view's `segments`, `filters`, `open`…).
+   * - `param`: a database function's parameter (`type` is its SQL type).
    */
-  kind: "prop" | "variant" | "slot" | "column" | "setting" | "action" | "option";
+  kind: "prop" | "variant" | "slot" | "column" | "setting" | "action" | "option" | "param";
   /** As written in the declaration (a TypeScript type, a field type, a setting type). */
   type?: string;
   required?: boolean;

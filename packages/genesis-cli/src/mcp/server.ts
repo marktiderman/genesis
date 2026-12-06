@@ -4,7 +4,7 @@
  *
  * - **Read-only tools** (`readOnlyHint`): doctor_run, doctor_explain, settings_catalogue,
  *   settings_get, upgrades_status, catalog_search, inventory, registry_find, registry_show,
- *   registry_uses, registry_similar, fix_plan and settings_propose. A plan is data:
+ *   registry_uses, registry_similar, registry_map, fix_plan and settings_propose. A plan is data:
  *   the files with the hash of the text each expects, the commands, the secrets by name, and a
  *   hash of the whole. Planning writes nothing.
  * - **One write tool, fix_apply {fixId, hash}.** It plans again and refuses a stale hash, then
@@ -39,7 +39,7 @@ import { boundedJson, clip, hasSecretLiteral, scrub, scrubStream, secretValues, 
 import { guardChildStdio } from "./stdio.js";
 import { openRegistry } from "../registry/ask.js";
 import type { Registry } from "../registry/types.js";
-import { resolveFind, resolveShow, resolveSimilar, resolveUses } from "../registry/query.js";
+import { resolveFind, resolveMap, resolveShow, resolveSimilar, resolveUses } from "../registry/query.js";
 import { boundedPlan, catalogSearch, cliPackageDir, explainRule, findingsReport, resolveFixTarget, slimFinding, ToolInputError, type FixTarget } from "./doctor.js";
 import {
   CatalogueError,
@@ -169,7 +169,7 @@ function cliVersion(): string {
 const INSTRUCTIONS = [
   "Genesis's doctor, settings and fixes for this app.",
   "Start with doctor_run; doctor_explain says what a rule means, catalog_search what to use for a need, inventory what the app writes and how.",
-  "Before building something, registry_find says whether the app or Genesis already has it, registry_show how to configure it, registry_uses what depends on it and registry_similar what looks like it.",
+  "Before building something, registry_find says whether the app or Genesis already has it, registry_show how to configure it, registry_uses what depends on it, registry_similar what looks like it and registry_map a feature's routes, views, components and tables.",
   "Every change is a plan the person approves: fix_plan or settings_propose return a plan and its hash, writing nothing.",
   "Show the person the plan, then call fix_apply {fixId, hash}: the person is asked to approve it before anything is written.",
   "If the client can't ask, fix_apply returns the command the person runs. Secrets are never values here: settings_get says only whether each is set.",
@@ -344,6 +344,14 @@ export function createGenesisMcpServer(options: GenesisMcpOptions): Server {
         inputSchema: schema(idArg, ["id"]),
         readOnly: true,
         run: (args) => ask((r) => resolveSimilar(r, args.id as string))(),
+      },
+      {
+        name: "registry_map",
+        title: "A feature's map",
+        description: "One feature's chain, read off the code: its routes, the views and components they use, each view's tables and actions and the screens that render it, its nav items and database functions, each link with file, line and confidence.",
+        inputSchema: schema({ feature: str("A feature id (courses) or feature:courses.", 300) }, ["feature"]),
+        readOnly: true,
+        run: (args) => ask((r) => resolveMap(r, args.feature as string))(),
       },
     ];
   };

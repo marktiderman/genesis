@@ -10,6 +10,7 @@ import { DEFAULT_CONTRACT_OUT } from "../../doctor/contracts.js";
 import { unqualified } from "../../inventory/scan.js";
 import type { Collector, CollectContext, CollectOutput } from "../collector.js";
 import { leadingDoc } from "../docs.js";
+import { readSqlFunctions, type SqlFunction } from "./sql-functions.js";
 import type { NodeId, NodeOption } from "../types.js";
 
 /** A column as `genesis introspect` writes it. */
@@ -193,16 +194,35 @@ export const inventoryCollector: Collector = {
       if (v.resource) out.edge(id, "uses", resourceId(v.resource), "exact", { file: v.file, line: v.line });
     }
 
-    // Database functions the provider declares.
+    // Database functions: every one the migrations create (`function:<schema>.<name>`), with the
+    // provider's declared uses on it; one the provider names that no migration creates keeps its bare name.
+    const sqlFns = readSqlFunctions(ctx.root, ctx.config);
+    const sqlByBare = new Map<string, SqlFunction>();
+    for (const f of [...sqlFns.values()].sort((a, b) => Number(a.schema !== "public") - Number(b.schema !== "public"))) if (!sqlByBare.has(f.name)) sqlByBare.set(f.name, f);
+    const fnId = (name: string): NodeId => {
+      const q = name.includes(".") ? sqlFns.get(name.replace(/"/g, "")) : sqlByBare.get(unqualified(name));
+      return q ? `function:${q.schema}.${q.name}` : `function:${unqualified(name)}`;
+    };
+    const sqlNode = (f: SqlFunction) => ({
+      ...(f.purpose ? { purpose: f.purpose } : {}),
+      options: f.params,
+      at: { file: f.file, line: f.line },
+      data: { schema: f.schema, ...(f.returns ? { returns: f.returns } : {}), ...(f.overloads > 1 ? { overloads: f.overloads } : {}) },
+    });
     const providerAt = new Map(scan.providers.map((p) => [p.name, { file: p.file, line: p.line }]));
     const fnUses = new Map<string, typeof inv.functions>();
     for (const f of inv.functions) fnUses.set(unqualified(f.name), [...(fnUses.get(unqualified(f.name)) ?? []), f]);
+    const declaredIds = new Set<NodeId>();
     for (const [name, uses] of fnUses) {
+      const sql = sqlByBare.get(name);
+      const base = sql ? sqlNode(sql) : { data: {} };
       const id = out.node({
-        id: `function:${name}`,
+        id: fnId(uses[0]!.name),
         type: "function",
-        name,
+        name: sql ? `${sql.schema}.${sql.name}` : name,
+        ...base,
         data: {
+          ...base.data,
           uses: uses.map((u) => ({ resource: u.resource, use: u.use })),
           accessRuleTest: uses[0]!.accessRuleTest,
           inMigrations: uses[0]!.inMigrations,
@@ -210,10 +230,20 @@ export const inventoryCollector: Collector = {
           statuses: [...new Set(uses.flatMap((u) => u.statuses))],
         },
       });
+      declaredIds.add(id);
       for (const u of uses) {
         const via = providerAt.get(u.resource);
-        if (via) out.edge(id, "actsOn", resourceId(u.resource), "exact", via);
+        if (via) {
+          out.edge(id, "actsOn", resourceId(u.resource), "exact", via);
+          // The resource's own writes and actions need it: `uses function` lists the resources that declare it.
+          out.edge(resourceId(u.resource), "uses", id, "exact", via);
+        }
       }
+    }
+    for (const f of [...sqlFns.values()].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
+      const id: NodeId = `function:${f.schema}.${f.name}`;
+      if (declaredIds.has(id)) continue;
+      out.node({ id, type: "function", name: `${f.schema}.${f.name}`, ...sqlNode(f), data: { ...sqlNode(f).data, declared: false } });
     }
 
     // Actions.
@@ -230,7 +260,7 @@ export const inventoryCollector: Collector = {
       });
       if (a.resource) out.edge(id, "actsOn", resourceId(a.resource), "exact", { file: a.file, line: a.line });
       for (const fn of a.executor.functions) {
-        if (fnUses.has(unqualified(fn))) out.edge(id, "uses", `function:${unqualified(fn)}`, a.executor.kind === "provider" ? "exact" : "heuristic", { file: a.file, line: a.line });
+        if (fnUses.has(unqualified(fn)) || sqlByBare.has(unqualified(fn))) out.edge(id, "uses", fnId(fn), a.executor.kind === "provider" ? "exact" : "heuristic", { file: a.file, line: a.line });
       }
     }
 
