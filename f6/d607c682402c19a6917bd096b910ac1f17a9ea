@@ -1,0 +1,39 @@
+packages/genesis-cli/src/doctor/registry-hooks.ts
+  s_c0536bc38407da::t_afc681ac070cae 1-150
+packages/genesis-cli/test/registry-hooks.test.ts
+  s_c0536bc38407da::t_66318854f260c4 1-170
+packages/genesis-cli/README.md
+  s_c0536bc38407da::t_c16f904cd6e8e1 1825-1837
+packages/genesis-cli/src/doctor/registry-port.ts
+  s_c0536bc38407da::t_4a74cca687f113 1-93
+.changeset/registry-agent-hooks.md
+  s_c0536bc38407da::t_dac1e28a389688 1-6
+packages/genesis-cli/src/cli.ts
+  s_c0536bc38407da::t_614bca3809d3eb 523-533,539-540,551-562
+packages/genesis-cli/src/doctor/agent-hooks.ts
+  s_c0536bc38407da::t_97fb7f9af0e083 7-9,28-37,59,69-76,86-90,105-111
+packages/genesis-cli/src/doctor/index.ts
+  s_c0536bc38407da::t_6e7bbcccbe3c6e 576-578
+packages/genesis-cli/src/doctor/primitives.ts
+  s_c0536bc38407da::t_3213eb1ed407ce 58,171-172
+packages/genesis-cli/src/fix/builtin.ts
+  s_c0536bc38407da::t_7006c06036644e 106
+packages/ui/SKILL.md
+  s_c0536bc38407da::t_6afa430bfde50c 10-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f6d607c682402c19a6917bd096b910ac1f17a9ea",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
