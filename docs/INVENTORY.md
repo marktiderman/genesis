@@ -163,3 +163,38 @@ nothing else:
 on what they return (`const chat = createChatClient(…); chat.send(…)`, or
 `createChatClient(…).send(…)`) is reported with the action id that replaces it. `actions` may be a
 list of these.
+
+## Opportunities: the same shape under another name
+
+`genesis registry opportunities` reads the built registry (`genesis registry build`) and proposes
+merges: two tables sharing most of their columns, two components sharing most of their props, two
+declarations (views, `define*` modules, registry-shaped lists) with the same fields, one list of
+labels or ids kept in two places, and two pieces of one type whose names are the same words, a
+letter apart, or synonyms. Each opportunity has a kind, the nodes, evidence (the file and line each
+was read from), a confidence, a plain-words proposal and a stable id. Nothing merges on its own:
+each one is a decision for a person. Like the inventory, it never fails for what it finds.
+
+```sh
+genesis registry opportunities            # text, most confident first
+genesis registry opportunities --json     # the Opportunity[] JSON
+genesis registry opportunities --report   # send them to the configured reporter
+genesis registry opportunities --all      # also pairs inside the installed packages
+```
+
+Where `--report` sends them is a port: `registry.reporter` in genesis.config.json names a built-in
+(`"stdout"`, the default, or `"json"`), or a module of the app's, alone or with options
+(`["./scripts/opportunities.ts", { "board": "decisions" }]`). A reporter that files opportunities
+somewhere skips the ids it has already filed.
+
+```ts
+import { defineOpportunityReporter } from "@marktiderman/genesis-cli/registry/opportunities";
+
+export default defineOpportunityReporter({
+  name: "decisions",
+  async report(opportunities, { options, log }) {
+    for (const o of opportunities) log(`${String(options.board)}: ${o.id} ${o.proposal}`);
+  },
+});
+```
+
+`resolveOpportunities(registry, { scope?, synonyms? })` is the same reading as a pure function.

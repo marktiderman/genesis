@@ -40,6 +40,7 @@ export default defineConfig([
       doctor: "src/doctor/index.ts",
       inventory: "src/inventory/index.ts",
       registry: "src/registry/index.ts",
+      "registry-opportunities": "src/registry/opportunities/index.ts",
       verify: "src/verify/index.ts",
       vite: "src/vite.ts",
       expo: "src/expo.ts",
