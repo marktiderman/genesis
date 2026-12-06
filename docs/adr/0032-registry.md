@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-06
-- Features: `cli-registry`, `cli-inventory`
+- Features: `cli-registry`, `cli-inventory`, `resource-defaults`
 - Related: [ADR 0030](./0030-actions.md) (the inventory), [docs/REGISTRY.md](../REGISTRY.md),
   [docs/INVENTORY.md](../INVENTORY.md), [GLOSSARY](../GLOSSARY.md)
 
@@ -38,7 +38,24 @@ rather than writing a second scanner, is G2.
 5. The build never fails. A collector that throws is a `collector-failed` note; past its time
    budget the collectors left are skipped with a `time-budget` note; when the whole build fails, the
    last good registry is kept with a note, or an empty one written. It exits 0.
-6. Nothing gates on it: no CI check, no doctor rule, no hook.
+6. Nothing gates on it: no CI check, no doctor rule, no blocking hook. Every command below exits 0
+   on what it finds, and what it can't do is a note on stderr.
+7. Readers ask it: `genesis registry find|show|uses|similar` and the MCP tools `registry_find`,
+   `registry_show`, `registry_uses` and `registry_similar`, over pure functions (`resolveFind`,
+   `resolveShow`, `resolveUses`, `resolveSimilar`). A missing registry is built when asked.
+8. It runs itself: `genesisRegistry()` (the Vite plugin) builds it at every `vite build` and in
+   `vite dev` after changes, in a child process with a time limit so a slow collector can't stall
+   the dev server; `genesis init` and `genesis upgrade` add a `postinstall` of
+   `genesis registry build || true`.
+9. Agents get it without asking: `genesis agents --hooks` installs a `SessionStart` brief and a
+   `PreToolUse` hint on a new view, route, component, migration or `define*` file, naming the
+   closest existing pieces. Both only add context; neither denies a tool call.
+10. `genesis registry opportunities` proposes merges where the same shape has two names, each with
+    a stable id, and sends them through a reporter port (`defineOpportunityReporter`,
+    `registry.reporter`) so Genesis depends on no tracker.
+11. Lists are free by default: `toDefaultView` and `toDefaultRecordView` (genesis-core) derive a
+    list and a record page from any resource contract, and `<ListSettings view>` (genesis-ui) is the
+    standard settings page. An app's own view replaces the default.
 
 ## Glossary
 
@@ -62,7 +79,6 @@ the package layer's.
 
 - Apps get the file by running the command; nothing changes for an app that doesn't.
 - `genesis inventory` is unchanged for its users (a snapshot test holds its JSON).
-- Left for later: query commands (`find`, `show`, `uses`, `similar`), MCP tools, building on change
-  (a dev-server plugin, after install), routes, record views, widgets, navigation, AI tasks and
-  the other node types, non-component exports (`defineView` and the like), the types moving to
-  `genesis-core` with readers, and collectors declared by packages and apps.
+- Left for later: routes, record views, widgets, navigation, AI tasks and the other node types,
+  non-component exports (`defineView` and the like), the types moving to `genesis-core` with the
+  readers, and collectors declared by packages and apps.

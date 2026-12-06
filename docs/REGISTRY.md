@@ -64,3 +64,16 @@ same build. A collector is `{ name, layer, collect(ctx, out) }`; it runs in orde
 earlier ones found, and hands back nodes, edges and notes. A collector that throws, or a build past
 its time budget (20 seconds by default), is a note, and the rest of the registry is kept. When the
 whole build fails, the last good file is kept with a note (or an empty one written).
+
+## Asking it, and keeping it current
+
+- `genesis registry find|show|uses|similar` (and the MCP tools `registry_find`, `registry_show`,
+  `registry_uses`, `registry_similar`) answer from the built file: the genesis-cli README has them.
+- `genesisRegistry()` in the Vite config and a `postinstall` of `genesis registry build || true`
+  rebuild it with no one remembering to; `genesis init` and `genesis upgrade` add both.
+- `genesis agents --hooks` installs a session-start brief and a hint before a new file is written;
+  they only add context.
+- `genesis registry opportunities` proposes merges of the same shape under two names
+  (docs/INVENTORY.md, "Opportunities").
+
+Every one of them exits 0 on what it finds.
