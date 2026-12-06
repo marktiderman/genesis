@@ -5,7 +5,7 @@
  *   app's CLAUDE.md and AGENTS.md: it gives them the same Genesis rules and package guides the
  *   main agent reads (`genesis agents --hook subagent-start` prints them as hook output).
  * - The registry hooks (`registry-hooks.ts`): a `SessionStart` brief of what the app already has,
- *   and on a `Write` or `Edit` that creates a new view, route, component, migration or `define*`
+ *   and on a `Write` that creates a new view, route, component, migration or `define*`
  *   file, the closest existing pieces. They inform and never block.
  * - `permissions.deny` rules for secret files, which apply in cloud sessions too, with no install.
  *
@@ -30,7 +30,7 @@ export const SESSION_START_HOOK_COMMAND = '"$CLAUDE_PROJECT_DIR"/node_modules/.b
 export const PRE_TOOL_USE_HOOK_COMMAND = '"$CLAUDE_PROJECT_DIR"/node_modules/.bin/genesis agents --hook pre-tool-use --dir "$CLAUDE_PROJECT_DIR" 2>/dev/null || true';
 
 /** The tools whose new files the PreToolUse hook looks at. */
-export const PRE_TOOL_USE_MATCHER = "Write|Edit";
+export const PRE_TOOL_USE_MATCHER = "Write";
 
 /** Seconds Claude Code waits for a registry hook before going on without it. */
 export const REGISTRY_HOOK_TIMEOUT = 10;

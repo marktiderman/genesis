@@ -117,7 +117,8 @@ export function classifyNewFile(rel: string, content = ""): NewPiece | null {
   if (/(^|\/)routes\/.+\.(tsx?|jsx?)$/.test(rel)) return piece("route");
   if (/\.(tsx|jsx)$/.test(rel) && (/(^|\/)components\//.test(rel) || /^[A-Z]/.test(path.posix.basename(rel)))) return piece("component");
   const define = /\bdefine([A-Z][A-Za-z]*)\s*[(<]/.exec(content)?.[1];
-  if (define && /\.(tsx?|jsx?|mts)$/.test(rel)) return piece(define[0]!.toLowerCase() + define.slice(1));
+  // The registry's types are kebab-case: defineRecordView makes a `record-view`.
+  if (define && /\.(tsx?|jsx?|mts)$/.test(rel)) return piece(define.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase());
   return null;
 }
 
@@ -189,7 +190,7 @@ function sourcesOf(rel: string, content: string): string[] {
 }
 
 /**
- * `genesis agents --hook pre-tool-use`: the context for a Write or Edit that creates a new piece,
+ * `genesis agents --hook pre-tool-use`: the context for a Write that creates a new piece,
  * or "" when the call creates nothing the registry holds, there is no registry, or nothing is close.
  * It searches in-process with the same reader as `genesis registry find`: the file's name and what
  * its own doc comment says it is, ranked up by its area (its folders) and the packages it imports,

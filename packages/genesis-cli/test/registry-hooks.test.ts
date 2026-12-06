@@ -88,6 +88,15 @@ describe("registry hooks: PreToolUse", () => {
     const text = preToolUseContext(root, registry, write(root, "src/lib/views/courseSessions.view.ts"));
     expect(text.split("\n").slice(1, -1)).toEqual(["- view:coursesView (src/lib/views/courses.view.ts:3)"]);
   });
+  it("names a define* piece by the registry's kebab-case type, so a new record view outside views/ gets a hint", () => {
+    const content = "export const v = defineRecordView(view, {});";
+    expect(classifyNewFile("src/lib/records/course.ts", content)).toMatchObject({ type: "record-view" });
+    expect(classifyNewFile("src/lib/menu.ts", "export const m = defineNavItem({});")).toMatchObject({ type: "nav-item" });
+    const root = app();
+    const withRecord: Registry = { ...registry, nodes: [...registry.nodes, n({ id: "record-view:courseRecordView", type: "record-view", name: "courseRecordView", purpose: "One course's page.", at: { file: "src/lib/views/courses.record.ts", line: 3 }, layer: "app" })] };
+    const text = preToolUseContext(root, withRecord, { tool_name: "Write", tool_input: { file_path: path.join(root, "src/lib/records/course.ts"), content } });
+    expect(text).toContain("record-view:courseRecordView");
+  });
   it("says nothing for an existing file, another tool, a file outside the app, a plain module, no match, or no registry", () => {
     const root = app();
     mkdirSync(path.join(root, "src/lib/views"), { recursive: true });
@@ -282,7 +291,7 @@ describe("registry hooks: settings", () => {
     const own = { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo ours" }] }] } };
     const once = mergeAgentHooks(own);
     expect(once.hooks!.SessionStart).toEqual([{ hooks: [{ type: "command", command: SESSION_START_HOOK_COMMAND, timeout: 10 }] }]);
-    expect(once.hooks!.PreToolUse).toEqual([own.hooks.PreToolUse[0], { matcher: "Write|Edit", hooks: [{ type: "command", command: PRE_TOOL_USE_HOOK_COMMAND, timeout: 10 }] }]);
+    expect(once.hooks!.PreToolUse).toEqual([own.hooks.PreToolUse[0], { matcher: "Write", hooks: [{ type: "command", command: PRE_TOOL_USE_HOOK_COMMAND, timeout: 10 }] }]);
     expect(mergeAgentHooks(once)).toEqual(once);
   });
   it("refuses a PreToolUse list it would have to guess at", () => {
