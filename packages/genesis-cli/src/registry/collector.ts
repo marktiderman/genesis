@@ -1,7 +1,7 @@
 /**
  * A collector reads one part of the app and returns nodes and edges. Genesis ships the core
- * collectors (this folder); packages and apps add their own later, the way doctor rules come from
- * Genesis, packages and the app.
+ * collectors (this folder); packages and apps add their own (extension.ts, `defineCollector`), the
+ * way doctor rules come from Genesis, packages and the app.
  */
 import type { DoctorConfig, DeclaringPackage, SourceFile } from "../doctor/types.js";
 import type { Inventory } from "../inventory/types.js";

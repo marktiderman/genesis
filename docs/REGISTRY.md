@@ -65,6 +65,55 @@ earlier ones found, and hands back nodes, edges and notes. A collector that thro
 its time budget (20 seconds by default), is a note, and the rest of the registry is kept. When the
 whole build fails, the last good file is kept with a note (or an empty one written).
 
+## Adding a collector
+
+A package or an app adds its own node types with a collector, loaded the way the doctor loads
+rules and plugins (the same loader). A package names its module in its `package.json`:
+
+```json
+{ "genesis": { "registry": { "plugin": "./dist/registry.js" } } }
+```
+
+An app lists its own in `genesis.config.json`, as a path from the app's folder or a package, alone
+or as `[path, options]`:
+
+```json
+{ "registry": { "plugins": ["./registry/app.collector.ts"] } }
+```
+
+The module default-exports a collector, an array of them, or a function of the options returning
+either. A new node type, with its purpose and options, is a few lines:
+
+```ts
+import { defineCollector } from "@marktiderman/genesis-cli/registry";
+import { zones } from "../src/navigation";
+
+export default defineCollector({
+  name: "zones",
+  types: { "app/zone": { title: "Zone" } },
+  collect(_ctx, out) {
+    for (const z of zones) {
+      const id = out.node({ type: "app/zone", name: z.id, title: z.label, purpose: z.purpose, options: [{ name: "order", kind: "option", type: "number", default: z.order }] });
+      out.edge(id, "gatedBy", `feature:${z.feature}`, "exact", { file: "src/navigation.ts", line: 1 });
+    }
+  },
+});
+```
+
+- `out.node` takes the node without `id` (it is `type:name`), `layer` (where it was loaded from:
+  `package:<name>` or `app`) or `data` (`{}`), and returns its id. `out.edge` and `out.note` are a
+  core collector's.
+- `ctx` is what core collectors get: the root, the config, the scanned files, the inventory, the
+  installed packages, and the nodes found so far, read-only.
+- Collectors run after Genesis's own, packages first and then the app. Name your types with a
+  prefix (`app/zone`, `<package>/thing`): unprefixed types are Genesis's.
+- Two collectors can't add the same id: the second gets a `duplicate-id` note. A module that can't
+  be found or loaded, or a collector that throws, is a `collector-failed` note; the rest of the
+  registry is built as usual.
+
+`packages/genesis-cli/test/fixtures/registry-extension` is an app that adds its zones, menus and
+kinds this way.
+
 ## Asking it, and keeping it current
 
 - `genesis registry find|show|uses|similar` (and the MCP tools `registry_find`, `registry_show`,

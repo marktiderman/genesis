@@ -34,7 +34,9 @@ rather than writing a second scanner, is G2.
    feature registry (features, flags), installed settings, and installed packages' types
    (components). Each node's purpose and options come from what already defines it (JSDoc, the
    generated contract, settings declarations, props types, the catalog's needs), never written by
-   hand. Packages and apps adding their own collectors is left for later.
+   hand. Packages and apps add their own collectors (`defineCollector`), through the doctor's plugin
+   loader: a package in `package.json` `genesis.registry.plugin`, an app in genesis.config.json
+   `registry.plugins`. They run after Genesis's, packages first, and one that fails is a note.
 5. The build never fails. A collector that throws is a `collector-failed` note; past its time
    budget the collectors left are skipped with a `time-budget` note; when the whole build fails, the
    last good registry is kept with a note, or an empty one written. It exits 0.
@@ -81,4 +83,5 @@ the package layer's.
 - `genesis inventory` is unchanged for its users (a snapshot test holds its JSON).
 - Left for later: routes, record views, widgets, navigation, AI tasks and the other node types,
   non-component exports (`defineView` and the like), the types moving to `genesis-core` with the
-  readers, and collectors declared by packages and apps.
+  readers, and the data form of a package's collector (`genesis.registry.types` with
+  `from: { call }`).

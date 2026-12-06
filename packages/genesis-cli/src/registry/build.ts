@@ -22,6 +22,7 @@ import { componentsCollector } from "./collectors/components.js";
 import { featuresCollector } from "./collectors/features.js";
 import { inventoryCollector } from "./collectors/inventory.js";
 import { settingsCollector } from "./collectors/settings.js";
+import { loadExtensionCollectors } from "./extension.js";
 import { DEFAULT_BUDGET_MS, DEFAULT_REGISTRY_OUT, registryPath } from "./path.js";
 import { REGISTRY_SCHEMA, type NodeId, type NodeTypeInfo, type Registry, type RegistryEdge, type RegistryNode, type RegistryNote } from "./types.js";
 
@@ -37,7 +38,10 @@ export interface BuildRegistryOptions {
   configPath?: string;
   /** The time budget, in milliseconds. */
   budgetMs?: number;
-  /** The collectors to run. Default {@link CORE_COLLECTORS}. */
+  /**
+   * The collectors to run. Default: {@link CORE_COLLECTORS}, then the installed packages'
+   * (`genesis.registry.plugin`) and the app's (genesis.config.json `registry.plugins`).
+   */
   collectors?: readonly Collector[];
 }
 
@@ -110,13 +114,15 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
     notes.push({ by: "packages", code: "unreadable", message: `the installed Genesis packages couldn't be read: ${(err as Error).message}` });
   }
 
+  const collectors = options.collectors ?? [...CORE_COLLECTORS, ...(await loadExtensionCollectors(abs, packages, notes))];
+
   const nodes = new Map<NodeId, RegistryNode>();
   const owner = new Map<NodeId, string>();
   const types: Record<string, NodeTypeInfo> = {};
   const edges: RegistryEdge[] = [];
   const ctx: CollectContext = { root: abs, config, files, scan, inventory, packages, nodes };
 
-  for (const collector of options.collectors ?? CORE_COLLECTORS) {
+  for (const collector of collectors) {
     const left = budget - (Date.now() - started);
     if (left <= 0) {
       notes.push({ by: collector.name, code: "time-budget", message: `skipped: the build used its ${budget} ms budget before this collector ran` });
