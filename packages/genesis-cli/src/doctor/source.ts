@@ -96,21 +96,58 @@ export function blankStrings(code: string): string {
     const before = j >= 0 ? code[j]! : "\n";
     const word = /[\w$]/.test(before) ? /(?:^|[^\w$])(return|case|typeof|in|of|yield|await)$/.test(code.slice(Math.max(0, j - 8), j + 1)) : false;
     if (/[\w$)\]]/.test(before) && !word) continue;
-    let k = i + 1;
-    for (; k < code.length; k++) {
-      const c = code[k]!;
-      if (c === "\\") {
-        k++;
-        continue;
-      }
-      if (c === ch) break;
-      if (c === "\n" && ch !== "`") break;
-    }
+    const k = ch === "`" ? templateEnd(code, i) : quoteEnd(code, i);
     for (let x = i + 1; x < k && x < code.length; x++) if (code[x] !== "\n") out[x] = " ";
     i = k;
   }
   lastBlanked = { source: code, blanked: out.join("") };
   return lastBlanked.blanked;
+}
+
+/** The index of the quote that closes the `'` or `"` string opening at `start` (its line's end when none does). */
+function quoteEnd(code: string, start: number): number {
+  const ch = code[start];
+  let k = start + 1;
+  for (; k < code.length; k++) {
+    const c = code[k]!;
+    if (c === "\\") {
+      k++;
+      continue;
+    }
+    if (c === ch || c === "\n") break;
+  }
+  return k;
+}
+
+/**
+ * The index of the backtick that closes the template literal opening at `start`, past its `${…}`
+ * substitutions, which may hold strings and templates of their own (`\`a ${b ? \`(${c})\` : ""}\``).
+ * The code's length when nothing closes it.
+ */
+function templateEnd(code: string, start: number): number {
+  for (let k = start + 1; k < code.length; k++) {
+    const c = code[k]!;
+    if (c === "\\") {
+      k++;
+      continue;
+    }
+    if (c === "`") return k;
+    if (c === "$" && code[k + 1] === "{") {
+      // The substitution's code, to its own closing brace.
+      let depth = 0;
+      for (k += 2; k < code.length; k++) {
+        const e = code[k]!;
+        if (e === "`") k = templateEnd(code, k);
+        else if (e === '"' || e === "'") k = quoteEnd(code, k);
+        else if (e === "{") depth++;
+        else if (e === "}") {
+          if (depth === 0) break;
+          depth--;
+        }
+      }
+    }
+  }
+  return code.length;
 }
 
 /** Index just past the `>` that ends the JSX tag opening at `start` (the `<`), and whether it self-closes. */

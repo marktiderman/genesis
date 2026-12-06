@@ -147,6 +147,7 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
   // A nested app (apps/<name> with its own package.json) is read with its own config and packages,
   // its files named from the root. The inventory stays the root app's.
   const files = [...rootFiles];
+  const nestedFiles: typeof rootFiles = [];
   const seenFiles = new Set(rootFiles.map((f) => f.path));
   for (const nested of nestedApps(abs)) {
     const dir = path.join(abs, nested);
@@ -156,6 +157,7 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
         if (rel.startsWith("../") || seenFiles.has(rel)) continue;
         seenFiles.add(rel);
         files.push({ ...f, path: rel });
+        nestedFiles.push({ ...f, path: rel });
       }
       // A package the root app also has keeps the root's copy: a component's id names its package.
       const have = new Set(packages.map((p) => p.name));
@@ -172,7 +174,26 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
   const owner = new Map<NodeId, string>();
   const types: Record<string, NodeTypeInfo> = {};
   const edges: RegistryEdge[] = [];
-  const ctx: CollectContext = { root: abs, config, files, scan, inventory, packages, nodes };
+  // The collectors read the nested apps' declarations too (their views, actions, events): scanned
+  // the same way, added to the root app's scan. The inventory above stays the root app's.
+  let appScan = scan;
+  if (nestedFiles.length) {
+    try {
+      const more = scanApp(abs, nestedFiles, config);
+      appScan = {
+        ...scan,
+        contracts: [...scan.contracts, ...more.contracts],
+        views: [...scan.views, ...more.views],
+        defaults: [...scan.defaults, ...more.defaults],
+        actionsOfView: [...scan.actionsOfView, ...more.actionsOfView],
+        actions: [...scan.actions, ...more.actions],
+        events: [...scan.events, ...more.events],
+      };
+    } catch (err) {
+      notes.push({ by: "packages", code: "unreadable", message: `the nested apps' declarations couldn't be read: ${(err as Error).message}` });
+    }
+  }
+  const ctx: CollectContext = { root: abs, config, files, scan: appScan, inventory, packages, nodes };
 
   for (const collector of collectors) {
     const left = budget - (Date.now() - started);

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { createJiti } from "jiti";
 import { DEFAULT_CONTRACT_OUT } from "../../doctor/contracts.js";
-import { unqualified } from "../../inventory/scan.js";
+import { readMigrationFolder, unqualified, type ScannedView } from "../../inventory/scan.js";
 import type { Collector, CollectContext, CollectOutput } from "../collector.js";
 import { headerDoc, leadingDoc } from "../docs.js";
 import { readSqlFunctions, type SqlFunction } from "./sql-functions.js";
@@ -69,6 +69,33 @@ function columns(entry: ContractEntry): NodeOption[] {
   }));
 }
 
+/** The inventory's note on views it couldn't trace (inventory/index.ts writes it). */
+const VIEWS_UNTRACED = "view(s) whose contract couldn't be traced to a resource";
+
+/**
+ * Each scanned view's node id: `view:<name>` (a view built in a function is named for it); when
+ * two modules declare views of one name, `view:<name>@<file>` (and `@<file>:<line>` when one file
+ * has two), so each keeps its own location, options and edges; `view:<file>:<line>` when it has no
+ * name at all. `registry show <name>` lists every view of a name.
+ */
+export function viewIds(views: readonly ScannedView[]): Map<ScannedView, NodeId> {
+  const nameOf = (v: ScannedView) => v.name ?? v.factory;
+  const named = new Map<string, number>();
+  const inFile = new Map<string, number>();
+  for (const v of views) {
+    const n = nameOf(v);
+    if (!n) continue;
+    named.set(n, (named.get(n) ?? 0) + 1);
+    inFile.set(`${n}@${v.file}`, (inFile.get(`${n}@${v.file}`) ?? 0) + 1);
+  }
+  const out = new Map<ScannedView, NodeId>();
+  for (const v of views) {
+    const n = nameOf(v);
+    out.set(v, !n ? `view:${v.file}:${v.line}` : named.get(n)! === 1 ? `view:${n}` : inFile.get(`${n}@${v.file}`)! === 1 ? `view:${n}@${v.file}` : `view:${n}@${v.file}:${v.line}`);
+  }
+  return out;
+}
+
 export const inventoryCollector: Collector = {
   name: "inventory",
   layer: "app",
@@ -91,9 +118,19 @@ export const inventoryCollector: Collector = {
     // Tables: the migrations' and the generated contract's.
     const tableIds = new Map<string, NodeId>(); // bare name → id
     const tables = new Map<string, { schema: string; file?: string; line?: number; contract?: ContractEntry; view?: boolean }>();
-    for (const [bare, t] of scan.tables) tables.set(`${t.schema}.${bare}`, { schema: t.schema, file: t.file, line: t.line });
+    for (const [full, t] of scan.schemaTables) tables.set(full, { schema: t.schema, file: t.file, line: t.line });
     // A database view the contract lists is a table node of variant "view", at its migration.
-    const dbViews = new Map([...scan.migrationViews].map(([bare, v]) => [`${v.schema}.${bare}`, v]));
+    const dbViews = scan.schemaViews;
+    // The installed packages' own migrations, read only when the contract names a table the app's don't make.
+    let packageMigrations: Array<ReturnType<typeof readMigrationFolder>> | null = null;
+    const fromPackage = (full: string) => {
+      packageMigrations ??= ctx.packages.map((p) => readMigrationFolder(ctx.root, path.join(p.dir, "migrations")));
+      for (const m of packageMigrations) {
+        const hit = m.tables.get(full) ?? m.views.get(full);
+        if (hit) return { ...hit, view: !m.tables.has(full) };
+      }
+      return null;
+    };
     const file = contractFile(ctx);
     let contracts: Record<string, ContractEntry> = {};
     if (file) {
@@ -114,8 +151,10 @@ export const inventoryCollector: Collector = {
       const full = `${schema}.${unqualified(name)}`;
       const t = tables.get(full);
       const dbView = dbViews.get(full);
+      const pkg = t || dbView ? null : fromPackage(full);
       if (t) t.contract = entry;
       else if (dbView) tables.set(full, { schema, file: dbView.file, line: dbView.line, contract: entry, view: true });
+      else if (pkg) tables.set(full, { schema, file: pkg.file, line: pkg.line, contract: entry, ...(pkg.view ? { view: true } : {}) });
       else {
         tables.set(full, { schema, contract: entry });
         if (scan.migrationFunctions !== null) out.note({ code: "stale-contract", message: `${full} is in the contract (${file}) but no migration creates it: re-run genesis introspect`, node: `table:${full}` });
@@ -138,8 +177,8 @@ export const inventoryCollector: Collector = {
         },
       });
       if (!t.contract && contractSchemas.has(t.schema) && t.file) out.note({ code: "stale-contract", message: `${full} is created by ${t.file} but isn't in the contract (${file}): re-run genesis introspect`, node: id });
-      // The first table of a bare name wins; another schema's is reached by its full id.
-      if (!tableIds.has(bare)) tableIds.set(bare, id);
+      // A bare name is public's table, else the first one's; another schema's is reached by its full id.
+      if (!tableIds.has(bare) || t.schema === "public") tableIds.set(bare, id);
     }
     // A reference into a schema the app doesn't own (auth.users, say) isn't an edge: there's no node to point at.
     const schemas = new Set([...tables.values()].map((t) => t.schema));
@@ -154,6 +193,7 @@ export const inventoryCollector: Collector = {
 
     // Resources: a table's own entry, or a resource node when it isn't a table.
     const resourceId = (name: string): NodeId => tableIds.get(name) ?? `resource:${name}`;
+    const inventoryResources = new Set(inv.resources.map((r) => r.name));
     for (const r of inv.resources) {
       const facts = {
         origins: r.origins,
@@ -173,27 +213,26 @@ export const inventoryCollector: Collector = {
       out.node({ id: `resource:${r.name}`, type: "resource", name: r.name, ...(at ? { at } : {}), data: facts });
     }
 
-    // Views. A view is `view:<name>`; when two modules declare views of one name (each its own
-    // `export const view`), each is `view:<name>@<file>`, so its location, options and resource edge
-    // stay its own. `registry show <name>` lists them both.
-    const named = new Map<string, number>();
-    for (const v of scan.views) if (v.name) named.set(v.name, (named.get(v.name) ?? 0) + 1);
+    // Views (see viewIds). A view built in a function is named for the function, and `dynamic`:
+    // what it is depends on the arguments, so its node holds what its code says on its own.
+    const ids = viewIds(scan.views);
     for (const v of scan.views) {
-      const id: NodeId = !v.name ? `view:${v.file}:${v.line}` : named.get(v.name)! > 1 ? `view:${v.name}@${v.file}` : `view:${v.name}`;
+      const id = ids.get(v)!;
       // Its own JSDoc, else its file's header: view files mostly describe their view there.
       const header = fileOf.get(v.file);
       const purpose = docAt(v.file, v.line) ?? (header ? headerDoc(header.text) : undefined);
       out.node({
         id,
         type: "view",
-        name: v.name ?? `${v.file}:${v.line}`,
+        name: v.name ?? v.factory ?? `${v.file}:${v.line}`,
         ...(purpose ? { purpose } : {}),
         options: [...v.actions.map((a) => ({ name: a, kind: "action" as const })), ...v.keys.filter((k) => k !== "actions").map((k) => ({ name: k, kind: "option" as const }))],
         at: { file: v.file, line: v.line },
-        data: { contract: v.contract, resource: v.resource },
+        data: { contract: v.contract, resource: v.resource, ...(v.factory ? { dynamic: true } : {}) },
       });
-      // An untraced contract is in the inventory's notes, below.
-      if (v.resource) out.edge(id, "uses", resourceId(v.resource), "exact", { file: v.file, line: v.line });
+      // Only to a table or resource there is: one the scan couldn't place is traced further (the
+      // declarations collector), and what's left is its note.
+      if (v.resource && (tableIds.has(v.resource) || inventoryResources.has(v.resource))) out.edge(id, "uses", resourceId(v.resource), "exact", { file: v.file, line: v.line });
     }
 
     // Database functions: every one the migrations create (`function:<schema>.<name>`), with the
@@ -272,7 +311,8 @@ export const inventoryCollector: Collector = {
       out.node({ id: `event:${e.id}`, type: "event", name: e.id, ...(purpose ? { purpose } : {}), at: { file: e.file, line: e.line }, data: { resource: e.resource } });
     }
 
-    for (const n of inv.notes) out.note({ code: "unresolved-ref", message: n });
+    // The views the inventory couldn't trace are traced further by the declarations collector, which notes what's left.
+    for (const n of inv.notes) if (!n.includes(VIEWS_UNTRACED)) out.note({ code: "unresolved-ref", message: n });
   },
 };
 

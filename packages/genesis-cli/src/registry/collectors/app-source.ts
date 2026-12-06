@@ -19,13 +19,14 @@
  * An edge read from an import that resolves to its declaration, or from a declared argument, is
  * `exact`; one matched by name only (an import path it couldn't resolve) is `heuristic`.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import { balanced, SCRIPT_EXTS } from "../../doctor/data-access.js";
+import { balanced, initializer, SCRIPT_EXTS } from "../../doctor/data-access.js";
 import { lineAt } from "../../doctor/scan.js";
 import { blankStrings } from "../../doctor/source.js";
 import type { SourceFile } from "../../doctor/types.js";
-import { assignedName, calls, entries, splitTop } from "../../inventory/scan.js";
+import { assignedName, calls, entries, idPrefix, idSegment, splitTop } from "../../inventory/scan.js";
+import { viewIds } from "./inventory.js";
 import type { CollectContext } from "../collector.js";
 import { appOf, nestedApps } from "../apps.js";
 import { leadingDoc } from "../docs.js";
@@ -55,7 +56,8 @@ export interface ScreenEdge {
 /** What the analysis found, grouped by the collector that hands it back. */
 export interface AppScreens {
   routes: ScreenNode[];
-  declarations: { nodes: ScreenNode[]; edges: ScreenEdge[] };
+  /** `unresolved`: the views whose contract couldn't be traced to a table or resource, as one note. */
+  declarations: { nodes: ScreenNode[]; edges: ScreenEdge[]; unresolved: string[] };
   navigation: { nodes: ScreenNode[]; edges: ScreenEdge[]; unresolved: Array<{ message: string; at: Via }> };
   usage: { components: ScreenNode[]; edges: ScreenEdge[] };
   /** Gate references, read with the usage pass; links and reach are added by the attribution collector. */
@@ -132,6 +134,78 @@ function readAliases(root: string, dir = ""): Alias[] {
   return out.sort((a, b) => b.prefix.length - a.prefix.length);
 }
 
+/** A workspace package of the repo (`packages/*` by default): its name, folder and entry points. */
+interface WorkspacePackage {
+  name: string;
+  /** Root-relative folder. */
+  dir: string;
+  /** `exports` subpath (`.`, `./views`) → root-relative file stem; else `main`/`module`, else `src/index`. */
+  entries: Map<string, string>;
+}
+
+/** The repo's workspace packages, from the root package.json `workspaces` (`dir/*` or `dir`), else `packages/*`. */
+function readWorkspaces(root: string): WorkspacePackage[] {
+  let globs: string[] = ["packages/*"];
+  try {
+    const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { workspaces?: string[] | { packages?: string[] } };
+    const listed = Array.isArray(pkg.workspaces) ? pkg.workspaces : pkg.workspaces?.packages;
+    if (Array.isArray(listed)) globs = listed.filter((g): g is string => typeof g === "string");
+  } catch {
+    // No root package.json: the default folder.
+  }
+  const dirs: string[] = [];
+  for (const g of globs) {
+    const clean = g.replace(/^\.\//, "").replace(/\/$/, "");
+    if (clean.endsWith("/*")) {
+      const parent = clean.slice(0, -2);
+      try {
+        for (const e of readdirSync(path.join(root, parent), { withFileTypes: true })) if (e.isDirectory()) dirs.push(`${parent}/${e.name}`);
+      } catch {
+        // A folder that isn't there has no packages.
+      }
+    } else if (!clean.includes("*")) dirs.push(clean);
+  }
+  const out: WorkspacePackage[] = [];
+  for (const dir of dirs.sort()) {
+    let pkg: { name?: unknown; exports?: unknown; main?: unknown; module?: unknown };
+    try {
+      pkg = JSON.parse(readFileSync(path.join(root, dir, "package.json"), "utf8"));
+    } catch {
+      continue;
+    }
+    if (typeof pkg.name !== "string") continue;
+    const target = (v: unknown): string | null => {
+      if (typeof v === "string") return v;
+      if (v && typeof v === "object") for (const k of ["import", "default", "types", "require"]) {
+        const t = target((v as Record<string, unknown>)[k]);
+        if (t) return t;
+      }
+      return null;
+    };
+    const entries = new Map<string, string>();
+    const exp = pkg.exports;
+    if (typeof exp === "string") entries.set(".", exp);
+    else if (exp && typeof exp === "object") {
+      const keys = Object.keys(exp);
+      if (keys.some((k) => k.startsWith("."))) {
+        for (const k of keys) {
+          const t = target((exp as Record<string, unknown>)[k]);
+          if (t) entries.set(k, t);
+        }
+      } else {
+        const t = target(exp);
+        if (t) entries.set(".", t);
+      }
+    }
+    if (!entries.has(".")) {
+      const main = typeof pkg.module === "string" ? pkg.module : typeof pkg.main === "string" ? pkg.main : "src/index";
+      entries.set(".", main);
+    }
+    out.push({ name: pkg.name, dir, entries: new Map([...entries].map(([k, v]) => [k, path.posix.join(dir, v)])) });
+  }
+  return out;
+}
+
 interface Resolver {
   /** The scanned file an import names, app-relative, or null (a package, or a path it can't find). */
   file(from: string, spec: string): string | null;
@@ -159,11 +233,20 @@ function makeResolver(root: string, files: ReadonlyMap<string, SourceFile>, apps
     }
     return null;
   };
+  const workspaces = readWorkspaces(root);
+  /** A workspace package's file for `name` or `name/sub`: its `exports` entry, else the path in its folder. */
+  const workspaceTargets = (spec: string): string[] | null => {
+    const w = workspaces.find((p) => spec === p.name || spec.startsWith(`${p.name}/`));
+    if (!w) return null;
+    const sub = spec === w.name ? "." : `.${spec.slice(w.name.length)}`;
+    const entry = w.entries.get(sub);
+    return entry ? [entry] : [path.posix.join(w.dir, sub)];
+  };
   return {
-    local: (from, spec) => spec.startsWith(".") || spec.startsWith("/") || aliasTargets(from, spec) !== null,
+    local: (from, spec) => spec.startsWith(".") || spec.startsWith("/") || aliasTargets(from, spec) !== null || workspaceTargets(spec) !== null,
     file(from, spec) {
       if (spec.startsWith(".")) return tryPath(path.posix.join(path.posix.dirname(from), spec));
-      const targets = aliasTargets(from, spec);
+      const targets = aliasTargets(from, spec) ?? workspaceTargets(spec);
       if (!targets) return null;
       for (const t of targets) {
         const hit = tryPath(t);
@@ -487,7 +570,15 @@ function analyse(ctx: CollectContext): AppScreens {
     const at = ctx.nodes.get(id)?.at;
     return !!at && "file" in at && at.file === file && at.line === line;
   };
-  for (const v of ctx.scan.views) if (v.name && isAt(`view:${v.name}`, v.file, v.line)) decls.set(`${v.file}#${v.name}`, `view:${v.name}`);
+  const viewIdOf = viewIds(ctx.scan.views);
+  const viewAt = new Map<string, NodeId>(); // `file:line` → the view node declared there
+  for (const v of ctx.scan.views) {
+    const id = viewIdOf.get(v)!;
+    if (!isAt(id, v.file, v.line)) continue;
+    viewAt.set(`${v.file}:${v.line}`, id);
+    const name = v.name ?? v.factory;
+    if (name) decls.set(`${v.file}#${name}`, id);
+  }
   for (const a of ctx.scan.actions) if (a.constName && isAt(`action:${a.id}`, a.file, a.line)) decls.set(`${a.file}#${a.constName}`, `action:${a.id}`);
   for (const e of ctx.scan.events) if (e.constName && isAt(`event:${e.id}`, e.file, e.line)) decls.set(`${e.file}#${e.constName}`, `event:${e.id}`);
 
@@ -556,15 +647,26 @@ function analyse(ctx: CollectContext): AppScreens {
       const ident = /^\s*([A-Za-z_$][\w$]*)\s*$/.exec(e.get("view")?.text ?? "")?.[1];
       if (ident) pendingRefs.push({ from: id, type: "uses", file: file.path, ident, at: { file: file.path, line } });
     }
-    // A view's record view: `recordView: () => brandRecordView`.
+    // A view's record view: `recordView: () => brandRecordView`, in its options or a constant they are or spread.
     for (const c of calls(file, "defineView")) {
-      const name = assignedName(blank, c.at);
-      if (!name || !isAt(`view:${name}`, file.path, lineAt(file.code, c.at))) continue;
-      const opts = splitTop(c.args)[1]?.text.trim() ?? "";
-      if (!opts.startsWith("{")) continue;
-      const rv = entries(balanced(opts, 0)).get("recordView");
-      const ident = rv ? /^\s*(?:\(\s*\)\s*=>\s*)?([A-Za-z_$][\w$]*)\s*$/.exec(rv.text)?.[1] : undefined;
-      if (ident) pendingRefs.push({ from: `view:${name}`, type: "opens", file: file.path, ident, at: { file: file.path, line: lineAt(file.code, c.at) } });
+      const line = lineAt(file.code, c.at);
+      const viewId = viewAt.get(`${file.path}:${line}`);
+      if (!viewId) continue;
+      const objectOf = (text: string): string => {
+        const t = text.trim();
+        if (t.startsWith("{")) return balanced(t, 0);
+        return /^[A-Za-z_$][\w$]*$/.test(t) ? (initializer(file.code, blank, t)?.text ?? "") : "";
+      };
+      const opts = objectOf(splitTop(c.args)[1]?.text ?? "");
+      if (!opts) continue;
+      let rv = entries(opts).get("recordView");
+      for (const seg of rv ? [] : splitTop(opts)) {
+        const spread = /^\s*\.\.\.\s*([A-Za-z_$][\w$]*)\s*$/.exec(seg.text);
+        const inner = spread ? objectOf(spread[1]!) : "";
+        rv ??= inner ? entries(inner).get("recordView") : undefined;
+      }
+      const ident = rv ? /^\s*(?:\(\s*\)\s*(?::[^=]+)?=>\s*)?([A-Za-z_$][\w$]*)\s*$/.exec(rv.text)?.[1] : undefined;
+      if (ident) pendingRefs.push({ from: viewId, type: "opens", file: file.path, ident, at: { file: file.path, line } });
     }
   }
 
@@ -629,7 +731,8 @@ function analyse(ctx: CollectContext): AppScreens {
   }
 
   // A view whose contract the inventory couldn't trace (`defineResource({ ...publicEntries, label })`):
-  // follow the contract's declaration, through spreads and imports, to the `name` it ends at.
+  // follow the contract's declaration, through spreads, aliases, wrapper calls and imports (the
+  // repo's workspace packages too), to the `name` it ends at.
   const resourceCalls = new Map<string, string>(); // `file#const` → the defineResource object
   for (const file of allScripts) {
     const blank = blankStrings(file.code);
@@ -639,27 +742,48 @@ function analyse(ctx: CollectContext): AppScreens {
       if (name && obj.startsWith("{")) resourceCalls.set(`${file.path}#${name}`, balanced(obj, 0));
     }
   }
-  const declOf = (file: string, ident: string): { file: string; local: string } | null => {
-    if (resourceCalls.has(`${file}#${ident}`)) return { file, local: ident };
-    const b = imports.get(file)?.find((i) => i.local === ident);
-    const target = b ? resolver.file(file, b.spec) : null;
-    return target && b ? (exportsOf(target).get(b.imported) ?? null) : null;
+  const IDENT = /^\s*([A-Za-z_$][\w$]*)\s*$/;
+  /** The first argument of a call written at the start of `text` (`wrap(publicX, …)`, `a(b(publicX))`), when it ends at a plain name. */
+  const callArg = (text: string, depth = 0): string | null => {
+    const m = /^\s*[A-Za-z_$][\w$.]*\s*(?:<[^();]*?>)?\s*\(/.exec(text);
+    if (!m || depth > 4) return null;
+    const args = balanced(text, m[0].length - 1);
+    const first = args ? (splitTop(args)[0]?.text ?? "") : "";
+    return IDENT.exec(first)?.[1] ?? (first ? callArg(first, depth + 1) : null);
   };
-  const contractName = (file: string, ident: string, depth = 0): string | null => {
-    if (depth >= 6) return null;
-    // `const saves: Omit<…> = publicMyLibrary;`: an alias, followed.
-    const alias = new RegExp(`\\bconst\\s+${ident.replace(/\$/g, "\\$")}\\s*(?::[^=;]+)?=\\s*([A-Za-z_$][\\w$]*)\\s*;`).exec(byPath.get(file)?.code ?? "");
-    if (alias && !resourceCalls.has(`${file}#${ident}`)) return contractName(file, alias[1]!, depth + 1);
-    const d = declOf(file, ident);
-    if (d && d.file !== file && !resourceCalls.has(`${d.file}#${d.local}`)) return contractName(d.file, d.local, depth + 1);
-    const obj = d ? resourceCalls.get(`${d.file}#${d.local}`) : undefined;
-    if (!d || !obj) return null;
+  type Traced = { name: string; heuristic: boolean };
+  const contractName = (file: string, ident: string, depth = 0): Traced | null => {
+    if (depth >= 8) return null;
+    const obj = resourceCalls.get(`${file}#${ident}`);
+    if (!obj) {
+      const code = byPath.get(file)?.code;
+      if (!code) return null;
+      const declared = new RegExp(`\\b(?:const|let|var)\\s+${ident.replace(/\$/g, "\\$")}\\s*(?::[^=;]+)?=\\s*`).exec(blankStrings(code));
+      if (declared) {
+        const rest = code.slice(declared.index + declared[0].length);
+        // `const saves: Omit<…> = publicMyLibrary;`: an alias, followed.
+        const alias = /^([A-Za-z_$][\w$]*)\s*(?:;|\n|$)/.exec(rest);
+        if (alias) return contractName(file, alias[1]!, depth + 1);
+        // `const mine = assigned(publicMyLessons, …)`: a helper's result, read as its first argument's (heuristic).
+        const arg = callArg(rest);
+        const found = arg ? contractName(file, arg, depth + 1) : null;
+        return found ? { name: found.name, heuristic: true } : null;
+      }
+      const b = imports.get(file)?.find((i) => i.local === ident);
+      const target = b ? resolver.file(file, b.spec) : null;
+      const where = target && b ? exportsOf(target).get(b.imported) : undefined;
+      return where ? contractName(where.file, where.local, depth + 1) : null;
+    }
     const named = textLiteral(entries(obj).get("name")?.text ?? "");
-    if (named) return named;
+    if (named) return { name: named, heuristic: false };
     for (const seg of splitTop(obj)) {
-      const spread = /^\s*\.\.\.\s*([A-Za-z_$][\w$]*)\s*$/.exec(seg.text);
-      const found = spread ? contractName(d.file, spread[1]!, depth + 1) : null;
-      if (found) return found;
+      const spread = /^\s*\.\.\.\s*([\s\S]*)$/.exec(seg.text);
+      if (!spread) continue;
+      const plain = IDENT.exec(spread[1]!)?.[1];
+      // `...withChoices(publicX, …)`: a helper's result, read as its first argument's (heuristic).
+      const arg = plain ? null : callArg(spread[1]!);
+      const found = plain ? contractName(file, plain, depth + 1) : arg ? contractName(file, arg, depth + 1) : null;
+      if (found) return { name: found.name, heuristic: found.heuristic || !plain };
     }
     return null;
   };
@@ -669,21 +793,54 @@ function analyse(ctx: CollectContext): AppScreens {
     for (const id of [`table:${schema}.${bare}`, `resource:${bare}`] as NodeId[]) if (ctx.nodes.has(id)) return id;
     return null;
   };
-  for (const v of ctx.scan.views) {
-    if (!v.name || v.resource || !isAt(`view:${v.name}`, v.file, v.line) || !/^[A-Za-z_$][\w$]*$/.test(v.contract)) continue;
-    const name = contractName(v.file, v.contract);
-    const to = name ? tableNode(name) : null;
-    if (to) declEdges.push({ from: `view:${v.name}`, type: "uses", to, confidence: "exact", via: { file: v.file, line: v.line } });
+  // The node the inventory already joined a view to (inventory collector: a table or resource there is).
+  const tableIdByBare = new Map<string, NodeId>();
+  for (const id of [...ctx.nodes.keys()].filter((k) => k.startsWith("table:")).sort((a, b) => Number(!a.startsWith("table:public.")) - Number(!b.startsWith("table:public.")) || (a < b ? -1 : 1))) {
+    const bare = id.slice(id.lastIndexOf(".") + 1);
+    if (!tableIdByBare.has(bare)) tableIdByBare.set(bare, id);
   }
-
-  // A view's actions: its named actions (inventory's `view` actions, at the view) and the defaults resourceActions(view) gives.
+  const inventoryTarget = (resource: string | null): NodeId | null => (!resource ? null : (tableIdByBare.get(resource) ?? (ctx.nodes.has(`resource:${resource}`) ? (`resource:${resource}` as NodeId) : null)));
+  const untraced: string[] = [];
+  const actionNodes = new Set<NodeId>();
+  const tested = ctx.scan.testedFunctions;
+  const providerOf = new Map(ctx.scan.providers.map((p) => [p.name, p]));
   for (const v of ctx.scan.views) {
-    if (!v.name || !isAt(`view:${v.name}`, v.file, v.line)) continue;
+    const viewId = viewAt.get(`${v.file}:${v.line}`);
+    if (!viewId) continue;
+    let target = inventoryTarget(v.resource);
+    if (!target) {
+      const traced = IDENT.test(v.contract) ? contractName(v.file, v.contract.trim()) : null;
+      target = traced ? tableNode(traced.name) : null;
+      if (target) declEdges.push({ from: viewId, type: "uses", to: target, confidence: traced!.heuristic ? "heuristic" : "exact", via: { file: v.file, line: v.line } });
+      else untraced.push(`${v.file}:${v.line} (${v.contract})`);
+    }
+    // Its named actions: the inventory's (at the view), and those it couldn't place (named the way
+    // genesis-core's actionsOfView names them: the resource, else the view, then the action).
     for (const id of nodeAt.get(`${v.file}:${v.line}`) ?? []) {
       const n = ctx.nodes.get(id);
-      if (n?.type === "action" && n.variant === "view") declEdges.push({ from: `view:${v.name}`, type: "uses", to: id, confidence: "exact", via: { file: v.file, line: v.line } });
+      if (n?.type === "action" && n.variant === "view") declEdges.push({ from: viewId, type: "uses", to: id, confidence: "exact", via: { file: v.file, line: v.line } });
+    }
+    const resource = target ? target.slice(target.lastIndexOf(target.startsWith("table:") ? "." : ":") + 1) : null;
+    for (const name of v.actions) {
+      const id: NodeId = `action:${resource ? idPrefix(resource) : (v.name ?? v.factory ?? viewId.slice("view:".length))}.${idSegment(name)}`;
+      if (ctx.nodes.has(id) || actionNodes.has(id)) continue;
+      actionNodes.add(id);
+      const fn = resource ? providerOf.get(resource)?.actions[name] : undefined;
+      // As the inventory ranks them: the worst first.
+      const statuses = [...(fn && !tested.has(fn.slice(fn.lastIndexOf(".") + 1)) ? ["no-access-rule-test"] : []), "declared"];
+      declNodes.push({
+        id,
+        type: "action",
+        name: id.slice("action:".length),
+        variant: "view",
+        at: { file: v.file, line: v.line },
+        data: { target: "one", resource, executor: { kind: "provider", functions: fn ? [fn] : [] }, emits: [], status: statuses[0], statuses },
+      });
+      declEdges.push({ from: viewId, type: "uses", to: id, confidence: "exact", via: { file: v.file, line: v.line } });
+      if (target) declEdges.push({ from: id, type: "actsOn", to: target, confidence: "exact", via: { file: v.file, line: v.line } });
     }
   }
+  const unresolvedViews = untraced.length ? [`${untraced.length} view(s) whose contract couldn't be traced to a resource: ${untraced.join(", ")}`] : [];
   for (const d of ctx.scan.defaults) {
     if (!ctx.nodes.has(`view:${d.view}`)) continue;
     for (const id of nodeAt.get(`${d.file}:${d.line}`) ?? []) {
@@ -902,7 +1059,7 @@ function analyse(ctx: CollectContext): AppScreens {
 
   return {
     routes: routes.sort(sortNodes),
-    declarations: { nodes: declNodes.sort(sortNodes), edges: declEdges },
+    declarations: { nodes: declNodes.sort(sortNodes), edges: declEdges, unresolved: unresolvedViews },
     navigation: { nodes: navNodes, edges: navEdges, unresolved },
     usage: { components: components.sort(sortNodes), edges: usageEdges },
     gates,

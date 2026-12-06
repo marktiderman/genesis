@@ -2,7 +2,9 @@
  * The app's screens and the edges between them (the analysis is app-source.ts, read once):
  *
  * - `routes`: one node per route, with its URL path;
- * - `declarations`: record views and widgets, and each view's record view and actions;
+ * - `declarations`: record views and widgets, each view's record view and actions (a view's named
+ *   actions the inventory couldn't place are nodes here), and the view's table when the inventory
+ *   couldn't trace its contract;
  * - `navigation`: nav items, the route each opens and the feature that gates it;
  * - `usage`: the app's own components, and what each route and component imports: views, record
  *   views, widgets, actions, the app's components and the installed Genesis packages' components;
@@ -32,11 +34,13 @@ export const declarationsCollector: Collector = {
   name: "declarations",
   layer: "app",
   collect(ctx, out) {
-    const { nodes, edges } = appScreens(ctx).declarations;
+    const { nodes, edges, unresolved } = appScreens(ctx).declarations;
     if (nodes.some((n) => n.type === "record-view")) out.type("record-view", { title: "Record view", layer: "app" });
     if (nodes.some((n) => n.type === "widget")) out.type("widget", { title: "Widget", layer: "app" });
+    if (nodes.some((n) => n.type === "action")) out.type("action", { title: "Action", layer: "app" });
     for (const n of nodes) emitNode(out, n);
     for (const e of edges) emitEdge(out, e);
+    for (const message of unresolved) out.note({ code: "unresolved-ref", message });
   },
 };
 
