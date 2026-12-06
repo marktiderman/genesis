@@ -12,6 +12,7 @@
  *   npx @marktiderman/genesis-cli fix [rule|fixId] [--plan] [--yes] [--expect <hash>] [--json] [--offline]
  *   npx @marktiderman/genesis-cli primitives [--json]
  *   npx @marktiderman/genesis-cli inventory [--json|--md] [--check --provider <module>] [-d <dir>]
+ *   npx @marktiderman/genesis-cli registry opportunities [--json] [--report] [--all] [--from <file>] [-d <dir>]
  *   npx @marktiderman/genesis-cli agents [--check] [--hooks] [--mcp]
  *   npx @marktiderman/genesis-cli mcp [--offline]
  *   npx @marktiderman/genesis-cli features build|check|find [--registry <file>] [--flags-file <file>]
@@ -475,6 +476,20 @@ program
     }
     // A report, not a gate: exit 0 whatever it finds.
     console.log(opts.json ? JSON.stringify(result, null, 2) : inventory.formatInventory(result).trimEnd());
+  });
+
+const registryCommand = program.command("registry").description("The app's registry: one generated inventory of everything it has");
+registryCommand
+  .command("opportunities")
+  .description("The same shape under different names (tables, components, declarations, value lists, synonyms), each a merge proposal with a stable id for a person to decide. Never fails for what it finds")
+  .option("--json", "Print the opportunities as JSON", false)
+  .option("--report", "Send them to the reporter genesis.config.json names (registry.reporter; stdout when none)", false)
+  .option("--all", "Include pairs inside the installed packages, not only those with an app node", false)
+  .option("--from <file>", "Read this registry file instead of the built one")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .action(async (opts: { json: boolean; report: boolean; all: boolean; from?: string; dir: string }) => {
+    const { runOpportunitiesCommand } = await import("./registry/opportunities/command.js");
+    process.exitCode = await runOpportunitiesCommand({ root: path.resolve(opts.dir), json: opts.json, report: opts.report, all: opts.all, from: opts.from });
   });
 
 program

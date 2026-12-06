@@ -53,6 +53,10 @@
       "types": "./dist/inventory.d.ts",
       "import": "./dist/inventory.js"
     },
+    "./registry/opportunities": {
+      "types": "./dist/registry-opportunities.d.ts",
+      "import": "./dist/registry-opportunities.js"
+    },
     "./verify": {
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"
