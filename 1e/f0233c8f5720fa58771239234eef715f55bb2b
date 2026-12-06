@@ -1,0 +1,43 @@
+packages/genesis-cli/src/registry/opportunities/command.ts
+  s_c0536bc38407da::t_83187eeb047147 1-116
+packages/genesis-cli/src/registry/opportunities/contract.ts
+  s_c0536bc38407da::t_57d4afe15adb47 1-52
+packages/genesis-cli/src/registry/opportunities/reporter.ts
+  s_c0536bc38407da::t_4236bce222c781 1-63
+packages/genesis-cli/test/registry-opportunities.test.ts
+  s_c0536bc38407da::t_e082bb09938cea 1-202
+packages/genesis-cli/src/registry/opportunities/resolve.ts
+  s_c0536bc38407da::t_fe5a7c13c88d25 1-18,22-128,130-391
+  s_c0536bc38407da::t_fb151c774ff30a 19
+  s_c0536bc38407da::t_687c9d52466d2a 20-21
+  s_c0536bc38407da::t_09a6c43c6324f6 129
+  s_c0536bc38407da::t_34b881b8cadb44 392
+packages/genesis-cli/src/registry/opportunities/index.ts
+  s_c0536bc38407da::t_8dab01061f27b8 1-8
+.changeset/registry-opportunities.md
+  s_c0536bc38407da::t_519d60675cc0ed 1-5
+docs/INVENTORY.md
+  s_c0536bc38407da::t_42d3e5120f457c 165-199
+packages/genesis-cli/package.json
+  s_c0536bc38407da::t_54bcb5b5f1619c 56-59
+packages/genesis-cli/src/cli.ts
+  s_c0536bc38407da::t_41bc83dc3b9b1b 15,481-494
+packages/genesis-cli/tsup.config.ts
+  s_c0536bc38407da::t_a9c5d97de54444 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ef0233c8f5720fa58771239234eef715f55bb2b",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
