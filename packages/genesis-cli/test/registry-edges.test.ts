@@ -259,6 +259,75 @@ describe("registry edges and the map", () => {
     expect(a).toBe(b);
   });
 
+  it("keeps a function whose old overload is dropped, and reads a table's columns as what it returns", async () => {
+    const root = makeApp(null, {
+      "package.json": JSON.stringify({ name: "sql" }),
+      "supabase/migrations/20260101000000_a.sql": [
+        "create function private.renumber(_subject uuid, _kind text) returns void language sql as $$ select 1 $$;",
+        "create function public.rows(p uuid) returns table(id uuid, n integer) language sql as $$ select 1 $$;",
+      ].join("\n"),
+      "supabase/migrations/20260102000000_b.sql": [
+        "create or replace function private.renumber(_type text, _subject uuid, _kind text) returns void language sql as $$ select 1 $$;",
+        "drop function private.renumber(uuid, text);",
+      ].join("\n"),
+    });
+    const { registry: r } = await buildRegistry(root, { config: {} });
+    const renumber = r.nodes.find((n) => n.id === "function:private.renumber");
+    expect(renumber).toMatchObject({ options: [{ name: "_type" }, { name: "_subject" }, { name: "_kind" }] });
+    expect(renumber?.data.overloads).toBeUndefined(); // one left
+    expect(r.nodes.find((n) => n.id === "function:public.rows")?.data).toMatchObject({ returns: "table(id uuid, n integer)" });
+  });
+
+  it("reads imports one statement at a time, and places the root route at its declaration", async () => {
+    const root = makeApp(null, {
+      ...APP,
+      "src/routes/__root.tsx": 'import { createRootRoute } from "@tanstack/react-router";\n\nexport const Route = createRootRoute({});\n',
+      "src/components/Banner.tsx": "export default function Banner() {\n  return null;\n}\n",
+      "src/components/Two.tsx": [
+        'import "./setup.css";',
+        'import Banner from "./Banner";',
+        "import {",
+        "  coursesView,",
+        '} from "@/lib/views";',
+        "export function Shows() {",
+        "  return <Banner />;",
+        "}",
+        "export function Lists() {",
+        "  return coursesView ? null : null;",
+        "}",
+      ].join("\n"),
+    });
+    const { registry: r } = await buildRegistry(root, { config: {} });
+    expect(r.nodes.find((n) => n.id === "route:__root__")?.at).toEqual({ file: "src/routes/__root.tsx", line: 3 });
+    const banner = r.nodes.find((n) => n.type === "component" && n.at?.file === "src/components/Banner.tsx")!;
+    // A side-effect import doesn't swallow the default import after it.
+    expect(edge(r, "component:src/components/Two/Shows", "uses", banner.id)).toMatchObject({ confidence: "exact" });
+    // A name on the import's own lines is no use of it: only Lists reads the view.
+    expect(edge(r, "component:src/components/Two/Lists", "uses", "view:coursesView")).toMatchObject({ confidence: "exact" });
+    expect(edge(r, "component:src/components/Two/Shows", "uses", "view:coursesView")).toBeUndefined();
+  });
+
+  it("maps a component reached again by a shorter path as deep as that path allows", () => {
+    const node = (id: string, type: string) => ({ id, type, name: id, layer: "app", title: id, data: {} });
+    const e = (from: string, type: string, to: string) => ({ from, type, to, confidence: "exact", via: { file: "x.tsx", line: 1 } });
+    const r = {
+      nodes: [node("feature:f", "feature"), node("route:/r", "route"), ...["a", "b", "c", "d"].map((x) => node(`component:${x}`, "component")), node("view:v", "view")],
+      edges: [e("route:/r", "partOf", "feature:f"), e("route:/r", "uses", "component:a"), e("component:a", "uses", "component:b"), e("component:b", "uses", "component:c"), e("route:/r", "uses", "component:c"), e("component:c", "uses", "component:d"), e("component:d", "uses", "view:v")],
+    } as unknown as Registry;
+    const m = resolveMap(r, "f");
+    if (m.id === null) throw new Error("no feature");
+    expect(m.routes[0]!.views.map((v) => v.id)).toEqual(["view:v"]);
+  });
+
+  it("maps features only, and shows each nested link's file, line and confidence", async () => {
+    const { registry: r } = await buildRegistry(makeApp(null, APP), { config: {} });
+    expect(resolveMap(r, "table:public.courses")).toMatchObject({ id: null });
+    const lessons = resolveMap(r, "lessons");
+    const text = formatMap("lessons", lessons);
+    expect(text).toContain("uses view:lessonsView (heuristic)  src/routes/_app/lessons.tsx:3");
+    expect(text).toContain("function:public.enrol  src/routes/_app/lessons.tsx:7");
+  });
+
   it("reads a React Router config and Expo Router's app folder", async () => {
     const rr = makeApp(null, {
       "package.json": JSON.stringify({ name: "rr" }),

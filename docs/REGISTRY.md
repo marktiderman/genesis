@@ -155,8 +155,6 @@ kinds this way.
   and where they're rendered, and the functions it calls. `uses` walks 5 steps by default, and
   stops at a table or resource, so a table's dependents aren't every screen of the tables it
   references.
-- `genesisRegistry()` in the Vite config and a `postinstall` of `genesis registry build || true`
-  rebuild it with no one remembering to; `genesis init` and `genesis upgrade` add both.
 - `genesis agents --hooks` installs a session-start brief and a hint before a new file is written;
   they only add context.
 - `genesis registry opportunities` proposes merges of the same shape under two names

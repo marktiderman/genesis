@@ -367,7 +367,11 @@ export interface FeatureMap {
 export function resolveMap(registry: Registry, ref: string): FeatureMap | { id: null; candidates: NodeId[] } {
   const found = resolveNode(registry, ref.includes(":") ? ref : `feature:${ref}`);
   const lookup = found.node ? found : resolveNode(registry, ref);
-  if (!lookup.node) return { id: null, candidates: lookup.candidates };
+  // A map is a feature's: another node (a table named like it) is not one.
+  if (lookup.node?.type !== "feature") {
+    const candidates = "candidates" in found ? found.candidates : "candidates" in lookup ? lookup.candidates : [];
+    return { id: null, candidates: candidates.filter((c) => c.startsWith("feature:")) };
+  }
   const feature = lookup.node;
   const byId = new Map(registry.nodes.map((n) => [n.id, n]));
   const from = new Map<NodeId, RegistryEdge[]>();
@@ -390,9 +394,10 @@ export function resolveMap(registry: Registry, ref: string): FeatureMap | { id: 
   for (const k of Object.keys(parts)) parts[k] = uniq(parts[k]!);
 
   /** What a route or component uses, following the app's own components down to `depth`. */
-  const reach = (id: NodeId, depth: number, seen = new Set<NodeId>()): MapLink[] => {
-    if (depth < 0 || seen.has(id)) return [];
-    seen.add(id);
+  const reach = (id: NodeId, depth: number, seen = new Map<NodeId, number>()): MapLink[] => {
+    // Reached again with more depth left (a shorter path), it is walked again, deeper.
+    if (depth < 0 || (seen.get(id) ?? -1) >= depth) return [];
+    seen.set(id, depth);
     const out: MapLink[] = [];
     for (const e of from.get(id) ?? []) {
       if (e.type !== "uses") continue;

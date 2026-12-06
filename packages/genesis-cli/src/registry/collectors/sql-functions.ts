@@ -76,6 +76,9 @@ function params(list: string): NodeOption[] {
   return out;
 }
 
+/** An overload's input types, as a create or a drop writes them. */
+const signatureOf = (list: string) => params(list).map((p) => (p.type ?? "").toLowerCase()).join(",");
+
 /** The `--` lines right above `at` (no blank line between), joined. */
 function commentAbove(sql: string, at: number): string | undefined {
   const lines = sql.slice(0, at).split("\n");
@@ -100,27 +103,34 @@ export function readSqlFunctions(root: string, config: DoctorConfig): Map<string
     const raw = readFileSync(path.join(dir, f), "utf8");
     // Comments blanked for matching (offsets kept); the raw text gives the comments themselves.
     const sql = raw.replace(/--[^\n]*/g, (c) => " ".repeat(c.length));
-    const events: Array<{ at: number; kind: "create" | "drop" | "comment"; key: string; open?: number; text?: string }> = [];
+    const events: Array<{ at: number; kind: "create" | "drop" | "comment"; key: string; open?: number; text?: string; args?: string }> = [];
     const qualified = String.raw`(${ident}(?:\s*\.\s*${ident})?)`;
     for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?function\s+${qualified}\s*\(`, "gi"))) events.push({ at: m.index ?? 0, kind: "create", key: m[1]!, open: (m.index ?? 0) + m[0].length - 1 });
-    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+function\s+(?:if\s+exists\s+)?${qualified}`, "gi"))) events.push({ at: m.index ?? 0, kind: "drop", key: m[1]! });
+    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+function\s+(?:if\s+exists\s+)?${qualified}(?:\s*\(([^)]*)\))?`, "gi"))) events.push({ at: m.index ?? 0, kind: "drop", key: m[1]!, ...(m[2] !== undefined ? { args: m[2] } : {}) });
     for (const m of sql.matchAll(new RegExp(String.raw`\bcomment\s+on\s+function\s+${qualified}\s*(?:\([^)]*\))?\s+is\s+'((?:[^']|'')*)'`, "gi"))) events.push({ at: m.index ?? 0, kind: "comment", key: m[1]!, text: m[2]!.replace(/''/g, "'") });
     for (const e of events.sort((a, b) => a.at - b.at)) {
       const name = clean(e.key).replace(/\s/g, "");
       const key = name.includes(".") ? name : `public.${name}`;
       const [schema, bare] = [key.slice(0, key.lastIndexOf(".")), key.slice(key.lastIndexOf(".") + 1)];
       if (e.kind === "drop") {
-        out.delete(key);
-        signatures.delete(key);
+        // `drop function f(text)` drops that overload only; the function stays while another is left.
+        const sigs = signatures.get(key);
+        if (e.args !== undefined) sigs?.delete(signatureOf(e.args));
+        const fn = out.get(key);
+        if (e.args !== undefined && sigs?.size && fn) fn.overloads = sigs.size;
+        else {
+          out.delete(key);
+          signatures.delete(key);
+        }
       } else if (e.kind === "comment") {
         const fn = out.get(key);
         if (fn && e.text) fn.purpose = e.text.split(/(?<=\.)\s/)[0] ?? e.text;
       } else {
         const list = parenthesised(sql, e.open!);
         const after = sql.slice(e.open! + list.length + 2, e.open! + list.length + 200);
-        const returns = /^\s*returns\s+((?:setof\s+)?[\w.]+(?:\[\])?|table\s*\([^)]*\))/i.exec(after)?.[1]?.replace(/\s+/g, " ");
+        const returns = /^\s*returns\s+(table\s*\([^)]*\)|(?:setof\s+)?[\w.]+(?:\[\])?)/i.exec(after)?.[1]?.replace(/\s+/g, " ");
         const sigs = signatures.get(key) ?? new Set<string>();
-        sigs.add(params(list).map((p) => p.type).join(","));
+        sigs.add(signatureOf(list));
         signatures.set(key, sigs);
         const purpose = commentAbove(raw, e.at) ?? out.get(key)?.purpose;
         out.set(key, { schema, name: bare, params: params(list), ...(returns ? { returns } : {}), ...(purpose ? { purpose } : {}), file: rel, line: lineOf(sql, e.at), overloads: sigs.size });

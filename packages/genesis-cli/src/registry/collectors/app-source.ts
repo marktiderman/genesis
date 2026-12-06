@@ -175,24 +175,28 @@ interface ImportBinding {
   imported: string;
   spec: string;
   line: number;
+  /** The import statement's span, which doesn't count as a use. */
+  start: number;
+  end: number;
 }
 
 function importsOf(file: SourceFile): ImportBinding[] {
   const out: ImportBinding[] = [];
-  for (const m of file.code.matchAll(/\bimport\s+(type\s+)?([\s\S]*?)\s+from\s*(["'])([^"']+)\3/g)) {
+  for (const m of file.code.matchAll(/\bimport\s+(type\s+)?([^;"'`]*?)\s+from\s*(["'])([^"']+)\3/g)) {
     if (m[1]) continue; // `import type …` names no value
     const clause = m[2]!.trim();
     const spec = m[4]!;
     const line = lineAt(file.code, m.index ?? 0);
+    const span = { start: m.index ?? 0, end: (m.index ?? 0) + m[0].length };
     const named = /\{([\s\S]*)\}/.exec(clause);
     const def = /^([A-Za-z_$][\w$]*)\s*(?:,|$)/.exec(clause);
-    if (def) out.push({ local: def[1]!, imported: "default", spec, line });
+    if (def) out.push({ local: def[1]!, imported: "default", spec, line, ...span });
     if (named) {
       for (const part of named[1]!.split(",")) {
         const p = part.trim();
         if (!p || p.startsWith("type ")) continue;
         const [imported, local] = p.split(/\s+as\s+/).map((x) => x.trim());
-        if (imported && /^[A-Za-z_$][\w$]*$/.test(imported)) out.push({ local: local ?? imported, imported, spec, line });
+        if (imported && /^[A-Za-z_$][\w$]*$/.test(imported)) out.push({ local: local ?? imported, imported, spec, line, ...span });
       }
     }
   }
@@ -302,8 +306,9 @@ function tanstackRoutes(files: readonly SourceFile[]): RouteFound[] {
       const pathless = last.startsWith("_") || /^\(.*\)$/.test(last);
       out.push({ id: `route:${pathless ? id : p}`, path: p, file: file.path, at: { file: file.path, line: lineAt(file.code, m.index ?? 0) }, router: "tanstack", routeId: id });
     }
-    const root = /\bcreateRootRoute(?:WithContext)?\b/.exec(blank);
-    if (root && /=\s*createRootRoute/.test(blank)) out.push({ id: "route:__root__", path: "/", file: file.path, at: { file: file.path, line: lineAt(file.code, root.index) }, router: "tanstack", routeId: "__root__" });
+    // Its declaration (`= createRootRoute…`), not the import, is where it is.
+    const root = /=\s*createRootRoute/.exec(blank);
+    if (root) out.push({ id: "route:__root__", path: "/", file: file.path, at: { file: file.path, line: lineAt(file.code, root.index) }, router: "tanstack", routeId: "__root__" });
   }
   return out;
 }
@@ -745,7 +750,7 @@ function analyse(ctx: CollectContext): AppScreens {
       const re = new RegExp(`(?<![\\w$])(?<![^.]\\.)${b.local.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
       for (const m of blank.matchAll(re)) {
         const at = m.index ?? 0;
-        if (lineAt(f.code, at) === b.line) continue;
+        if (at >= b.start && at < b.end) continue;
         const who = whoAt(at);
         for (const id of who.ids) if (users.get(id) !== "exact") users.set(id, who.confidence);
       }

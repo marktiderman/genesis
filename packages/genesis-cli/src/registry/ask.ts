@@ -103,6 +103,8 @@ export function formatSimilar(ref: string, answer: ReturnType<typeof resolveSimi
   return [`Like ${answer.id}:`, ...answer.results.map((r) => `  ${r.id}  ${r.score.toFixed(2)}${r.reasons.length ? `  ${r.reasons.join("; ")}` : ""}`)].join("\n");
 }
 
+/** A link in a list: its id, marked when it is a guess (the JSON answer has every link's file and line). */
+const item = (l: MapLink, name: string = l.id) => `${name}${l.confidence === "heuristic" ? " (heuristic)" : ""}`;
 const at = (l: MapLink) => `${l.confidence === "heuristic" ? " (heuristic)" : ""}${"file" in l.via ? `  ${l.via.file}:${l.via.line}` : ""}`;
 
 /** A feature's chain as an indented outline: routes → views and components, views → tables. */
@@ -118,23 +120,23 @@ export function formatMap(ref: string, answer: ReturnType<typeof resolveMap>): s
     lines.push("", "Routes:");
     for (const r of m.routes) {
       lines.push(`  ${r.id}${at(r)}`);
-      for (const v of r.views) lines.push(`    uses ${v.id}`);
+      for (const v of r.views) lines.push(`    uses ${v.id}${at(v)}`);
       const genesis = r.components.filter((c) => c.id.startsWith("component:@"));
       const own = r.components.filter((c) => !c.id.startsWith("component:@"));
-      if (own.length) lines.push(`    components: ${own.map((c) => c.title ?? c.id).join(", ")}`);
-      if (genesis.length) lines.push(`    Genesis: ${genesis.map((c) => c.title ?? c.id).join(", ")}`);
+      if (own.length) lines.push(`    components: ${own.map((c) => item(c, c.title ?? c.id)).join(", ")}`);
+      if (genesis.length) lines.push(`    Genesis: ${genesis.map((c) => item(c, c.title ?? c.id)).join(", ")}`);
     }
   }
   if (m.views.length) {
     lines.push("", "Views:");
     for (const v of m.views) {
       lines.push(`  ${v.id}${at(v)}`);
-      if (v.tables.length) lines.push(`    reads ${v.tables.map((t) => t.id).join(", ")}`);
-      if (v.actions.length) lines.push(`    actions ${v.actions.map((a) => a.id.slice("action:".length)).join(", ")}`);
-      if (v.renderedBy.length) lines.push(`    rendered by ${v.renderedBy.map((c) => c.title ?? c.id).join(", ")}`);
+      if (v.tables.length) lines.push(`    reads ${v.tables.map((t) => item(t)).join(", ")}`);
+      if (v.actions.length) lines.push(`    actions ${v.actions.map((a) => item(a, a.id.slice("action:".length))).join(", ")}`);
+      if (v.renderedBy.length) lines.push(`    rendered by ${v.renderedBy.map((c) => item(c, c.title ?? c.id)).join(", ")}`);
     }
   }
-  if (m.functions.length) lines.push("", "Database functions:", ...m.functions.map((f) => `  ${f.id}`));
+  if (m.functions.length) lines.push("", "Database functions:", ...m.functions.map((f) => `  ${f.id}${at(f)}`));
   return lines.join("\n");
 }
 
