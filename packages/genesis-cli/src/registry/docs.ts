@@ -55,3 +55,26 @@ export function leadingDoc(text: string, line: number): string | undefined {
   if (i < 0) return undefined;
   return summaryOf(jsdocBody(lines.slice(i, end + 1).join("\n").slice(lines[i]!.indexOf("/**"))));
 }
+
+/**
+ * The summary of a file's own header: the comment it opens with (a JSDoc block or a run of `//`
+ * lines), before any code, with `@feat:` markers dropped. Many files describe their one piece
+ * there instead of above its declaration.
+ */
+export function headerDoc(text: string): string | undefined {
+  const head = text.replace(/^#![^\n]*\n/, "").replace(/^\s+/, "");
+  let body: string | undefined;
+  if (head.startsWith("/**")) {
+    const end = head.indexOf("*/");
+    if (end > 0) body = jsdocBody(head.slice(0, end + 2));
+  } else if (head.startsWith("//")) {
+    const lines: string[] = [];
+    for (const line of head.split("\n")) {
+      if (!line.trim().startsWith("//")) break;
+      lines.push(line.trim().replace(/^\/\/\s?/, ""));
+    }
+    body = lines.join("\n");
+  }
+  if (!body) return undefined;
+  return summaryOf(body.split("\n").filter((l) => !/^\s*@feat:/.test(l)).join("\n").trim());
+}

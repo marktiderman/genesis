@@ -6,7 +6,7 @@
 import type { EdgeType, NodeId, NodeLocation, NodeOption, Registry, RegistryEdge, RegistryNode } from "./types.js";
 
 /** Words that say nothing about a need. */
-const STOP = new Set(["a", "an", "the", "of", "for", "to", "in", "on", "and", "or", "with", "that", "this", "it", "is", "be", "i", "we", "my", "our", "some", "something", "thing", "need", "want", "like", "use", "using", "how", "do", "does", "can", "from", "by", "as", "at"]);
+const STOP = new Set(["a", "an", "the", "of", "for", "to", "in", "on", "and", "or", "with", "that", "this", "it", "its", "is", "are", "be", "i", "we", "my", "our", "their", "some", "something", "someone", "thing", "need", "want", "like", "use", "using", "how", "do", "does", "can", "from", "by", "as", "at", "who", "what", "which", "where", "when", "there", "has", "have", "only"]);
 
 /** The words of a text: camelCase, snake_case, kebab, dots and slashes split; lower-cased. */
 export function toWords(text: string): string[] {
@@ -27,14 +27,51 @@ function sameWord(a: string, b: string): boolean {
 
 const hit = (word: string, words: readonly string[]) => words.some((w) => sameWord(word, w));
 
+/**
+ * What each type of node is, in the words a need uses for it: a view is the list or table people
+ * see, a table is the database's. Searched with the type, at the weakest weight.
+ */
+const TYPE_WORDS: Record<string, string> = {
+  view: "view list table collection",
+  "record-view": "record view detail page",
+  table: "table database columns rows",
+  resource: "resource data rows",
+  function: "function database",
+  route: "route page screen",
+  "nav-item": "navigation menu item",
+};
+
+/** Node types that place a need rather than answer it: ranked below the pieces themselves. */
+const CONTEXT_TYPES: ReadonlySet<string> = new Set(["feature", "nav-item", "route", "flag"]);
+
+/** A name's own last segment (`src/components/gym/WorkoutsTable/WorkoutsTable` → `WorkoutsTable`), and the folders before it. */
+function nameParts(name: string): { own: string; path: string } {
+  const at = name.lastIndexOf("/");
+  if (at < 0 || (name.startsWith("@") && name.indexOf("/") === at)) return { own: name, path: "" };
+  const own = name.slice(at + 1);
+  // A package's scope and name are where it comes from, not what it is; an app file's folders say its area.
+  const path = name.startsWith("@") ? name.slice(name.indexOf("/") + 1, at) : name.slice(0, at);
+  return { own, path: path.split("/").filter((s) => s !== own).join(" ") };
+}
+
 /** The text fields a node is found by, from strongest to weakest. */
 function searchFields(node: RegistryNode): Array<{ weight: number; words: string[] }> {
   const data = node.data ?? {};
   const strings = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const { own, path } = nameParts(node.name);
+  const file = node.at && "file" in node.at ? node.at.file.replace(/\.[a-z]+$/, "") : "";
+  // A purpose's first sentence says what the node is; the rest, how it works, and counts as little as an option.
+  const purpose = node.purpose ?? "";
+  const cut = /\.(\s|$)/.exec(purpose);
+  const lead = cut ? purpose.slice(0, cut.index) : purpose;
+  const rest = cut ? purpose.slice(cut.index) : "";
   return [
-    { weight: 3, words: toWords(`${node.name} ${node.title ?? ""}`) },
-    { weight: 2, words: toWords([node.purpose ?? "", ...strings(data.keywords), ...strings(data.need), ...strings(data.needs)].join(" ")) },
-    { weight: 1, words: toWords([node.type, node.variant ?? "", ...(node.options ?? []).map((o) => `${o.name} ${o.description ?? ""}`)].join(" ")) },
+    { weight: 3, words: toWords(`${own} ${node.title ?? ""}`) },
+    { weight: 2, words: toWords([lead, ...strings(data.keywords), ...strings(data.need), ...strings(data.needs)].join(" ")) },
+    {
+      weight: 1,
+      words: toWords([rest, node.type, TYPE_WORDS[node.type] ?? "", node.variant ?? "", path, path ? "" : file, ...(node.options ?? []).map((o) => `${o.name} ${o.description ?? ""}`)].join(" ")),
+    },
   ];
 }
 
@@ -55,30 +92,92 @@ export interface FindOptions {
   type?: string;
   /** How many results (default 10). */
   limit?: number;
+  /**
+   * More of the need, said at length (what a new file's doc comment says it is): its words find
+   * and rank at half weight, and a node isn't marked down for missing them.
+   */
+  context?: string;
+  /** Words that only rank (the area a new file is in): a node they match scores more, but none is found by them alone. */
+  near?: string;
+  /** Rank up nodes whose id starts with one of these (`component:<a package a new file imports>/`): half again their score. */
+  prefer?: readonly string[];
+}
+
+/** Each registry's search fields, worked out once. */
+const fieldsCache = new WeakMap<Registry, Map<NodeId, Array<{ weight: number; words: string[] }>>>();
+
+function fieldsOf(registry: Registry): Map<NodeId, Array<{ weight: number; words: string[] }>> {
+  let m = fieldsCache.get(registry);
+  if (!m) {
+    m = new Map(registry.nodes.map((n) => [n.id, searchFields(n)]));
+    fieldsCache.set(registry, m);
+  }
+  return m;
 }
 
 /**
  * The nodes that answer a need ("a time of day picker"), best first, each with its options.
- * A node's score sums, for each word of the need, the strongest field it appears in (name or title
- * 3, purpose or keywords 2, type or options 1); a node that matches every word scores a bonus.
+ * Each word of the need counts the strongest field a node has it in (name or title 3, purpose or
+ * keywords 2, type, area or options 1), times how rare the word is across the registry: a word
+ * half the nodes carry ("table", "list") says little, a rare one ("workouts") says a lot. A node
+ * that matches more of the need's words keeps more of its score.
  */
 export function resolveFind(registry: Registry, need: string, options: FindOptions = {}): { results: FindResult[]; more?: number } {
-  const words = [...new Set(toWords(need).filter((w) => !STOP.has(w)))];
-  if (!words.length) return { results: [] };
+  const wordsOf = (text: string | undefined, min: number, not: readonly string[]) => [...new Set(toWords(text ?? "").filter((w) => !STOP.has(w) && w.length >= min && !not.includes(w)))];
+  const words = wordsOf(need, 2, []);
+  const context = wordsOf(options.context, 3, words);
+  if (!words.length && !context.length) return { results: [] };
+  const near = wordsOf(options.near, 3, [...words, ...context]);
+  // Each word with what it counts for: a need's word 1, a context's ½, a near word ½ (ranks only).
+  const terms = [...words.map((w) => ({ w, k: 1, finds: true })), ...context.map((w) => ({ w, k: 0.5, finds: true })), ...near.map((w) => ({ w, k: 0.5, finds: false }))];
+  const all = fieldsOf(registry);
+  const candidates = registry.nodes.filter((n) => !options.type || n.type === options.type);
+  // Per node, the best field weight of each word; and per word, how many nodes have it.
+  const best = new Map<NodeId, number[]>();
+  const df = new Array<number>(terms.length).fill(0);
+  for (const node of candidates) {
+    const fields = all.get(node.id)!;
+    const weights = terms.map((t) => fields.find((f) => hit(t.w, f.words))?.weight ?? 0);
+    weights.forEach((w, i) => {
+      if (w) df[i]!++;
+    });
+    if (weights.some((w, i) => w && terms[i]!.finds)) best.set(node.id, weights);
+  }
+  const total = Math.max(registry.nodes.length, 1);
+  const idf = df.map((d) => Math.log(1 + total / Math.max(d, 1)));
+  // However long the context or the area, together they weigh no more than a whole match
+  // of the need: a paragraph mustn't outvote the few words that name the thing.
+  const most = (from: number, to: number) => terms.slice(from, to).reduce((sum, _, i) => sum + 3 * idf[from + i]!, 0);
+  const whole = most(0, words.length) || 3 * Math.log(1 + total);
+  const extra = most(words.length, terms.length);
+  const scale = terms.map((_, i) => (i < words.length || !extra ? 1 : Math.min(1, (2 * whole) / extra)));
+  const prefer = options.prefer ?? [];
   const scored: Array<{ node: RegistryNode; score: number }> = [];
-  for (const node of registry.nodes) {
-    if (options.type && node.type !== options.type) continue;
-    const fields = searchFields(node);
+  for (const node of candidates) {
+    const weights = best.get(node.id);
+    if (!weights) continue;
     let score = 0;
     let matched = 0;
-    for (const word of words) {
-      const best = fields.find((f) => hit(word, f.words))?.weight ?? 0;
-      score += best;
-      if (best) matched++;
-    }
-    if (!score) continue;
-    if (matched === words.length && words.length > 1) score += 2;
+    words.forEach((_, i) => {
+      score += weights[i]! * idf[i]!;
+      if (weights[i]) matched++;
+    });
+    // Half of a node's score stands on its own; the other half needs the rest of the need's words.
+    if (words.length) score *= 0.5 + (0.5 * matched) / words.length;
+    for (let i = words.length; i < terms.length; i++) score += terms[i]!.k * scale[i]! * weights[i]! * idf[i]!;
+    if (prefer.some((p) => node.id.startsWith(p))) score *= 1.5;
+    // A feature, a nav item, a route or a flag says where something is; the pieces build it.
+    if (CONTEXT_TYPES.has(node.type)) score *= 0.8;
     scored.push({ node, score });
+  }
+  // A view is the piece to reuse; a screen that renders it is one use of it. A view the need's
+  // words reach ranks at least with the best screen found that renders it.
+  const byId = new Map(scored.map((s) => [s.node.id, s]));
+  for (const e of registry.edges) {
+    if (e.type !== "uses" || !e.to.startsWith("view:")) continue;
+    const screen = byId.get(e.from);
+    const view = byId.get(e.to);
+    if (screen && view && (screen.node.type === "component" || screen.node.type === "route")) view.score = Math.max(view.score, screen.score + 0.05);
   }
   scored.sort((a, b) => b.score - a.score || a.node.id.localeCompare(b.node.id));
   const limit = options.limit ?? 10;
@@ -90,7 +189,7 @@ export function resolveFind(registry: Registry, need: string, options: FindOptio
     ...(node.purpose ? { purpose: node.purpose } : {}),
     layer: node.layer,
     ...(node.at ? { at: node.at } : {}),
-    score,
+    score: Math.round(score * 10) / 10,
     ...(node.options?.length ? { options: node.options } : {}),
   }));
   return { results, ...(scored.length > limit ? { more: scored.length - limit } : {}) };

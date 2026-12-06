@@ -41,7 +41,7 @@ describe("registry hooks: SessionStart", () => {
     expect(text).toContain("3 from the app; 1 from Genesis and its packages");
     expect(text).toContain("In src/lib/views: view:ordersView, view:coursesView.");
     expect(text).toContain("1 note on what it couldn't read");
-    expect(text).toContain("genesis registry find <need>");
+    expect(text).toContain('genesis registry find "<what it does>"');
   });
   it("names no area at the app's root, and says nothing with no registry", () => {
     const root = app();
@@ -83,10 +83,10 @@ describe("registry hooks: PreToolUse", () => {
     expect(out).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: text } });
     expect(JSON.stringify(out)).not.toContain("permissionDecision");
   });
-  it("ranks the pieces sharing a word with the new file first", () => {
+  it("ranks the pieces sharing a word with the new file first, and lists only those", () => {
     const root = app();
     const text = preToolUseContext(root, registry, write(root, "src/lib/views/courseSessions.view.ts"));
-    expect(text.split("\n").slice(1, 3)).toEqual(["- view:coursesView (src/lib/views/courses.view.ts:3)", expect.stringContaining("- view:ordersView")]);
+    expect(text.split("\n").slice(1, -1)).toEqual(["- view:coursesView (src/lib/views/courses.view.ts:3)"]);
   });
   it("says nothing for an existing file, another tool, a file outside the app, a plain module, no match, or no registry", () => {
     const root = app();
@@ -98,6 +98,74 @@ describe("registry hooks: PreToolUse", () => {
     expect(preToolUseContext(root, registry, write(root, "src/lib/format.ts"))).toBe("");
     expect(preToolUseContext(root, registry, write(root, "src/routes/zebras.tsx"))).toBe("");
     expect(preToolUseContext(root, null, write(root, "src/lib/views/x.view.ts"))).toBe("");
+  });
+});
+
+describe("registry hooks: a phone app's Messages (the first reuse trial's three new files)", () => {
+  const CHAT = "@marktiderman/genesis-chat";
+  const long = "It is shown wherever a list of people, a table of rows, a screen, a sheet, a message or a picture is needed, with every option a screen could want, in every zone and every practice.";
+  /** Genesis Chat's pieces, the app's own, and the generic hubs the trial's hints named instead. */
+  const trial: Registry = {
+    ...registry,
+    nodes: [
+      n({ id: `component:${CHAT}/ChatDetailsScreen`, type: "component", name: `${CHAT}/ChatDetailsScreen`, title: "ChatDetailsScreen", purpose: "A conversation's details, as Messages draws a contact's: a large face and the name, then grouped cards: Hide Alerts, a group's members, and Archive.", options: [{ name: "conversationId", kind: "prop" }, { name: "slots", kind: "prop" }, { name: "nativeHeader", kind: "prop" }, { name: "onArchived", kind: "prop" }], at: { package: CHAT }, layer: `package:${CHAT}` }),
+      n({ id: `component:${CHAT}/ChatFace`, type: "component", name: `${CHAT}/ChatFace`, title: "ChatFace", purpose: "A contact's circle as Messages draws it: their picture, else initials on a gradient, the size of an avatar.", options: [{ name: "size", kind: "prop" }], at: { package: CHAT }, layer: `package:${CHAT}` }),
+      n({ id: `component:${CHAT}/ChatThreadScreen`, type: "component", name: `${CHAT}/ChatThreadScreen`, title: "ChatThreadScreen", purpose: "One conversation: its messages, oldest first, and the composer above the keyboard.", at: { package: CHAT }, layer: `package:${CHAT}` }),
+      n({ id: "table:genesis_chat.conversations", type: "table", name: "genesis_chat.conversations", purpose: "Every conversation: direct, group or one an app registers a kind for.", at: { file: "supabase/migrations/20260101000000_chat.sql", line: 10 }, layer: "app" }),
+      n({ id: "function:genesis_chat.register_kind", type: "function", name: "genesis_chat.register_kind", purpose: "Registers a kind of conversation an app adds, with its membership and threads.", at: { file: "supabase/migrations/20260101000000_chat.sql", line: 90 }, layer: "app" }),
+      n({ id: "component:@marktiderman/genesis-ui/TabBar", type: "component", name: "@marktiderman/genesis-ui/TabBar", title: "TabBar", purpose: `A bottom tab bar for a phone-width screen. ${long}`, options: [{ name: "items", kind: "prop" }], at: { package: "@marktiderman/genesis-ui" }, layer: "package:@marktiderman/genesis-ui" }),
+      n({ id: "component:src/components/admin/UsersTable/UsersTable", type: "component", name: "src/components/admin/UsersTable/UsersTable", title: "UsersTable", purpose: `Every login, with the organizations it administers and its notes. ${long}`, at: { file: "src/components/admin/UsersTable.tsx", line: 20 }, layer: "app" }),
+      n({ id: "component:src/components/messages/BroadcastSheet/BroadcastSheet", type: "component", name: "src/components/messages/BroadcastSheet/BroadcastSheet", title: "BroadcastSheet", purpose: "One message into each chosen client's direct conversation.", at: { file: "src/components/messages/BroadcastSheet.tsx", line: 13 }, layer: "app" }),
+      n({ id: "table:public.goals", type: "table", name: "public.goals", purpose: "A person's goals, with notes.", at: { file: "supabase/migrations/20260101000001_goals.sql", line: 3 }, layer: "app" }),
+    ],
+  };
+  const write = (root: string, file: string, content: string) => ({ tool_name: "Write", tool_input: { file_path: path.join(root, file), content } });
+  const ids = (text: string) => text.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2).split(/[ :](?=[ (]|$)|: /)[0]);
+  const tokens = (text: string) => Math.ceil(text.length / 4);
+
+  it("a members sheet: Genesis Chat's details screen, which has the members, before the app's other sheets and hubs", () => {
+    const root = app();
+    const content = [
+      'import { useChatNative } from "@marktiderman/genesis-chat/native";',
+      "/**",
+      " * Who is in a group conversation, opened from the member count under its name in the thread's header.",
+      " */",
+      "export function ConversationMembersSheet() {}",
+    ].join("\n");
+    const text = preToolUseContext(root, trial, write(root, "apps/mobile/src/components/messages/ConversationMembersSheet.tsx", content));
+    const found = ids(text);
+    expect(found[0]).toBe(`component:${CHAT}/ChatDetailsScreen`);
+    // The generic hubs, long purposes full of common words, come after every Genesis Chat piece or not at all.
+    const last = Math.max(found.indexOf(`component:${CHAT}/ChatDetailsScreen`), found.indexOf(`component:${CHAT}/ChatThreadScreen`));
+    for (const hub of ["component:src/components/admin/UsersTable/UsersTable", "component:@marktiderman/genesis-ui/TabBar"]) expect([-1, found.length - 1]).toContain(found.indexOf(hub));
+    expect(last).toBeGreaterThanOrEqual(0);
+    expect(tokens(text)).toBeLessThanOrEqual(400);
+  });
+  it("an avatar: the package's face, found by what the file says it is", () => {
+    const root = app();
+    const content = "/**\n * Notes to self's picture, where a conversation shows who it's with, the size of an avatar.\n */\nexport function NotesToSelfAvatar() {}";
+    const text = preToolUseContext(root, trial, write(root, "apps/mobile/src/components/messages/NotesToSelfAvatar.tsx", content));
+    expect(ids(text)[0]).toBe(`component:${CHAT}/ChatFace`);
+  });
+  it("a migration: tables and functions only, the schema it calls into first", () => {
+    const root = app();
+    const content = [
+      "-- Notes to self: every login's own conversation in Messages, with only them in it.",
+      "select genesis_chat.register_kind('self', 'Notes to self');",
+      "create function public.my_notes_to_self() returns uuid language sql as $$ select null::uuid $$;",
+    ].join("\n");
+    const text = preToolUseContext(root, trial, write(root, "supabase/migrations/20261206120000_notes_to_self.sql", content));
+    const found = ids(text);
+    expect(found[0]).toBe("table:genesis_chat.conversations");
+    expect(found).toContain("function:genesis_chat.register_kind");
+    expect(found.every((id) => /^(table|function|resource):/.test(id))).toBe(true);
+  });
+  it("keeps a hint short: four pieces, each one sentence and three options", () => {
+    const root = app();
+    const text = preToolUseContext(root, trial, write(root, "src/components/TabStrip.tsx", "/** A tab bar for a phone-width screen. */"));
+    expect(text.split("\n").filter((l) => l.startsWith("- ")).length).toBeLessThanOrEqual(4);
+    expect(text).not.toContain("every zone and every practice");
+    expect(tokens(text)).toBeLessThanOrEqual(400);
   });
 });
 
@@ -154,7 +222,58 @@ describe("registry hooks on a registry the engine built", () => {
     expect(view).toContain("- view:tasksView (src/views/tasks.view.ts:");
 
     const picker = preToolUseContext(root, real, { tool_name: "Write", tool_input: { file_path: path.join(root, "src/components/TimeOfDay.tsx"), content: "" } });
-    expect(picker.split("\n")[1]).toMatch(/^- component:@marktiderman\/genesis-widgets\/TimeField \(@marktiderman\/genesis-widgets\): A time of day, picked from a list or typed\. Options: minuteStep, onChange, value$/);
+    expect(picker.split("\n")[1]).toBe("- component:@marktiderman/genesis-widgets/TimeField: A time of day, picked from a list or typed. Options: minuteStep, onChange, value");
+  });
+});
+
+describe("purposes the declarations don't carry", () => {
+  it("reads a package component's purpose from the source its source map ships, and a view's from its file's header", async () => {
+    const root = app();
+    const files: Record<string, string> = {
+      "package.json": JSON.stringify({ name: "acme-app" }),
+      "src/views/tasks.view.ts": [
+        "// Every task, newest first, for the team's board.",
+        "// A second line of the header.",
+        'import { defineView } from "@marktiderman/genesis-core/resource-view";',
+        "declare const tasksResource: never;",
+        'export const tasksView = defineView(tasksResource, { form: ["title"] });',
+      ].join("\n"),
+      "node_modules/@marktiderman/genesis-talk/package.json": JSON.stringify({ name: "@marktiderman/genesis-talk", version: "1.0.0", exports: { "./native": { types: "./dist/native.d.ts", import: "./dist/native.js" } } }),
+      // A bundler keeps no module header in the declarations.
+      "node_modules/@marktiderman/genesis-talk/dist/native.d.ts": [
+        "interface RoomDetailsScreenProps { roomId: string }",
+        "declare function RoomDetailsScreen(props: RoomDetailsScreenProps): unknown;",
+        "interface RoomBadgeProps { n: number }",
+        "declare function RoomBadge(props: RoomBadgeProps): unknown;",
+        "export { RoomDetailsScreen, type RoomDetailsScreenProps, RoomBadge, type RoomBadgeProps };",
+      ].join("\n"),
+      "node_modules/@marktiderman/genesis-talk/dist/native.js.map": JSON.stringify({
+        version: 3,
+        sources: ["../src/native/details-screen.tsx"],
+        sourcesContent: [
+          [
+            "/**",
+            " * @feat:talk",
+            " * A room's details: its picture, its name and its members.",
+            " */",
+            "export const SLACK = 4;",
+            "export function RoomDetailsScreen(props: RoomDetailsScreenProps) {}",
+            "export function RoomBadge(props: RoomBadgeProps) {}",
+          ].join("\n"),
+        ],
+        mappings: "",
+      }),
+    };
+    for (const [rel, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      writeFileSync(path.join(root, rel), text);
+    }
+    await runRegistryBuild(root, { config: {} });
+    const nodes = new Map(readRegistry(root)!.nodes.map((node) => [node.id, node]));
+    expect(nodes.get("component:@marktiderman/genesis-talk/RoomDetailsScreen")?.purpose).toBe("A room's details: its picture, its name and its members.");
+    // The header describes the file's first component, not the others in it.
+    expect(nodes.get("component:@marktiderman/genesis-talk/RoomBadge")?.purpose).toBeUndefined();
+    expect(nodes.get("view:tasksView")?.purpose).toBe("Every task, newest first, for the team's board. A second line of the header.");
   });
 });
 
