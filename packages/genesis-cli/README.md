@@ -1970,6 +1970,10 @@ secret's value.
 | `upgrades_status {offline?}` | yes | The installed release, npm's latest, how far behind, and advisories (as [genesis-behind](#genesis-behind) reads them). |
 | `catalog_search {need}` | yes | What Genesis has for a need, from `genesis catalog`. |
 | `inventory {status?}` | yes | The app's inventory, as `genesis inventory --json` (only the items with one of `status`, when given). |
+| `registry_find {need, type?}` | yes | Does something like this exist? The registry's nodes that answer a need, best first, each with its purpose and options, as `genesis registry find`. |
+| `registry_show {id}` | yes | How to use one node: purpose, options, an example and where it is used, as `genesis registry show`. |
+| `registry_uses {id}` | yes | What depends on a node, directly and through those, as `genesis registry uses`. |
+| `registry_similar {id}` | yes | Nodes with the same shape under another name, as `genesis registry similar`. |
 | `fix_plan {fixId \| rule, file?, subject?}` | yes | The fix's plan (as `genesis fix --plan`: files with the hash of the text each expects and their new content, commands, secrets by name, what is left to a person) and its hash. Writes nothing. |
 | `setup_steps` | yes | The guided setup steps the settings name: the keys each configures and whether they are set, the secrets they need by name, and `genesis setup --step <id>`. |
 | `settings_propose {key, value}` | yes | A plan that sets one key in `genesis.config.json` (checked against the catalogue; a locked value stays locked), and its hash. Writes nothing. |
@@ -2041,6 +2045,24 @@ The doctor reads the same scan for three recommendations, `actions/decouple`, `a
 and `actions/package-verbs`: always `info`, so they never fail a run, `--strict` included
 (`doctor.rules` can only switch one off). The text report counts them per rule under "Opportunities" and lists each one only with
 `--verbose`; `genesis inventory` maps them.
+
+## genesis registry find, show, uses and similar
+
+Ask the app's registry (every piece the app has, installed Genesis primitives included, and how
+they connect) before building something. Each reads the built registry (`registry.out` in
+`genesis.config.json`, else `node_modules/.genesis/registry.json`) and builds it when there is
+none; none fails: a missing registry is a note on stderr, and every command exits 0.
+
+| Command | |
+| --- | --- |
+| `genesis registry find <need...> [-t <type>] [-n <limit>]` | The nodes that answer a need ("a time of day picker"), best first: name and title weigh most, then purpose and keywords, then type and option names. Each comes with its options. |
+| `genesis registry show <id>` | One node: purpose, every option (type, default, values), an example (a component's import and required props, a setting's config key) and the places it is used today. A name only one node has works as the id. |
+| `genesis registry uses <id> [--depth <n>]` | What depends on it, with file, line and confidence: every edge into it, then what depends on those through `uses`, `opens` and `actsOn` (a table's views and actions, then the routes rendering the views and the nav items opening the routes). |
+| `genesis registry similar <id> [-n <limit>]` | Nodes of the same type (a table and a resource count as one) that share its options, name words and purpose words, most alike first, each with why. |
+
+`--json` prints the answer as JSON; `-d, --dir` and `-c, --config` are as for `genesis doctor`. The
+readers are pure (`resolveFind`, `resolveShow`, `resolveUses`, `resolveSimilar`), and the MCP server
+serves them as `registry_find`, `registry_show`, `registry_uses` and `registry_similar`.
 
 ## genesis figma:routes
 

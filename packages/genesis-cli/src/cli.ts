@@ -13,6 +13,7 @@
  *   npx @marktiderman/genesis-cli primitives [--json]
  *   npx @marktiderman/genesis-cli inventory [--json|--md] [--check --provider <module>] [-d <dir>]
  *   npx @marktiderman/genesis-cli registry [build] [--json] [--out <file>] [-d <dir>]
+ *   npx @marktiderman/genesis-cli registry find|show|uses|similar <need or id> [--json] [-d <dir>]
  *   npx @marktiderman/genesis-cli agents [--check] [--hooks] [--mcp]
  *   npx @marktiderman/genesis-cli mcp [--offline]
  *   npx @marktiderman/genesis-cli features build|check|find [--registry <file>] [--flags-file <file>]
@@ -35,6 +36,7 @@ import * as path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import type { FindOptions } from "@marktiderman/genesis-config";
 import { atTerminal, headlessNotice } from "./wizard/interactive.js";
+import { addRegistryQueries } from "./registry/ask.js";
 
 /** The installed CLI's version, from its own package.json (dist/ sits beside it). */
 function cliVersion(): string {
@@ -521,6 +523,9 @@ registryCommand
     else console.log(`${result.changed ? "✔ Wrote" : "= Unchanged:"} ${result.path}${result.kept ? " (the build failed; the last good registry is kept)" : ""}\n\n${registry.formatRegistrySummary(result.registry)}`);
     // A build output, never a gate: exit 0.
   });
+
+// Asking the registry: never a gate, exit 0 whatever the answer.
+addRegistryQueries(registryCommand);
 
 program
   .command("catalog")

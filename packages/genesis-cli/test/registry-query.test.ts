@@ -1,0 +1,202 @@
+// @feat:cli-inventory @feat:genesis-mcp
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import * as path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { Registry } from "../src/registry/contract.js";
+import { readRegistry, registryPath } from "../src/registry/contract.js";
+import { formatFind, formatShow, formatUses, openRegistry } from "../src/registry/ask.js";
+import { resolveFind, resolveNode, resolveShow, resolveSimilar, resolveUses, toWords, type ShowResult } from "../src/registry/query.js";
+import { createGenesisMcpServer } from "../src/mcp/server.js";
+import { cleanupApps, makeApp } from "./doctor-helpers.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const FIXTURE = path.join(here, "fixtures/registry/registry.json");
+const registry = JSON.parse(readFileSync(FIXTURE, "utf8")) as Registry;
+const TIME_PICKER = "component:@marktiderman/genesis-ui/TimePicker";
+
+afterEach(cleanupApps);
+
+/** An app whose registry is built at the default path. */
+function appWithRegistry(): string {
+  const root = makeApp(null, { "package.json": JSON.stringify({ name: "fixture-app" }) });
+  const out = registryPath(root);
+  mkdirSync(path.dirname(out), { recursive: true });
+  writeFileSync(out, readFileSync(FIXTURE, "utf8"));
+  return root;
+}
+
+describe("toWords", () => {
+  it("splits camelCase, packages, tables and routes into words", () => {
+    expect(toWords("TimePicker")).toEqual(["time", "picker"]);
+    expect(toWords("@marktiderman/genesis-ui/HTMLEditor")).toEqual(["marktiderman", "genesis", "ui", "html", "editor"]);
+    expect(toWords("public.course_lessons")).toEqual(["public", "course", "lessons"]);
+  });
+});
+
+describe("resolveFind", () => {
+  it("answers \"a time of day picker\" with TimePicker first, with its options", () => {
+    const { results } = resolveFind(registry, "a time of day picker");
+    expect(results[0]?.id).toBe(TIME_PICKER);
+    expect(results[0]?.purpose).toMatch(/time of day/);
+    expect(results[0]?.options?.map((o) => o.name)).toEqual(["value", "onChange", "timeZone", "step", "size", "disabled"]);
+    // DatePicker matches "picker" only, below.
+    expect(results.findIndex((r) => r.id.endsWith("/DatePicker"))).toBeGreaterThan(0);
+  });
+
+  it("filters by type, limits and says how many more", () => {
+    // The lessons table matches too, weakly, by its course_id column.
+    expect(resolveFind(registry, "courses", { type: "table" }).results.map((r) => `${r.id} ${r.score}`)).toEqual(["table:public.courses 3", "table:public.lessons 1"]);
+    const some = resolveFind(registry, "courses", { limit: 2 });
+    expect(some.results).toHaveLength(2);
+    expect(some.more).toBeGreaterThan(0);
+  });
+
+  it("matches word endings (dates, pickers) and returns nothing for stop words alone", () => {
+    expect(resolveFind(registry, "pickers for dates").results[0]?.id).toBe("component:@marktiderman/genesis-ui/DatePicker");
+    expect(resolveFind(registry, "a the of").results).toEqual([]);
+    expect(resolveFind(registry, "spaceship").results).toEqual([]);
+  });
+});
+
+describe("resolveShow", () => {
+  it("gives purpose, options, an example from the options and where it is used", () => {
+    const shown = resolveShow(registry, TIME_PICKER) as ShowResult;
+    expect(shown.purpose).toMatch(/time of day/);
+    expect(shown.options.find((o) => o.name === "step")?.default).toBe(15);
+    expect(shown.example.code).toBe('import { TimePicker } from "@marktiderman/genesis-ui";\n\n<TimePicker value={value} onChange={(value) => {}} />');
+    expect(shown.example.seenAt).toEqual([{ id: "route:/courses", file: "src/routes/courses.tsx", line: 3 }]);
+    expect(shown.usedBy).toBe(1);
+  });
+
+  it("finds a node by a name only one has, and lists candidates otherwise", () => {
+    expect((resolveShow(registry, "TimePicker") as ShowResult).id).toBe(TIME_PICKER);
+    expect(resolveNode(registry, "courses")).toEqual({ node: null, candidates: ["feature:courses", "nav-item:courses", "route:/courses"] });
+    expect(resolveShow(registry, "nothing-here")).toEqual({ id: null, candidates: [] });
+  });
+
+  it("writes a setting's example as its config key, and lists what a node uses", () => {
+    expect((resolveShow(registry, "setting:support.inbox") as ShowResult).example.code).toContain('"support.inbox": true');
+    const view = resolveShow(registry, "view:coursesView") as ShowResult;
+    expect(view.uses).toEqual(["feature:courses", "table:public.courses"]);
+    expect(view.example.code).toBeUndefined();
+  });
+});
+
+describe("resolveUses", () => {
+  it("lists a table's views, actions and referencing tables, then the routes and nav items through them", () => {
+    const answer = resolveUses(registry, "table:public.courses");
+    if (answer.id === null) throw new Error("not found");
+    expect(answer.direct.map((d) => `${d.id} ${d.edge} ${d.confidence}`)).toEqual([
+      "action:courses.archive actsOn exact",
+      "table:public.lessons uses exact",
+      "view:coursesView uses exact",
+    ]);
+    expect(answer.indirect.map((d) => `${d.id} through ${d.through}`)).toEqual(["nav-item:courses through route:/courses", "route:/courses through view:coursesView"]);
+    expect(answer.direct.find((d) => d.id === "view:coursesView")?.via).toEqual({ file: "src/lib/views/courses.view.ts", line: 12 });
+  });
+
+  it("stops at the depth asked, and lists a feature's parts without following them", () => {
+    const shallow = resolveUses(registry, "table:public.courses", { depth: 1 });
+    expect(shallow.id !== null && shallow.indirect).toEqual([]);
+    const feature = resolveUses(registry, "feature:courses");
+    expect(feature.id !== null && feature.direct.map((d) => `${d.id} ${d.edge}`)).toEqual(["nav-item:courses gatedBy", "view:coursesView partOf"]);
+    expect(feature.id !== null && feature.indirect).toEqual([]);
+  });
+
+  it("answers for a dangling id that edges point at, and says when nothing matches", () => {
+    const dangling: Registry = { ...registry, edges: [...registry.edges, { from: "view:coursesView", to: "table:public.gone", type: "uses", confidence: "exact", via: { file: "x.ts", line: 1 } }] };
+    const answer = resolveUses(dangling, "table:public.gone");
+    expect(answer.id !== null && answer.direct.map((d) => d.id)).toEqual(["view:coursesView"]);
+    expect(resolveUses(registry, "table:public.nope")).toEqual({ id: null, candidates: [] });
+  });
+});
+
+describe("resolveSimilar", () => {
+  it("finds the same shape under another name: shared props, and a table's twin resource", () => {
+    const pickers = resolveSimilar(registry, TIME_PICKER);
+    if (pickers.id === null) throw new Error("not found");
+    expect(pickers.results[0]?.id).toBe("component:@marktiderman/genesis-ui/DatePicker");
+    expect(pickers.results[0]?.reasons[0]).toMatch(/shares 3 of its options: value, onchange, disabled/);
+    const tables = resolveSimilar(registry, "table:public.courses");
+    expect(tables.id !== null && tables.results[0]?.id).toBe("resource:course_catalog");
+  });
+
+  it("delegates to a similarity function when given one", () => {
+    const answer = resolveSimilar(registry, TIME_PICKER, { similarity: (_a, b) => ({ score: b.type === "setting" ? 0.9 : 0, reasons: ["told so"] }) });
+    expect(answer.id !== null && answer.results).toEqual([{ id: "setting:support.inbox", type: "setting", score: 0.9, reasons: ["told so"] }]);
+  });
+});
+
+describe("openRegistry", () => {
+  it("reads the built registry", async () => {
+    const root = appWithRegistry();
+    const { registry: read, note } = await openRegistry(root);
+    expect(note).toBeUndefined();
+    expect(read.nodes).toHaveLength(registry.nodes.length);
+  });
+
+  it("never fails when there is none: it builds, and says so in a note", async () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "bare" }) });
+    const { registry: built, note } = await openRegistry(root);
+    expect(note).toMatch(/No registry was built/);
+    expect(built.schema).toBe(1);
+    // An empty build isn't kept as if it were the app's registry.
+    expect(readRegistry(root)).toBeNull();
+  });
+
+  it("reads registry.out from the config", async () => {
+    const root = makeApp(null, { "genesis.config.json": JSON.stringify({ registry: { out: "out/reg.json" } }), "out/reg.json": readFileSync(FIXTURE, "utf8") });
+    expect(registryPath(root)).toBe(path.join(root, "out/reg.json"));
+    expect((await openRegistry(root)).registry.nodes.length).toBe(registry.nodes.length);
+  });
+});
+
+describe("formatting for people", () => {
+  it("prints find, show and uses as plain text", () => {
+    expect(formatFind("time of day picker", resolveFind(registry, "time of day picker", { limit: 1 }))).toContain(`${TIME_PICKER}  (TimePicker)  @marktiderman/genesis-ui\n  A time of day`);
+    expect(formatShow(TIME_PICKER, resolveShow(registry, TIME_PICKER))).toContain("  step  prop, number, default 15: Minutes between choices");
+    expect(formatUses("table:public.courses", resolveUses(registry, "table:public.courses"))).toContain("  route:/courses  uses (heuristic)  src/routes/courses.tsx:2  through view:coursesView");
+    expect(formatShow("courses", resolveShow(registry, "courses"))).toContain("Did you mean:\n  feature:courses");
+  });
+});
+
+describe("genesis mcp: registry tools", () => {
+  it("registry_find and registry_uses answer from the built registry", async () => {
+    const server = createGenesisMcpServer({ root: appWithRegistry(), env: { PATH: "/usr/bin" } });
+    const client = new Client({ name: "test", version: "1.0.0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const call = async (name: string, args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name, arguments: args })).content as Array<{ text: string }>)[0]!.text);
+    const { tools } = await client.listTools();
+    for (const name of ["registry_find", "registry_show", "registry_uses", "registry_similar"]) expect(tools.find((t) => t.name === name)?.annotations?.readOnlyHint).toBe(true);
+    const found = await call("registry_find", { need: "a time of day picker" });
+    expect(found.results[0].id).toBe(TIME_PICKER);
+    expect(found.results[0].options.length).toBe(6);
+    const uses = await call("registry_uses", { id: "table:public.courses" });
+    expect(uses.indirect.map((d: { id: string }) => d.id)).toContain("route:/courses");
+    expect((await call("registry_show", { id: "TimePicker" })).example.code).toContain("<TimePicker");
+    expect((await call("registry_similar", { id: TIME_PICKER })).results[0].id).toMatch(/DatePicker$/);
+  });
+});
+
+describe("CLI", () => {
+  const cli = path.resolve(here, "../dist/cli.js");
+
+  it.skipIf(!existsSync(cli))("genesis registry find|show|uses|similar answer and exit 0", () => {
+    const root = appWithRegistry();
+    const run = (...args: string[]) => spawnSync(process.execPath, [cli, "registry", ...args, "--dir", root], { encoding: "utf8" });
+    const find = run("find", "time", "of", "day", "picker", "--json");
+    expect(find.status).toBe(0);
+    expect(JSON.parse(find.stdout).results[0].id).toBe(TIME_PICKER);
+    expect(run("show", "TimePicker").stdout).toContain("Example:");
+    expect(run("uses", "table:public.courses").stdout).toContain("view:coursesView");
+    expect(run("similar", TIME_PICKER).stdout).toContain("DatePicker");
+    const missing = run("show", "nothing");
+    expect(missing.status).toBe(0);
+    expect(missing.stdout).toContain('No node "nothing"');
+  });
+});
