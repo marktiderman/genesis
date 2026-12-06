@@ -233,12 +233,15 @@ function readMigrations(root: string, config: DoctorConfig): Pick<AppScan, "tabl
     const sql = readFileSync(path.join(dir, f), "utf8").replace(/--[^\n]*/g, (c) => " ".repeat(c.length));
     const events: Array<{ at: number; kind: "create" | "drop" | "fn" | "view" | "dropView"; name: string }> = [];
     for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?${name}`, "gi"))) events.push({ at: m.index ?? 0, kind: "view", name: m[1]!.replace(/\s/g, "") });
-    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?${name}`, "gi"))) events.push({ at: m.index ?? 0, kind: "dropView", name: m[1]!.replace(/\s/g, "") });
+    // `drop view a, b;` drops each name it lists.
+    const list = String.raw`(${name.slice(1, -1)}(?:\s*,\s*${name.slice(1, -1)})*)`;
+    const names = (text: string) => text.split(",").map((n) => n.replace(/\s/g, "")).filter(Boolean);
+    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?${list}`, "gi"))) for (const n of names(m[1]!)) events.push({ at: m.index ?? 0, kind: "dropView", name: n });
     for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:(?:global\s+|local\s+)?(?:temp|temporary)\s+|unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?${name}`, "gi"))) {
       if (/\b(?:temp|temporary)\b/i.test(m[0])) continue;
       events.push({ at: m.index ?? 0, kind: "create", name: m[1]!.replace(/\s/g, "") });
     }
-    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+table\s+(?:if\s+exists\s+)?${name}`, "gi"))) events.push({ at: m.index ?? 0, kind: "drop", name: m[1]!.replace(/\s/g, "") });
+    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+table\s+(?:if\s+exists\s+)?${list}`, "gi"))) for (const n of names(m[1]!)) events.push({ at: m.index ?? 0, kind: "drop", name: n });
     for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?function\s+${name}\s*\(`, "gi"))) events.push({ at: m.index ?? 0, kind: "fn", name: m[1]!.replace(/\s/g, "") });
     for (const e of events.sort((a, b) => a.at - b.at)) {
       const clean = e.name.replace(/"/g, "");

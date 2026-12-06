@@ -1,6 +1,6 @@
 // @feat:cli-registry @feat:cli-inventory
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -211,6 +211,149 @@ describe("genesis registry", () => {
     const root = makeApp(null, APP);
     const { inventory } = await buildRegistry(root, { config: {}, collectors: [inventoryCollector] });
     expect(JSON.stringify(inventory)).toBe(JSON.stringify(buildInventory(root, { config: {} })));
+  });
+});
+
+/** A package whose barrel re-exports one file twice, with `export interface` props of every kind. */
+const PARTS: Record<string, string> = {
+  "node_modules/@marktiderman/genesis-parts/package.json": JSON.stringify({ name: "@marktiderman/genesis-parts", version: "0.1.0", types: "./dist/index.d.ts" }),
+  "node_modules/@marktiderman/genesis-parts/dist/index.d.ts": "export { Card } from './card';\nexport { type CardProps } from './card';\n",
+  "node_modules/@marktiderman/genesis-parts/dist/card.d.ts": [
+    "import * as React from 'react';",
+    "/** A card. */",
+    "export interface CardProps {",
+    '  "aria-label"?: string;',
+    "  config: Record<string, number>;",
+    "  title: string;",
+    "}",
+    "export declare function Card(props: CardProps): React.ReactNode;",
+  ].join("\n"),
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+describe("genesis registry, at its edges", () => {
+  it("reads a component re-exported twice from one file, and props declared with export", async () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "x" }), ...PARTS });
+    const { registry: r } = await buildRegistry(root, { config: {} });
+    const card = node(r, "component:@marktiderman/genesis-parts/Card");
+    expect(card?.purpose).toBe("A card.");
+    // A quoted name, and a type argument's comma inside one member.
+    expect(card?.options).toEqual([
+      { name: "aria-label", kind: "prop", type: "string", required: false },
+      { name: "config", kind: "prop", type: "Record<string, number>", required: true },
+      { name: "title", kind: "prop", type: "string", required: true },
+    ]);
+  });
+
+  it("gives two views of one declared name a node each, with its own place and resource", async () => {
+    const view = (title: string) => ['import { defineView } from "@marktiderman/genesis-core/resource-view";', 'import { tasksResource } from "../contracts";', `/** ${title} */`, 'export const view = defineView(tasksResource, { form: ["title"] });'].join("\n");
+    const root = makeApp(null, { ...APP, "src/routes/a.tsx": view("The first."), "src/routes/b.tsx": view("The second.") });
+    const { registry: r } = await buildRegistry(root, { config: {} });
+    expect(node(r, "view:view")).toBeUndefined();
+    expect(node(r, "view:view@src/routes/a.tsx")).toMatchObject({ name: "view", purpose: "The first.", at: { file: "src/routes/a.tsx", line: 4 } });
+    expect(node(r, "view:view@src/routes/b.tsx")).toMatchObject({ name: "view", purpose: "The second.", at: { file: "src/routes/b.tsx", line: 4 } });
+    expect(r.edges.filter((e) => e.from.startsWith("view:view@")).map((e) => [e.from, e.to, "file" in e.via ? e.via.file : ""])).toEqual([
+      ["view:view@src/routes/a.tsx", "table:public.tasks", "src/routes/a.tsx"],
+      ["view:view@src/routes/b.tsx", "table:public.tasks", "src/routes/b.tsx"],
+    ]);
+    // A view with a name of its own keeps the short id.
+    expect(node(r, "view:tasksView")).toBeDefined();
+  });
+
+  it("drops every view and table a drop statement lists", async () => {
+    const root = makeApp(null, {
+      "package.json": JSON.stringify({ name: "x" }),
+      "supabase/migrations/1_a.sql": "create view alpha as select 1;\ncreate view beta as select 1;\ncreate view gamma as select 1;\ncreate table one (id int);\ncreate table two (id int);\n",
+      "supabase/migrations/2_b.sql": "drop view if exists alpha, public.beta cascade;\ndrop table one, two;\n",
+    });
+    let views: string[] = [];
+    let tables: string[] = [];
+    const peek: Collector = { name: "peek", layer: "app", collect: (ctx) => void ((views = [...ctx.scan.migrationViews.keys()]), (tables = [...ctx.scan.tables.keys()])) };
+    await buildRegistry(root, { config: {}, collectors: [peek] });
+    expect(views).toEqual(["gamma"]);
+    expect(tables).toEqual([]);
+  });
+
+  it("places flags in the flags file the settings name", async () => {
+    const root = makeApp(null, {
+      "package.json": JSON.stringify({ name: "x" }),
+      "genesis.config.json": JSON.stringify({ features: { flagsFile: "src/flags.ts" } }),
+      "src/features.ts": 'export const features = {\n  tasks: { name: "Tasks", summary: "To-dos.", status: "live" },\n};\n',
+      "src/flags.ts": '// The flags.\nexport const flags = {\n  "tasks.fast": { feature: "tasks", kind: "release", default: false, scopes: ["user"] },\n};\n',
+    });
+    const { featuresCollector } = registry;
+    const { registry: r } = await buildRegistry(root, { config: {}, collectors: [featuresCollector] });
+    expect(node(r, "feature:tasks")?.at).toEqual({ file: "src/features.ts", line: 2 });
+    expect(node(r, "flag:tasks.fast")?.at).toEqual({ file: "src/flags.ts", line: 3 });
+    expect(r.edges).toContainEqual(expect.objectContaining({ from: "flag:tasks.fast", type: "partOf", to: "feature:tasks", via: { file: "src/flags.ts", line: 3 } }));
+  });
+
+  it("puts a setting on the package that declared it, whatever namespace it names", async () => {
+    const root = makeApp(null, {
+      "package.json": JSON.stringify({ name: "x" }),
+      "node_modules/@marktiderman/genesis-extras/package.json": JSON.stringify({
+        name: "@marktiderman/genesis-extras",
+        version: "1.0.0",
+        genesis: { settings: [{ namespace: "ui", keys: { glow: { type: "boolean", default: false } } }, { namespace: "nobody", keys: { hush: { type: "boolean", default: true } } }] },
+      }),
+    });
+    const { settingsCollector } = registry;
+    const { registry: r } = await buildRegistry(root, { config: {}, collectors: [settingsCollector] });
+    for (const id of ["setting:ui.glow", "setting:nobody.hush"]) expect(node(r, id)).toMatchObject({ at: { package: "@marktiderman/genesis-extras" }, layer: "package:@marktiderman/genesis-extras" });
+  });
+
+  it("drops what a collector hands back after it timed out", async () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "x" }) });
+    const late: Collector = {
+      name: "late",
+      layer: "app",
+      collect: async (_c, out) => {
+        out.node({ id: "thing:early", type: "thing", name: "early", data: { a: 1 } });
+        await sleep(80);
+        out.node({ id: "thing:early", type: "thing", name: "early", purpose: "after the cutoff", data: { b: 2 } });
+        out.node({ id: "thing:late", type: "thing", name: "late", data: {} });
+        out.note({ code: "unreadable", message: "after the cutoff" });
+      },
+    };
+    const { registry: r } = await buildRegistry(root, { config: {}, budgetMs: 20, collectors: [late] });
+    const before = JSON.stringify(r);
+    await sleep(120);
+    expect(JSON.stringify(r)).toBe(before);
+    expect(node(r, "thing:early")).toMatchObject({ data: { a: 1 } });
+    expect(node(r, "thing:early")?.purpose).toBeUndefined();
+    expect(node(r, "thing:late")).toBeUndefined();
+  });
+
+  it("says when a collector's synchronous work ran past the budget, and keeps what it found", async () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "x" }) });
+    const busy: Collector = {
+      name: "busy",
+      layer: "app",
+      collect: (_c, out) => {
+        const until = Date.now() + 60;
+        while (Date.now() < until) {
+          /* synchronous work the timer can't interrupt */
+        }
+        out.node({ id: "thing:found", type: "thing", name: "found", data: {} });
+      },
+    };
+    const { registry: r } = await buildRegistry(root, { config: {}, budgetMs: 20, collectors: [busy] });
+    expect(r.notes).toEqual([expect.objectContaining({ by: "busy", code: "time-budget", message: expect.stringMatching(/^ran past the 20 ms budget/) })]);
+    expect(node(r, "thing:found")).toBeDefined();
+  });
+
+  it("reads a file that isn't a whole registry as none, so a failed build doesn't throw on it", async () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "x" }) });
+    const file = path.join(root, DEFAULT_REGISTRY_OUT);
+    mkdirSync(path.dirname(file), { recursive: true });
+    for (const bad of [{ schema: REGISTRY_SCHEMA, nodes: [] }, { schema: REGISTRY_SCHEMA, types: {}, nodes: [null], edges: [], notes: [] }, { schema: REGISTRY_SCHEMA, types: {}, nodes: [], edges: [{}], notes: [] }]) {
+      writeFileSync(file, JSON.stringify(bad));
+      expect(readRegistry(root)).toBeNull();
+    }
+    const throwing = { get config(): never { throw new Error("unreadable app"); } };
+    const kept = await runRegistryBuild(root, throwing);
+    expect(kept.registry).toMatchObject({ app: "x", nodes: [], edges: [], notes: [{ by: "registry", code: "collector-failed" }] });
   });
 });
 

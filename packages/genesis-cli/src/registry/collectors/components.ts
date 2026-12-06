@@ -33,6 +33,10 @@ interface DtsFile {
 }
 
 const cache = new Map<string, DtsFile | null>();
+/** Each file's exports, once worked out (a barrel names one file many times). */
+const exportsCache = new Map<string, Map<string, { file: string; local: string }>>();
+/** How many reads a cycle or the depth limit cut short: a result that saw one isn't cached. */
+let truncations = 0;
 
 function readDts(abs: string): DtsFile | null {
   if (cache.has(abs)) return cache.get(abs)!;
@@ -50,6 +54,7 @@ function readDts(abs: string): DtsFile | null {
 /** Forget what was read (tests, and each build: packages change between builds). */
 export function clearDeclarationCache(): void {
   cache.clear();
+  exportsCache.clear();
 }
 
 /** `./x.js` from `file` → the declaration file beside it. */
@@ -72,18 +77,30 @@ function clauseNames(list: string): Array<[string, string]> {
     });
 }
 
-/** Where an exported name is declared: its file and local name, following re-exports. */
-function exportsOf(abs: string, depth = 0, seen = new Set<string>()): Map<string, { file: string; local: string }> {
+/**
+ * Where an exported name is declared: its file and local name, following re-exports. `chain` is the
+ * chain of files being read: a file already on it is a cycle and stops there, while one reached
+ * again by another statement (a barrel's second `export { … } from "./x"`) is read again (from the
+ * cache).
+ */
+function exportsOf(abs: string, depth = 0, chain: Set<string> = new Set()): Map<string, { file: string; local: string }> {
+  const done = exportsCache.get(abs);
+  if (done) return done;
   const out = new Map<string, { file: string; local: string }>();
-  if (depth > 8 || seen.has(abs)) return out;
-  seen.add(abs);
+  if (depth > 8 || chain.has(abs)) {
+    truncations++;
+    return out;
+  }
   const f = readDts(abs);
   if (!f) return out;
+  chain.add(abs);
+  const before = truncations;
+  const into = (target: string) => exportsOf(target, depth + 1, chain);
   // `export { a as A } from "./x.js"`
   for (const m of f.text.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
     const target = resolveDts(abs, m[2]!);
     if (!target) continue;
-    const there = exportsOf(target, depth + 1, seen);
+    const there = into(target);
     for (const [exported, local] of clauseNames(m[1]!)) {
       const hit = there.get(local);
       if (hit && !out.has(exported)) out.set(exported, hit);
@@ -93,7 +110,7 @@ function exportsOf(abs: string, depth = 0, seen = new Set<string>()): Map<string
   for (const m of f.text.matchAll(/export\s+\*\s+from\s*["']([^"']+)["']/g)) {
     const target = resolveDts(abs, m[1]!);
     if (!target) continue;
-    for (const [k, v] of exportsOf(target, depth + 1, seen)) if (!out.has(k)) out.set(k, v);
+    for (const [k, v] of into(target)) if (!out.has(k)) out.set(k, v);
   }
   // `export { a as A, type b as B };` (local, or imported then re-exported)
   const imports = new Map<string, { file: string; name: string }>();
@@ -107,7 +124,7 @@ function exportsOf(abs: string, depth = 0, seen = new Set<string>()): Map<string
       if (out.has(exported)) continue;
       const imp = imports.get(local);
       if (imp) {
-        const hit = exportsOf(imp.file, depth + 1, seen).get(imp.name) ?? { file: imp.file, local: imp.name };
+        const hit = into(imp.file).get(imp.name) ?? { file: imp.file, local: imp.name };
         out.set(exported, hit);
       } else out.set(exported, { file: abs, local });
     }
@@ -116,6 +133,9 @@ function exportsOf(abs: string, depth = 0, seen = new Set<string>()): Map<string
   for (const m of f.blank.matchAll(/export\s+(?:declare\s+)?(?:function|const|class|interface|type)\s+([A-Za-z_$][\w$]*)/g)) {
     if (!out.has(m[1]!)) out.set(m[1]!, { file: abs, local: m[1]! });
   }
+  chain.delete(abs);
+  // A result cut short by a cycle or the depth limit isn't kept: read from elsewhere, it's whole.
+  if (truncations === before) exportsCache.set(abs, out);
   return out;
 }
 
@@ -154,7 +174,8 @@ function declaration(f: DtsFile, name: string): Declared | null {
   const re = new RegExp(`(?:^|[\\s;])(?:export\\s+)?(?:declare\\s+)?(function|const|class|interface|type)\\s+${name.replace(/\$/g, "\\$")}(?=\\s*[<({=:]|\\s+extends\\b)`, "g");
   const m = re.exec(f.blank);
   if (!m) return null;
-  const at = (m.index ?? 0) + m[0].length - m[0].trimStart().length;
+  // At the keyword itself, past any `export`/`declare`: the readers parse from `interface …`.
+  const at = (m.index ?? 0) + m[0].search(new RegExp(`\\b${m[1]}\\s`));
   const doc = docBefore(f.text, at);
   return { kind: m[1] as Declared["kind"], at, ...(doc ? { doc } : {}) };
 }
@@ -179,18 +200,19 @@ function members(f: DtsFile, open: number): Member[] {
     start = end + 1;
     const lead = blankSeg.search(/\S/);
     if (lead < 0) return;
-    const sig = blankSeg.slice(lead).replace(/\s+/g, " ").trim();
-    const m = /^(?:readonly\s+)?(["']?)([A-Za-z_$][\w$-]*)\1(\?)?\s*([:(<])/.exec(sig);
+    // The name is read from the raw text: a quoted one ("aria-label") is blanked in `blankSeg`.
+    const rawSig = raw.slice(lead).replace(/\s+/g, " ").trim();
+    const m = /^(?:readonly\s+)?(["']?)([A-Za-z_$][\w$-]*)\1(\?)?\s*([:(<])/.exec(rawSig);
     if (!m) return; // an index signature or something unreadable
     const docMatch = /\/\*\*[\s\S]*?\*\//.exec(raw.slice(0, raw.length - (blankSeg.length - lead)));
-    const rawSig = raw.slice(lead).replace(/\s+/g, " ").trim();
     const type = m[4] === ":" ? rawSig.slice(rawSig.indexOf(":") + 1).trim() : rawSig.slice(m[0].length - 1).trim();
     out.push({ name: m[2]!, type, required: !m[3], ...(docMatch ? { doc: jsdocBody(docMatch[0]) } : {}) });
   };
   for (let i = 0; i < body.length; i++) {
     const ch = body[i];
-    if (ch === "{" || ch === "(" || ch === "[") depth++;
-    else if (ch === "}" || ch === ")" || ch === "]") {
+    // Type arguments nest too (`Record<string, number>`); an arrow's `=>` isn't a bracket.
+    if (ch === "{" || ch === "(" || ch === "[" || ch === "<") depth++;
+    else if (ch === "}" || ch === ")" || ch === "]" || (ch === ">" && body[i - 1] !== "=")) {
       depth--;
       if (depth === 0) {
         flush(i);

@@ -163,6 +163,29 @@ describe("openRegistry", () => {
     expect(registryPath(root)).toBe("out/reg.json");
     expect((await openRegistry(root)).registry.nodes.length).toBe(registry.nodes.length);
   });
+
+  it("reads and writes registry.out from the config --config names", async () => {
+    const root = appWithRegistry();
+    writeFileSync(path.join(root, "other.json"), JSON.stringify({ registry: { out: "elsewhere/reg.json" } }));
+    expect(registryPath(root, undefined, "other.json")).toBe("elsewhere/reg.json");
+    // The default file is there, but the selected config points elsewhere: that's built and written.
+    const { registry: built, note } = await openRegistry(root, { configPath: "other.json" });
+    expect(note).toMatch(/No registry was built at elsewhere\/reg\.json/);
+    expect(built.nodes.length).not.toBe(registry.nodes.length);
+    expect(readRegistry(root, "elsewhere/reg.json")?.nodes).toHaveLength(built.nodes.length);
+  });
+
+  it("answers from a build that isn't whole, says so, and doesn't keep it", async () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "bare" }), "genesis.config.json": JSON.stringify({ registry: { plugins: ["./broken.collector.mjs"] } }), "broken.collector.mjs": 'export default { name: "broken", layer: "app", collect(_c, out) { out.node({ id: "thing:half", type: "thing", name: "half", data: {} }); throw new Error("half way"); } };' });
+    const first = await openRegistry(root);
+    expect(first.registry.nodes.some((n) => n.id === "thing:half")).toBe(true);
+    expect(first.note).toMatch(/isn't whole.*\[broken\] half way/);
+    expect(readRegistry(root)).toBeNull();
+    // Written by `genesis registry build` all the same, it's read with the same warning.
+    mkdirSync(path.dirname(path.join(root, registryPath(root))), { recursive: true });
+    writeFileSync(path.join(root, registryPath(root)), JSON.stringify(first.registry));
+    expect((await openRegistry(root)).note).toMatch(/isn't whole.*half way/);
+  });
 });
 
 describe("formatting for people", () => {
@@ -171,6 +194,34 @@ describe("formatting for people", () => {
     expect(formatShow(TIME_PICKER, resolveShow(registry, TIME_PICKER))).toContain("  step  prop, number, default 15: Minutes between choices");
     expect(formatUses("table:public.courses", resolveUses(registry, "table:public.courses"))).toContain("  route:/courses  uses (heuristic)  src/routes/courses.tsx:2  through view:coursesView");
     expect(formatShow("courses", resolveShow(registry, "courses"))).toContain("Did you mean:\n  feature:courses");
+  });
+
+  it("shows a setting's defaults by preset, and a component's required variants and slots in its example", () => {
+    const presets: Registry = {
+      ...registry,
+      nodes: [
+        { id: "setting:support.agentDesk", type: "setting", name: "support.agentDesk", layer: "genesis", by: "settings", options: [{ name: "support.agentDesk", kind: "setting", type: "boolean" }], data: { defaults: { max: true, standard: true, min: false } } },
+        {
+          id: "component:@marktiderman/genesis-ui/Panel",
+          type: "component",
+          name: "@marktiderman/genesis-ui/Panel",
+          layer: "package:@marktiderman/genesis-ui",
+          by: "components",
+          at: { package: "@marktiderman/genesis-ui" },
+          options: [
+            { name: "tone", kind: "variant", type: '"plain" | "bold"', values: ["plain", "bold"], required: true },
+            { name: "icon", kind: "slot", type: "React.ReactNode", required: true },
+            { name: "as", kind: "slot", type: "React.ComponentType", required: true },
+            { name: "children", kind: "slot", type: "React.ReactNode", required: true },
+            { name: "footer", kind: "slot", type: "React.ReactNode", required: false },
+          ],
+          data: {},
+        },
+      ],
+      edges: [],
+    };
+    expect(formatShow("setting:support.agentDesk", resolveShow(presets, "setting:support.agentDesk"))).toContain("  support.agentDesk  setting, boolean, defaults by preset: max true, standard true, min false");
+    expect((resolveShow(presets, "Panel") as ShowResult).example.code).toBe('import { Panel } from "@marktiderman/genesis-ui";\n\n<Panel tone="plain" icon={<>…</>} as={() => null}>…</Panel>');
   });
 });
 

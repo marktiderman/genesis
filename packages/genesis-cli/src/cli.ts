@@ -494,8 +494,8 @@ const registryCommand = program
     // The summary of the last build; builds first when there is none. Exit 0 whatever it finds.
     const registry = await import("./registry/index.js");
     const root = path.resolve(opts.dir);
-    let current = registry.readRegistry(root, opts.out);
-    let where = registry.registryPath(root, opts.out);
+    let current = registry.readRegistry(root, opts.out, opts.config);
+    let where = registry.registryPath(root, opts.out, opts.config);
     if (!current) {
       const built = await registry.runRegistryBuild(root, { ...(opts.config ? { configPath: opts.config } : {}), ...(opts.out ? { out: opts.out } : {}) });
       current = built.registry;

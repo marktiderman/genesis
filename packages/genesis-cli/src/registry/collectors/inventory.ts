@@ -172,9 +172,13 @@ export const inventoryCollector: Collector = {
       out.node({ id: `resource:${r.name}`, type: "resource", name: r.name, ...(at ? { at } : {}), data: facts });
     }
 
-    // Views.
+    // Views. A view is `view:<name>`; when two modules declare views of one name (each its own
+    // `export const view`), each is `view:<name>@<file>`, so its location, options and resource edge
+    // stay its own. `registry show <name>` lists them both.
+    const named = new Map<string, number>();
+    for (const v of scan.views) if (v.name) named.set(v.name, (named.get(v.name) ?? 0) + 1);
     for (const v of scan.views) {
-      const id: NodeId = v.name ? `view:${v.name}` : `view:${v.file}:${v.line}`;
+      const id: NodeId = !v.name ? `view:${v.file}:${v.line}` : named.get(v.name)! > 1 ? `view:${v.name}@${v.file}` : `view:${v.name}`;
       const purpose = docAt(v.file, v.line);
       out.node({
         id,

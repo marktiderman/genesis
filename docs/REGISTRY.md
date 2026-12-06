@@ -47,7 +47,7 @@ import { buildRegistry, type Registry } from "@marktiderman/genesis-cli/registry
 | feature, flag | `feature:<id>`, `flag:<name>` | the feature registry (`defineFeatures`) |
 | table | `table:<schema>.<name>` | the migrations; columns from the generated contract. A database view the contract lists is variant `view` |
 | resource | `resource:<name>` | a resource that isn't a migration table |
-| view, action, event | `view:<name>`, `action:<id>`, `event:<id>` | `defineView`, `defineAction` and the defaults, `defineEvent` |
+| view, action, event | `view:<name>` (`view:<name>@<file>` when two modules declare a view of one name), `action:<id>`, `event:<id>` | `defineView`, `defineAction` and the defaults, `defineEvent` |
 | function | `function:<name>` | the database functions the provider declares |
 | setting | `setting:<key>` | installed packages' `defineSettings` |
 | component | `component:<package>/<Name>` | every installed Genesis package's types: an export `Name` with a `NameProps` type |

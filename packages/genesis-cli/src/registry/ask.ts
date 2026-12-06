@@ -4,31 +4,42 @@
  */
 import * as path from "node:path";
 import type { Command } from "commander";
-import { buildRegistry, emptyRegistry, readRegistry, registryPath, writeRegistry } from "./build.js";
+import { buildRegistry, emptyRegistry, isCompleteRegistry, readRegistry, registryPath, writeRegistry } from "./build.js";
 import type { Registry } from "./types.js";
 import { resolveFind, resolveShow, resolveSimilar, resolveUses, type Dependent, type FindResult, type ShowResult } from "./query.js";
 
+/** What kept a registry from being whole: its `collector-failed` and `time-budget` notes. */
+function gaps(registry: Registry): string {
+  return registry.notes
+    .filter((n) => n.code === "collector-failed" || n.code === "time-budget")
+    .map((n) => `[${n.by}] ${n.message}`)
+    .join("; ");
+}
+
 /**
- * The app's registry: the built file, or a fresh build when there is none (written for next time).
- * Never throws; what went wrong is in `note`.
+ * The app's registry: the built file, or a fresh build when there is none (written for next time,
+ * only when every collector finished). Never throws; what went wrong, and what a registry that
+ * isn't whole may be missing, is in `note`.
  */
 export async function openRegistry(root: string, options: { configPath?: string } = {}): Promise<{ registry: Registry; note?: string }> {
-  const out = registryPath(root);
-  const built = readRegistry(root);
-  if (built) return { registry: built };
+  // One output for the read, the write and the message: the selected config's registry.out.
+  const out = registryPath(root, undefined, options.configPath);
+  const built = readRegistry(root, out);
+  if (built) return isCompleteRegistry(built) ? { registry: built } : { registry: built, note: `The registry at ${out} isn't whole, so an answer may be missing something: ${gaps(built)}` };
   try {
     const { registry } = await buildRegistry(root, options);
-    if (registry.nodes.length) {
+    const whole = isCompleteRegistry(registry);
+    // A partial build answers this query, but isn't kept: the next query builds again.
+    if (registry.nodes.length && whole) {
       try {
-        writeRegistry(root, registry);
+        writeRegistry(root, registry, out);
       } catch {
         // Can't write it: answer from memory this time.
       }
     }
-    const failed = registry.notes.find((n) => n.code === "collector-failed");
-    return { registry, note: `No registry was built at ${out}; built it now.${failed ? ` ${failed.message}` : ""}` };
+    return { registry, note: `No registry was built at ${out}; built it now.${whole ? "" : ` It isn't whole, so an answer may be missing something: ${gaps(registry)}`}` };
   } catch (err) {
-    return { registry: emptyRegistry(null), note: `No registry was built, and building it failed: ${(err as Error).message}` };
+    return { registry: emptyRegistry(null), note: `No registry was built, and building it failed: ${err instanceof Error ? err.message : String(err)}` };
   }
 }
 
@@ -58,8 +69,16 @@ export function formatShow(ref: string, answer: ReturnType<typeof resolveShow>):
   if (a.purpose) lines.push("", a.purpose);
   if (a.options.length) {
     lines.push("", "Options:");
+    // A setting whose default depends on the preset keeps them in data.defaults, by preset.
+    const byPreset = a.data.defaults && typeof a.data.defaults === "object" && !Array.isArray(a.data.defaults) ? Object.entries(a.data.defaults as Record<string, unknown>) : [];
     for (const o of a.options) {
-      const bits = [o.kind, o.type, o.required ? "required" : undefined, o.default !== undefined ? `default ${JSON.stringify(o.default)}` : undefined, o.values?.length ? `one of ${o.values.join(" | ")}` : undefined].filter(Boolean);
+      const def =
+        o.default !== undefined
+          ? `default ${JSON.stringify(o.default)}`
+          : o.kind === "setting" && byPreset.length
+            ? `defaults by preset: ${byPreset.map(([preset, v]) => `${preset} ${JSON.stringify(v)}`).join(", ")}`
+            : undefined;
+      const bits = [o.kind, o.type, o.required ? "required" : undefined, def, o.values?.length ? `one of ${o.values.join(" | ")}` : undefined].filter(Boolean);
       lines.push(`  ${o.name}  ${bits.join(", ")}${o.description ? `: ${o.description}` : ""}`);
     }
   }

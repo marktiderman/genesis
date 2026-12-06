@@ -10,16 +10,13 @@ export const settingsCollector: Collector = {
   name: "settings",
   layer: "genesis",
   collect(ctx, out) {
-    const { declarations, problems } = installedSettings(ctx.root);
+    const { declarations, problems, declaredBy } = installedSettings(ctx.root);
     for (const p of problems) out.note({ code: "unreadable", message: `${p.pkg}: ${p.message}` });
     if (!declarations.length) return;
     out.type("setting", { title: "Setting", layer: "genesis" });
-    // The package that declares each namespace, for the node's layer.
-    const owner = new Map<string, string>();
-    for (const pkg of ctx.packages) {
-      for (const d of declarations) if (!owner.has(d.namespace) && d.namespace === pkg.namespace) owner.set(d.namespace, pkg.name);
-    }
     for (const decl of declarations) {
+      // The package whose package.json declared it, whatever namespace it names.
+      const pkg = declaredBy.get(decl);
       for (const def of Object.values(decl.keys)) {
         const plain = !def.byPreset;
         const option: NodeOption = {
@@ -30,7 +27,6 @@ export const settingsCollector: Collector = {
           ...(def.options?.length ? { values: [...def.options] } : {}),
           ...(def.summary ? { description: def.summary } : {}),
         };
-        const pkg = owner.get(decl.namespace);
         const id = out.node({
           id: `setting:${def.key}`,
           type: "setting",

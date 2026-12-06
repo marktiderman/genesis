@@ -6,6 +6,11 @@
  * It never fails. A collector that throws becomes a `collector-failed` note; past the time budget
  * the collectors left are skipped with a `time-budget` note; and when the whole build throws, the
  * last good registry is kept (or an empty one written) with a note. The command exits 0.
+ *
+ * The budget in process: an async collector is stopped at it, and one past it isn't started. A
+ * collector's synchronous work can't be interrupted, so one that runs past the budget finishes and
+ * is noted. Where a hang matters (vite dev, builds, `genesis upgrade`), the engine runs in a child
+ * process that is killed past the budget (`spawnRegistryBuild`, registry-autorun.ts).
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -129,11 +134,15 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
       continue;
     }
     const mine: RegistryNote[] = [];
+    // Closed once the collector settles or runs out of time: what it hands back later is dropped,
+    // so the registry returned never changes after the build.
+    let open = true;
     const out: CollectOutput = {
       type(type, info) {
-        if (!types[type]) types[type] = info;
+        if (open && !types[type]) types[type] = info;
       },
       node(n) {
+        if (!open) return n.id;
         const node: RegistryNode = { ...n, layer: n.layer ?? collector.layer, by: collector.name, data: { ...n.data } };
         const had = nodes.get(n.id);
         if (had) {
@@ -146,17 +155,23 @@ export async function buildRegistry(root: string, options: BuildRegistryOptions 
         return n.id;
       },
       edge(from, type, to, confidence, via) {
-        edges.push({ from, to, type, confidence, via });
+        if (open) edges.push({ from, to, type, confidence, via });
       },
       note(n) {
-        mine.push({ ...n, by: collector.name });
+        if (open) mine.push({ ...n, by: collector.name });
       },
     };
     try {
       const result = await withTimeout(Promise.resolve().then(() => collector.collect(ctx, out)), left);
+      open = false;
       if (result === "timeout") mine.push({ by: collector.name, code: "time-budget", message: `stopped at the ${budget} ms budget; what it found by then is kept` });
+      // Synchronous work can't be interrupted in process: the budget is checked between
+      // collectors, and one that ran past it is said so. (Dev and builds run the engine in a child
+      // process that is killed past the budget: registry-autorun.ts.)
+      else if (Date.now() - started > budget) mine.push({ by: collector.name, code: "time-budget", message: `ran past the ${budget} ms budget (${Date.now() - started} ms in all); what it found is kept` });
     } catch (err) {
-      mine.push({ by: collector.name, code: "collector-failed", message: (err as Error)?.message ?? String(err) });
+      open = false;
+      mine.push({ by: collector.name, code: "collector-failed", message: err instanceof Error ? err.message : String(err) });
     }
     notes.push(...mine.map((m) => ({ ...m, by: collector.name })));
   }
@@ -202,19 +217,44 @@ export function serializeRegistry(registry: Registry): string {
   return `${JSON.stringify(registry, null, 2)}\n`;
 }
 
-/** The registry last written, or null when there is none or it can't be read. */
-export function readRegistry(root: string, out?: string): Registry | null {
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Whether a parsed file is a registry its readers can use: this schema, and the nodes, edges and
+ * notes they read, each of the shape they dereference.
+ */
+export function isRegistry(value: unknown): value is Registry {
+  if (!isObject(value) || value.schema !== REGISTRY_SCHEMA) return false;
+  const { nodes, edges, notes, types } = value;
+  if (!Array.isArray(nodes) || !Array.isArray(edges) || !Array.isArray(notes) || !isObject(types)) return false;
+  return (
+    nodes.every((n) => isObject(n) && typeof n.id === "string" && typeof n.type === "string" && typeof n.name === "string" && (n.options === undefined || Array.isArray(n.options))) &&
+    edges.every((e) => isObject(e) && typeof e.from === "string" && typeof e.to === "string" && typeof e.type === "string" && isObject(e.via)) &&
+    notes.every((n) => isObject(n) && typeof n.by === "string" && typeof n.code === "string")
+  );
+}
+
+/**
+ * Whether every collector ran to the end: no `collector-failed` or `time-budget` note. A registry
+ * that isn't complete answers the query that built it, and isn't kept as the app's registry.
+ */
+export function isCompleteRegistry(registry: Registry): boolean {
+  return !registry.notes.some((n) => n.code === "collector-failed" || n.code === "time-budget");
+}
+
+/** The registry last written, or null when there is none, or it can't be read or isn't whole. */
+export function readRegistry(root: string, out?: string, configPath?: string): Registry | null {
   try {
-    const r = JSON.parse(readFileSync(path.resolve(root, registryPath(root, out)), "utf8")) as Registry;
-    return r && r.schema === REGISTRY_SCHEMA && Array.isArray(r.nodes) ? r : null;
+    const r: unknown = JSON.parse(readFileSync(path.resolve(root, registryPath(root, out, configPath)), "utf8"));
+    return isRegistry(r) ? r : null;
   } catch {
     return null;
   }
 }
 
 /** Write the registry, only when its bytes change (so a watcher isn't woken for nothing). */
-export function writeRegistry(root: string, registry: Registry, out?: string): { path: string; changed: boolean } {
-  const rel = registryPath(root, out);
+export function writeRegistry(root: string, registry: Registry, out?: string, configPath?: string): { path: string; changed: boolean } {
+  const rel = registryPath(root, out, configPath);
   const file = path.resolve(root, rel);
   const text = serializeRegistry(registry);
   if (existsSync(file) && readFileSync(file, "utf8") === text) return { path: rel, changed: false };
@@ -248,15 +288,16 @@ export async function runRegistryBuild(root: string, options: BuildRegistryOptio
     registry = (await buildRegistry(abs, options)).registry;
   } catch (err) {
     kept = true;
-    const note: RegistryNote = { by: "registry", code: "collector-failed", message: `the build failed, so the last good registry is kept: ${(err as Error)?.message ?? String(err)}` };
-    const last = readRegistry(abs, options.out);
+    const note: RegistryNote = { by: "registry", code: "collector-failed", message: `the build failed, so the last good registry is kept: ${err instanceof Error ? err.message : String(err)}` };
+    const last = readRegistry(abs, options.out, options.configPath);
     registry = last ? { ...last, notes: [...last.notes.filter((n) => n.by !== "registry"), note] } : emptyRegistry(appName(abs), [note]);
   }
   try {
-    const written = writeRegistry(abs, registry, options.out);
+    const written = writeRegistry(abs, registry, options.out, options.configPath);
     return { registry, path: written.path, changed: written.changed, kept };
   } catch (err) {
-    return { registry: { ...registry, notes: [...registry.notes, { by: "registry", code: "unreadable", message: `couldn't write ${registryPath(abs, options.out)}: ${(err as Error).message}` }] }, path: registryPath(abs, options.out), changed: false, kept };
+    const where = registryPath(abs, options.out, options.configPath);
+    return { registry: { ...registry, notes: [...registry.notes, { by: "registry", code: "unreadable", message: `couldn't write ${where}: ${err instanceof Error ? err.message : String(err)}` }] }, path: where, changed: false, kept };
   }
 }
 

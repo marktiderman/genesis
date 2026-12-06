@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
-import { loadRegistry } from "../../features.js";
+import { flagsFileOf, loadRegistry } from "../../features.js";
 import type { Collector } from "../collector.js";
 import type { NodeId } from "../types.js";
 
@@ -29,12 +29,17 @@ export const featuresCollector: Collector = {
       return;
     }
     const source = project.source ?? "features.ts";
-    let text = "";
-    try {
-      text = readFileSync(path.join(ctx.root, source), "utf8");
-    } catch {
-      /* lines fall back to 1 */
-    }
+    const read = (file: string) => {
+      try {
+        return readFileSync(path.join(ctx.root, file), "utf8");
+      } catch {
+        return ""; // lines fall back to 1
+      }
+    };
+    const text = read(source);
+    // Flags from a separate file (`features.flagsFile`) are located in that file.
+    const flagSource = flagsFileOf({ dir: ctx.root }) ?? source;
+    const flagText = flagSource === source ? text : read(flagSource);
     out.type("feature", { title: "Feature", layer: "app" });
     const ids = new Set<NodeId>();
     for (const [id, f] of Object.entries(project.features)) {
@@ -64,7 +69,7 @@ export const featuresCollector: Collector = {
     if (!project.flags) return;
     out.type("flag", { title: "Flag", layer: "app" });
     for (const [name, flag] of Object.entries(project.flags)) {
-      const at = { file: source, line: lineOf(text, name) };
+      const at = { file: flagSource, line: lineOf(flagText, name) };
       const id = out.node({
         id: `flag:${name}`,
         type: "flag",

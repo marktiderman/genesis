@@ -167,14 +167,22 @@ function placeholder(option: NodeOption): string {
   return `{${option.name}}`;
 }
 
-/** A snippet for a component (its import and its required props) or a setting (its key in the config). */
+/** Something to render for a required slot, never a name the snippet doesn't define. */
+function slotValue(option: NodeOption): string {
+  return /\bComponentType\b/.test(option.type ?? "") ? "{() => null}" : "{<>…</>}";
+}
+
+/** A snippet for a component (its import and its required props, variants and slots) or a setting (its key in the config). */
 function exampleCode(node: RegistryNode): string | undefined {
   if (node.type === "component") {
     const at = node.at && "package" in node.at ? node.at.package : node.name.includes("/") ? node.name.slice(0, node.name.lastIndexOf("/")) : undefined;
     const from = typeof node.data?.import === "string" ? node.data.import : at;
     const tag = node.name.slice(node.name.lastIndexOf("/") + 1);
-    const props = (node.options ?? []).filter((o) => o.kind === "prop" && o.required).map((o) => ` ${o.name}=${placeholder(o)}`);
-    return `${from ? `import { ${tag} } from "${from}";\n\n` : ""}<${tag}${props.join("")} />`;
+    const required = (node.options ?? []).filter((o) => o.required && (o.kind === "prop" || o.kind === "variant" || o.kind === "slot"));
+    const props = required.filter((o) => o.name !== "children").map((o) => ` ${o.name}=${o.kind === "slot" ? slotValue(o) : placeholder(o)}`);
+    const children = required.find((o) => o.name === "children");
+    const element = children ? `<${tag}${props.join("")}>${/\bReactNode\b|^string$/.test(children.type ?? "") ? "…" : "<>…</>"}</${tag}>` : `<${tag}${props.join("")} />`;
+    return `${from ? `import { ${tag} } from "${from}";\n\n` : ""}${element}`;
   }
   if (node.type === "setting") {
     const value = node.data && "default" in node.data ? node.data.default : null;
