@@ -21,6 +21,7 @@ export {
   type RegistryBuild,
   type RunRegistryBuildResult,
 } from "./build.js";
+export { defineCollector, toCollector, loadExtensionCollectors, type CollectorDefinition, type CollectorOutput, type CollectorNode } from "./extension.js";
 export { inventoryCollector } from "./collectors/inventory.js";
 export { featuresCollector } from "./collectors/features.js";
 export { settingsCollector } from "./collectors/settings.js";
