@@ -5,7 +5,7 @@
  *
  * - SessionStart (`genesis agents --hook session-start`): a short brief of what exists, the
  *   pieces in the folder the session started in, and the commands to ask the registry.
- * - PreToolUse on Write and Edit (`genesis agents --hook pre-tool-use`): when the call creates a
+ * - PreToolUse on Write (`genesis agents --hook pre-tool-use`): when the call creates a
  *   new view, route, component, migration or `define*` file, the closest existing pieces and how
  *   to configure them, as context.
  */

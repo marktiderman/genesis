@@ -1847,7 +1847,7 @@ registry):
   already has (node counts by type, app against Genesis and its packages, the pieces in the folder
   the session started in) and the commands to ask: `genesis registry find <need>` and
   `genesis registry show <id>`.
-- **`PreToolUse`** on `Write|Edit` (`genesis agents --hook pre-tool-use`): when the call creates a
+- **`PreToolUse`** on `Write` (`genesis agents --hook pre-tool-use`): when the call creates a
   new view, route, component, migration or `define*` file, the four closest existing pieces from
   `genesis registry find` (each its id, its purpose's first sentence and three options), as
   `additionalContext`. It searches by the file's name and what its own doc comment says it is,
