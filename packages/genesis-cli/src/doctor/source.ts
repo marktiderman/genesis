@@ -121,7 +121,7 @@ function quoteEnd(code: string, start: number): number {
 
 /**
  * The index of the backtick that closes the template literal opening at `start`, past its `${…}`
- * substitutions, which may hold strings and templates of their own (`\`a ${b ? \`(${c})\` : ""}\``).
+ * substitutions, which may hold strings, regex literals, comments and templates of their own.
  * The code's length when nothing closes it.
  */
 function templateEnd(code: string, start: number): number {
@@ -133,10 +133,28 @@ function templateEnd(code: string, start: number): number {
     }
     if (c === "`") return k;
     if (c === "$" && code[k + 1] === "{") {
-      // The substitution's code, to its own closing brace.
+      // The substitution's code, to its own closing brace. Comments and regex literals are skipped,
+      // so a quote in one (`/'/g`) doesn't read as a string's start.
       let depth = 0;
+      let prev = "{";
       for (k += 2; k < code.length; k++) {
         const e = code[k]!;
+        if (/\s/.test(e)) continue;
+        if (e === "/" && code[k + 1] === "/") {
+          while (k < code.length && code[k] !== "\n") k++;
+          continue;
+        }
+        if (e === "/" && code[k + 1] === "*") {
+          const close = code.indexOf("*/", k + 2);
+          k = close === -1 ? code.length : close + 1;
+          continue;
+        }
+        if (e === "/" && regexMayStart(code, k, prev)) {
+          k = regexEnd(code, k);
+          prev = "/";
+          continue;
+        }
+        prev = e;
         if (e === "`") k = templateEnd(code, k);
         else if (e === '"' || e === "'") k = quoteEnd(code, k);
         else if (e === "{") depth++;
@@ -146,6 +164,30 @@ function templateEnd(code: string, start: number): number {
         }
       }
     }
+  }
+  return code.length;
+}
+
+/** Whether a `/` at `at`, after the code character `prev`, starts a regex literal rather than dividing. */
+function regexMayStart(code: string, at: number, prev: string): boolean {
+  if ("(,=:[!&|?{};+-*%<>~^".includes(prev)) return true;
+  return /(?:^|[^\w$])(?:return|typeof|case|in|of|yield|await|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at));
+}
+
+/** The index of the `/` that closes the regex literal opening at `start`, past escapes and `[...]` classes (its line's end when none does). */
+function regexEnd(code: string, start: number): number {
+  let inClass = false;
+  for (let k = start + 1; k < code.length; k++) {
+    const c = code[k]!;
+    if (c === "\\") {
+      k++;
+      continue;
+    }
+    if (c === "\n") return k;
+    if (inClass) {
+      if (c === "]") inClass = false;
+    } else if (c === "[") inClass = true;
+    else if (c === "/") return k;
   }
   return code.length;
 }

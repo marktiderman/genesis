@@ -116,8 +116,9 @@ export function assignedName(blank: string, at: number): string | null {
 export function calls(file: SourceFile, name: string): Array<{ at: number; args: string; argsAt: number; end: number }> {
   const blank = blankStrings(file.code);
   const out: Array<{ at: number; args: string; argsAt: number; end: number }> = [];
-  // Type arguments stop at a statement's end: `typeof f<A>>[1];` is no call of `f`.
-  const re = new RegExp(`(?<![\\w$.])${name}\\s*(?:<[^();]*?>)?\\s*\\(`, "g");
+  // Type arguments stop at a statement's end (`typeof f<A>>[1];` is no call of `f`); a `;` inside
+  // an object type (`f<{ a: string; b: number }>(…)`) is read past.
+  const re = new RegExp(`(?<![\\w$.])${name}\\s*(?:<(?:[^();{}]|\\{[^{}()]*\\})*?>)?\\s*\\(`, "g");
   for (const m of blank.matchAll(re)) {
     let open = (m.index ?? 0) + m[0].length - 1;
     let args = balanced(file.code, open);
@@ -243,6 +244,8 @@ export function isActionModule(file: string): boolean {
 
 export interface ScannedContract extends InventoryLocation {
   resource: string;
+  /** The contract's name as written, with its schema when it names one (`genesis_chat.messages`). */
+  qualified?: string;
   constName: string | null;
 }
 
@@ -260,6 +263,8 @@ export interface ScannedView extends InventoryLocation {
    * `function f() { return defineView(…) }`), that function's name; `name` stays null.
    */
   factory: string | null;
+  /** The table with its schema, when the contract names one (`contracts["s.t"]`, or a contract whose `name` is `"s.t"`). */
+  table?: string | null;
 }
 
 export interface ScannedDefaults extends InventoryLocation {
@@ -535,10 +540,18 @@ export function scanApp(root: string, files: readonly SourceFile[], config: Doct
       const obj = splitTop(c.args)[0]?.text.trim() ?? "";
       const name = obj.startsWith("{") ? literal(entries(balanced(obj, 0)).get("name")?.text ?? "") : null;
       if (!name) continue;
-      contracts.push({ resource: unqualified(name), constName: assignedName(blank, c.at), file: file.path, line: lineAt(file.code, c.at) });
+      contracts.push({ resource: unqualified(name), qualified: name.replace(/"/g, ""), constName: assignedName(blank, c.at), file: file.path, line: lineAt(file.code, c.at) });
     }
   }
   const contractByConst = new Map(contracts.filter((c) => c.constName).map((c) => [c.constName!, c.resource]));
+  const qualifiedByConst = new Map(contracts.filter((c) => c.constName && c.qualified?.includes(".")).map((c) => [c.constName!, c.qualified!]));
+  /** The schema-qualified table the contract argument names, when it names a schema. */
+  const tableOfContract = (arg: string): string | null => {
+    const a = arg.trim();
+    const keyed = /\[\s*(["'`])([^"'`]+)\1\s*\]$/.exec(a);
+    if (keyed) return keyed[2]!.includes(".") ? keyed[2]!.replace(/"/g, "") : null;
+    return qualifiedByConst.get(a.slice(a.lastIndexOf(".") + 1)) ?? null;
+  };
   const resourceOfContract = (arg: string): string | null => {
     const a = arg.trim();
     const keyed = /\[\s*(["'`])([^"'`]+)\1\s*\]$/.exec(a);
@@ -558,7 +571,7 @@ export function scanApp(root: string, files: readonly SourceFile[], config: Doct
       if (!first) continue;
       const { keys, actions: names } = second ? viewOptions(file, blank, second.text) : { keys: [], actions: [] };
       const name = assignedName(blank, c.at);
-      views.push({ name, resource: resourceOfContract(first.text), contract: first.text.trim(), actions: names, keys, factory: name ? null : enclosingFunction(file.code, c.at), file: file.path, line: lineAt(file.code, c.at) });
+      views.push({ name, resource: resourceOfContract(first.text), table: tableOfContract(first.text), contract: first.text.trim(), actions: names, keys, factory: name ? null : enclosingFunction(file.code, c.at), file: file.path, line: lineAt(file.code, c.at) });
     }
     // resourceActions(view, options?) and actionsOfView(view).
     for (const c of calls(file, "resourceActions")) {

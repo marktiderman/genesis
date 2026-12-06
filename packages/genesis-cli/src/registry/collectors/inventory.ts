@@ -117,6 +117,7 @@ export const inventoryCollector: Collector = {
 
     // Tables: the migrations' and the generated contract's.
     const tableIds = new Map<string, NodeId>(); // bare name → id
+    const schemasOf = new Map<string, number>(); // bare name → how many schemas have a table of it
     const tables = new Map<string, { schema: string; file?: string; line?: number; contract?: ContractEntry; view?: boolean }>();
     for (const [full, t] of scan.schemaTables) tables.set(full, { schema: t.schema, file: t.file, line: t.line });
     // A database view the contract lists is a table node of variant "view", at its migration.
@@ -179,6 +180,7 @@ export const inventoryCollector: Collector = {
       if (!t.contract && contractSchemas.has(t.schema) && t.file) out.note({ code: "stale-contract", message: `${full} is created by ${t.file} but isn't in the contract (${file}): re-run genesis introspect`, node: id });
       // A bare name is public's table, else the first one's; another schema's is reached by its full id.
       if (!tableIds.has(bare) || t.schema === "public") tableIds.set(bare, id);
+      schemasOf.set(bare, (schemasOf.get(bare) ?? 0) + 1);
     }
     // A reference into a schema the app doesn't own (auth.users, say) isn't an edge: there's no node to point at.
     const schemas = new Set([...tables.values()].map((t) => t.schema));
@@ -232,7 +234,10 @@ export const inventoryCollector: Collector = {
       });
       // Only to a table or resource there is: one the scan couldn't place is traced further (the
       // declarations collector), and what's left is its note.
-      if (v.resource && (tableIds.has(v.resource) || inventoryResources.has(v.resource))) out.edge(id, "uses", resourceId(v.resource), "exact", { file: v.file, line: v.line });
+      // A contract that names its schema joins that schema's table; a bare name in more than one
+      // schema is public's (or the first), a guess.
+      if (v.table && tables.has(v.table)) out.edge(id, "uses", `table:${v.table}`, "exact", { file: v.file, line: v.line });
+      else if (v.resource && (tableIds.has(v.resource) || inventoryResources.has(v.resource))) out.edge(id, "uses", resourceId(v.resource), (schemasOf.get(v.resource) ?? 0) > 1 ? "heuristic" : "exact", { file: v.file, line: v.line });
     }
 
     // Database functions: every one the migrations create (`function:<schema>.<name>`), with the

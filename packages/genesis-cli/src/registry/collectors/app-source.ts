@@ -752,7 +752,18 @@ function analyse(ctx: CollectContext): AppScreens {
     return IDENT.exec(first)?.[1] ?? (first ? callArg(first, depth + 1) : null);
   };
   type Traced = { name: string; heuristic: boolean };
+  /** Whether `ident` is declared more than once in the file (two factories' own `const resource`): which one a view means is a guess. */
+  const declaredTwice = (file: string, ident: string): boolean => {
+    const code = byPath.get(file)?.code;
+    if (!code) return false;
+    const re = new RegExp(`\\b(?:const|let|var)\\s+${ident.replace(/\$/g, "\\$")}\\b`, "g");
+    return (blankStrings(code).match(re) ?? []).length > 1;
+  };
   const contractName = (file: string, ident: string, depth = 0): Traced | null => {
+    const found = traceContract(file, ident, depth);
+    return found && !found.heuristic && declaredTwice(file, ident) ? { name: found.name, heuristic: true } : found;
+  };
+  const traceContract = (file: string, ident: string, depth = 0): Traced | null => {
     if (depth >= 8) return null;
     const obj = resourceCalls.get(`${file}#${ident}`);
     if (!obj) {
@@ -795,10 +806,14 @@ function analyse(ctx: CollectContext): AppScreens {
   };
   // The node the inventory already joined a view to (inventory collector: a table or resource there is).
   const tableIdByBare = new Map<string, NodeId>();
+  const schemaCount = new Map<string, number>();
   for (const id of [...ctx.nodes.keys()].filter((k) => k.startsWith("table:")).sort((a, b) => Number(!a.startsWith("table:public.")) - Number(!b.startsWith("table:public.")) || (a < b ? -1 : 1))) {
     const bare = id.slice(id.lastIndexOf(".") + 1);
     if (!tableIdByBare.has(bare)) tableIdByBare.set(bare, id);
+    schemaCount.set(bare, (schemaCount.get(bare) ?? 0) + 1);
   }
+  /** A bare name that more than one schema has a table of: which one is meant is a guess. */
+  const ambiguous = (name: string): boolean => !name.includes(".") && (schemaCount.get(name) ?? 0) > 1;
   const inventoryTarget = (resource: string | null): NodeId | null => (!resource ? null : (tableIdByBare.get(resource) ?? (ctx.nodes.has(`resource:${resource}`) ? (`resource:${resource}` as NodeId) : null)));
   const untraced: string[] = [];
   const actionNodes = new Set<NodeId>();
@@ -807,11 +822,14 @@ function analyse(ctx: CollectContext): AppScreens {
   for (const v of ctx.scan.views) {
     const viewId = viewAt.get(`${v.file}:${v.line}`);
     if (!viewId) continue;
-    let target = inventoryTarget(v.resource);
+    const named = v.table && ctx.nodes.has(`table:${v.table}`) ? (`table:${v.table}` as NodeId) : null;
+    let target = named ?? inventoryTarget(v.resource);
+    let guessed = !named && !!v.resource && ambiguous(v.resource);
     if (!target) {
       const traced = IDENT.test(v.contract) ? contractName(v.file, v.contract.trim()) : null;
       target = traced ? tableNode(traced.name) : null;
-      if (target) declEdges.push({ from: viewId, type: "uses", to: target, confidence: traced!.heuristic ? "heuristic" : "exact", via: { file: v.file, line: v.line } });
+      guessed = !!traced && (traced.heuristic || ambiguous(traced.name));
+      if (target) declEdges.push({ from: viewId, type: "uses", to: target, confidence: guessed ? "heuristic" : "exact", via: { file: v.file, line: v.line } });
       else untraced.push(`${v.file}:${v.line} (${v.contract})`);
     }
     // Its named actions: the inventory's (at the view), and those it couldn't place (named the way
@@ -837,7 +855,7 @@ function analyse(ctx: CollectContext): AppScreens {
         data: { target: "one", resource, executor: { kind: "provider", functions: fn ? [fn] : [] }, emits: [], status: statuses[0], statuses },
       });
       declEdges.push({ from: viewId, type: "uses", to: id, confidence: "exact", via: { file: v.file, line: v.line } });
-      if (target) declEdges.push({ from: id, type: "actsOn", to: target, confidence: "exact", via: { file: v.file, line: v.line } });
+      if (target) declEdges.push({ from: id, type: "actsOn", to: target, confidence: guessed ? "heuristic" : "exact", via: { file: v.file, line: v.line } });
     }
   }
   const unresolvedViews = untraced.length ? [`${untraced.length} view(s) whose contract couldn't be traced to a resource: ${untraced.join(", ")}`] : [];
