@@ -31,6 +31,7 @@ import type { CollectContext } from "../collector.js";
 import { appOf, nestedApps } from "../apps.js";
 import { leadingDoc } from "../docs.js";
 import type { NodeId, RegistryEdge, RegistryNode } from "../types.js";
+import { escapeRegExp } from "../../regexp.js";
 
 type Via = { file: string; line: number };
 
@@ -227,7 +228,7 @@ function makeResolver(root: string, files: ReadonlyMap<string, SourceFile>, apps
       if (a.wildcard) {
         if (spec.startsWith(a.prefix) && spec.endsWith(a.suffix) && spec.length >= a.prefix.length + a.suffix.length) {
           const mid = spec.slice(a.prefix.length, spec.length - a.suffix.length);
-          return a.targets.map((t) => t.replace("*", mid));
+          return a.targets.map((t) => t.split("*").join(mid));
         }
       } else if (spec === a.prefix) return a.targets;
     }
@@ -756,7 +757,7 @@ function analyse(ctx: CollectContext): AppScreens {
   const declaredTwice = (file: string, ident: string): boolean => {
     const code = byPath.get(file)?.code;
     if (!code) return false;
-    const re = new RegExp(`\\b(?:const|let|var)\\s+${ident.replace(/\$/g, "\\$")}\\b`, "g");
+    const re = new RegExp(`\\b(?:const|let|var)\\s+${escapeRegExp(ident)}\\b`, "g");
     return (blankStrings(code).match(re) ?? []).length > 1;
   };
   const contractName = (file: string, ident: string, depth = 0): Traced | null => {
@@ -769,7 +770,7 @@ function analyse(ctx: CollectContext): AppScreens {
     if (!obj) {
       const code = byPath.get(file)?.code;
       if (!code) return null;
-      const declared = new RegExp(`\\b(?:const|let|var)\\s+${ident.replace(/\$/g, "\\$")}\\s*(?::[^=;]+)?=\\s*`).exec(blankStrings(code));
+      const declared = new RegExp(`\\b(?:const|let|var)\\s+${escapeRegExp(ident)}\\s*(?::[^=;]+)?=\\s*`).exec(blankStrings(code));
       if (declared) {
         const rest = code.slice(declared.index + declared[0].length);
         // `const saves: Omit<…> = publicMyLibrary;`: an alias, followed.
@@ -880,12 +881,12 @@ function analyse(ctx: CollectContext): AppScreens {
     const out = new Set<NodeId>();
     if (where && f && !decls.has(`${where.file}#${where.local}`)) {
       const blank = blankStrings(f.code);
-      const decl = new RegExp(`\\b(?:function\\*?|const|let|var|class)\\s+${where.local.replace(/\$/g, "\\$")}\\b`).exec(blank);
+      const decl = new RegExp(`\\b(?:function\\*?|const|let|var|class)\\s+${escapeRegExp(where.local)}\\b`).exec(blank);
       if (decl) {
         const rest = blank.slice(decl.index + decl[0].length);
         const next = /\n(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var|class)\s/.exec(rest);
         const body = rest.slice(0, next ? next.index : rest.length);
-        const refs = (name: string) => new RegExp(`(?<![\\w$])(?<![^.]\\.)${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(body);
+        const refs = (name: string) => new RegExp(`(?<![\\w$])(?<![^.]\\.)${escapeRegExp(name)}(?![\\w$])`).test(body);
         for (const [k, id] of decls) if (THROUGH.test(id) && k.startsWith(`${where.file}#`) && k !== `${where.file}#${where.local}` && refs(k.slice(k.lastIndexOf("#") + 1))) out.add(id);
         for (const b of imports.get(where.file) ?? []) {
           if (!refs(b.local)) continue;
@@ -934,7 +935,7 @@ function analyse(ctx: CollectContext): AppScreens {
       if (own.ids.includes(target.id)) continue;
       // Where the binding is used, past its import: who uses it.
       const users = new Map<NodeId, "exact" | "heuristic">();
-      const re = new RegExp(`(?<![\\w$])(?<![^.]\\.)${b.local.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
+      const re = new RegExp(`(?<![\\w$])(?<![^.]\\.)${escapeRegExp(b.local)}(?![\\w$])`, "g");
       for (const m of blank.matchAll(re)) {
         const at = m.index ?? 0;
         if (at >= b.start && at < b.end) continue;

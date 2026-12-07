@@ -23,6 +23,7 @@ import type { DeclaringPackage } from "../../doctor/types.js";
 import type { Collector } from "../collector.js";
 import { headerDoc, jsdocBody, leadingDoc, summaryOf, tagOf } from "../docs.js";
 import type { NodeId, NodeOption } from "../types.js";
+import { escapeRegExp } from "../../regexp.js";
 
 /** One declaration file, read once. */
 interface DtsFile {
@@ -81,7 +82,7 @@ function bundledSources(dts: string): string[] {
  * the source map ships, else that file's header when it is the file's first exported component.
  */
 function sourcePurpose(dts: string, name: string): string | undefined {
-  const decl = new RegExp(`^export\\s+(?:default\\s+)?(?:async\\s+)?(?:function|const|class)\\s+${name.replace(/\$/g, "\\$")}\\b`, "m");
+  const decl = new RegExp(`^export\\s+(?:default\\s+)?(?:async\\s+)?(?:function|const|class)\\s+${escapeRegExp(name)}\\b`, "m");
   for (const text of bundledSources(dts)) {
     const m = decl.exec(text);
     if (!m) continue;
@@ -208,7 +209,7 @@ interface Declared {
 }
 
 function declaration(f: DtsFile, name: string): Declared | null {
-  const re = new RegExp(`(?:^|[\\s;])(?:export\\s+)?(?:declare\\s+)?(function|const|class|interface|type)\\s+${name.replace(/\$/g, "\\$")}(?=\\s*[<({=:]|\\s+extends\\b)`, "g");
+  const re = new RegExp(`(?:^|[\\s;])(?:export\\s+)?(?:declare\\s+)?(function|const|class|interface|type)\\s+${escapeRegExp(name)}(?=\\s*[<({=:]|\\s+extends\\b)`, "g");
   const m = re.exec(f.blank);
   if (!m) return null;
   // At the keyword itself, past any `export`/`declare`: the readers parse from `interface …`.

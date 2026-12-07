@@ -17,6 +17,7 @@ import { lineAt } from "../doctor/scan.js";
 import { blankStrings } from "../doctor/source.js";
 import type { DoctorConfig, SourceFile } from "../doctor/types.js";
 import type { InventoryFunctionUse, InventoryLocation, InventoryProviderResource, InventoryWriteAround } from "./types.js";
+import { escapeRegExp } from "../regexp.js";
 
 /** A resource's name without its schema (`public.tasks` → `tasks`). */
 export function unqualified(name: string): string {
@@ -191,7 +192,7 @@ export function enclosingFunction(code: string, at: number): string | null {
 
 /** The array `[…]` a `const`/`let`/`var` named `name` is set to in the file, or null. */
 function arrayInitializer(code: string, blank: string, name: string): string | null {
-  const decl = new RegExp(`\\b(?:const|let|var)\\s+${name.replace(/\$/g, "\\$")}(?![\\w$])[^=;]*=\\s*\\[`).exec(blank);
+  const decl = new RegExp(`\\b(?:const|let|var)\\s+${escapeRegExp(name)}(?![\\w$])[^=;]*=\\s*\\[`).exec(blank);
   return decl ? balanced(code, decl.index + decl[0].length - 1) || null : null;
 }
 
