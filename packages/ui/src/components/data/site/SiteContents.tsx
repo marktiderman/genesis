@@ -273,10 +273,10 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
           const list = byId.get(row.id);
           const Icon = ICONS[row.kind];
           return (
-            <span className="flex min-w-0 items-center gap-2" title={row.description || undefined}>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" title={row.description || undefined}>
               <Icon className={row.kind === "list" ? "h-4 w-4 shrink-0 text-primary" : "h-4 w-4 shrink-0 text-muted-foreground"} aria-hidden />
               {onOpen && list ? (
-                <Button variant="link" className="h-auto truncate p-0 font-medium" onClick={() => onOpen(list)} testID={`site-contents-open-${row.id}`}>
+                <Button variant="link" className="h-auto max-w-full truncate p-0 font-medium" onClick={() => onOpen(list)} testID={`site-contents-open-${row.id}`}>
                   {row.title}
                 </Button>
               ) : (

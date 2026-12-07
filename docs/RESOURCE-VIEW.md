@@ -1387,12 +1387,13 @@ settings". Two layers:
    turns each list on or off (`hidden`). With nothing said, a list is on and a system table is off.
 
 `resolveSiteLists(manifest, site)` puts them together. `<SiteContents>` (genesis-ui/data) shows
-what's on under Active and what's off under Hidden, filters by type (lists, no view yet, system),
-and has a switch on each row and Turn on/off for many. The switches save to genesis.config.json:
-the virtual module's `setListsHidden` posts to the dev server, which writes the block
-(`withListsHidden`; `listHiddenChange` leaves no entry when a list goes back to its default). In a
-build `setListsHidden` is `null` and the switches are read-only, so what's on ships through code
-review. `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
+the lists that are shown, filtered by type (lists, no view yet, system), with nothing to change.
+Edit visibility is a second step: an editor over every list (All, Shown, Hidden) with a switch on
+each and Show/Hide for many, held as a draft until Save, which writes every change at once to
+genesis.config.json (the virtual module's `setListsHidden` posts to the dev server, which writes
+the block with `withListsHidden`; `listHiddenChange` leaves no entry when a list goes back to its
+default), then returns to the lists; Cancel drops the draft. In a build `setListsHidden` is `null`
+and there is no editor, so what shows ships through code review. `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
 Features, People, Look and Recycle bin are the app's). `ListSettings` takes `siteVisibility` for
 its "Show in Site contents" switch. Off is presentation only: the list stays in the app, its menus
 and its access.
