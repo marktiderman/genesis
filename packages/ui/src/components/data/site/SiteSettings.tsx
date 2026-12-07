@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { resolveSiteLists, siteCounts, type SiteDefinition, type SiteManifest, type SiteVisibility } from "@marktiderman/genesis-core/resource-view";
+import { resolveSiteLists, siteCounts, type SiteDefinition, type SiteManifest } from "@marktiderman/genesis-core/resource-view";
 import { Compass, FolderTree, Info, Palette, ShieldCheck, Trash2 } from "lucide-react";
 import { fillMessage, useUiMessages } from "../../../messages";
 import { SettingsRow } from "../../patterns/settings-row";
@@ -11,12 +11,8 @@ import { Button } from "../../ui/button";
 export interface SiteSettingsProps {
   manifest: SiteManifest;
   site?: SiteDefinition | undefined;
-  /** An admin's Site contents choices (SiteContents' `visibility`). */
-  visibility?: SiteVisibility | undefined;
-  /** Clears an admin's choices: "Show them all". Hidden without it. */
-  onResetVisibility?: (() => void) | undefined;
-  /** Opens Site contents. */
-  onOpenContents?: (() => void) | undefined;
+  /** Opens Site contents, on its Active tab, or on Hidden. */
+  onOpenContents?: ((tab?: "active" | "hidden") => void) | undefined;
   /** The app's own rows for each standard section; a section given nothing is left out. */
   features?: ReactNode;
   people?: ReactNode;
@@ -35,10 +31,9 @@ export interface SiteSettingsProps {
  *
  * @stability Beta
  */
-export function SiteSettings({ manifest, site, visibility = {}, onResetVisibility, onOpenContents, features, people, look, recycleBin, sections: extra = [], className }: SiteSettingsProps) {
+export function SiteSettings({ manifest, site, onOpenContents, features, people, look, recycleBin, sections: extra = [], className }: SiteSettingsProps) {
   const m = useUiMessages().site;
-  const counts = siteCounts(resolveSiteLists(manifest, site, visibility));
-  const adminHidden = Object.values(visibility).filter(Boolean).length;
+  const counts = siteCounts(resolveSiteLists(manifest, site));
   const sections: ResourceSettingsSection[] = [
     {
       id: "general",
@@ -63,22 +58,23 @@ export function SiteSettings({ manifest, site, visibility = {}, onResetVisibilit
       description: m.contentsSectionAbout,
       content: (
         <>
+          <SettingsRow label={m.active}>{counts.active.toLocaleString()}</SettingsRow>
           <SettingsRow label={m.lists}>{counts.lists.toLocaleString()}</SettingsRow>
           <SettingsRow label={m.defaults}>{counts.defaults.toLocaleString()}</SettingsRow>
-          <SettingsRow label={m.system}>{counts.system.toLocaleString()}</SettingsRow>
+          {counts.system ? <SettingsRow label={m.system}>{counts.system.toLocaleString()}</SettingsRow> : null}
           <SettingsRow label={m.hidden}>
             <span className="flex items-center gap-3">
               {fillMessage(m.hiddenCount, { count: counts.hidden })}
-              {onResetVisibility && adminHidden > 0 ? (
-                <Button variant="outline" size="sm" onClick={onResetVisibility} testID="site-settings-show-all">
-                  {m.showAll}
+              {onOpenContents && counts.hidden > 0 ? (
+                <Button variant="outline" size="sm" onClick={() => onOpenContents("hidden")} testID="site-settings-show-hidden">
+                  {m.showHidden}
                 </Button>
               ) : null}
             </span>
           </SettingsRow>
           <SettingsRow label={m.generated} description={m.generatedAbout}>
             {onOpenContents ? (
-              <Button variant="outline" size="sm" onClick={onOpenContents} testID="site-settings-open-contents">
+              <Button variant="outline" size="sm" onClick={() => onOpenContents("active")} testID="site-settings-open-contents">
                 {m.openContents}
               </Button>
             ) : null}

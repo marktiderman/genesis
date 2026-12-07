@@ -8,10 +8,10 @@ import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { GenesisProvider, type DataProvider } from "@marktiderman/genesis-core";
-import { defineSite, toDefaultView, type SiteManifest, type SiteVisibility } from "@marktiderman/genesis-core/resource-view";
+import { defineSite, toDefaultView, type SiteDefinition, type SiteManifest } from "@marktiderman/genesis-core/resource-view";
 import { defineResource } from "@marktiderman/genesis-core";
 import { ListSettings, ResourceViewDefaultsProvider } from "../resource-view";
-import { SiteContents, SiteSettings, toggleSiteVisibility } from "../site";
+import { SiteContents, SiteSettings } from "../site";
 
 const manifest: SiteManifest = {
   schema: 1,
@@ -42,71 +42,78 @@ function wrap({ children }: { children: ReactNode }) {
   );
 }
 
-const names = () => screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[1]?.textContent ?? r.textContent);
 
 describe("SiteContents", () => {
-  it("lists the app's lists, with a tab for tables with no view, system tables and what's hidden", async () => {
-    localStorage.clear();
+  it("shows what's on under Active, system tables under Hidden, and filters by type", async () => {
     render(<SiteContents manifest={manifest} />, { wrapper: wrap });
     expect(await screen.findByText("Orders")).toBeTruthy();
     expect(screen.getByText("Tickets")).toBeTruthy();
-    expect(screen.queryByText("Invoices")).toBeNull();
-    expect(screen.getByTestId("site-contents-tab-lists").textContent).toBe("Lists2");
-    expect(screen.getByTestId("site-contents-tab-defaults").textContent).toBe("No view yet1");
-    expect(screen.getByTestId("site-contents-tab-system").textContent).toBe("System1");
+    expect(screen.getByText("Invoices")).toBeTruthy();
+    expect(screen.queryByText("Order audit")).toBeNull();
+    expect(screen.getByTestId("site-contents-tab-active").textContent).toBe("Active3");
+    expect(screen.getByTestId("site-contents-tab-hidden").textContent).toBe("Hidden1");
     // A guessed feature says so.
     expect(screen.getByTitle("Guessed from the code").textContent).toBe("Support?");
-    fireEvent.click(screen.getByTestId("site-contents-tab-defaults"));
-    expect(await screen.findByText("Invoices")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("site-contents-tab-system"));
-    expect(await screen.findByText("Order audit")).toBeTruthy();
-  });
-
-  it("hides a list from a row's menu, and shows it again from the Hidden tab", async () => {
-    let saved: SiteVisibility = {};
-    const onVisibilityChange = vi.fn((next: SiteVisibility) => void (saved = next));
-    const { rerender } = render(<SiteContents manifest={manifest} visibility={saved} onVisibilityChange={onVisibilityChange} />, { wrapper: wrap });
-    const row = (await screen.findByText("Tickets")).closest("tr")!;
-    fireEvent.contextMenu(row);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Hide from Site contents" }));
-    await waitFor(() => expect(onVisibilityChange).toHaveBeenLastCalledWith({ ticketsView: true }));
-    rerender(<SiteContents manifest={manifest} visibility={saved} onVisibilityChange={onVisibilityChange} />);
-    await waitFor(() => expect(screen.queryByText("Tickets")).toBeNull());
-    expect(screen.getByTestId("site-contents-tab-hidden").textContent).toBe("Hidden1");
+    fireEvent.click(screen.getByTestId("site-contents-kind-default"));
+    await waitFor(() => expect(screen.queryByText("Orders")).toBeNull());
+    expect(screen.getByText("Invoices")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("site-contents-kind-all"));
     fireEvent.click(screen.getByTestId("site-contents-tab-hidden"));
-    const hidden = (await screen.findByText("Tickets")).closest("tr")!;
-    fireEvent.contextMenu(hidden);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Show in Site contents" }));
-    // Back to the code's own choice: no entry at all.
-    await waitFor(() => expect(onVisibilityChange).toHaveBeenLastCalledWith({}));
+    expect(await screen.findByText("Order audit")).toBeTruthy();
+    expect(screen.getByText("Off by default")).toBeTruthy();
+    // Without a way to save, the switches are read-only.
+    expect((screen.getByTestId("site-contents-switch-table:public.order_audit") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/switches save it from the dev server/)).toBeTruthy();
   });
 
-  it("starts with what the app's code hid under Hidden, and opens a list", async () => {
-    localStorage.clear();
+  it("turns a list off with its switch, at once, and saves only what differs from the default", async () => {
+    let site: SiteDefinition = {};
+    const onHiddenChange = vi.fn(async (changes: Record<string, boolean | null>) => {
+      site = { lists: Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== null).map(([id, hidden]) => [id, { hidden: hidden! }])) };
+      return site;
+    });
+    const { rerender } = render(<SiteContents manifest={manifest} site={site} onHiddenChange={onHiddenChange} />, { wrapper: wrap });
+    fireEvent.click(await screen.findByTestId("site-contents-switch-ticketsView"));
+    expect(onHiddenChange).toHaveBeenLastCalledWith({ ticketsView: true });
+    await waitFor(() => expect(screen.queryByText("Tickets")).toBeNull());
+    rerender(<SiteContents manifest={manifest} site={site} onHiddenChange={onHiddenChange} />);
+    expect(screen.getByTestId("site-contents-tab-hidden").textContent).toBe("Hidden2");
+    // A system table turned on is written; turned off again, its entry goes.
+    fireEvent.click(screen.getByTestId("site-contents-tab-hidden"));
+    fireEvent.click(await screen.findByTestId("site-contents-switch-table:public.order_audit"));
+    expect(onHiddenChange).toHaveBeenLastCalledWith({ "table:public.order_audit": false });
+  });
+
+  it("turns a list on from a row's menu, and says when the save fails", async () => {
+    const onHiddenChange = vi.fn(async () => {
+      throw new Error("disk full");
+    });
+    render(<SiteContents manifest={manifest} site={defineSite({ hide: ["ordersView"] })} onHiddenChange={onHiddenChange} defaultTab="hidden" />, { wrapper: wrap });
+    fireEvent.contextMenu((await screen.findByText("Orders")).closest("tr")!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Turn on" }));
+    await waitFor(() => expect(onHiddenChange).toHaveBeenCalledWith({ ordersView: false }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not saved: disk full");
+    // Back where it was.
+    expect(screen.getByText("Orders")).toBeTruthy();
+  });
+
+  it("opens a list", async () => {
     const onOpen = vi.fn();
-    render(<SiteContents manifest={manifest} site={defineSite({ hide: ["ordersView"] })} onOpen={onOpen} defaultTab="hidden" />, { wrapper: wrap });
-    fireEvent.click(await screen.findByText("Orders"));
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "ordersView", visibilityBy: "code" }));
-  });
-});
-
-describe("toggleSiteVisibility", () => {
-  it("records an admin's choice only where it differs from the code's", () => {
-    expect(toggleSiteVisibility({}, { id: "a" }, true, false)).toEqual({ a: true });
-    expect(toggleSiteVisibility({ a: true }, { id: "a" }, false, false)).toEqual({});
-    expect(toggleSiteVisibility({}, { id: "a" }, false, true)).toEqual({ a: false });
+    render(<SiteContents manifest={manifest} onOpen={onOpen} />, { wrapper: wrap });
+    fireEvent.click(await screen.findByTestId("site-contents-open-ordersView"));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "ordersView", hidden: false }));
   });
 });
 
 describe("SiteSettings", () => {
-  it("counts the site's lists, and shows them all again", () => {
-    const onReset = vi.fn();
-    render(<SiteSettings manifest={manifest} visibility={{ ticketsView: true }} onResetVisibility={onReset} features={<p>Feature switches</p>} />, { wrapper: wrap });
+  it("counts what's on and off, and opens the hidden lists", () => {
+    const onOpenContents = vi.fn();
+    render(<SiteSettings manifest={manifest} site={defineSite({ lists: { ticketsView: { hidden: true } } })} onOpenContents={onOpenContents} features={<p>Feature switches</p>} />, { wrapper: wrap });
     const nav = screen.getByRole("navigation", { name: "On this page" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["General", "Site contents", "Features and navigation"]);
-    expect(screen.getByText("1 hidden")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("site-settings-show-all"));
-    expect(onReset).toHaveBeenCalled();
+    expect(screen.getByText("2 off")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("site-settings-show-hidden"));
+    expect(onOpenContents).toHaveBeenCalledWith("hidden");
   });
 });
 

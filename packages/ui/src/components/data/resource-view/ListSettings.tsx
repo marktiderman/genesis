@@ -29,9 +29,10 @@ export interface ListSettingsProps {
   navigation?: ReactNode | undefined;
   /**
    * The list's place in Site contents (SiteContents): a "Show in Site contents" switch under
-   * Navigation. `by` says who hid it last (`code`: the app's `defineSite`).
+   * Navigation, read-only without `onChange` (a build, where genesis.config.json isn't written).
+   * `hiddenByDefault`: off with nothing said (a system table).
    */
-  siteVisibility?: { hidden: boolean; by?: "code" | "admin" | null | undefined; onChange: (hidden: boolean) => void } | undefined;
+  siteVisibility?: { hidden: boolean; hiddenByDefault?: boolean | undefined; onChange?: ((hidden: boolean) => void) | null | undefined } | undefined;
   /** The "Who can see and edit" section: the app says who, from its access rules and the database's. */
   describeAccess?: ((view: AnyView) => ReactNode) | undefined;
   /** The Recycle bin section: the bin, filtered to this list. */
@@ -217,9 +218,9 @@ export function ListSettings({
                 {siteVisibility ? (
                   <ToggleRow
                     label={m.showInSite}
-                    description={siteVisibility.by === "code" && siteVisibility.hidden ? m.hiddenByCode : m.showInSiteAbout}
+                    description={siteVisibility.hiddenByDefault && siteVisibility.hidden ? m.offByDefault : m.showInSiteAbout}
                     checked={!siteVisibility.hidden}
-                    onCheckedChange={(on) => siteVisibility.onChange(!on)}
+                    onCheckedChange={(on) => siteVisibility.onChange?.(!on)}
                     disabled={!siteVisibility.onChange}
                     testID="list-settings-show-in-site"
                   />
