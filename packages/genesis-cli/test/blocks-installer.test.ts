@@ -76,13 +76,67 @@ describe("the install API", () => {
     expect(ops.filter((o) => o.kind === "step")).toEqual([]);
   });
 
-  it("asks where signed-in screens go when the app hasn't said, and leaves an existing screen alone", () => {
-    const root = reactRouterApp({ "app/routes/site-contents.tsx": "mine\n" });
-    const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), {});
+  it("never adds a signed-in screen where anyone could open it", () => {
+    for (const config of [{}, { signedIn: "routes/_missing.tsx" }]) {
+      const root = reactRouterApp();
+      const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), config);
+      api.addRoute(SCREEN);
+      expect(ops.map((o) => o.kind)).toEqual(["step"]);
+      expect((ops[0] as { text: string }).text).toMatch(/wasn't added.*"install": \{ "signedIn"/);
+    }
+    const tan = tanstackApp();
+    const t = createInstallContext(tan, "site-contents", detectSetup(tan), {});
+    t.api.addRoute(SCREEN);
+    expect(t.ops.map((o) => o.kind)).toEqual(["step"]);
+  });
+
+  it("is quiet when the block is already there, and leaves half of it alone with a step", () => {
+    const both = reactRouterApp({ "app/routes/site-contents.tsx": "mine\n", "app/routes.ts": ROUTES.replace('index("routes/home.tsx"),', "index('routes/home.tsx'), route('site-contents', './routes/site-contents.tsx'),") });
+    const a = createInstallContext(both, "site-contents", detectSetup(both), { signedIn: "routes/_layout.tsx" });
+    a.api.addRoute(SCREEN);
+    expect(a.ops).toEqual([]);
+    const half = reactRouterApp({ "app/routes/site-contents.tsx": "mine\n" });
+    const b = createInstallContext(half, "site-contents", detectSetup(half), { signedIn: "routes/_layout.tsx" });
+    b.api.addRoute(SCREEN);
+    expect(b.ops.map((o) => o.kind)).toEqual(["step"]);
+  });
+
+  it("reads routes.ts past comments, other quotes and type-only imports", () => {
+    const routes = `// Each route below is the app's.\nimport type { RouteConfig } from "@react-router/dev/routes";\nimport { index, layout } from '@react-router/dev/routes';\n\nexport default [\n  layout('./routes/_layout.tsx', [\n    index("routes/home.tsx"),\n  ]),\n] satisfies RouteConfig;\n`;
+    const root = reactRouterApp({ "app/routes.ts": routes });
+    const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), { signedIn: "routes/_layout.tsx" });
     api.addRoute(SCREEN);
-    expect(ops.map((o) => o.kind)).toEqual(["step", "step"]);
-    expect((ops[0] as { text: string }).text).toContain('"install": { "signedIn"');
-    expect((ops[1] as { text: string }).text).toContain("already there");
+    const next = (ops.find((o) => o.kind === "edit") as { content: string }).content;
+    expect(next).toContain("import { route, index, layout } from '@react-router/dev/routes';");
+    expect(next).toContain("layout('./routes/_layout.tsx', [\n    route(\"site-contents\", \"routes/site-contents.tsx\"),");
+    const aliased = reactRouterApp({ "app/routes.ts": ROUTES.replace("index, layout }", "index, layout, route as r }") });
+    const c = createInstallContext(aliased, "site-contents", detectSetup(aliased), { signedIn: "routes/_layout.tsx" });
+    c.api.addRoute(SCREEN);
+    expect(c.ops.map((o) => o.kind)).toEqual(["step"]);
+  });
+
+  it("finds the app's own plugins list, past comments and other plugins lists", () => {
+    const vite = `import { defineConfig } from "vite";\n// genesisRegistry() goes here one day; plugins: [x]\nexport default defineConfig({\n  worker: { plugins: () => [wasm()] },\n  optimizeDeps: { esbuildOptions: { plugins: [shim()] } },\n  plugins: [react()],\n});\n`;
+    const root = tanstackApp({ "vite.config.ts": vite });
+    const { ops, api } = createInstallContext(root, "x", detectSetup(root), {});
+    api.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
+    const next = (ops[0] as { content: string }).content;
+    expect(next).toContain("  plugins: [genesisRegistry(), react()],");
+    expect(next).toContain("esbuildOptions: { plugins: [shim()] }");
+    const two = tanstackApp({ "vite.config.ts": `export default defineConfig({ plugins: [a()], build: { x: { plugins: [b()] } } });\n` });
+    const t = createInstallContext(two, "x", detectSetup(two), {});
+    t.api.addVitePlugin({ from: "p", name: "plug" });
+    expect(t.ops.map((o) => o.kind)).toEqual(["step"]);
+  });
+
+  it("refuses paths outside the app, and names a screen with a valid identifier", () => {
+    const root = tanstackApp();
+    const { ops, api } = createInstallContext(root, "x", detectSetup(root), { signedIn: "_authenticated/_shell" });
+    expect(() => api.addFile("../outside.ts", "")).toThrow(/plain path inside the app/);
+    expect(() => api.source("../../x")).toThrow(/plain path inside the app/);
+    expect(() => createInstallContext(root, "x", detectSetup(root), { signedIn: "../elsewhere" })).toThrow(/install.signedIn/);
+    api.addRoute({ ...SCREEN, title: "2FA settings", path: "/two-factor" });
+    expect((ops[0] as { content: string }).content).toContain("function Screen2FASettingsPage()");
   });
 
   it("writes a TanStack file route under the signed-in folder, and a first Vite import", () => {
@@ -112,7 +166,7 @@ describe("the install API", () => {
     const { ops, api } = createInstallContext(root, "x", detectSetup(root), {});
     api.addRoute(SCREEN);
     api.addVitePlugin({ from: "p", name: "plug" });
-    expect(ops.map((o) => o.kind)).toEqual(["step", "step", "step"]);
+    expect(ops.map((o) => o.kind)).toEqual(["step", "step"]);
     expect(() => api.addRoute({ ...SCREEN, path: "/a/:id" })).toThrow(/plain segments/);
   });
 });

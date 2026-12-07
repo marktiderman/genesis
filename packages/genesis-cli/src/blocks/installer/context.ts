@@ -6,6 +6,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
+import { safeRelative } from "../manifest.js";
 import type { AppSetup, InstallApp, InstallImport, InstallRoute, InstallVitePlugin } from "./types.js";
 
 /** A planned change: a new file, an edit, or a step for the person. */
@@ -65,6 +66,68 @@ function afterImports(text: string, line: string): string {
   return end < 0 ? `${line}\n${text}` : `${text.slice(0, end)}\n${line}${text.slice(end)}`;
 }
 
+/**
+ * The text with comments blanked, and with `strings` the insides of string literals too: the same
+ * length and line breaks, so a search over it finds positions in the text itself, never in a comment.
+ */
+export function blankComments(text: string, strings = false): string {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i]!;
+    const n = text[i + 1];
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c && !(c !== "`" && text[j] === "\n")) j += text[j] === "\\" ? 2 : 1;
+      const inner = text.slice(i + 1, Math.min(j, text.length));
+      out += c + (strings ? inner.replace(/[^\n]/g, " ") : inner) + (j < text.length ? text[j] : "");
+      i = j + 1;
+      continue;
+    }
+    if (c === "/" && n === "/") {
+      const j = text.indexOf("\n", i);
+      const stop = j < 0 ? text.length : j;
+      out += " ".repeat(stop - i);
+      i = stop;
+      continue;
+    }
+    if (c === "/" && n === "*") {
+      const j = text.indexOf("*/", i + 2);
+      const stop = j < 0 ? text.length : j + 2;
+      out += text.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+/** The object keys a position sits inside, innermost first: at the `[` of `{ worker: { plugins: [`, `["worker"]`. */
+function enclosingKeys(code: string, index: number): string[] {
+  const keys: string[] = [];
+  let depth = 0;
+  for (let i = index - 1; i >= 0; i--) {
+    const c = code[i]!;
+    if (c === "}" || c === "]" || c === ")") depth++;
+    else if (c === "{" || c === "[" || c === "(") {
+      if (depth > 0) {
+        depth--;
+        continue;
+      }
+      const key = /([A-Za-z_$][\w$]*)\s*:\s*$/.exec(code.slice(Math.max(0, i - 80), i))?.[1];
+      if (key) keys.push(key);
+    }
+  }
+  return keys;
+}
+
+/** `plugins` lists that aren't the app's own: a worker's, the dependency optimizer's, Rollup's. */
+const NOT_APP_PLUGINS = new Set(["worker", "optimizeDeps", "esbuildOptions", "rollupOptions", "rolldownOptions"]);
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+const ROUTES_IMPORT = /import\s*\{([^}]*)\}\s*from\s*["']@react-router\/dev\/routes["']/;
+
 export interface PlannedInstall {
   ops: InstallOp[];
   api: InstallApp;
@@ -73,18 +136,24 @@ export interface PlannedInstall {
 export function createInstallContext(root: string, block: string, setup: AppSetup, config: InstallConfig = readInstallConfig(root)): PlannedInstall {
   const ops: InstallOp[] = [];
   const view = new Map<string, string | null>();
+  /** Every path an installer touches stays inside the app: refused before anything is planned. */
+  const inside = (p: string): string => {
+    if (!safeRelative(p)) throw new Error(`${block}: ${JSON.stringify(p)} isn't a plain path inside the app`);
+    return p;
+  };
   const read = (p: string): string | null => {
+    inside(p);
     if (view.has(p)) return view.get(p)!;
     const file = path.join(root, p);
     return existsSync(file) ? readFileSync(file, "utf8") : null;
   };
   const header = (what: string) => `// Written by \`genesis add ${block}\`: ${what}. It's the app's to change.\n`;
   const create = (p: string, content: string, note?: string) => {
-    view.set(p, content);
+    view.set(inside(p), content);
     ops.push({ kind: "create", path: p, content, ...(note ? { note } : {}) });
   };
   const edit = (p: string, content: string, note: string) => {
-    view.set(p, content);
+    view.set(inside(p), content);
     const at = ops.findIndex((o) => o.kind !== "step" && o.path === p);
     const earlier = at >= 0 ? ops[at]! : undefined;
     // A file planned earlier in this run takes the change into its own entry.
@@ -93,43 +162,65 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
     else ops.push({ kind: "edit", path: p, content, note });
   };
   const step = (text: string) => void ops.push({ kind: "step", text });
+  // Where signed-in screens go: a plain path inside the app, or nothing.
+  const signedInPlace = config.signedIn?.replace(/^\.\//, "").replace(/^\/+|\/+$/g, "");
+  if (signedInPlace !== undefined && !safeRelative(signedInPlace)) throw new Error(`genesis.config.json install.signedIn: ${JSON.stringify(config.signedIn)} isn't a plain path inside the app`);
 
   const addRoute = (route: InstallRoute) => {
     const segments = segmentsOf(route.path);
     if (!segments.length || segments.some((s) => !/^[A-Za-z0-9_-]+$/.test(s))) throw new Error(`${block}: addRoute takes a path of plain segments, not ${JSON.stringify(route.path)}`);
-    const name = `${pascal(route.title)}Page`;
-    const signedIn = route.signedIn ? config.signedIn?.replace(/^\/+|\/+$/g, "") : undefined;
-    if (route.signedIn && !signedIn) step(`${route.path} is for signed-in people: move it under your signed-in layout, or say where those screens go in genesis.config.json ("install": { "signedIn": … }) before adding blocks.`);
+    const ident = pascal(route.title);
+    const name = `${/^[A-Za-z_$]/.test(ident) ? ident : `Screen${ident}`}Page`;
+    const signedIn = route.signedIn ? signedInPlace : undefined;
+    // A signed-in screen is never put where anyone can open it: without a place for it, a step.
+    const nowhere = `${route.path} (${route.title}) is for signed-in people, so it wasn't added: say where signed-in screens go in genesis.config.json ("install": { "signedIn": … }) and run genesis add ${block} again, or add it under your signed-in layout yourself.`;
+    if (route.signedIn && !signedIn) return step(nowhere);
     if (setup.router === "react-router") {
       const file = `${setup.routesDir}/${segments.join(".")}.tsx`;
-      const body = [header(`the block's ${route.path} screen`), ...importLines(route.imports ?? [], file, setup.sourceDir), "", `export default function ${name}() {`, route.body.replace(/^/gm, "  "), "}", ""].join("\n");
       const config_ = setup.routesConfig!;
       const text = read(config_) ?? "";
+      const comments = blankComments(text);
+      const code = blankComments(text, true);
       const target = posix(path.relative(path.dirname(config_), file));
-      if (read(file) !== null || text.includes(JSON.stringify(target))) return step(`${route.path}: ${file} or its route is already there; left alone.`);
-      create(file, body, "screen");
+      const registered = new RegExp(`["'](?:\\./)?${escapeRe(target)}["']`).test(comments);
+      const exists = read(file) !== null;
+      if (registered && exists) return;
+      if (registered || exists) return step(`${route.path}: ${exists ? file : `its route in ${config_}`} is already there and the other half isn't; left alone.`);
       const entry = `route(${JSON.stringify(segments.join("/"))}, ${JSON.stringify(target)}),`;
-      // `route` from @react-router/dev/routes, if the config doesn't import it yet.
-      const head = text.slice(0, Math.max(0, text.search(/export\s+default/)));
-      const next = /\broute\b/.test(head) ? text : text.replace(/import\s*\{(?=[^}]*\}\s*from\s*["']@react-router\/dev\/routes["'])/, "import { route,");
-      // Into the signed-in layout's children, else the top-level list.
-      const layoutAt = signedIn ? next.search(new RegExp(`layout\\(\\s*["']${signedIn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']\\s*,\\s*\\[`)) : -1;
-      const listAt = next.search(/export\s+default\s*\[/);
-      const anchor = layoutAt >= 0 ? next.indexOf("[", layoutAt) : listAt >= 0 ? next.indexOf("[", listAt) : -1;
-      if (anchor < 0) {
-        step(`Add ${entry} to ${config_} (its route list wasn't found).`);
-        return;
+      // Into the signed-in layout's children, else (a public screen) the top-level list.
+      let anchor = -1;
+      if (signedIn) {
+        const layout = new RegExp(`layout\\(\\s*(["'])(?:\\./)?${escapeRe(signedIn)}\\1\\s*,\\s*\\[`).exec(comments);
+        if (!layout) return step(`${nowhere} (${config_} has no layout("${signedIn}", [...]).)`);
+        anchor = layout.index + layout[0].length - 1;
+      } else {
+        const list = /export\s+default\s*\[/.exec(code);
+        anchor = list ? list.index + list[0].length - 1 : -1;
       }
-      if (signedIn && layoutAt < 0) step(`${config_} has no layout("${signedIn}", [...]); ${route.path} was added at the top level.`);
-      const indent = layoutAt >= 0 ? "    " : "  ";
-      edit(config_, `${next.slice(0, anchor + 1)}\n${indent}${entry}${next.slice(anchor + 1)}`, `adds ${route.path}`);
+      if (anchor < 0) return step(`Add ${route.path} yourself: ${config_}'s route list wasn't found (add ${entry}).`);
+      // `route` must be imported as itself from @react-router/dev/routes.
+      const imported = ROUTES_IMPORT.exec(comments);
+      const names = imported ? imported[1]!.split(",").map((n) => n.trim().replace(/^type\s+/, "")).filter(Boolean) : [];
+      if (names.some((n) => /^route\s+as\s+/.test(n))) return step(`Add ${route.path} yourself: ${config_} imports route under another name (add ${entry} with it).`);
+      const indent = /\n([ \t]*)\S/.exec(text.slice(anchor + 1))?.[1] ?? "  ";
+      let next = `${text.slice(0, anchor + 1)}\n${indent}${entry}${text.slice(anchor + 1)}`;
+      if (!names.includes("route")) {
+        if (imported) {
+          const brace = imported.index + imported[0].indexOf("{") + 1;
+          next = `${next.slice(0, brace)} route,${next.slice(brace)}`;
+        } else next = afterImports(next, `import { route } from "@react-router/dev/routes";`);
+      }
+      const body = [header(`the block's ${route.path} screen`), ...importLines(route.imports ?? [], file, setup.sourceDir), "", `export default function ${name}() {`, route.body.replace(/^/gm, "  "), "}", ""].join("\n");
+      create(file, body, "screen");
+      edit(config_, next, `adds ${route.path}`);
       return;
     }
     if (setup.router === "tanstack-router") {
       const folder = signedIn ? `${setup.routesDir}/${signedIn}` : setup.routesDir!;
       const file = `${folder}/${segments.join(".")}.tsx`;
       const id = `/${[...(signedIn ? signedIn.split("/") : []), ...segments].join("/")}`;
-      if (read(file) !== null) return step(`${route.path}: ${file} is already there; left alone.`);
+      // A file route is its own registration: there already, nothing to do.
+      if (read(file) !== null) return;
       const body = [
         header(`the block's ${route.path} screen`),
         ...importLines(route.imports ?? [], file, setup.sourceDir, [{ from: "@tanstack/react-router", names: ["createFileRoute"] }]),
@@ -150,22 +241,28 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
   const addVitePlugin = (plugin: InstallVitePlugin) => {
     const call = plugin.call ?? `${plugin.name}()`;
     const file = setup.bundlerConfig;
-    if (setup.bundler !== "vite" || !file) return step(`Add ${call} (from ${plugin.from}) to the bundler's plugins.`);
-    let text = read(file) ?? "";
-    if (new RegExp(`\\b${plugin.name}\\s*\\(`).test(text.replace(/^\s*import[\s\S]*?from\s*["'][^"']+["'];?/gm, ""))) return;
-    const plugins = text.search(/plugins\s*:\s*\[/);
-    if (plugins < 0) return step(`Add ${call} (import { ${plugin.name} } from "${plugin.from}") to ${file}'s plugins (no plugins list was found).`);
-    const fromRe = new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*["']${plugin.from.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}["']`);
-    const existing = fromRe.exec(text);
-    if (existing) {
-      if (!existing[1]!.split(",").map((s) => s.trim()).includes(plugin.name)) text = text.replace(fromRe, (m, names: string) => m.replace(`{${names}}`, `{ ${[...names.split(",").map((s) => s.trim()).filter(Boolean), plugin.name].join(", ")} }`));
-    } else text = afterImports(text, `import { ${plugin.name} } from ${JSON.stringify(plugin.from)};`);
-    const at = text.indexOf("[", text.search(/plugins\s*:\s*\[/));
-    // A list on its own lines gets a line; a one-line list gets the call first, on that line.
+    const yourself = (why: string) => step(`Add ${call} (import { ${plugin.name} } from "${plugin.from}") to ${file ?? "the bundler config"}'s plugins: ${why}.`);
+    if (setup.bundler !== "vite" || !file) return yourself("Genesis doesn't edit this app's bundler config");
+    const text = read(file) ?? "";
+    const code = blankComments(text, true);
+    if (new RegExp(`\\b${escapeRe(plugin.name)}\\s*\\(`).test(code)) return;
+    // The app's own plugins list: exactly one, not a worker's, the optimizer's or Rollup's.
+    const lists = [...code.matchAll(/\bplugins\s*:\s*\[/g)].filter((m) => !enclosingKeys(code, m.index).some((k) => NOT_APP_PLUGINS.has(k)));
+    if (lists.length !== 1) return yourself(lists.length ? "it has more than one plugins list" : "no plugins list was found");
+    const at = lists[0]!.index + lists[0]![0].length - 1;
+    // A list on its own lines gets a line at its own indentation; a one-line list gets the call first.
     const multiline = /^[ \t]*\r?\n/.test(text.slice(at + 1));
-    // The list's own indentation: its first entry's.
     const indent = /^[ \t]*\r?\n([ \t]*)/.exec(text.slice(at + 1))?.[1] || "    ";
-    edit(file, `${text.slice(0, at + 1)}${multiline ? `\n${indent}${call},` : `${call}, `}${text.slice(at + 1)}`, `adds ${call}`);
+    let next = `${text.slice(0, at + 1)}${multiline ? `\n${indent}${call},` : `${call}, `}${text.slice(at + 1)}`;
+    // The import, merged into one from the same module (above the list, so the list's place holds).
+    const fromRe = new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*["']${escapeRe(plugin.from)}["']`);
+    const existing = fromRe.exec(blankComments(next));
+    if (existing) {
+      const names = existing[1]!.split(",").map((n) => n.trim()).filter(Boolean);
+      const close = existing.index + existing[0].indexOf("}");
+      if (!names.includes(plugin.name)) next = `${next.slice(0, close).replace(/\s*$/, "")}${names.length ? "," : ""} ${plugin.name} ${next.slice(close)}`;
+    } else next = afterImports(next, `import { ${plugin.name} } from ${JSON.stringify(plugin.from)};`);
+    edit(file, next, `adds ${call}`);
   };
 
   const typesFile = `${setup.sourceDir}/genesis-env.d.ts`;
@@ -177,6 +274,7 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
   };
 
   const addFile = (p: string, content: string) => {
+    inside(p);
     const existing = read(p);
     if (existing === null) create(p, content);
     else if (existing !== content) step(`${p} is already there with other text; the block's version wasn't written.`);
@@ -189,7 +287,7 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
     addVitePlugin,
     addTypes,
     addFile,
-    source: (p) => `${setup.sourceDir}/${p.replace(/^\/+/, "")}`,
+    source: (p) => inside(`${setup.sourceDir}/${p.replace(/^\/+/, "")}`),
     step,
   };
   return { ops, api };

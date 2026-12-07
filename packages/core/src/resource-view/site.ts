@@ -242,9 +242,10 @@ export function siteCounts(lists: readonly SiteList[]): { active: number; hidden
 export function withListsHidden(site: SiteDefinition, changes: Readonly<Record<string, boolean | null>>): SiteDefinition {
   const lists: Record<string, SiteListCrafted> = { ...(site.lists ?? {}) };
   for (const [id, hidden] of Object.entries(changes)) {
-    const { hidden: _old, ...rest } = lists[id] ?? {};
+    // Own keys only, so an id like `constructor` or `__proto__` is a list id like any other.
+    const { hidden: _old, ...rest } = Object.hasOwn(lists, id) ? lists[id]! : {};
     const next = hidden === null ? rest : { ...rest, hidden };
-    if (Object.keys(next).length) lists[id] = next;
+    if (Object.keys(next).length) Object.defineProperty(lists, id, { value: next, enumerable: true, writable: true, configurable: true });
     else delete lists[id];
   }
   const { lists: _lists, ...others } = site;

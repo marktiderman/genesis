@@ -8,7 +8,7 @@
  * doesn't depend on genesis-core, so the one write it makes (`withListsHidden`) is written out here
  * too, and a test checks the two agree.
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
 export type SiteDefinitionJson = { lists?: Record<string, Record<string, unknown>> } & Record<string, unknown>;
@@ -49,9 +49,10 @@ export function readSiteDefinition(file: string): SiteDefinitionJson {
 export function withListsHidden(site: SiteDefinitionJson, changes: SiteHiddenChanges): SiteDefinitionJson {
   const lists: Record<string, Record<string, unknown>> = { ...(site.lists ?? {}) };
   for (const [id, hidden] of Object.entries(changes)) {
-    const { hidden: _old, ...rest } = lists[id] ?? {};
+    // Own keys only, so an id like `constructor` or `__proto__` is a list id like any other.
+    const { hidden: _old, ...rest } = Object.hasOwn(lists, id) ? lists[id]! : {};
     const next = hidden === null ? rest : { ...rest, hidden };
-    if (Object.keys(next).length) lists[id] = next;
+    if (Object.keys(next).length) Object.defineProperty(lists, id, { value: next, enumerable: true, writable: true, configurable: true });
     else delete lists[id];
   }
   const { lists: _lists, ...others } = site;
@@ -74,13 +75,26 @@ export function writeListsHidden(file: string, changes: SiteHiddenChanges): Site
   const text = existsSync(file) ? readFileSync(file, "utf8") : "{}\n";
   const json = JSON.parse(text) as Record<string, unknown>;
   if (!isObject(json)) throw new Error(`${path.basename(file)} is not a JSON object`);
-  const holder = isPackageJson(file) ? ((json.genesis = isObject(json.genesis) ? json.genesis : {}) as Record<string, unknown>) : json;
+  const inPackage = isPackageJson(file);
+  const holder = inPackage ? (isObject(json.genesis) ? json.genesis : {}) : json;
   const next = withListsHidden(isObject(holder.site) ? (holder.site as SiteDefinitionJson) : {}, changes);
   if (Object.keys(next).length) holder.site = next;
   else delete holder.site;
+  // package.json gets a `genesis` key only when there's something to keep in it.
+  if (inPackage) {
+    if (Object.keys(holder).length) json.genesis = holder;
+    else delete json.genesis;
+  }
   const indent = /^[{[]\r?\n([ \t]+)/.exec(text)?.[1] ?? "  ";
+  // The file's own line endings.
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(json, null, indent)}\n`);
-  renameSync(tmp, file);
+  try {
+    writeFileSync(tmp, `${JSON.stringify(json, null, indent).replace(/\n/g, eol)}${eol}`);
+    renameSync(tmp, file);
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    throw err;
+  }
   return next;
 }

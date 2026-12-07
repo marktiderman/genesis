@@ -176,8 +176,10 @@ export function isLoopbackHost(host: string | undefined): boolean {
 /**
  * Why a save request is refused, or null to take it. Only a page this dev server served can save:
  * the request is to a loopback host (no other computer, and no DNS rebinding), names an Origin on
- * that same host (no other site open in the browser), and carries the token only the served
- * `virtual:genesis/site` holds (no other program on the computer that guesses the port).
+ * that same host (no other site open in the browser), and carries the token the served
+ * `virtual:genesis/site` holds (a request that didn't load the module first). The token isn't a
+ * barrier to a program on this computer, which can load the module too: the dev server trusts
+ * this computer, as it does for everything else it serves.
  */
 export function siteSaveRefusal(headers: Record<string, string | string[] | undefined>, token: string): string | null {
   const host = typeof headers.host === "string" ? headers.host : undefined;

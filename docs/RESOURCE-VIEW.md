@@ -1395,16 +1395,22 @@ the block with `withListsHidden`; `listHiddenChange` leaves no entry when a list
 default), then returns to the lists; Cancel drops the draft. In a build `setListsHidden` is `null`
 and there is no editor, so what shows ships through code review. The dev server takes a save only
 from its own pages on this computer: a loopback host, an Origin on that host, and a token only the
-served module carries. `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
+served module carries. That keeps out other computers and other sites open in the browser; a
+program on the same computer is trusted, as it is by the rest of the dev server. The plugin reads
+site.json beside genesis.config.json's `registry.out`, where its own builds write it (a
+`genesis registry build --out` elsewhere writes beside that path instead). `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
 Features, People, Look and Recycle bin are the app's). `ListSettings` takes `siteVisibility` for
 its "Show in Site contents" switch. Off is presentation only: the list stays in the app, its menus
 and its access.
 
-`genesis add site-contents` (the block genesis-ui declares) installs the packages and lists the
-steps: `genesisRegistry()` in vite.config, the module's types
-(`/// <reference types="@marktiderman/genesis-cli/site" />` in a .d.ts), one hook made with
-`createSiteStore`, which keeps every page on the last save, and the two pages behind the app's
-admin access rule.
+`genesis add site-contents` (the block genesis-ui declares) installs it. In a React Router or
+TanStack Router app on Vite, its installer writes everything: `genesisRegistry()` in vite.config,
+the module's types (`/// <reference types="@marktiderman/genesis-cli/site" />` in
+`<source>/genesis-env.d.ts`), one hook made with `createSiteStore` (`<source>/lib/genesis-site.ts`),
+which keeps every page on the last save, and the two pages, under the signed-in screens' place in
+genesis.config.json (`"install": { "signedIn": … }`; without it the pages aren't added). Putting
+them behind the app's admin access rule and in its menu is left to the app. In any other setup it
+prints those steps. How installers work: genesis-cli's README, "A block's installer".
 
 ```tsx
 // site.ts: import { siteDefinition, setListsHidden } from "virtual:genesis/site";

@@ -177,6 +177,19 @@ describe("the crafted layer in genesis.config.json", () => {
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ name: "acme", genesis: { doctor: {}, site: { lists: { x: { hidden: true } } } } });
   });
 
+  it("treats an id like __proto__ as a list id, keeps CRLF, and leaves package.json without an empty genesis key", () => {
+    const site = withListsHidden({}, JSON.parse('{"__proto__":true,"constructor":true}'));
+    expect(Object.getPrototypeOf(site.lists)).toBe(Object.prototype);
+    expect(Object.keys(site.lists!).sort()).toEqual(["__proto__", "constructor"]);
+    expect(JSON.stringify(site)).toBe('{"lists":{"__proto__":{"hidden":true},"constructor":{"hidden":true}}}');
+    expect(coreWithListsHidden({}, JSON.parse('{"__proto__":true}'))).toEqual(withListsHidden({}, JSON.parse('{"__proto__":true}')));
+    const root = makeApp(null, { "genesis.config.json": '{\r\n  "doctor": {}\r\n}\r\n', "package.json": '{\n  "name": "a"\n}\n' });
+    writeListsHidden(path.join(root, "genesis.config.json"), { a: true });
+    expect(readFileSync(path.join(root, "genesis.config.json"), "utf8")).toBe('{\r\n  "doctor": {},\r\n  "site": {\r\n    "lists": {\r\n      "a": {\r\n        "hidden": true\r\n      }\r\n    }\r\n  }\r\n}\r\n');
+    writeListsHidden(path.join(root, "package.json"), { a: null });
+    expect(readFileSync(path.join(root, "package.json"), "utf8")).toBe('{\n  "name": "a"\n}\n');
+  });
+
   it("makes the same change genesis-core does", () => {
     const site = { title: "T", lists: { a: { title: "A", hidden: true }, b: { hidden: false } } };
     const changes = { a: null, b: null, c: true };
