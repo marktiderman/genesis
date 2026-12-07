@@ -72,6 +72,10 @@
     "./site": {
       "types": "./site-module.d.ts"
     },
+    "./installer": {
+      "types": "./dist/installer.d.ts",
+      "import": "./dist/installer.js"
+    },
     "./expo": {
       "types": "./dist/expo.d.ts",
       "import": "./dist/expo.js",
