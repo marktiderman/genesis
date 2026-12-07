@@ -2,31 +2,16 @@
 // the crafted layer (genesis.config.json's `site`: names, groups, what's on). Both arrive through
 // `virtual:genesis/site` (vite.config.ts, genesisRegistry()); in `vite dev` the switches save to
 // genesis.config.json, and a build shows them read-only.
-import { useSyncExternalStore } from "react";
 import { siteDefinition, setListsHidden } from "virtual:genesis/site";
-import type { ResourceView, SiteDefinition } from "@marktiderman/genesis-core/resource-view";
-import type { SiteList } from "@marktiderman/genesis-core/resource-view";
+import { createSiteStore } from "@marktiderman/genesis-ui/data";
+import type { ResourceView, SiteList } from "@marktiderman/genesis-core/resource-view";
 import { bookingsView } from "../demo/views/bookings.view";
 import { clientsView } from "../demo/views/clients.view";
 import { itemsView } from "./views/items.view";
 import { ticketsView } from "./views/tickets.view";
 
-// One copy for every page: what the last save wrote.
-let current: SiteDefinition = siteDefinition;
-const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
-
-/** The crafted layer, and a save in `vite dev` (null in a build). */
-export function useSite(): { site: SiteDefinition; save: ((changes: Record<string, boolean | null>) => Promise<void>) | null } {
-  const site = useSyncExternalStore(subscribe, () => current, () => current);
-  const save = setListsHidden
-    ? async (changes: Record<string, boolean | null>) => {
-        current = await setListsHidden!(changes);
-        for (const fn of listeners) fn();
-      }
-    : null;
-  return { site, save };
-}
+/** The crafted layer, and a save in `vite dev` (null in a build), shared by every page. */
+export const useSite = createSiteStore(siteDefinition, setListsHidden);
 
 /** The sample's views by list id: a list's settings page shows its own. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- views of any contract

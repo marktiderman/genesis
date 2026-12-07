@@ -69,6 +69,9 @@
       "types": "./dist/vite.d.ts",
       "import": "./dist/vite.js"
     },
+    "./site": {
+      "types": "./site-module.d.ts"
+    },
     "./expo": {
       "types": "./dist/expo.d.ts",
       "import": "./dist/expo.js",
@@ -90,7 +93,8 @@
   "files": [
     "dist",
     "app.plugin.js",
-    "README.md"
+    "README.md",
+    "site-module.d.ts"
   ],
   "scripts": {
     "build": "rm -rf dist && tsup && vite build --config wizard/vite.config.ts",
