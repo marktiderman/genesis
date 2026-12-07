@@ -25,6 +25,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { skipAppDir } from "../app-dirs.js";
 import { appScripts, writeAppFile } from "./app-scripts.js";
 import type { Codemod } from "./codemods.js";
 
@@ -33,7 +34,7 @@ export const CONFIG_PACKAGE = "@marktiderman/genesis-config";
 export const FEATURES_RENAMED_CODEMOD = "genesis-features-renamed-genesis-config";
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
-const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".next", ".output", ".turbo", ".expo", "coverage", "ios", "android"]);
+const NATIVE_DIRS = new Set(["ios", "android"]);
 /** Text files worth a look for what's left; lockfiles and changelogs are history. */
 const CHECKLIST_FILE = /\.(?:[cm]?[jt]sx?|json|jsonc|ya?ml|md|mdx|toml)$/;
 const CHECKLIST_SKIP = /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|bun\.lockb?|yarn\.lock|CHANGELOG\.md)$/;
@@ -84,7 +85,7 @@ function walk(root: string, keep: (rel: string) => boolean): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const abs = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith(".")) visit(abs);
+        if (!skipAppDir(entry.name, abs, NATIVE_DIRS)) visit(abs);
       } else if (entry.isFile()) {
         const rel = path.relative(root, abs).split(path.sep).join("/");
         if (keep(rel) && statSync(abs).size <= MAX_BYTES) out.push(rel);
