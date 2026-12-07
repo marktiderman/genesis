@@ -1371,7 +1371,7 @@ const view = toDefaultView(courses);
 
 ## Site contents
 
-<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, withListsHidden, listHiddenChange -->
+<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, typeof withListsHidden, typeof listHiddenChange -->
 
 Every list an app has, in one place, the way a SharePoint site has its "Site contents" and "Site
 settings". Two layers:
