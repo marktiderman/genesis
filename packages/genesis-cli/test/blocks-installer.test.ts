@@ -22,6 +22,11 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [reactRouter(), genesisDoctor()],
+  worker: {
+    plugins: () => [
+      wasm(),
+    ],
+  },
 });
 `;
 const reactRouterApp = (extra: Record<string, string> = {}) => makeApp({ "app/routes.ts": ROUTES, "vite.config.ts": VITE, ...extra });
@@ -89,9 +94,17 @@ describe("the install API", () => {
     expect(screen.path).toBe("src/routes/_authenticated/_shell/site-contents.tsx");
     expect(screen.content).toContain('export const Route = createFileRoute("/_authenticated/_shell/site-contents")({ component: SiteContentsPage });');
     expect(screen.content).toContain('import { useSite } from "../../../lib/genesis-site";');
+    expect(screen.content.match(/from "@tanstack\/react-router"/g)).toHaveLength(1);
     const vite = ops.find((o) => o.kind === "edit") as { content: string };
     expect(vite.content).toContain('import { defineConfig } from "vite";\nimport { genesisRegistry } from "@marktiderman/genesis-cli/vite";');
     expect(vite.content).toContain("plugins: [genesisRegistry(), ]");
+  });
+
+  it("adds the plugin at a multi-line list's own indentation", () => {
+    const root = tanstackApp({ "vite.config.ts": `import { defineConfig } from "vite";\n\nexport default defineConfig({\n  vite: {\n    plugins: [\n      react(),\n    ],\n  },\n});\n` });
+    const { ops, api } = createInstallContext(root, "x", detectSetup(root), {});
+    api.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
+    expect((ops[0] as { content: string }).content).toContain("    plugins: [\n      genesisRegistry(),\n      react(),");
   });
 
   it("turns what it can't do into steps", () => {

@@ -37,14 +37,22 @@ const pascal = (text: string) => text.replace(/[^A-Za-z0-9]+(.)?/g, (_m, c: stri
 const segmentsOf = (url: string) => url.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
 const posix = (p: string) => p.split(path.sep).join("/");
 
-function importLines(imports: InstallImport[], fromFile: string, sourceDir: string): string[] {
-  return imports.map((i) => {
+function importLines(imports: InstallImport[], fromFile: string, sourceDir: string, already: InstallImport[] = []): string[] {
+  // One line per module: the router's own import and the block's merge.
+  const byModule = new Map<string, { names: Set<string>; default?: string }>();
+  for (const i of [...already, ...imports]) {
     let from = i.from;
     if (from.startsWith("~/")) {
       const rel = posix(path.relative(path.dirname(fromFile), path.join(sourceDir, from.slice(2))));
       from = rel.startsWith(".") ? rel : `./${rel}`;
     }
-    const parts = [i.default, i.names?.length ? `{ ${i.names.join(", ")} }` : undefined].filter(Boolean).join(", ");
+    const entry = byModule.get(from) ?? { names: new Set<string>() };
+    for (const n of i.names ?? []) entry.names.add(n);
+    if (i.default) entry.default = i.default;
+    byModule.set(from, entry);
+  }
+  return [...byModule].map(([from, e]) => {
+    const parts = [e.default, e.names.size ? `{ ${[...e.names].join(", ")} }` : undefined].filter(Boolean).join(", ");
     return `import ${parts} from ${JSON.stringify(from)};`;
   });
 }
@@ -124,8 +132,7 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
       if (read(file) !== null) return step(`${route.path}: ${file} is already there; left alone.`);
       const body = [
         header(`the block's ${route.path} screen`),
-        `import { createFileRoute } from "@tanstack/react-router";`,
-        ...importLines(route.imports ?? [], file, setup.sourceDir),
+        ...importLines(route.imports ?? [], file, setup.sourceDir, [{ from: "@tanstack/react-router", names: ["createFileRoute"] }]),
         "",
         `export const Route = createFileRoute(${JSON.stringify(id)})({ component: ${name} });`,
         "",
@@ -156,7 +163,9 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
     const at = text.indexOf("[", text.search(/plugins\s*:\s*\[/));
     // A list on its own lines gets a line; a one-line list gets the call first, on that line.
     const multiline = /^[ \t]*\r?\n/.test(text.slice(at + 1));
-    edit(file, `${text.slice(0, at + 1)}${multiline ? `\n    ${call},` : `${call}, `}${text.slice(at + 1)}`, `adds ${call}`);
+    // The list's own indentation: its first entry's.
+    const indent = /^[ \t]*\r?\n([ \t]*)/.exec(text.slice(at + 1))?.[1] || "    ";
+    edit(file, `${text.slice(0, at + 1)}${multiline ? `\n${indent}${call},` : `${call}, `}${text.slice(at + 1)}`, `adds ${call}`);
   };
 
   const typesFile = `${setup.sourceDir}/genesis-env.d.ts`;
