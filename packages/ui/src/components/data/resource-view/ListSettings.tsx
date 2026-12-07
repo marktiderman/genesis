@@ -7,6 +7,7 @@ import type { AnyRecordView, ResourceView as ResourceViewDef } from "@marktiderm
 import { Columns3, Compass, Database, History, Info, LayoutList, ShieldCheck, Tags, Trash2, Zap } from "lucide-react";
 import { fillMessage, useUiMessages } from "../../../messages";
 import { SettingsRow } from "../../patterns/settings-row";
+import { ToggleRow } from "../../patterns/toggle-row";
 import { Chip } from "../../resource/chip";
 import { ResourceSettingsPage, type ResourceSettingsSection } from "../../resource/ResourceSettingsPage";
 import { Button } from "../../ui/button";
@@ -26,6 +27,12 @@ export interface ListSettingsProps {
   feature?: ReactNode | undefined;
   /** The Navigation section: the owning feature's on/off switch, and where the list shows. */
   navigation?: ReactNode | undefined;
+  /**
+   * The list's place in Site contents (SiteContents): a "Show in Site contents" switch under
+   * Navigation, read-only without `onChange` (a build, where genesis.config.json isn't written).
+   * `hiddenByDefault`: off with nothing said (a system table).
+   */
+  siteVisibility?: { hidden: boolean; hiddenByDefault?: boolean | undefined; onChange?: ((hidden: boolean) => void) | null | undefined } | undefined;
   /** The "Who can see and edit" section: the app says who, from its access rules and the database's. */
   describeAccess?: ((view: AnyView) => ReactNode) | undefined;
   /** The Recycle bin section: the bin, filtered to this list. */
@@ -58,6 +65,7 @@ export function ListSettings({
   description,
   feature,
   navigation,
+  siteVisibility,
   describeAccess,
   recycleBin,
   history,
@@ -198,7 +206,31 @@ export function ListSettings({
           },
         ]
       : []),
-    ...(navigation !== undefined ? [{ id: "navigation", title: m.navigation, icon: <Compass />, description: m.navigationAbout, content: navigation }] : []),
+    ...(navigation !== undefined || siteVisibility
+      ? [
+          {
+            id: "navigation",
+            title: m.navigation,
+            icon: <Compass />,
+            description: m.navigationAbout,
+            content: (
+              <>
+                {siteVisibility ? (
+                  <ToggleRow
+                    label={m.showInSite}
+                    description={siteVisibility.hiddenByDefault && siteVisibility.hidden ? m.offByDefault : m.showInSiteAbout}
+                    checked={!siteVisibility.hidden}
+                    onCheckedChange={(on) => siteVisibility.onChange?.(!on)}
+                    disabled={!siteVisibility.onChange}
+                    testID="list-settings-show-in-site"
+                  />
+                ) : null}
+                {navigation}
+              </>
+            ),
+          },
+        ]
+      : []),
     ...(access !== undefined && access !== null ? [{ id: "access", title: m.access, icon: <ShieldCheck />, description: m.accessAbout, content: access }] : []),
     ...(recycleBin !== undefined ? [{ id: "recycle-bin", title: m.recycleBin, icon: <Trash2 />, description: m.recycleBinAbout, content: recycleBin }] : []),
     ...(history !== undefined ? [{ id: "history", title: m.history, icon: <History />, description: m.historyAbout, content: history }] : []),

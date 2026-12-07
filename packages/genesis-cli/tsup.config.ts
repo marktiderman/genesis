@@ -43,6 +43,7 @@ export default defineConfig([
       "registry-opportunities": "src/registry/opportunities/index.ts",
       verify: "src/verify/index.ts",
       vite: "src/vite.ts",
+      installer: "src/installer.ts",
       expo: "src/expo.ts",
       // genesis.doctor's plugin and fixes (package.json): loaded by path, like any package's.
       "doctor-sentry": "src/doctor/sentry.ts",

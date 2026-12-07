@@ -133,6 +133,17 @@ type Pages = {
   "/features": {
     params: {};
   };
+  "/site-contents": {
+    params: {};
+  };
+  "/site-contents/:id": {
+    params: {
+      "id": string;
+    };
+  };
+  "/site-settings": {
+    params: {};
+  };
   "/sites": {
     params: {};
   };
@@ -193,7 +204,7 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/forms-frame" | "/preview/:scenario" | "/sites-editor" | "/demo" | "/demo/:ws" | "/demo/:ws/clients" | "/demo/:ws/clients/:id/:section?" | "/demo/:ws/bookings" | "/demo/:ws/intake" | "/demo/:ws/chat" | "/demo/:ws/assistant" | "/demo/:ws/data" | "/demo/:ws/settings" | "/dashboard" | "/items" | "/items-custom" | "/tickets" | "/tasks" | "/orders" | "/design-system" | "/sandbox" | "/forms-playground" | "/forms-builder" | "/forms" | "/forms/:scenario" | "/settings" | "/projects/*" | "/data" | "/studio" | "/platform-settings" | "/features" | "/sites" | "/chat" | "/integrations" | "/packages" | "/packages/:name" | "/showcase" | "/showcase/tokens" | "/showcase/tokens/:category" | "/showcase/elements" | "/showcase/elements/:slug" | "/showcase/primitives" | "/showcase/primitives/:slug" | "/showcase/layouts" | "/showcase/layouts/:slug" | "/showcase/standards";
+    page: "/" | "/forms-frame" | "/preview/:scenario" | "/sites-editor" | "/demo" | "/demo/:ws" | "/demo/:ws/clients" | "/demo/:ws/clients/:id/:section?" | "/demo/:ws/bookings" | "/demo/:ws/intake" | "/demo/:ws/chat" | "/demo/:ws/assistant" | "/demo/:ws/data" | "/demo/:ws/settings" | "/dashboard" | "/items" | "/items-custom" | "/tickets" | "/tasks" | "/orders" | "/design-system" | "/sandbox" | "/forms-playground" | "/forms-builder" | "/forms" | "/forms/:scenario" | "/settings" | "/projects/*" | "/data" | "/studio" | "/platform-settings" | "/features" | "/site-contents" | "/site-contents/:id" | "/site-settings" | "/sites" | "/chat" | "/integrations" | "/packages" | "/packages/:name" | "/showcase" | "/showcase/tokens" | "/showcase/tokens/:category" | "/showcase/elements" | "/showcase/elements/:slug" | "/showcase/primitives" | "/showcase/primitives/:slug" | "/showcase/layouts" | "/showcase/layouts/:slug" | "/showcase/standards";
   };
   "routes/_index.tsx": {
     id: "routes/_index";
@@ -257,7 +268,7 @@ type RouteFiles = {
   };
   "routes/_layout.tsx": {
     id: "routes/_layout";
-    page: "/dashboard" | "/items" | "/items-custom" | "/tickets" | "/tasks" | "/orders" | "/design-system" | "/sandbox" | "/forms-playground" | "/forms-builder" | "/forms" | "/forms/:scenario" | "/settings" | "/projects/*" | "/data" | "/studio" | "/platform-settings" | "/features" | "/sites" | "/chat" | "/integrations" | "/packages" | "/packages/:name" | "/showcase" | "/showcase/tokens" | "/showcase/tokens/:category" | "/showcase/elements" | "/showcase/elements/:slug" | "/showcase/primitives" | "/showcase/primitives/:slug" | "/showcase/layouts" | "/showcase/layouts/:slug" | "/showcase/standards";
+    page: "/dashboard" | "/items" | "/items-custom" | "/tickets" | "/tasks" | "/orders" | "/design-system" | "/sandbox" | "/forms-playground" | "/forms-builder" | "/forms" | "/forms/:scenario" | "/settings" | "/projects/*" | "/data" | "/studio" | "/platform-settings" | "/features" | "/site-contents" | "/site-contents/:id" | "/site-settings" | "/sites" | "/chat" | "/integrations" | "/packages" | "/packages/:name" | "/showcase" | "/showcase/tokens" | "/showcase/tokens/:category" | "/showcase/elements" | "/showcase/elements/:slug" | "/showcase/primitives" | "/showcase/primitives/:slug" | "/showcase/layouts" | "/showcase/layouts/:slug" | "/showcase/standards";
   };
   "routes/dashboard.tsx": {
     id: "routes/dashboard";
@@ -334,6 +345,18 @@ type RouteFiles = {
   "routes/features.tsx": {
     id: "routes/features";
     page: "/features";
+  };
+  "routes/site-contents.tsx": {
+    id: "routes/site-contents";
+    page: "/site-contents";
+  };
+  "routes/site-contents.$id.tsx": {
+    id: "routes/site-contents.$id";
+    page: "/site-contents/:id";
+  };
+  "routes/site-settings.tsx": {
+    id: "routes/site-settings";
+    page: "/site-settings";
   };
   "routes/sites.tsx": {
     id: "routes/sites";
@@ -433,6 +456,9 @@ type RouteModules = {
   "routes/studio": typeof import("./app/routes/studio.tsx");
   "routes/platform-settings": typeof import("./app/routes/platform-settings.tsx");
   "routes/features": typeof import("./app/routes/features.tsx");
+  "routes/site-contents": typeof import("./app/routes/site-contents.tsx");
+  "routes/site-contents.$id": typeof import("./app/routes/site-contents.$id.tsx");
+  "routes/site-settings": typeof import("./app/routes/site-settings.tsx");
   "routes/sites": typeof import("./app/routes/sites.tsx");
   "routes/chat": typeof import("./app/routes/chat.tsx");
   "routes/integrations": typeof import("./app/routes/integrations.tsx");

@@ -236,6 +236,47 @@ no backslashes, and a file that resolves (through a symlink) outside its package
 runtime block is made by a function (`createPush`) keeps a test that its manifest says what the
 block declares.
 
+### A block's installer
+
+A block can install itself, the way a WordPress plugin sets itself up when it's activated. Its
+manifest names an installer, `"installer": "blocks/site-contents/install.mjs"`: an ES module in
+the package whose default export is a `BlockInstaller` (types from
+`@marktiderman/genesis-cli/installer`). It says which setups it installs into and what to do:
+
+```js
+export default {
+  supports: { routers: ["react-router", "tanstack-router"], bundlers: ["vite"] },
+  install(app) {
+    app.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
+    app.addTypes("@marktiderman/genesis-cli/site");
+    app.addFile(app.source("lib/genesis-site.ts"), HOOK);
+    app.addRoute({ path: "/site-contents", title: "Site contents", signedIn: true, imports: [/* … */], body: "return <SiteContents />;" });
+    app.step("Put /site-contents behind your admin access rule.");
+  },
+};
+```
+
+Genesis detects the app's setup (`app.setup`: its router, bundler, source and routes folders) and
+backs every call with an adapter for that setup, so the block writes what it means and Genesis
+writes it the way the app is built:
+
+| Call | React Router | TanStack Router | Vite | Otherwise |
+| --- | --- | --- | --- | --- |
+| `addRoute` | a screen in `app/routes`, and `route(…)` in `app/routes.ts` | a file route in the routes folder (`createFileRoute`) | | a step |
+| `addVitePlugin` | | | the import (merged into one from the same module) and the call in `plugins` | a step |
+| `addTypes` | `/// <reference types>` in `<source>/genesis-env.d.ts` | the same | | |
+| `addFile`, `step` | any setup | | | |
+
+Nothing is written while the installer runs: each call is a planned change that `--dry-run`
+prints and `genesis add` writes after the plan is accepted. What it writes is the app's own from
+then on (each file's header says so): upgrade doesn't refresh it, and a file or route the app
+already has is left alone with a step. An installer whose `supports` doesn't include
+the app's setup, or that fails to load, doesn't run: the block's `steps` are printed instead, so
+`steps` stays the manual install. Where signed-in screens go is the app's choice, in
+genesis.config.json: `"install": { "signedIn": "_authenticated/_shell" }` (TanStack Router: a
+folder under the routes folder) or `"routes/_layout.tsx"` (React Router: the layout whose children
+they join).
+
 ### Local packages
 
 An app's own workspace packages can be Genesis-style packages too. List them in

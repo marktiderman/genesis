@@ -1345,7 +1345,9 @@ A resource contract is a working list before anyone writes a view for it, the wa
 document library has its views, forms and settings the moment it exists.
 
 - `toDefaultView(contract, definition?)` (genesis-core/resource-view) is `defineView` with what the
-  contract alone says: its default columns and form, a tab per value of its lifecycle enum
+  contract alone says: a few telling columns (`defaultColumns`: what a row is called, its lifecycle,
+  its date and when it last changed, up to five; every field when nothing reads as a column), its
+  default form, a tab per value of its lifecycle enum
   (`status`, `state` or `stage`, else its first enum, up to eight values, "All" first), a choice
   filter for each other enum and yes/no field, and Export CSV. A `definition` merges over it key by
   key, so an app names tones or labels without writing the rest.
@@ -1365,6 +1367,60 @@ const view = toDefaultView(courses);
 <ResourceView view={view} />;
 <RecordView view={toDefaultRecordView(view)} row={course} presentation="peek" />;
 <ListSettings view={view} onOpenGrid={() => openGrid(view.resource)} />;
+```
+
+## Site contents
+
+<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, SiteStore, typeof createSiteStore, typeof withListsHidden, typeof listHiddenChange -->
+
+Every list an app has, in one place, the way a SharePoint site has its "Site contents" and "Site
+settings". Two layers:
+
+1. **Generated.** `genesis registry build` writes a site manifest beside the registry
+   (site.json): each view the app wrote is a list (one per table; the table's other views are
+   named on it), with its menu entries, routes, record views, actions and feature, and each table
+   with no view is a default list (`toDefaultView` makes it one). `genesisRegistry()` serves it to
+   the app as `virtual:genesis/site` (an empty manifest before the first build).
+2. **Crafted.** The `site` block of genesis.config.json (a `SiteDefinition`), in code review,
+   names, describes and groups lists, says which tables are plumbing (`system`, added to Genesis's
+   `SYSTEM_PATTERNS`: audit trails, logs, deliveries, versions, and every schema but `public`), and
+   turns each list on or off (`hidden`). With nothing said, a list is on and a system table is off.
+
+`resolveSiteLists(manifest, site)` puts them together. `<SiteContents>` (genesis-ui/data) shows
+the lists that are shown, filtered by type (lists, no view yet, system), with nothing to change.
+Edit visibility is a second step: an editor over every list (All, Shown, Hidden) with a switch on
+each and Show/Hide for many, held as a draft until Save, which writes every change at once to
+genesis.config.json (the virtual module's `setListsHidden` posts to the dev server, which writes
+the block with `withListsHidden`; `listHiddenChange` leaves no entry when a list goes back to its
+default), then returns to the lists; Cancel drops the draft. In a build `setListsHidden` is `null`
+and there is no editor, so what shows ships through code review. The dev server takes a save only
+from its own pages on this computer: a loopback host, an Origin on that host, and a token only the
+served module carries. That keeps out other computers and other sites open in the browser; a
+program on the same computer is trusted, as it is by the rest of the dev server. The plugin reads
+site.json beside genesis.config.json's `registry.out`, where its own builds write it (a
+`genesis registry build --out` elsewhere writes beside that path instead). `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
+Features, People, Look and Recycle bin are the app's). `ListSettings` takes `siteVisibility` for
+its "Show in Site contents" switch. Off is presentation only: the list stays in the app, its menus
+and its access.
+
+`genesis add site-contents` (the block genesis-ui declares) installs it. In a React Router or
+TanStack Router app on Vite, its installer writes everything: `genesisRegistry()` in vite.config,
+the module's types (`/// <reference types="@marktiderman/genesis-cli/site" />` in
+`<source>/genesis-env.d.ts`), one hook made with `createSiteStore` (`<source>/lib/genesis-site.ts`),
+which keeps every page on the last save, and the two pages, under the signed-in screens' place in
+genesis.config.json (`"install": { "signedIn": … }`; without it the pages aren't added). Putting
+them behind the app's admin access rule and in its menu is left to the app. In any other setup it
+prints those steps. How installers work: genesis-cli's README, "A block's installer".
+
+```tsx
+// site.ts: import { siteDefinition, setListsHidden } from "virtual:genesis/site";
+import { createSiteStore, SiteContents } from "@marktiderman/genesis-ui/data";
+
+export const useSite = createSiteStore(siteDefinition, setListsHidden);
+
+// The page: import manifest from "virtual:genesis/site";
+const { site, save } = useSite();
+<SiteContents manifest={manifest} site={site} onHiddenChange={save ?? undefined} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
 ```
 
 ## Custom views

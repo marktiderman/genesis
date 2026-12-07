@@ -45,11 +45,46 @@ function segmentsFor(field: Facts | undefined, labels: Readonly<Record<string, s
   return segments;
 }
 
+/** The most columns a default list shows; the rest are a click away (the Columns menu, the record page). */
+const MAX_DEFAULT_COLUMNS = 5;
+/** Names a row is known by, first found wins. */
+const TITLE_NAMES = ["title", "name", "full_name", "display_name", "label", "subject", "headline"];
+/** Dates worth a column, most telling first. */
+const DATE_NAMES = ["due_on", "due_at", "due_date", "starts_at", "start_date", "start_at", "scheduled_at", "date", "occurred_at", "ends_at", "end_date"];
+/** Long text and bookkeeping: shown on the record page, not as a column. */
+const QUIET_NAME = /(^|_)(description|body|content|notes?|summary|html|markdown|metadata|meta|settings|payload|legacy|deleted|search|tsv|hash|token|secret)(_|$)|_by$/;
+
+/**
+ * The columns a list shows with nothing written: what it's called, where it stands, when it's due,
+ * and when it last changed. Every other field stays a click away. Empty when the contract has
+ * nothing that reads as a list column, so `defineView`'s own default (every field) stands.
+ */
+export function defaultColumns(fields: readonly FieldSchema[], hidden: ReadonlySet<string>, labelField?: string): string[] {
+  const usable = (fields as readonly Facts[]).filter(
+    (f) => displayable(f, hidden) && !f.array && !f.references && f.type !== "json" && f.type !== "relation" && !/_id$/.test(f.name) && !QUIET_NAME.test(f.name),
+  );
+  const has = (name: string) => usable.find((f) => f.name === name);
+  const picked: string[] = [];
+  const take = (f: FieldSchema | undefined) => {
+    if (f && !picked.includes(f.name) && picked.length < MAX_DEFAULT_COLUMNS) picked.push(f.name);
+  };
+  take(labelField ? has(labelField) : undefined);
+  take(TITLE_NAMES.map(has).find(Boolean) ?? usable.find((f) => f.type === "string" && !f.enumValues?.length));
+  const enums = usable.filter((f) => (f.enumValues?.length ?? 0) >= 2);
+  take(enums.find((f) => LIFECYCLE.includes(f.name)) ?? enums[0]);
+  take(enums.find((f) => !picked.includes(f.name)));
+  take(DATE_NAMES.map(has).find(Boolean));
+  for (const f of usable) if (f.type === "number" || f.type === "boolean") take(f);
+  take(has("updated_at") ?? has("created_at"));
+  return picked.length >= 2 ? picked : [];
+}
+
 /**
  * The view a resource gets with nothing written (G1: it is `defineView`'s own defaults, plus what a
  * contract alone says):
  *
- * - every column `defineView` derives (every field but the key, scope, sensitive values and links);
+ * - a few columns (`defaultColumns`): what a row is called, its lifecycle, its telling date and when it
+ *   last changed; every other field stays on the record page and in the Columns menu;
  * - tabs from its lifecycle enum (`status`, `state` or `stage`, else its first enum, with up to
  *   eight values), "All" first;
  * - a choice filter for each other enum and yes/no field;
@@ -78,7 +113,9 @@ export function toDefaultView<C extends ResourceContract, Row extends DataRow = 
   const filters: ViewFilter[] = fields
     .filter((f) => narrowable(f, hidden) && f.name !== (segments.length ? tabs?.name : undefined) && (f.enumValues?.length || f.type === "boolean"))
     .map((f) => ({ field: f.name, kind: "choice" }));
+  const columns = definition.columns === undefined ? defaultColumns(fields, hidden, contract.labelField) : [];
   const derived: ViewDefinition<C, Row> = {
+    ...(columns.length ? { columns: { default: columns as FieldNameOf<C>[] } } : {}),
     ...(filters.length ? { filters: filters as ViewFilter<FieldNameOf<C>>[] } : {}),
     ...(segments.length ? { segments: segments as ViewSegment<FieldNameOf<C>>[] } : {}),
     export: true,

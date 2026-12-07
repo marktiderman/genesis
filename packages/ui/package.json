@@ -37,7 +37,8 @@
     "!dist/metafile-*.json",
     "README.md",
     "EXTENDING.md",
-    "SKILL.md"
+    "SKILL.md",
+    "blocks"
   ],
   "scripts": {
     "build": "tsup && node scripts/stamp-use-client.mjs && cp src/styles.css dist/styles.css && node ../../scripts/check-exports-resolve.mjs",
@@ -899,6 +900,59 @@
           "docs": "https://github.com/marktiderman/genesis/blob/main/docs/DESIGN-LIBRARY.md"
         }
       ]
+    },
+    "blocks": {
+      "site-contents": {
+        "platforms": [
+          "web"
+        ],
+        "packages": [
+          "@marktiderman/genesis-ui",
+          "@marktiderman/genesis-core",
+          "@marktiderman/genesis-cli"
+        ],
+        "feature": {
+          "name": "Site contents",
+          "summary": "Every list the app has, generated from its code, with a Site settings page and a bulk editor that turns lists on and off in genesis.config.json.",
+          "kind": "block",
+          "keywords": [
+            "site contents",
+            "site settings",
+            "lists",
+            "registry",
+            "visibility"
+          ],
+          "audience": [
+            "admin"
+          ]
+        },
+        "routes": [
+          {
+            "path": "/site-contents",
+            "description": "Site contents: every list the app shows, with Edit visibility",
+            "signedIn": true
+          },
+          {
+            "path": "/site-settings",
+            "description": "Site settings: the site's title and how many lists are shown and hidden",
+            "signedIn": true
+          }
+        ],
+        "steps": [
+          "Without the installer (a router or bundler it doesn't install into): add genesisRegistry() from @marktiderman/genesis-cli/vite to vite.config's plugins, which builds the registry and serves virtual:genesis/site.",
+          "Add /// <reference types=\"@marktiderman/genesis-cli/site\" /> to a .d.ts the app compiles.",
+          "Make the hook once: export const useSite = createSiteStore(siteDefinition, setListsHidden), from virtual:genesis/site and @marktiderman/genesis-ui/data.",
+          "Render <SiteContents manifest={site} site={useSite().site} onHiddenChange={useSite().save ?? undefined} /> on /site-contents and <SiteSettings> on /site-settings, each behind the app's admin access rule and in its settings menu (docs/RESOURCE-VIEW.md, Site contents).",
+          "Optional: name, group and hide lists in genesis.config.json's site block; the visibility editor writes it in vite dev, and a build shows it read-only."
+        ],
+        "detect": {
+          "imports": [
+            "SiteContents",
+            "createSiteStore"
+          ]
+        },
+        "installer": "blocks/site-contents/install.mjs"
+      }
     }
   }
 }

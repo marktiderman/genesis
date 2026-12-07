@@ -227,6 +227,7 @@ export const inventoryCollector: Collector = {
         id,
         type: "view",
         name: v.name ?? v.factory ?? `${v.file}:${v.line}`,
+        ...(v.title ? { title: v.title } : {}),
         ...(purpose ? { purpose } : {}),
         options: [...v.actions.map((a) => ({ name: a, kind: "action" as const })), ...v.keys.filter((k) => k !== "actions").map((k) => ({ name: k, kind: "option" as const }))],
         at: { file: v.file, line: v.line },
