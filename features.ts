@@ -2043,7 +2043,7 @@ export const features = defineFeatures({
     status: "building",
     horizon: "now",
     kind: "provider",
-    keywords: ["block", "blocks", "defineBlock", "resolveBlocks", "contributions", "plugin", "module", "requires", "useBlockSettings"],
+    keywords: ["block", "blocks", "defineBlock", "resolveBlocks", "contributions", "plugin", "module", "requires", "useBlockSettings", "installer", "BlockInstaller", "genesis add"],
     platforms: { web: "building", native: "building", server: "building" },
     entry: { web: "@marktiderman/genesis-config/blocks", native: "@marktiderman/genesis-config/blocks", server: "@marktiderman/genesis-config/blocks" },
     requires: ["feature-registry"],

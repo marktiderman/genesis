@@ -4620,7 +4620,10 @@
         "plugin",
         "module",
         "requires",
-        "useBlockSettings"
+        "useBlockSettings",
+        "installer",
+        "BlockInstaller",
+        "genesis add"
       ],
       "platforms": {
         "web": "building",
