@@ -53,6 +53,14 @@
       "types": "./dist/inventory.d.ts",
       "import": "./dist/inventory.js"
     },
+    "./registry": {
+      "types": "./dist/registry.d.ts",
+      "import": "./dist/registry.js"
+    },
+    "./registry/opportunities": {
+      "types": "./dist/registry-opportunities.d.ts",
+      "import": "./dist/registry-opportunities.js"
+    },
     "./verify": {
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"
@@ -60,6 +68,13 @@
     "./vite": {
       "types": "./dist/vite.d.ts",
       "import": "./dist/vite.js"
+    },
+    "./site": {
+      "types": "./site-module.d.ts"
+    },
+    "./installer": {
+      "types": "./dist/installer.d.ts",
+      "import": "./dist/installer.js"
     },
     "./expo": {
       "types": "./dist/expo.d.ts",
@@ -82,7 +97,8 @@
   "files": [
     "dist",
     "app.plugin.js",
-    "README.md"
+    "README.md",
+    "site-module.d.ts"
   ],
   "scripts": {
     "build": "rm -rf dist && tsup && vite build --config wizard/vite.config.ts",

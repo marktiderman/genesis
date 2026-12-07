@@ -83,6 +83,12 @@ function settings(root: string, options: FeaturesCommandOptions): FeaturesComman
   return { ...fromPackage, ...fromConfig, ...given } as FeaturesCommandOptions;
 }
 
+/** The separate flags file the app's settings name (`features.flagsFile`), app-relative; undefined when the flags are in the registry. */
+export function flagsFileOf(input: FeaturesCommandOptions): string | undefined {
+  const file = settings(path.resolve(input.dir), input).flagsFile;
+  return file ? file.split(path.sep).join("/") : undefined;
+}
+
 export async function loadRegistry(input: FeaturesCommandOptions) {
   const root = path.resolve(input.dir);
   const options = settings(root, input);

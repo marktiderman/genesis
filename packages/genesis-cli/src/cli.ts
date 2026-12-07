@@ -12,6 +12,9 @@
  *   npx @marktiderman/genesis-cli fix [rule|fixId] [--plan] [--yes] [--expect <hash>] [--json] [--offline]
  *   npx @marktiderman/genesis-cli primitives [--json]
  *   npx @marktiderman/genesis-cli inventory [--json|--md] [--check --provider <module>] [-d <dir>]
+ *   npx @marktiderman/genesis-cli registry [build] [--json] [--out <file>] [-d <dir>]
+ *   npx @marktiderman/genesis-cli registry find|show|uses|similar <need or id> [--json] [-d <dir>]
+ *   npx @marktiderman/genesis-cli registry opportunities [--json] [--report] [--all] [--from <file>] [-d <dir>]
  *   npx @marktiderman/genesis-cli agents [--check] [--hooks] [--mcp]
  *   npx @marktiderman/genesis-cli mcp [--offline]
  *   npx @marktiderman/genesis-cli features build|check|find [--registry <file>] [--flags-file <file>]
@@ -34,6 +37,7 @@ import * as path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import type { FindOptions } from "@marktiderman/genesis-config";
 import { atTerminal, headlessNotice } from "./wizard/interactive.js";
+import { addRegistryQueries } from "./registry/ask.js";
 
 /** The installed CLI's version, from its own package.json (dist/ sits beside it). */
 function cliVersion(): string {
@@ -457,8 +461,10 @@ program
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
   .action(async (opts: { json: boolean; md: boolean; check: boolean; provider?: string; config?: string; dir: string }) => {
     const inventory = await import("./inventory/index.js");
+    const registry = await import("./registry/index.js");
     const root = path.resolve(opts.dir);
-    let result = inventory.buildInventory(root, opts.config ? { configPath: opts.config } : {});
+    // The inventory is read from the registry's one scan; its JSON is unchanged.
+    let result = (await registry.buildRegistry(root, { ...(opts.config ? { configPath: opts.config } : {}), collectors: [registry.inventoryCollector] })).inventory;
     if (opts.check) {
       let provider: unknown = null;
       if (opts.provider) {
@@ -475,6 +481,73 @@ program
     }
     // A report, not a gate: exit 0 whatever it finds.
     console.log(opts.json ? JSON.stringify(result, null, 2) : inventory.formatInventory(result).trimEnd());
+  });
+
+const registryCommand = program
+  .command("registry")
+  .description("The registry: every piece the app has (features, flags, tables, resources, views, actions, functions, events, settings, and every installed Genesis component with its options), generated from the code. A build output and a report, never a gate")
+  .option("--json", "Print the registry as JSON", false)
+  .option("--out <file>", "The registry file, app-relative (default: genesis.config.json registry.out, else node_modules/.genesis/registry.json)")
+  .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .action(async (opts: { json: boolean; out?: string; config?: string; dir: string }) => {
+    // The summary of the last build; builds first when there is none. Exit 0 whatever it finds.
+    const registry = await import("./registry/index.js");
+    const root = path.resolve(opts.dir);
+    let current = registry.readRegistry(root, opts.out, opts.config);
+    let where = registry.registryPath(root, opts.out, opts.config);
+    if (!current) {
+      const built = await registry.runRegistryBuild(root, { ...(opts.config ? { configPath: opts.config } : {}), ...(opts.out ? { out: opts.out } : {}) });
+      current = built.registry;
+      where = built.path;
+    }
+    console.log(opts.json ? registry.serializeRegistry(current).trimEnd() : registry.formatRegistrySummary(current, where));
+  });
+
+registryCommand
+  .command("build")
+  .description("Build the registry from the code and write it (only when it changed). Never fails: a collector that throws becomes a note, and a failed build keeps the last good registry")
+  .option("--json", "Print the registry as JSON instead of the summary", false)
+  .option("--out <file>", "The registry file, app-relative (default: genesis.config.json registry.out, else node_modules/.genesis/registry.json)")
+  .option("--budget <ms>", "The time budget in milliseconds; collectors past it are skipped with a note", String(20_000))
+  .option("-c, --config <path>", "Config file (default: genesis.config.json, then package.json \"genesis\")")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .action(async (opts: { json: boolean; out?: string; budget: string; config?: string; dir: string }) => {
+    const budget = Number(opts.budget);
+    if (process.env.npm_lifecycle_event === "postinstall" && !opts.json && !opts.out) {
+      // An install: the build runs in a child that is killed past its budget, as in Vite, since a
+      // collector that spins synchronously can't be stopped in-process and would hang the install.
+      const { spawnRegistryBuild } = await import("./registry-autorun.js");
+      const run = await spawnRegistryBuild(path.resolve(opts.dir), { ...(opts.config ? { configPath: opts.config } : {}), ...(Number.isFinite(budget) && budget > 0 ? { budgetMs: budget } : {}) });
+      console.log(run.ok ? run.output : `Genesis registry not rebuilt (the last one stays): ${run.output}`);
+      return;
+    }
+    const registry = await import("./registry/index.js");
+    const result = await registry.runRegistryBuild(path.resolve(opts.dir), {
+      ...(opts.config ? { configPath: opts.config } : {}),
+      ...(opts.out ? { out: opts.out } : {}),
+      ...(Number.isFinite(budget) && budget > 0 ? { budgetMs: budget } : {}),
+    });
+    if (opts.json) console.log(registry.serializeRegistry(result.registry).trimEnd());
+    else console.log(`${result.changed ? "✔ Wrote" : "= Unchanged:"} ${result.path}${result.kept ? " (the build failed; the last good registry is kept)" : ""}\n\n${registry.formatRegistrySummary(result.registry)}`);
+    // A build output, never a gate: exit 0.
+  });
+
+// Asking the registry: never a gate, exit 0 whatever the answer.
+addRegistryQueries(registryCommand);
+
+registryCommand
+  .command("opportunities")
+  .description("The same shape under different names (tables, components, declarations, value lists, synonyms), each a merge proposal with a stable id for a person to decide. A report, never a gate: exits 0")
+  .option("--json", "Print the opportunities as JSON", false)
+  .option("--report", "Send them to the reporter genesis.config.json names (registry.reporter; stdout when none)", false)
+  .option("--all", "Include pairs inside the installed packages, not only those with an app node", false)
+  .option("--from <file>", "Read this registry file instead of the built one")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .action(async (opts: { json: boolean; report: boolean; all: boolean; from?: string; dir: string }) => {
+    const { runOpportunitiesCommand } = await import("./registry/opportunities/command.js");
+    // A report, never a gate: exit 0 whatever it finds or can't do.
+    await runOpportunitiesCommand({ root: path.resolve(opts.dir), json: opts.json, report: opts.report, all: opts.all, from: opts.from });
   });
 
 program
@@ -520,13 +593,24 @@ program
     if (broken.length) process.exitCode = 1;
   });
 
+/** Claude Code's hook input, from stdin; {} when there is none or it isn't JSON. */
+function readHookInput(): import("./doctor/registry-hooks.js").HookInput {
+  if (process.stdin.isTTY) return {};
+  try {
+    const json: unknown = JSON.parse(readFileSync(0, "utf8"));
+    return json && typeof json === "object" && !Array.isArray(json) ? json : {};
+  } catch {
+    return {};
+  }
+}
+
 program
   .command("agents")
   .description(`Write the agent guide from the installed Genesis packages: .claude/skills/genesis/SKILL.md and a marked block in AGENTS.md`)
   .option("--check", "Write nothing; exit 1 if either is missing or out of date (for CI)", false)
   .option("--rules", "Check the repo against the agent rules of engagement a script can check (docs/agents/RULES.md); exit 1 on a break", false)
-  .option("--hooks", "Also write the agent hooks into .claude/settings.json: the Genesis rules for Explore and Plan subagents, and deny rules for secret files", false)
-  .option("--hook <name>", "Run as a Claude Code hook and print its output (subagent-start); never fails")
+  .option("--hooks", "Also write the agent hooks into .claude/settings.json: the Genesis rules for Explore and Plan subagents, the registry's brief at session start and its closest pieces before a new file is written (they inform, never block), and deny rules for secret files", false)
+  .option("--hook <name>", "Run as a Claude Code hook and print its output (subagent-start, session-start, pre-tool-use); never fails")
   .option("--mcp", "Also write the genesis mcp server's entry into .mcp.json (other servers are kept); with --check, check it", false)
   .option("-d, --dir <dir>", "The app's folder", process.cwd())
   .action(async (opts: { check: boolean; rules: boolean; dir: string; hooks: boolean; hook?: string; mcp: boolean }) => {
@@ -537,6 +621,18 @@ program
         if (opts.hook === "subagent-start") {
           const doctor = await import("./doctor/index.js");
           console.log(doctor.subagentHookOutput(root, doctor.discoverPackages(root)));
+        } else if (opts.hook === "session-start" || opts.hook === "pre-tool-use") {
+          const { readRegistry } = await import("./registry/build.js");
+          const { sessionStartContext, preToolUseContext, hookOutput } = await import("./doctor/registry-hooks.js");
+          // No registry, no output: the hooks stay silent until `genesis registry build` has run.
+          const registry = readRegistry(root);
+          if (!registry) return;
+          const input = readHookInput();
+          const out =
+            opts.hook === "session-start"
+              ? hookOutput("SessionStart", sessionStartContext(root, registry, input))
+              : hookOutput("PreToolUse", preToolUseContext(root, registry, input));
+          if (out) console.log(out);
         }
       } catch {
         /* fail open */

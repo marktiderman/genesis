@@ -5,7 +5,7 @@ import {
   ReactRouterLink,
   useReactRouterActivePath,
 } from "@marktiderman/genesis-ui/router/react-router";
-import { Home, AppWindow, Settings2, Building2, Blocks, Boxes, LayoutDashboard, Package, List, CheckSquare, ShoppingCart, Palette, SlidersHorizontal, Settings, Sparkles, Database, ClipboardList, PencilRuler, SwatchBook, Shapes, LayoutTemplate, ScrollText, ListChecks, Globe, MessagesSquare, Plug } from "lucide-react";
+import { Home, AppWindow, Settings2, Building2, Blocks, Boxes, LayoutDashboard, Package, List, CheckSquare, ShoppingCart, Palette, SlidersHorizontal, Settings, Sparkles, Database, ClipboardList, PencilRuler, SwatchBook, Shapes, LayoutTemplate, ScrollText, ListChecks, FolderTree, Globe, MessagesSquare, Plug } from "lucide-react";
 
 // Grouped so the sidebar reads as a site, not a list of routes: the sample
 // app's screens, the building blocks on their own, and the design system.
@@ -36,6 +36,7 @@ const globalItems: NavItem[] = [
       { to: "/chat", icon: MessagesSquare, label: "Chat" },
       { to: "/sites", icon: Globe, label: "Sites" },
       { to: "/features", icon: ListChecks, label: "Features" },
+      { to: "/site-contents", icon: FolderTree, label: "Site contents" },
       { to: "/sandbox", icon: SlidersHorizontal, label: "List sandbox" },
       { to: "/items-custom", icon: List, label: "List, composed" },
     ],

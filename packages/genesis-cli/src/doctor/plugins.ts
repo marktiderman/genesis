@@ -1,5 +1,6 @@
 /**
- * Loads app rule modules listed in config `plugins`.
+ * Loads app rule modules listed in config `plugins`, and (through the same loader) registry
+ * collectors listed in `registry.plugins` or a package's `genesis.registry`.
  *
  * A module default-exports a plugin, an array of plugins, or a function that
  * takes the options from `["./path.mjs", options]` and returns either.
@@ -22,29 +23,50 @@ export function defineDoctorPlugin(plugin: DoctorPlugin): DoctorPlugin {
 }
 
 export async function loadPlugins(specs: PluginSpec[] | undefined, configDir: string): Promise<DoctorPlugin[]> {
-  const plugins: DoctorPlugin[] = [];
+  return loadPluginModules(specs, configDir, {
+    label: "doctor.plugins",
+    shape: "{ name, check(context) }",
+    accept: (p): p is DoctorPlugin => !!p && typeof p === "object" && typeof (p as DoctorPlugin).check === "function" && typeof (p as DoctorPlugin).name === "string",
+  });
+}
+
+/** What {@link loadPluginModules} loads: where it is configured (for messages), and the export it takes. */
+export interface PluginModuleKind<T> {
+  /** The config key, for messages: `doctor.plugins`, `registry.plugins`. */
+  label: string;
+  /** The export it wants, for messages: `{ name, check(context) }`. */
+  shape: string;
+  accept(value: unknown): value is T;
+}
+
+/**
+ * The one loader behind doctor plugins and registry collectors: each spec (a path relative to
+ * `configDir`, or a package, alone or as `[id, options]`) is imported, a default-exported function
+ * is called with the options, and each item of the result (one, or an array) must be what `kind`
+ * accepts. Throws a DoctorConfigError naming the spec when one can't be found, loaded or read.
+ */
+export async function loadPluginModules<T>(specs: readonly PluginSpec[] | undefined, configDir: string, kind: PluginModuleKind<T>): Promise<T[]> {
+  const loaded: T[] = [];
   for (const spec of specs ?? []) {
     const id = pluginId(spec);
     const options = typeof spec === "string" ? undefined : spec[1];
-    const file = resolvePlugin(id, configDir);
+    const file = resolvePlugin(id, configDir, kind.label);
     let mod: { default?: unknown };
     try {
       mod = await importPlugin(file);
     } catch (err) {
       const message = (err as Error).message;
-      throw new DoctorConfigError(`doctor.plugins: could not load ${id}: ${message}${bunLoadHint(configDir, message)}`);
+      throw new DoctorConfigError(`${kind.label}: could not load ${id}: ${message}${bunLoadHint(configDir, message)}`);
     }
     let value = mod.default;
     if (typeof value === "function") value = await (value as (o: unknown) => unknown)(options);
     const list = Array.isArray(value) ? value : [value];
     for (const p of list) {
-      if (!p || typeof p !== "object" || typeof (p as DoctorPlugin).check !== "function" || typeof (p as DoctorPlugin).name !== "string") {
-        throw new DoctorConfigError(`doctor.plugins: ${id} must default-export { name, check(context) } (or an array, or a factory returning one)`);
-      }
-      plugins.push(p as DoctorPlugin);
+      if (!kind.accept(p)) throw new DoctorConfigError(`${kind.label}: ${id} must default-export ${kind.shape} (or an array, or a factory returning one)`);
+      loaded.push(p);
     }
   }
-  return plugins;
+  return loaded;
 }
 
 /** Imports a plugin fresh each time, so a long-lived dev server picks up an edit. */

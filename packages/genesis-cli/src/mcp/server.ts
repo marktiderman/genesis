@@ -3,7 +3,8 @@
  * (config-layer design §8; Phase 3 spec §4).
  *
  * - **Read-only tools** (`readOnlyHint`): doctor_run, doctor_explain, settings_catalogue,
- *   settings_get, upgrades_status, catalog_search, inventory, fix_plan and settings_propose. A plan is data:
+ *   settings_get, upgrades_status, catalog_search, inventory, registry_find, registry_show,
+ *   registry_uses, registry_similar, registry_map, fix_plan and settings_propose. A plan is data:
  *   the files with the hash of the text each expects, the commands, the secrets by name, and a
  *   hash of the whole. Planning writes nothing.
  * - **One write tool, fix_apply {fixId, hash}.** It plans again and refuses a stale hash, then
@@ -36,6 +37,9 @@ import type { SecretVault } from "../exec/secret-vault.js";
 import { distance, readUpgradeStatus, type RegistryDeps } from "../upgrade/registry.js";
 import { boundedJson, clip, hasSecretLiteral, scrub, scrubStream, secretValues, secretVault, showInvisible } from "./bounds.js";
 import { guardChildStdio } from "./stdio.js";
+import { openRegistry } from "../registry/ask.js";
+import type { Registry } from "../registry/types.js";
+import { resolveFind, resolveMap, resolveShow, resolveSimilar, resolveUses } from "../registry/query.js";
 import { boundedPlan, catalogSearch, cliPackageDir, explainRule, findingsReport, resolveFixTarget, slimFinding, ToolInputError, type FixTarget } from "./doctor.js";
 import {
   CatalogueError,
@@ -165,6 +169,7 @@ function cliVersion(): string {
 const INSTRUCTIONS = [
   "Genesis's doctor, settings and fixes for this app.",
   "Start with doctor_run; doctor_explain says what a rule means, catalog_search what to use for a need, inventory what the app writes and how.",
+  "Before building something, registry_find says whether the app or Genesis already has it, registry_show how to configure it, registry_uses what depends on it, registry_similar what looks like it and registry_map a feature's routes, views, components and tables.",
   "Every change is a plan the person approves: fix_plan or settings_propose return a plan and its hash, writing nothing.",
   "Show the person the plan, then call fix_apply {fixId, hash}: the person is asked to approve it before anything is written.",
   "If the client can't ask, fix_apply returns the command the person runs. Secrets are never values here: settings_get says only whether each is set.",
@@ -298,6 +303,59 @@ export function createGenesisMcpServer(options: GenesisMcpOptions): Server {
     return { message: showInvisible(message) };
   };
 
+  /** The registry's readers: read-only, never a gate; a missing registry is built (or empty) with a note. */
+  const registryTools = (): ToolDef[] => {
+    const open = () => openRegistry(root, options.configPath ? { configPath: options.configPath } : {});
+    const ask = (read: (registry: Registry) => unknown) => async () => {
+      const { registry, note } = await open();
+      const answer = read(registry) as Record<string, unknown>;
+      return note ? { ...answer, note } : answer;
+    };
+    const idArg = { id: str("A node id (table:public.orders, component:@marktiderman/genesis-ui/TimePicker) or a name only one node has.", 300) };
+    return [
+      {
+        name: "registry_find",
+        title: "Find what already exists",
+        description: "Does something like this exist? The app's and the installed Genesis packages' pieces (components, tables, views, actions, settings, features…) that answer a need, best first, each with its purpose and options. Ask before building anything new.",
+        inputSchema: schema({ need: str("What you need, in a few words (\"a time of day picker\").", 300), type: str("Only nodes of this type (component, table, view, action, setting…).", 50) }, ["need"]),
+        readOnly: true,
+        run: (args) => ask((r) => resolveFind(r, args.need as string, args.type ? { type: args.type as string, limit: 15 } : { limit: 15 }))(),
+      },
+      {
+        name: "registry_show",
+        title: "How to use a piece",
+        description: "One node of the registry: its purpose, every option (props, variants, slots, columns, settings) with type and default, an example, where it is used today, what it uses and how many things use it.",
+        inputSchema: schema(idArg, ["id"]),
+        readOnly: true,
+        run: (args) => ask((r) => resolveShow(r, args.id as string))(),
+      },
+      {
+        name: "registry_uses",
+        title: "What depends on a piece",
+        description: "Everything that depends on a node, with the file, line and confidence of each link: directly (a table's views and actions), then through those (the routes that render the views, the nav items that open the routes).",
+        inputSchema: schema(idArg, ["id"]),
+        readOnly: true,
+        run: (args) => ask((r) => resolveUses(r, args.id as string))(),
+      },
+      {
+        name: "registry_similar",
+        title: "What looks like a piece",
+        description: "Nodes of the same type with the same shape under another name (shared options, name and purpose words), most alike first, each with why: a chance to reuse or merge instead of adding a second one.",
+        inputSchema: schema(idArg, ["id"]),
+        readOnly: true,
+        run: (args) => ask((r) => resolveSimilar(r, args.id as string))(),
+      },
+      {
+        name: "registry_map",
+        title: "A feature's map",
+        description: "One feature's chain, read off the code: its routes, the views and components they use, each view's tables and actions and the screens that render it, its nav items and database functions, each link with file, line and confidence.",
+        inputSchema: schema({ feature: str("A feature id (courses) or feature:courses.", 300) }, ["feature"]),
+        readOnly: true,
+        run: (args) => ask((r) => resolveMap(r, args.feature as string))(),
+      },
+    ];
+  };
+
   const tools: ToolDef[] = [
     {
       name: "doctor_run",
@@ -416,6 +474,7 @@ export function createGenesisMcpServer(options: GenesisMcpOptions): Server {
         return { ...inv, resources: keep(inv.resources), actions: keep(inv.actions), functions: keep(inv.functions) };
       },
     },
+    ...registryTools(),
     {
       name: "fix_plan",
       title: "Plan a fix",

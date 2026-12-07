@@ -58,6 +58,8 @@ export {
 export { useResourceTable, type ResourceTableState } from "./use-resource-table";
 // A list screen from a genesis-core/resource-view view, mapped onto ResourcePage.
 export * from "./resource-view";
+// Site contents and Site settings.
+export * from "./site";
 // Declared actions (ADR 0030) on a surface: one runner, the confirm, the action's form, outcomes.
 export {
   ActionButton,
