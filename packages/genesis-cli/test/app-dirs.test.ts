@@ -19,6 +19,7 @@ const app = () =>
     "package.json": '{"name":"app"}',
     "src/server.cjs": DEEP_IMPORT,
     "src/app.test.ts": "export {};\n",
+    ".storybook/preview.tsx": "export {};\n",
     ".claude/worktrees/wt/src/server.cjs": DEEP_IMPORT,
     ".claude/worktrees/wt/src/app.test.ts": "export {};\n",
     ".claude/worktrees/wt/.vercel/output/functions/server.mjs": DEEP_IMPORT,
@@ -29,9 +30,10 @@ const app = () =>
   });
 
 describe("app walks leave other checkouts out", () => {
-  it("reads only the app's own files, never a worktree, a nested repository or dot-folder output", async () => {
+  it("reads only the app's own files, never a worktree, a nested repository or a tool's dot-folder", async () => {
     const root = app();
-    expect(appScripts(root)).toEqual(["src/app.test.ts", "src/server.cjs"]);
+    // A dot-folder the app wrote (.storybook) is its own code; tool folders and other checkouts are not.
+    expect(appScripts(root)).toEqual([".storybook/preview.tsx", "src/app.test.ts", "src/server.cjs"]);
     expect(scanFiles(root, { extensions: [".ts", ".cjs"] }).map((f) => f.path)).toEqual(["src/server.cjs"]);
     expect(testFiles(root).map((f) => f.slice(root.length + 1))).toEqual(["src/app.test.ts"]);
     const { findings } = await runDoctor({ root });
