@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { defineResource } from "@marktiderman/genesis-core";
 import {
   defineView,
@@ -19,8 +19,8 @@ import { ResourceView } from "../resource-view/ResourceView";
 import { Chip } from "../../resource/chip";
 import { Switch } from "../../ui/switch";
 
-/** A tab of Site contents: what's on, or what's off. */
-export type SiteContentsTab = "active" | "hidden";
+/** Which lists the visibility editor shows: every one, what's shown, or what's hidden. */
+export type SiteContentsTab = "all" | "active" | "hidden";
 
 export interface SiteContentsProps {
   /** The generated manifest: `import manifest from "virtual:genesis/site"` (genesis-cli's `genesisRegistry()`). */
@@ -28,9 +28,9 @@ export interface SiteContentsProps {
   /** The crafted layer: genesis.config.json's `site` (`import { siteDefinition } from "virtual:genesis/site"`). */
   site?: SiteDefinition | undefined;
   /**
-   * Saves switches: list id to `true` (off), `false` (on) or `null` (back to its default). The
-   * virtual module's `setListsHidden` in `vite dev`; without it (a build) the switches are read-only.
-   * Pass the new `site` back in once it resolves.
+   * Saves the visibility editor: list id to `true` (hidden), `false` (shown) or `null` (back to its
+   * default), every change in one call. The virtual module's `setListsHidden` in `vite dev`; without
+   * it (a build) there is no Edit visibility. Pass the new `site` back in once it resolves.
    */
   onHiddenChange?: ((changes: Record<string, boolean | null>) => unknown) | null | undefined;
   /** How many rows each list holds, by list id, when the app counts them. */
@@ -39,8 +39,8 @@ export interface SiteContentsProps {
   onOpen?: ((list: SiteList) => void) | undefined;
   /** In the header: Site settings, say. */
   toolbar?: ReactNode;
-  /** The tab it opens on. Default `active`. */
-  defaultTab?: SiteContentsTab | undefined;
+  /** Open in the visibility editor (Site settings' "See hidden lists"), on this tab. */
+  defaultEditing?: SiteContentsTab | boolean | undefined;
   title?: string | undefined;
   subtitle?: string | undefined;
   className?: string | undefined;
@@ -81,43 +81,60 @@ type KindFilter = "all" | SiteList["kind"];
 /**
  * Site contents: every list the app has, the way a SharePoint site shows its contents. The lists
  * come from the code (the generated manifest); the crafted layer (genesis.config.json's `site`)
- * names, groups and turns them on and off. Active shows what's on, Hidden what's off (system tables
- * start there); a switch on each row, or many rows at once, moves a list between them and saves to
- * the crafted layer.
+ * names, groups and shows or hides them. It shows the lists that are shown, and nothing to change;
+ * Edit visibility opens an editor over every list, shown and hidden (system tables start hidden),
+ * with a switch on each and many at once, saved together.
  *
  * ```tsx
  * import manifest, { siteDefinition, setListsHidden } from "virtual:genesis/site";
  * <SiteContents manifest={manifest} site={site} onHiddenChange={setListsHidden && (async (c) => setSite(await setListsHidden(c)))} />
  * ```
  *
- * Off is presentation: a hidden list stays in the app and its menus, and access is unchanged.
+ * Hidden is presentation: a hidden list stays in the app and its menus, and access is unchanged.
  *
  * @stability Beta
  */
-export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, toolbar, defaultTab = "active", title, subtitle, className }: SiteContentsProps) {
+export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, toolbar, defaultEditing, title, subtitle, className }: SiteContentsProps) {
   const m = useUiMessages().site;
   const canManage = !!onHiddenChange;
-  const [tab, setTab] = useState<SiteContentsTab>(defaultTab);
+  const [editing, setEditing] = useState(canManage && !!defaultEditing);
+  const [tab, setTab] = useState<SiteContentsTab>(typeof defaultEditing === "string" ? defaultEditing : "all");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
-  // Switches already flipped, shown at once while the save runs; the new `site` replaces them.
-  const [pending, setPending] = useState<Readonly<Record<string, boolean>>>({});
+  // The editor's unsaved choices: list id to hidden.
+  const [draft, setDraft] = useState<Readonly<Record<string, boolean>>>({});
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setPending({}), [site]);
   const resolved = useMemo(() => resolveSiteLists(manifest, site), [manifest, site]);
-  const lists = useMemo(() => resolved.map((l) => (l.id in pending ? { ...l, hidden: pending[l.id]! } : l)), [resolved, pending]);
+  const saved = useMemo(() => new Map(resolved.map((l) => [l.id, l])), [resolved]);
+  const lists = useMemo(() => (editing ? resolved.map((l) => (l.id in draft ? { ...l, hidden: draft[l.id]! } : l)) : resolved), [resolved, draft, editing]);
   const byId = useMemo(() => new Map(lists.map((l) => [l.id, l])), [lists]);
   const counts = siteCounts(lists);
+  const changed = Object.entries(draft).filter(([id, hidden]) => saved.get(id)?.hidden !== hidden);
 
-  const setHidden = async (targets: readonly SiteList[], hidden: boolean) => {
-    if (!onHiddenChange || !targets.length) return;
-    const changes = Object.fromEntries(targets.map((l) => [l.id, listHiddenChange(l, hidden)]));
-    setPending((p) => ({ ...p, ...Object.fromEntries(targets.map((l) => [l.id, hidden])) }));
+  const stage = (targets: readonly SiteList[], hidden: boolean) => setDraft((d) => ({ ...d, ...Object.fromEntries(targets.map((l) => [l.id, hidden])) }));
+  const startEditing = () => {
+    setDraft({});
+    setError(null);
+    setTab("all");
+    setEditing(true);
+  };
+  const cancel = () => {
+    setDraft({});
+    setError(null);
+    setEditing(false);
+  };
+  const save = async () => {
+    if (!onHiddenChange) return;
+    if (!changed.length) return cancel();
+    setSaving(true);
     setError(null);
     try {
-      await onHiddenChange(changes);
+      await onHiddenChange(Object.fromEntries(changed.map(([id, hidden]) => [id, listHiddenChange(saved.get(id)!, hidden)])));
+      cancel();
     } catch (err) {
-      setPending((p) => Object.fromEntries(Object.entries(p).filter(([id]) => !(id in changes))));
       setError(fillMessage(m.saveFailed, { error: (err as Error).message }));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -135,19 +152,22 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
           items: { label: m.items },
           description: { label: m.about },
         },
-        columns: { default: ["on", "title", "kind", "feature", "opensAt", ...(items ? ["items"] : [])] },
+        columns: { default: [...(editing ? ["on"] : []), "title", "kind", "feature", "opensAt", ...(items ? ["items"] : [])] },
         form: [],
-        actions: canManage
+        actions: editing
           ? [
               { name: "hide", label: m.hide, icon: "eye-off", can: (row: Row) => (row.on ? true : m.alreadyHidden), bulk: { label: m.hideMany } },
               { name: "show", label: m.show, icon: "eye", can: (row: Row) => (!row.on ? true : m.alreadyShown), bulk: { label: m.showMany } },
             ]
           : [],
       } as never),
-    [m, items, canManage, title],
+    [m, items, editing, title],
   );
 
-  const shown = lists.filter((l) => (tab === "hidden" ? l.hidden : !l.hidden) && (kindFilter === "all" || l.kind === kindFilter));
+  // The editor's tabs go by what's saved, so a row switched there stays put until Save.
+  const savedHidden = (l: SiteList) => saved.get(l.id)?.hidden ?? l.hidden;
+  const inTab = lists.filter((l) => (!editing ? !l.hidden : tab === "all" ? true : tab === "hidden" ? savedHidden(l) : !savedHidden(l)));
+  const shown = inTab.filter((l) => kindFilter === "all" || l.kind === kindFilter);
   const rows: Row[] = shown.map((l) => ({
     id: l.id,
     title: l.title,
@@ -163,10 +183,9 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
   const act = async (name: string, row: Record<string, unknown> | readonly Record<string, unknown>[]) => {
     if (name !== "hide" && name !== "show") return;
     const targets = (Array.isArray(row) ? row : [row]).map((r) => byId.get(String((r as Row).id))).filter((l): l is SiteList => !!l);
-    await setHidden(targets, name === "hide");
+    stage(targets, name === "hide");
   };
 
-  const inTab = lists.filter((l) => (tab === "hidden" ? l.hidden : !l.hidden));
   const kinds: { id: KindFilter; label: string; count: number }[] = [
     { id: "all", label: m.allKinds, count: inTab.length },
     { id: "list", label: m.lists, count: inTab.filter((l) => l.kind === "list").length },
@@ -174,11 +193,13 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
     { id: "system", label: m.system, count: inTab.filter((l) => l.kind === "system").length },
   ];
   const tabs: { id: SiteContentsTab; label: string; count: number }[] = [
-    { id: "active", label: m.active, count: counts.active },
-    { id: "hidden", label: m.hidden, count: counts.hidden },
+    { id: "all", label: m.allLists, count: lists.length },
+    { id: "active", label: m.active, count: lists.filter((l) => !savedHidden(l)).length },
+    { id: "hidden", label: m.hidden, count: lists.filter(savedHidden).length },
   ];
   const tabBar = (
     <div className="flex flex-wrap items-center gap-2">
+      {editing ? (
       <div data-slot="site-contents-tabs" className="flex w-fit max-w-full items-center overflow-x-auto rounded-lg border" role="group" aria-label={m.contents}>
         {tabs.map((t) => (
           <Button
@@ -197,6 +218,7 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
           </Button>
         ))}
       </div>
+      ) : null}
       <div data-slot="site-contents-kinds" className="flex flex-wrap items-center gap-1" role="group" aria-label={m.kind}>
         {kinds.map((k) => (
           <Chip key={k.id} tone={k.id === kindFilter ? "info" : "muted"} selected={k.id === kindFilter} onSelectedChange={() => setKindFilter(k.id)} testID={`site-contents-kind-${k.id}`}>
@@ -217,11 +239,15 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
       view={view as never}
       rows={rows as never}
       title={title ?? m.contents}
-      subtitle={subtitle ?? `${fillMessage(m.contentsAbout, { active: counts.active, hidden: counts.hidden })}${canManage ? "" : ` ${m.readOnly}`}`}
+      subtitle={
+        editing
+          ? fillMessage(changed.length === 1 ? m.editingAboutOne : m.editingAbout, { changes: changed.length })
+          : (subtitle ?? `${fillMessage(m.contentsAbout, { active: counts.active, hidden: counts.hidden })}${canManage ? "" : ` ${m.readOnly}`}`)
+      }
       icon={FolderTree}
       mode="table"
       export={false}
-      rowActions={canManage}
+      rowActions={editing}
       refusals="hide"
       onAction={act}
       emptyMessage={m.empty}
@@ -235,9 +261,9 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
             <span className="flex items-center" onClick={(e) => e.stopPropagation()}>
               <Switch
                 checked={row.on}
-                disabled={!canManage || !list}
+                disabled={!list || saving}
                 aria-label={fillMessage(m.switchLabel, { title: row.title })}
-                onCheckedChange={(on) => list && void setHidden([list], !on)}
+                onCheckedChange={(on) => list && stage([list], !on)}
                 data-testid={`site-contents-switch-${row.id}`}
               />
             </span>
@@ -257,9 +283,8 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
                 <span className="truncate font-medium">{row.title}</span>
               )}
               {list?.group ? <Badge variant="outline">{list.group}</Badge> : null}
-              {list && list.hidden !== list.hiddenByDefault ? null : list?.hiddenByDefault ? (
-                <span className="text-xs text-muted-foreground">{m.offByDefault}</span>
-              ) : null}
+              {editing && list?.hiddenByDefault && list.hidden ? <span className="text-xs text-muted-foreground">{m.offByDefault}</span> : null}
+              {editing && list && list.hidden !== saved.get(list.id)?.hidden ? <Badge variant="secondary">{m.unsaved}</Badge> : null}
               {list?.feature?.status && list.feature.status !== "live" ? <Badge variant="secondary">{list.feature.status}</Badge> : null}
             </span>
           );
@@ -280,7 +305,28 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
         items: (row: Row) => <span className="tabular-nums">{row.items ?? "—"}</span>,
       }}
       detail="none"
-      toolbar={toolbar}
+      toolbar={
+        editing ? (
+          <span className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={cancel} disabled={saving} testID="site-contents-cancel">
+              {m.cancel}
+            </Button>
+            <Button size="sm" onClick={() => void save()} disabled={saving} testID="site-contents-save">
+              {saving ? m.saving : m.save}
+            </Button>
+          </span>
+        ) : (
+          <span className="flex items-center gap-2">
+            {canManage ? (
+              <Button variant="outline" size="sm" onClick={startEditing} testID="site-contents-edit-visibility">
+                <EyeOff className="mr-2 h-4 w-4" aria-hidden />
+                {m.editVisibility}
+              </Button>
+            ) : null}
+            {toolbar}
+          </span>
+        )
+      }
       {...(className ? { className } : {})}
     />
   );

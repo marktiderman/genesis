@@ -17,7 +17,7 @@ export default function SiteSettingsPage() {
       <SiteSettings
         manifest={manifest}
         site={site}
-        onOpenContents={(tab) => navigate(tab === "hidden" ? "/site-contents?tab=hidden" : "/site-contents")}
+        onOpenContents={(tab) => navigate(tab === "hidden" ? "/site-contents?edit=hidden" : "/site-contents")}
         features={<SettingsRow label="Features">The sample's features page lists every one: /features</SettingsRow>}
         look={<SettingsRow label="Theme">Light, dark or the system's, from the header.</SettingsRow>}
       />
