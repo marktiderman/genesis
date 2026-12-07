@@ -154,7 +154,9 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
       if (!existing[1]!.split(",").map((s) => s.trim()).includes(plugin.name)) text = text.replace(fromRe, (m, names: string) => m.replace(`{${names}}`, `{ ${[...names.split(",").map((s) => s.trim()).filter(Boolean), plugin.name].join(", ")} }`));
     } else text = afterImports(text, `import { ${plugin.name} } from ${JSON.stringify(plugin.from)};`);
     const at = text.indexOf("[", text.search(/plugins\s*:\s*\[/));
-    edit(file, `${text.slice(0, at + 1)}\n    ${call},${text.slice(at + 1)}`, `adds ${call}`);
+    // A list on its own lines gets a line; a one-line list gets the call first, on that line.
+    const multiline = /^[ \t]*\r?\n/.test(text.slice(at + 1));
+    edit(file, `${text.slice(0, at + 1)}${multiline ? `\n    ${call},` : `${call}, `}${text.slice(at + 1)}`, `adds ${call}`);
   };
 
   const typesFile = `${setup.sourceDir}/genesis-env.d.ts`;

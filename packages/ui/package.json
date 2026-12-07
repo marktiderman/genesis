@@ -37,7 +37,8 @@
     "!dist/metafile-*.json",
     "README.md",
     "EXTENDING.md",
-    "SKILL.md"
+    "SKILL.md",
+    "blocks"
   ],
   "scripts": {
     "build": "tsup && node scripts/stamp-use-client.mjs && cp src/styles.css dist/styles.css && node ../../scripts/check-exports-resolve.mjs",
@@ -938,7 +939,7 @@
           }
         ],
         "steps": [
-          "Add genesisRegistry() to vite.config's plugins (import { genesisRegistry } from \"@marktiderman/genesis-cli/vite\"): it builds the registry and serves virtual:genesis/site.",
+          "Without the installer (a router or bundler it doesn't install into): add genesisRegistry() from @marktiderman/genesis-cli/vite to vite.config's plugins, which builds the registry and serves virtual:genesis/site.",
           "Add /// <reference types=\"@marktiderman/genesis-cli/site\" /> to a .d.ts the app compiles.",
           "Make the hook once: export const useSite = createSiteStore(siteDefinition, setListsHidden), from virtual:genesis/site and @marktiderman/genesis-ui/data.",
           "Render <SiteContents manifest={site} site={useSite().site} onHiddenChange={useSite().save ?? undefined} /> on /site-contents and <SiteSettings> on /site-settings, each behind the app's admin access rule and in its settings menu (docs/RESOURCE-VIEW.md, Site contents).",
@@ -949,7 +950,8 @@
             "SiteContents",
             "createSiteStore"
           ]
-        }
+        },
+        "installer": "blocks/site-contents/install.mjs"
       }
     }
   }

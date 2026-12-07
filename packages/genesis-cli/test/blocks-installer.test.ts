@@ -66,6 +66,7 @@ describe("the install API", () => {
     const vite = (byPath["vite.config.ts"] as { content: string }).content;
     expect(vite).toContain('import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";');
     expect(vite.match(/genesisRegistry\(\)/g)).toHaveLength(1);
+    expect(vite).toContain("plugins: [genesisRegistry(), reactRouter(), genesisDoctor()]");
     expect((byPath["app/genesis-env.d.ts"] as { content: string }).content.match(/reference/g)).toHaveLength(1);
     expect(ops.filter((o) => o.kind === "step")).toEqual([]);
   });
@@ -90,7 +91,7 @@ describe("the install API", () => {
     expect(screen.content).toContain('import { useSite } from "../../../lib/genesis-site";');
     const vite = ops.find((o) => o.kind === "edit") as { content: string };
     expect(vite.content).toContain('import { defineConfig } from "vite";\nimport { genesisRegistry } from "@marktiderman/genesis-cli/vite";');
-    expect(vite.content).toContain("plugins: [\n    genesisRegistry(),]");
+    expect(vite.content).toContain("plugins: [genesisRegistry(), ]");
   });
 
   it("turns what it can't do into steps", () => {
