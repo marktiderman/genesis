@@ -268,9 +268,9 @@ writes it the way the app is built:
 | `addFile`, `step` | any setup | | | |
 
 Nothing is written while the installer runs: each call is a planned change that `--dry-run`
-prints and `genesis add` writes after the plan is accepted. Screens and files are owned by the
-block (in `genesis.lock.json`, kept current by upgrade unless the app changed them); a file or
-route the app already has is left alone with a step. An installer whose `supports` doesn't include
+prints and `genesis add` writes after the plan is accepted. What it writes is the app's own from
+then on (each file's header says so): upgrade doesn't refresh it, and a file or route the app
+already has is left alone with a step. An installer whose `supports` doesn't include
 the app's setup, or that fails to load, doesn't run: the block's `steps` are printed instead, so
 `steps` stays the manual install. Where signed-in screens go is the app's choice, in
 genesis.config.json: `"install": { "signedIn": "_authenticated/_shell" }` (TanStack Router: a

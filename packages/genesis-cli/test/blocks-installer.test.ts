@@ -141,7 +141,10 @@ describe("genesis add with a block's installer", () => {
     expect(report.steps).toContain("Put /site-contents behind your admin rule.");
     expect(report.steps).not.toContain("The manual way.");
     expect(read(root, "vite.config.ts")).toContain("genesisRegistry()");
-    expect(JSON.parse(read(root, "genesis.lock.json")).blocks["site-contents"]).toBeTruthy();
+    const lock = JSON.parse(read(root, "genesis.lock.json"));
+    expect(lock.blocks["site-contents"]).toBeTruthy();
+    // The app's own files: upgrade has nothing to refresh, and nothing to refuse.
+    expect(Object.keys(lock.files)).toEqual([]);
     const again = await runAdd({ root, block: "site-contents", yes: true, install: false, featuresBuild: false });
     expect(again.created).toEqual([]);
     expect(again.edited.filter((f) => f !== "genesis.lock.json")).toEqual([]);

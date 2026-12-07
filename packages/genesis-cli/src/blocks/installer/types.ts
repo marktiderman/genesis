@@ -82,7 +82,7 @@ export interface InstallApp {
   addVitePlugin(plugin: InstallVitePlugin): void;
   /** Add a `/// <reference types>` line to the app's Genesis types file. */
   addTypes(reference: string): void;
-  /** Add a file (app-relative), owned by the block: upgrade keeps it current unless the app changed it. */
+  /** Add a file (app-relative). Like every file an installer writes, it is the app's own from then on. */
   addFile(path: string, content: string): void;
   /** A file under the app's source folder: `source("lib/site.ts")` is `app/lib/site.ts` or `src/lib/site.ts`. */
   source(path: string): string;

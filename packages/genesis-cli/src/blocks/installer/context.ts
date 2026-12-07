@@ -8,9 +8,9 @@ import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import type { AppSetup, InstallApp, InstallImport, InstallRoute, InstallVitePlugin } from "./types.js";
 
-/** A planned change: a new file (owned by the block, or a merge file), an edit, or a step for the person. */
+/** A planned change: a new file, an edit, or a step for the person. */
 export type InstallOp =
-  | { kind: "create"; path: string; content: string; owned: boolean; note?: string }
+  | { kind: "create"; path: string; content: string; note?: string }
   | { kind: "edit"; path: string; content: string; note: string }
   | { kind: "step"; text: string };
 
@@ -79,9 +79,9 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
     return existsSync(file) ? readFileSync(file, "utf8") : null;
   };
   const header = (what: string) => `// Written by \`genesis add ${block}\`: ${what}. It's the app's to change.\n`;
-  const create = (p: string, content: string, owned: boolean, note?: string) => {
+  const create = (p: string, content: string, note?: string) => {
     view.set(p, content);
-    ops.push({ kind: "create", path: p, content, owned, ...(note ? { note } : {}) });
+    ops.push({ kind: "create", path: p, content, ...(note ? { note } : {}) });
   };
   const edit = (p: string, content: string, note: string) => {
     view.set(p, content);
@@ -107,7 +107,7 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
       const text = read(config_) ?? "";
       const target = posix(path.relative(path.dirname(config_), file));
       if (read(file) !== null || text.includes(JSON.stringify(target))) return step(`${route.path}: ${file} or its route is already there; left alone.`);
-      create(file, body, true, "screen");
+      create(file, body, "screen");
       const entry = `route(${JSON.stringify(segments.join("/"))}, ${JSON.stringify(target)}),`;
       // `route` from @react-router/dev/routes, if the config doesn't import it yet.
       const head = text.slice(0, Math.max(0, text.search(/export\s+default/)));
@@ -141,7 +141,7 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
         "}",
         "",
       ].join("\n");
-      create(file, body, true, "screen");
+      create(file, body, "screen");
       return;
     }
     step(`Add a ${route.path} screen (${route.title})${route.signedIn ? ", for signed-in people only" : ""}: Genesis doesn't install screens into this app's router${setup.router ? ` (${setup.router})` : ""}.`);
@@ -172,13 +172,13 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
   const addTypes = (reference: string) => {
     const line = `/// <reference types=${JSON.stringify(reference)} />`;
     const text = read(typesFile);
-    if (text === null) return create(typesFile, `// The types of the modules Genesis blocks add, written by \`genesis add\`.\n${line}\n`, false, "types");
+    if (text === null) return create(typesFile, `// The types of the modules Genesis blocks add, written by \`genesis add\`.\n${line}\n`, "types");
     if (!text.includes(line)) edit(typesFile, `${text.replace(/\s*$/, "\n")}${line}\n`, `adds ${reference}`);
   };
 
   const addFile = (p: string, content: string) => {
     const existing = read(p);
-    if (existing === null) create(p, content, true);
+    if (existing === null) create(p, content);
     else if (existing !== content) step(`${p} is already there with other text; the block's version wasn't written.`);
   };
 

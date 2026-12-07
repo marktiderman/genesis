@@ -379,16 +379,14 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
     created.push(s.file);
     steps.push(`Fill in the ${s.route.path} stub (${s.file}) with the block's screen.`);
   }
+  // What an installer writes is the app's own from then on (its header says so): upgrade doesn't
+  // refresh it, as it can't without running the installer again, so it isn't recorded as owned.
   for (const op of installed ?? []) {
-    if (op.kind === "create" && op.owned) {
-      const outcome = copyOwned(root, lock, { path: op.path, source: `${manifest.installer!.package}:${manifest.installer!.path}#${op.path}`, content: op.content, ...(manifest.version ? { version: manifest.version } : {}) });
-      if (outcome === "created") created.push(op.path);
-      if (outcome === "kept") kept.push({ path: op.path, why: "exists with other text; the block's version wasn't written" });
-    } else if (op.kind === "create") {
+    if (op.kind === "create") {
       if (readApp(root, op.path) === null) {
         createApp(root, op.path, op.content);
         created.push(op.path);
-      }
+      } else kept.push({ path: op.path, why: "exists; the block's version wasn't written" });
     } else if (op.kind === "edit") {
       replaceApp(root, op.path, op.content);
       edited.push(op.path);
