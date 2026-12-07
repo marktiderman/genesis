@@ -7,7 +7,7 @@ import { isSiteManifest, resolveSiteLists, withListsHidden as coreWithListsHidde
 import { cleanupApps, makeApp } from "./doctor-helpers.js";
 
 const { runRegistryBuild, toSiteManifest, DEFAULT_REGISTRY_OUT } = await import("../src/registry/index.js");
-const { genesisRegistry, SITE_MODULE, SITE_ENDPOINT } = await import("../src/vite.js");
+const { genesisRegistry, SITE_MODULE, SITE_ENDPOINT, SITE_TOKEN_HEADER, isLoopbackHost } = await import("../src/vite.js");
 const { writeListsHidden, withListsHidden, siteConfigFile } = await import("../src/registry/site-config.js");
 type Registry = import("../src/registry/index.js").Registry;
 type RegistryNode = import("../src/registry/index.js").RegistryNode;
@@ -187,7 +187,8 @@ describe("the crafted layer in genesis.config.json", () => {
 describe("the dev server's save endpoint", () => {
   const serve = (root: string) => {
     const plugin = sitePlugin(root);
-    load(plugin, "serve");
+    const token = new RegExp(`"${SITE_TOKEN_HEADER}":\\s*"([0-9a-f]+)"`).exec(load(plugin, "serve"))?.[1];
+    expect(token).toMatch(/^[0-9a-f]{48}$/);
     let handler!: (req: unknown, res: unknown) => void;
     const server = {
       middlewares: { use: (_path: string, fn: typeof handler) => void (handler = fn) },
@@ -198,7 +199,7 @@ describe("the dev server's save endpoint", () => {
     (plugin.configureServer as (s: unknown) => void)(server);
     return (body: string, headers: Record<string, string> = {}, method = "POST") =>
       new Promise<{ status: number; body: string }>((resolve) => {
-        const req = Object.assign(new EventEmitter(), { method, headers: { "content-type": "application/json", host: "localhost:5173", ...headers }, });
+        const req = Object.assign(new EventEmitter(), { method, headers: { "content-type": "application/json", host: "localhost:5173", origin: "http://localhost:5173", [SITE_TOKEN_HEADER]: token, ...headers } });
         const res = { statusCode: 0, setHeader: () => undefined, end: (text: string) => resolve({ status: res.statusCode, body: text }) };
         handler(req, res);
         req.emit("data", Buffer.from(body));
@@ -213,7 +214,7 @@ describe("the dev server's save endpoint", () => {
   it("saves a switch to genesis.config.json and answers with the new block", async () => {
     const root = makeApp(null, { "genesis.config.json": '{\n  "doctor": {}\n}\n' });
     const post = serve(root);
-    const res = await post(JSON.stringify({ tasksView: true }), { origin: "http://localhost:5173" });
+    const res = await post(JSON.stringify({ tasksView: true }));
     expect(res).toEqual({ status: 200, body: '{"lists":{"tasksView":{"hidden":true}}}' });
     expect(JSON.parse(readFileSync(path.join(root, "genesis.config.json"), "utf8"))).toEqual({ doctor: {}, site: { lists: { tasksView: { hidden: true } } } });
   });
@@ -223,11 +224,31 @@ describe("the dev server's save endpoint", () => {
     const post = serve(root);
     expect((await post('{"a":true}', { origin: "https://evil.example" })).status).toBe(403);
     expect((await post('{"a":true}', { origin: "null" })).status).toBe(403);
+    expect((await post('{"a":true}', { origin: "" })).status).toBe(403);
     expect((await post('{"a":"yes"}')).status).toBe(400);
     expect((await post("{}")).status).toBe(400);
     expect((await post("nope")).status).toBe(400);
     expect((await post('{"a":true}', { "content-type": "text/plain" })).status).toBe(415);
     expect((await post("", {}, "GET")).status).toBe(405);
     expect(readFileSync(path.join(root, "genesis.config.json"), "utf8")).toBe("{}");
+  });
+
+  it("saves only for this dev server's own pages on this computer", async () => {
+    const root = makeApp(null, { "genesis.config.json": "{}" });
+    const post = serve(root);
+    // No token, or another one: a program that found the port, not a page the server served.
+    expect((await post('{"a":true}', { [SITE_TOKEN_HEADER]: "" })).status).toBe(403);
+    expect((await post('{"a":true}', { [SITE_TOKEN_HEADER]: "0".repeat(48) })).status).toBe(403);
+    // A host that isn't this computer (another machine, or a rebound DNS name), even with a matching Origin.
+    expect((await post('{"a":true}', { host: "evil.example:5173", origin: "http://evil.example:5173" })).status).toBe(403);
+    expect((await post('{"a":true}', { host: "192.168.1.5:5173", origin: "http://192.168.1.5:5173" })).status).toBe(403);
+    expect(readFileSync(path.join(root, "genesis.config.json"), "utf8")).toBe("{}");
+    expect((await post('{"a":true}', { host: "127.0.0.1:5173", origin: "http://127.0.0.1:5173" })).status).toBe(200);
+    expect((await post('{"a":null}', { host: "app.localhost:3999", origin: "http://app.localhost:3999" })).status).toBe(200);
+  });
+
+  it("knows this computer's hosts", () => {
+    for (const host of ["localhost", "localhost:5173", "pr-12.localhost:3999", "127.0.0.1:80", "[::1]:5173"]) expect(isLoopbackHost(host)).toBe(true);
+    for (const host of [undefined, "", "example.com", "localhost.example.com", "10.0.0.1", "127.0.0.1.nip.io"]) expect(isLoopbackHost(host)).toBe(false);
   });
 });

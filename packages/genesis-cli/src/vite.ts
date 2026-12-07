@@ -18,6 +18,7 @@ import type { Plugin, ViteDevServer } from "vite";
 import { formatReport, loadConfig, loadGenesis, runDoctor, type DoctorResult, type GenesisFacts } from "./doctor/index.js";
 import { spawnRegistryBuild, type RegistryRun, type RegistryRunOptions } from "./registry-autorun.js";
 import { existsSync, readFileSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { registryPath } from "./registry/path.js";
 import { sitePath } from "./registry/site.js";
 import { isSiteHiddenChanges, readSiteDefinition, siteConfigFile, writeListsHidden } from "./registry/site-config.js";
@@ -156,7 +157,45 @@ export const SITE_MODULE = "virtual:genesis/site";
 const RESOLVED_SITE_MODULE = "\0virtual:genesis/site";
 /** The dev server's endpoint `setListsHidden` posts to. */
 export const SITE_ENDPOINT = "/__genesis/site";
+/** The header the save sends its dev server's token in. */
+export const SITE_TOKEN_HEADER = "x-genesis-site-token";
 const MAX_BODY = 64 * 1024;
+
+/** Whether a host (`host[:port]`) is this computer: `localhost`, `*.localhost` or a loopback address. */
+export function isLoopbackHost(host: string | undefined): boolean {
+  if (!host) return false;
+  let name: string;
+  try {
+    name = new URL(`http://${host}`).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  } catch {
+    return false;
+  }
+  return name === "localhost" || name.endsWith(".localhost") || /^127(\.\d{1,3}){3}$/.test(name) || name === "::1";
+}
+
+/**
+ * Why a save request is refused, or null to take it. Only a page this dev server served can save:
+ * the request is to a loopback host (no other computer, and no DNS rebinding), names an Origin on
+ * that same host (no other site open in the browser), and carries the token only the served
+ * `virtual:genesis/site` holds (no other program on the computer that guesses the port).
+ */
+export function siteSaveRefusal(headers: Record<string, string | string[] | undefined>, token: string): string | null {
+  const host = typeof headers.host === "string" ? headers.host : undefined;
+  if (!isLoopbackHost(host)) return "Site contents saves only on this computer (localhost).";
+  const origin = typeof headers.origin === "string" ? headers.origin : undefined;
+  let from: string | undefined;
+  try {
+    from = origin ? new URL(origin).host : undefined;
+  } catch {
+    from = undefined;
+  }
+  if (!from || from !== host) return "Not from this app.";
+  const sent = headers[SITE_TOKEN_HEADER];
+  const given = Buffer.from(typeof sent === "string" ? sent : "");
+  const want = Buffer.from(token);
+  if (given.length !== want.length || !timingSafeEqual(given, want)) return "Not from this app's pages.";
+  return null;
+}
 
 export interface GenesisRegistryOptions {
   /** The app root. Default: Vite's `root`. */
@@ -194,6 +233,8 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
   let serving = false;
   /** What the dev server last wrote, so its own write doesn't reload the page. */
   let wrote: string | undefined;
+  /** The dev server's save token: in the module its own pages load, nowhere else. */
+  const token = randomBytes(24).toString("hex");
   const site: Plugin = {
     name: "genesis-registry:site",
     // Before a framework's own dev middleware (React Router's answers every path), so the save is ours alone.
@@ -216,7 +257,7 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
       }
       const save = serving
         ? `async function setListsHidden(changes) {
-  const res = await fetch(${JSON.stringify(SITE_ENDPOINT)}, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(changes) });
+  const res = await fetch(${JSON.stringify(SITE_ENDPOINT)}, { method: "POST", headers: { "content-type": "application/json", ${JSON.stringify(SITE_TOKEN_HEADER)}: ${JSON.stringify(token)} }, body: JSON.stringify(changes) });
   if (!res.ok) throw new Error((await res.text()) || "Site contents could not save that.");
   return res.json();
 }`
@@ -233,17 +274,8 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
         };
         if (req.method !== "POST") return reply(405, "POST a set of changes.");
         if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return reply(415, "Send JSON.");
-        // Only the app's own pages: another site open in the same browser can't write the file.
-        const origin = req.headers.origin;
-        if (origin && origin !== "null") {
-          let host: string | undefined;
-          try {
-            host = new URL(origin).host;
-          } catch {
-            host = undefined;
-          }
-          if (host !== req.headers.host) return reply(403, "Not from this app.");
-        } else if (origin === "null") return reply(403, "Not from this app.");
+        const refused = siteSaveRefusal(req.headers, token);
+        if (refused) return reply(403, refused);
         const chunks: Buffer[] = [];
         let size = 0;
         req.on("data", (chunk: Buffer) => {
