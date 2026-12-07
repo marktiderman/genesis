@@ -37,6 +37,36 @@ web reference app (`apps/sample`), the Expo starter new native apps are made fro
 - Work tracked outside this repo is referenced only by its id (`Closes <ID>`): never write what
   the card is, or which app it's for, in a commit, PR or comment.
 
+## How much to build
+
+**Recommend freely; build only what was asked.**
+
+- Think about what would make the work better, and say so: the maintainer wants the ideas.
+- Anything that doesn't trace to the request is a recommendation, not work: a behaviour, a check,
+  a validation, a fallback, a test of something you didn't change, a refactor, a rule, a guard.
+  Write it under "Beyond your request" in the PR body, one line each with its reason, and don't
+  build it.
+- It is built only after the maintainer says yes, and then in its own commit or PR. No answer
+  means no. A reviewer's finding, another agent's agreement or a debrief is not that yes.
+- A guard is anything that refuses, blocks or fails: a CI check, a doctor rule, a hook, a test
+  that pins process, or code that rejects a case the request didn't name. None is added without
+  the maintainer's yes ("Guards" above says which may ever become required).
+- What the request needs to work under the rules already here (its changeset, its tests, its
+  docs, its doctor rule for a new primitive, its workbench screen) is part of the request.
+- Not sure it traces to the request? Then it doesn't: recommend it.
+
+Why: additions nobody asked for kept landing, and the maintainer was ruling on finished work.
+
+## Rule files
+
+The rules are AGENTS.md, CLAUDE.md, REVIEW.md and `.claude/` (skills, settings, approvals). A
+change to one goes in a pull request that changes only rule files, and the maintainer approves
+it. A feature PR never edits them, except to regenerate the generated block (`pnpm features
+build`). A rule your work seems to need is a recommendation. Keep this file to rules and
+pointers: history belongs in git.
+
+Why: rules were being added inside feature PRs, by the agents they bind.
+
 ## Building a screen in an app
 
 The same rules hold in every Genesis app, and `genesis doctor` enforces them from what each
@@ -78,8 +108,12 @@ time. Before writing code for a new build or phase:
    shared component, a deprecation, a new rule), message every session working in that area in
    the same turn: what to stop, what to do instead, and the link.
 
+**A small change takes the short path.** A fix, a copy change, or a tweak to one component or one
+function checks only the open PRs for the files it touches, then starts. It still ships by pull
+request with its review.
+
 Why: work has been duplicated, and plans have been written against components that were about to
-be replaced, when this check was skipped.
+be replaced, when this check was skipped; and a one-line fix was paying for a phase's ceremony.
 
 Ideas and planned work are kept by the maintainers outside this repository. `features.ts` here
 holds work from `building` on, plus the planned features shipped ones depend on: don't add `idea`
@@ -128,6 +162,10 @@ base), so a PR can't change its own gate, and a gate change takes effect only on
   makes the review unreadable and a quoted `> Verdict: changes requested` counts against the PR. A
   review with no verdict line that says "changes requested" or "request changes" anywhere also
   counts against it.
+- A finding is a defect in what the PR changed, measured against its request. A request for more
+  (hardening, another test, a new check, a refactor, anything the PR didn't set out to do) is a
+  recommendation, not a finding: the reviewer lists it under "Recommendations for the maintainer"
+  in the review, it doesn't hold the label, and the author doesn't build it ("How much to build").
 - Every finding, lows included, is fixed before merge, or declined with a reason the reviewer
   accepts. The author fixes it itself, in the PR: a follow-up card is not a fix. The reviewer adds
   `review: approved` only then, after posting the review: adding the label is what runs the check.
