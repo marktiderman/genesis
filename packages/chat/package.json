@@ -186,7 +186,7 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "4.0.107",
+    "@ai-sdk/anthropic": "4.0.112",
     "@marktiderman/genesis-ai": "workspace:^",
     "@marktiderman/genesis-core": "workspace:^",
     "@marktiderman/genesis-design-system": "workspace:^",
@@ -199,7 +199,7 @@
     "@types/node": "^22",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "ai": "7.0.179",
+    "ai": "7.0.185",
     "happy-dom": "^21.0.4",
     "hls.js": "1.7.4",
     "lucide-react": "^1.28.0",
