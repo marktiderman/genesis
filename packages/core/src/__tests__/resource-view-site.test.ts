@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { defineResource } from "../schema/types";
 import { defaultColumns, toDefaultView } from "../resource-view/defaults";
-import { defineSite, isSiteManifest, plainDescription, resolveSiteLists, siteCounts, type SiteManifest } from "../resource-view/site";
+import { defineSite, isSiteManifest, listHiddenChange, plainDescription, resolveSiteLists, siteCounts, withListsHidden, type SiteManifest } from "../resource-view/site";
 
 const manifest: SiteManifest = {
   schema: 1,
@@ -31,7 +31,9 @@ describe("resolveSiteLists", () => {
       "table:public.push_receipts": "system",
       "table:private.jobs": "system",
     });
-    expect(siteCounts(lists)).toEqual({ lists: 3, defaults: 1, system: 3, hidden: 0 });
+    // System tables are off until the app turns one on.
+    expect(lists.filter((l) => l.hidden).map((l) => l.id).sort()).toEqual(["table:private.jobs", "table:public.order_audit", "table:public.push_receipts"]);
+    expect(siteCounts(lists)).toEqual({ active: 4, hidden: 3, lists: 3, defaults: 1, system: 0 });
   });
 
   it("tells two lists with one title apart by their feature", () => {
@@ -59,18 +61,17 @@ describe("resolveSiteLists", () => {
     expect(by("calendarView")).toMatchObject({ title: "Team calendar", group: "Team" });
     // The other Calendar is the only one left with that title, so it keeps it.
     expect(by("bookingsCalendarView").title).toBe("Calendar");
-    expect(by("table:public.invoices")).toMatchObject({ description: "Bills sent to customers.", hidden: true, visibilityBy: "code" });
-    expect(by("ordersView")).toMatchObject({ hidden: true, visibilityBy: "code" });
-    expect(by("table:public.order_audit").kind).toBe("default");
+    expect(by("table:public.invoices")).toMatchObject({ description: "Bills sent to customers.", hidden: true, hiddenByDefault: false });
+    expect(by("ordersView")).toMatchObject({ hidden: true, hiddenByDefault: true });
+    expect(by("table:public.order_audit")).toMatchObject({ kind: "default", hidden: false });
   });
 
-  it("applies an admin's choices over the code's, both ways", () => {
-    const site = defineSite({ hide: ["ordersView"] });
-    const lists = resolveSiteLists(manifest, site, { ordersView: false, calendarView: true });
+  it("turns a system table on, and a list off, from the crafted layer", () => {
+    const lists = resolveSiteLists(manifest, defineSite({ lists: { "table:public.push_receipts": { hidden: false }, calendarView: { hidden: true } } }));
     const by = (id: string) => lists.find((l) => l.id === id)!;
-    expect(by("ordersView")).toMatchObject({ hidden: false, visibilityBy: "admin" });
-    expect(by("calendarView")).toMatchObject({ hidden: true, visibilityBy: "admin" });
-    expect(siteCounts(lists).hidden).toBe(1);
+    expect(by("table:public.push_receipts")).toMatchObject({ kind: "system", hidden: false, hiddenByDefault: true });
+    expect(by("calendarView")).toMatchObject({ hidden: true, hiddenByDefault: false });
+    expect(siteCounts(lists)).toEqual({ active: 4, hidden: 3, lists: 2, defaults: 1, system: 1 });
   });
 
   it("adds the app's system patterns to Genesis's, or replaces them", () => {
@@ -86,6 +87,23 @@ describe("resolveSiteLists", () => {
     expect(isSiteManifest(manifest)).toBe(true);
     expect(isSiteManifest({ schema: 2, lists: [] })).toBe(false);
     expect(isSiteManifest({ schema: 1, lists: [{ id: "x", title: "X", kind: "other" }] })).toBe(false);
+  });
+});
+
+describe("withListsHidden", () => {
+  it("writes a switch only where it differs from the default, and keeps the rest of the layer", () => {
+    const site = defineSite({ title: "Acme", lists: { ordersView: { title: "Sales", hidden: true }, calendarView: { hidden: true } } });
+    expect(withListsHidden(site, { ordersView: null, calendarView: null, "table:public.push_receipts": false })).toEqual({
+      title: "Acme",
+      lists: { ordersView: { title: "Sales" }, "table:public.push_receipts": { hidden: false } },
+    });
+    expect(withListsHidden({ lists: { a: { hidden: true } } }, { a: null })).toEqual({});
+  });
+
+  it("says no entry when a switch goes back to the list's default", () => {
+    expect(listHiddenChange({ hiddenByDefault: true }, true)).toBeNull();
+    expect(listHiddenChange({ hiddenByDefault: true }, false)).toBe(false);
+    expect(listHiddenChange({ hiddenByDefault: false }, true)).toBe(true);
   });
 });
 

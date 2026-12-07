@@ -1,14 +1,13 @@
 // Site contents: every list an app has, the way a person browses them (a SharePoint site's "Site
-// contents"). Three layers, each owned by whoever knows it:
+// contents"). Two layers:
 //
 // 1. Generated: the site manifest (`SiteManifest`), written by `genesis registry build` from the
 //    code (views, tables, menus, routes, features) and read in the app (`virtual:genesis/site`).
-// 2. Crafted: `defineSite`, a short file the app keeps in code review, that names, describes,
-//    groups and hides what the code can't say well.
-// 3. Chosen: the lists an admin hid or showed at run time (`SiteVisibility`), kept wherever the
-//    app keeps settings.
+// 2. Crafted: the app's site definition (`SiteDefinition`), the `site` block of genesis.config.json,
+//    kept in code review: it names, describes and groups lists, and says which are on (active) or
+//    off (hidden). Site contents' switches write it from the dev server.
 //
-// `resolveSiteLists` puts the three together. Pure, platform-neutral, shared by web and native.
+// `resolveSiteLists` puts the two together. Pure, platform-neutral, shared by web and native.
 
 /** How the code made a list: a view written for it, a table with no view (it gets `toDefaultView`), or plumbing. */
 export type SiteListKind = "list" | "default" | "system";
@@ -65,13 +64,13 @@ export interface SiteListCrafted {
   readonly description?: string;
   /** A heading Site contents groups it under ("Coaching", "Gym"). */
   readonly group?: string;
-  /** Hidden from Site contents by default; an admin can still show it. */
+  /** Off: under Hidden, not Active. Absent: the default for its kind (system tables are off). */
   readonly hidden?: boolean;
   /** Treat it as plumbing (`system`) or as a list. */
   readonly kind?: SiteListKind;
 }
 
-/** The app's crafted layer: a small file in code review. */
+/** The app's crafted layer: genesis.config.json's `site` block, in code review. */
 export interface SiteDefinition {
   /** The site's name, for headings. Default: the manifest's app name. */
   readonly title?: string;
@@ -83,7 +82,7 @@ export interface SiteDefinition {
    * `systemPatterns: false`.
    */
   readonly system?: readonly string[];
-  /** Patterns of lists hidden by default (an admin can show them). */
+  /** Patterns of lists that are off unless a list says otherwise. */
   readonly hide?: readonly string[];
   /** `false` turns off Genesis's own plumbing patterns. */
   readonly systemPatterns?: false;
@@ -116,22 +115,19 @@ export const SYSTEM_PATTERNS: readonly string[] = Object.freeze([
   "*_proposals",
 ]);
 
-/** A list after all three layers: what Site contents draws. */
+/** A list after both layers: what Site contents draws. */
 export interface SiteList extends SiteListEntry {
   /** As it shows: the app's title, else the generated one, made unique among the site's lists. */
   readonly title: string;
   readonly kind: SiteListKind;
   readonly group?: string | undefined;
-  /** Hidden from Site contents' lists (it shows under Hidden). */
+  /** Off: under Hidden. */
   readonly hidden: boolean;
-  /** Who hid or showed it last: the app's code, an admin, or no one (the default for its kind). */
-  readonly visibilityBy: "code" | "admin" | null;
+  /** Whether it would be off with nothing said about it (a system table, a `hide` pattern). */
+  readonly hiddenByDefault: boolean;
 }
 
-/** An admin's choices, by list id: `true` hides a list, `false` shows one the code hid. */
-export type SiteVisibility = Readonly<Record<string, boolean>>;
-
-/** Declare the app's crafted layer. Checks nothing it can't: a list id it names may come from a later build. */
+/** Declare the app's crafted layer in code. Checks nothing it can't: a list id it names may come from a later build. */
 export function defineSite(definition: SiteDefinition): SiteDefinition {
   return Object.freeze({ ...definition });
 }
@@ -179,29 +175,26 @@ export function plainDescription(text: string | undefined): string | undefined {
 }
 
 /**
- * Put the generated manifest, the app's crafted layer and an admin's choices together: each list's
- * title, description, group, kind and whether it's hidden. Titles two lists share are told apart by
- * their feature or table. Sorted by group, then title.
+ * Put the generated manifest and the app's crafted layer together: each list's title,
+ * description, group, kind and whether it's on. Titles two lists share are told apart by their
+ * feature or table. Sorted by group, then title.
  */
-export function resolveSiteLists(manifest: SiteManifest, site: SiteDefinition = {}, visibility: SiteVisibility = {}): SiteList[] {
+export function resolveSiteLists(manifest: SiteManifest, site: SiteDefinition = {}): SiteList[] {
   const system = [...(site.systemPatterns === false ? [] : SYSTEM_PATTERNS), ...(site.system ?? [])];
   const hide = site.hide ?? [];
   const resolved = manifest.lists.map((entry): SiteList => {
     const crafted = site.lists?.[entry.id];
     const nonPublic = entry.kind !== "list" && !!entry.table && !entry.table.startsWith("public.");
     const kind: SiteListKind = crafted?.kind ?? (entry.kind !== "list" && (nonPublic || anyMatch(system, entry)) ? "system" : entry.kind);
-    const codeHidden = crafted?.hidden ?? anyMatch(hide, entry);
-    const chosen = visibility[entry.id];
-    // Plumbing is out of the lists already (its own tab); hiding is for lists.
-    const hidden = chosen ?? codeHidden;
+    const hiddenByDefault = kind === "system" || anyMatch(hide, entry);
     return {
       ...entry,
       title: crafted?.title ?? entry.title,
       description: crafted?.description ?? plainDescription(entry.description),
       kind,
       ...(crafted?.group ? { group: crafted.group } : {}),
-      hidden,
-      visibilityBy: chosen !== undefined ? "admin" : crafted?.hidden !== undefined || codeHidden ? "code" : null,
+      hidden: crafted?.hidden ?? hiddenByDefault,
+      hiddenByDefault,
     };
   });
   // Two lists with one title: say which is which, by feature, else by table.
@@ -225,19 +218,42 @@ export function resolveSiteLists(manifest: SiteManifest, site: SiteDefinition = 
     .sort((a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
 }
 
-/** How many lists of each kind, and how many hidden. */
-export function siteCounts(lists: readonly SiteList[]): { lists: number; defaults: number; system: number; hidden: number } {
-  let lists_ = 0;
-  let defaults = 0;
-  let system = 0;
-  let hidden = 0;
+/** How many lists are on and off, and how many of each kind are on. */
+export function siteCounts(lists: readonly SiteList[]): { active: number; hidden: number; lists: number; defaults: number; system: number } {
+  const counts = { active: 0, hidden: 0, lists: 0, defaults: 0, system: 0 };
   for (const l of lists) {
-    if (l.kind === "system") system++;
-    else if (l.hidden) hidden++;
-    else if (l.kind === "list") lists_++;
-    else defaults++;
+    if (l.hidden) {
+      counts.hidden++;
+      continue;
+    }
+    counts.active++;
+    if (l.kind === "list") counts.lists++;
+    else if (l.kind === "default") counts.defaults++;
+    else counts.system++;
   }
-  return { lists: lists_, defaults, system, hidden };
+  return counts;
+}
+
+/**
+ * Turn lists on or off in the crafted layer: `true` off, `false` on, `null` back to the default for
+ * its kind (no entry). A list left with nothing to say is dropped. What Site contents' switches
+ * write, and what genesis-cli's dev server saves to genesis.config.json.
+ */
+export function withListsHidden(site: SiteDefinition, changes: Readonly<Record<string, boolean | null>>): SiteDefinition {
+  const lists: Record<string, SiteListCrafted> = { ...(site.lists ?? {}) };
+  for (const [id, hidden] of Object.entries(changes)) {
+    const { hidden: _old, ...rest } = lists[id] ?? {};
+    const next = hidden === null ? rest : { ...rest, hidden };
+    if (Object.keys(next).length) lists[id] = next;
+    else delete lists[id];
+  }
+  const { lists: _lists, ...others } = site;
+  return Object.keys(lists).length ? { ...others, lists } : others;
+}
+
+/** The change one switch makes: `null` (no entry) when the list goes back to its default. */
+export function listHiddenChange(list: Pick<SiteList, "hiddenByDefault">, hidden: boolean): boolean | null {
+  return hidden === list.hiddenByDefault ? null : hidden;
 }
 
 /** Whether a value read from a file is a site manifest this version reads. */

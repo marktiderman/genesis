@@ -9,10 +9,12 @@ export {
   defineSite,
   EMPTY_SITE_MANIFEST,
   isSiteManifest,
+  listHiddenChange,
   plainDescription,
   resolveSiteLists,
   siteCounts,
   SYSTEM_PATTERNS,
+  withListsHidden,
   type SiteDefinition,
   type SiteList,
   type SiteListCrafted,
@@ -20,7 +22,6 @@ export {
   type SiteListFeature,
   type SiteListKind,
   type SiteManifest,
-  type SiteVisibility,
 } from "./site";
 export { groupRows, groupTotals, type GroupRowsOptions, type RowGroup } from "./group";
 export {

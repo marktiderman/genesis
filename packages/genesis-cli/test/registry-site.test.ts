@@ -1,12 +1,14 @@
 // @feat:site-contents
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { isSiteManifest, resolveSiteLists } from "../../core/src/resource-view/site.js";
+import { isSiteManifest, resolveSiteLists, withListsHidden as coreWithListsHidden } from "../../core/src/resource-view/site.js";
 import { cleanupApps, makeApp } from "./doctor-helpers.js";
 
 const { runRegistryBuild, toSiteManifest, DEFAULT_REGISTRY_OUT } = await import("../src/registry/index.js");
-const { genesisRegistry, SITE_MODULE } = await import("../src/vite.js");
+const { genesisRegistry, SITE_MODULE, SITE_ENDPOINT } = await import("../src/vite.js");
+const { writeListsHidden, withListsHidden, siteConfigFile } = await import("../src/registry/site-config.js");
 type Registry = import("../src/registry/index.js").Registry;
 type RegistryNode = import("../src/registry/index.js").RegistryNode;
 type RegistryEdge = import("../src/registry/index.js").RegistryEdge;
@@ -126,21 +128,102 @@ describe("genesis registry build", () => {
   });
 });
 
-describe("virtual:genesis/site", () => {
-  const load = (root: string) => {
-    const plugin = genesisRegistry({ root }).find((p) => p.name === "genesis-registry:site")!;
-    const resolved = (plugin.resolveId as (id: string) => string | null)(SITE_MODULE)!;
-    return (plugin.load as (id: string) => string)(resolved);
-  };
+type Site = import("vite").Plugin;
+const sitePlugin = (root: string) => genesisRegistry({ root }).find((p) => p.name === "genesis-registry:site")! as Site;
+const load = (plugin: Site, command: "serve" | "build" = "build") => {
+  (plugin.configResolved as (c: unknown) => void)({ root: (plugin as unknown as { root?: string }).root, command });
+  const resolved = (plugin.resolveId as (id: string) => string | null)(SITE_MODULE)!;
+  return (plugin.load as (id: string) => string)(resolved);
+};
 
-  it("serves the manifest as a module", async () => {
-    const root = makeApp(null, APP);
+describe("virtual:genesis/site", () => {
+  it("serves the manifest and the crafted layer, read-only in a build", async () => {
+    const root = makeApp(null, { ...APP, "genesis.config.json": JSON.stringify({ site: { lists: { tasksView: { group: "Work" } } } }) });
     await runRegistryBuild(root, { config: {} });
-    expect(load(root)).toMatch(/^const site = \{"schema":1,"app":"acme-app","lists":\[.*"tasksView".*\]\};\nexport default site;\n$/s);
+    const code = load(sitePlugin(root));
+    expect(code).toMatch(/^const site = \{"schema":1,"app":"acme-app","lists":\[.*"tasksView".*\]\};\nexport default site;\n/s);
+    expect(code).toContain('export const siteDefinition = {"lists":{"tasksView":{"group":"Work"}}};');
+    expect(code).toContain("const setListsHidden = null;");
   });
 
-  it("serves an empty manifest before the first build", () => {
+  it("saves in vite dev, and serves an empty site before the first build", () => {
     const root = makeApp(null, { "package.json": "{}" });
-    expect(load(root)).toBe('const site = {"schema":1,"app":null,"lists":[]};\nexport default site;\n');
+    const code = load(sitePlugin(root), "serve");
+    expect(code).toMatch(/^const site = \{"schema":1,"app":null,"lists":\[\]\};\nexport default site;\nexport const siteDefinition = \{\};\n/);
+    expect(code).toContain(`fetch("${SITE_ENDPOINT}", { method: "POST"`);
+  });
+});
+
+describe("the crafted layer in genesis.config.json", () => {
+  it("turns lists on and off, keeping every other key and the file's indentation", () => {
+    const root = makeApp(null, { "genesis.config.json": '{\n    "doctor": { "src": ["app"] },\n    "site": { "title": "Acme", "lists": { "a": { "title": "A", "hidden": true } } }\n}\n' });
+    const file = siteConfigFile(root);
+    expect(writeListsHidden(file, { a: null, "table:public.notes": false })).toEqual({ title: "Acme", lists: { a: { title: "A" }, "table:public.notes": { hidden: false } } });
+    expect(readFileSync(file, "utf8")).toBe(
+      '{\n    "doctor": {\n        "src": [\n            "app"\n        ]\n    },\n    "site": {\n        "title": "Acme",\n        "lists": {\n            "a": {\n                "title": "A"\n            },\n            "table:public.notes": {\n                "hidden": false\n            }\n        }\n    }\n}\n',
+    );
+    // Nothing left to say: the block goes.
+    writeListsHidden(file, { "table:public.notes": null });
+    writeFileSync(file, JSON.stringify({ site: { lists: { b: { hidden: true } } } }));
+    writeListsHidden(file, { b: null });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({});
+  });
+
+  it("writes under package.json's genesis when that is where the config is", () => {
+    const root = makeApp(null, { "package.json": JSON.stringify({ name: "acme", genesis: { doctor: {} } }) });
+    const file = siteConfigFile(root);
+    expect(path.basename(file)).toBe("package.json");
+    writeListsHidden(file, { x: true });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ name: "acme", genesis: { doctor: {}, site: { lists: { x: { hidden: true } } } } });
+  });
+
+  it("makes the same change genesis-core does", () => {
+    const site = { title: "T", lists: { a: { title: "A", hidden: true }, b: { hidden: false } } };
+    const changes = { a: null, b: null, c: true };
+    expect(withListsHidden(site, changes)).toEqual(coreWithListsHidden(site, changes));
+  });
+});
+
+describe("the dev server's save endpoint", () => {
+  const serve = (root: string) => {
+    const plugin = sitePlugin(root);
+    load(plugin, "serve");
+    let handler!: (req: unknown, res: unknown) => void;
+    const server = {
+      middlewares: { use: (_path: string, fn: typeof handler) => void (handler = fn) },
+      watcher: { on: () => undefined },
+      moduleGraph: { getModuleById: () => undefined, invalidateModule: () => undefined },
+      ws: { send: () => undefined },
+    };
+    (plugin.configureServer as (s: unknown) => void)(server);
+    return (body: string, headers: Record<string, string> = {}, method = "POST") =>
+      new Promise<{ status: number; body: string }>((resolve) => {
+        const req = Object.assign(new EventEmitter(), { method, headers: { "content-type": "application/json", host: "localhost:5173", ...headers }, setEncoding: () => undefined });
+        const res = { statusCode: 0, setHeader: () => undefined, end: (text: string) => resolve({ status: res.statusCode, body: text }) };
+        handler(req, res);
+        req.emit("data", body);
+        req.emit("end");
+      });
+  };
+
+  it("saves a switch to genesis.config.json and answers with the new block", async () => {
+    const root = makeApp(null, { "genesis.config.json": '{\n  "doctor": {}\n}\n' });
+    const post = serve(root);
+    const res = await post(JSON.stringify({ tasksView: true }), { origin: "http://localhost:5173" });
+    expect(res).toEqual({ status: 200, body: '{"lists":{"tasksView":{"hidden":true}}}' });
+    expect(JSON.parse(readFileSync(path.join(root, "genesis.config.json"), "utf8"))).toEqual({ doctor: {}, site: { lists: { tasksView: { hidden: true } } } });
+  });
+
+  it("refuses another origin, a bad body and anything but POST", async () => {
+    const root = makeApp(null, { "genesis.config.json": "{}" });
+    const post = serve(root);
+    expect((await post('{"a":true}', { origin: "https://evil.example" })).status).toBe(403);
+    expect((await post('{"a":true}', { origin: "null" })).status).toBe(403);
+    expect((await post('{"a":"yes"}')).status).toBe(400);
+    expect((await post("{}")).status).toBe(400);
+    expect((await post("nope")).status).toBe(400);
+    expect((await post('{"a":true}', { "content-type": "text/plain" })).status).toBe(415);
+    expect((await post("", {}, "GET")).status).toBe(405);
+    expect(readFileSync(path.join(root, "genesis.config.json"), "utf8")).toBe("{}");
   });
 });

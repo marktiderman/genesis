@@ -20,6 +20,7 @@ import { spawnRegistryBuild, type RegistryRun, type RegistryRunOptions } from ".
 import { existsSync, readFileSync } from "node:fs";
 import { registryPath } from "./registry/path.js";
 import { sitePath } from "./registry/site.js";
+import { isSiteHiddenChanges, readSiteDefinition, siteConfigFile, writeListsHidden } from "./registry/site-config.js";
 
 export interface GenesisDoctorOptions {
   /** The app root. Default: Vite's `root`. */
@@ -142,9 +143,20 @@ export function genesisDoctor(options: GenesisDoctorOptions = {}): Plugin[] {
   ];
 }
 
-/** The app's site manifest, as a module: `import site from "virtual:genesis/site"`. */
+/**
+ * The app's site, as a module:
+ *
+ *   import manifest, { siteDefinition, setListsHidden } from "virtual:genesis/site";
+ *
+ * `default` is the generated manifest, `siteDefinition` the crafted layer (genesis.config.json's
+ * `site`), and `setListsHidden` saves Site contents' switches to that file: a function in
+ * `vite dev`, `null` in a build, where the switches are read-only.
+ */
 export const SITE_MODULE = "virtual:genesis/site";
 const RESOLVED_SITE_MODULE = "\0virtual:genesis/site";
+/** The dev server's endpoint `setListsHidden` posts to. */
+export const SITE_ENDPOINT = "/__genesis/site";
+const MAX_BODY = 64 * 1024;
 
 export interface GenesisRegistryOptions {
   /** The app root. Default: Vite's `root`. */
@@ -178,10 +190,15 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
    * `virtual:genesis/site`: the site manifest (registry/site.ts), the app's lists for Site contents.
    * Before the first build it is an empty manifest, never an error.
    */
+  const configFile = () => siteConfigFile(root, options.configPath);
+  let serving = false;
+  /** What the dev server last wrote, so its own write doesn't reload the page. */
+  let wrote: string | undefined;
   const site: Plugin = {
     name: "genesis-registry:site",
     configResolved(config) {
       root = options.root ?? config.root;
+      serving = config.command === "serve";
     },
     resolveId(id) {
       return id === SITE_MODULE ? RESOLVED_SITE_MODULE : null;
@@ -195,7 +212,80 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
       } catch {
         // A half-written or broken file: the empty manifest until the next build.
       }
-      return `const site = ${text};\nexport default site;\n`;
+      const save = serving
+        ? `async function setListsHidden(changes) {
+  const res = await fetch(${JSON.stringify(SITE_ENDPOINT)}, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(changes) });
+  if (!res.ok) throw new Error((await res.text()) || "Site contents could not save that.");
+  return res.json();
+}`
+        : "const setListsHidden = null;";
+      return `const site = ${text};\nexport default site;\nexport const siteDefinition = ${JSON.stringify(readSiteDefinition(configFile()))};\n${save}\nexport { setListsHidden };\n`;
+    },
+    configureServer(server: ViteDevServer) {
+      // Site contents' switches: `{ [listId]: true | false | null }`, saved to the config file.
+      server.middlewares.use(SITE_ENDPOINT, (req, res) => {
+        const reply = (status: number, body: string, type = "text/plain") => {
+          res.statusCode = status;
+          res.setHeader("content-type", type);
+          res.end(body);
+        };
+        if (req.method !== "POST") return reply(405, "POST a set of changes.");
+        if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return reply(415, "Send JSON.");
+        // Only the app's own pages: another site open in the same browser can't write the file.
+        const origin = req.headers.origin;
+        if (origin && origin !== "null") {
+          let host: string | undefined;
+          try {
+            host = new URL(origin).host;
+          } catch {
+            host = undefined;
+          }
+          if (host !== req.headers.host) return reply(403, "Not from this app.");
+        } else if (origin === "null") return reply(403, "Not from this app.");
+        let body = "";
+        let tooBig = false;
+        req.setEncoding("utf8");
+        req.on("data", (chunk: string) => {
+          body += chunk;
+          if (body.length > MAX_BODY) tooBig = true;
+        });
+        req.on("end", () => {
+          if (tooBig) return reply(413, "Too many changes at once.");
+          let changes: unknown;
+          try {
+            changes = JSON.parse(body);
+          } catch {
+            return reply(400, "Not JSON.");
+          }
+          if (!isSiteHiddenChanges(changes)) return reply(400, "Send list ids, each true (off), false (on) or null (its default).");
+          try {
+            const file = configFile();
+            const next = writeListsHidden(file, changes);
+            wrote = readFileSync(file, "utf8");
+            const mod = server.moduleGraph.getModuleById(RESOLVED_SITE_MODULE);
+            if (mod) server.moduleGraph.invalidateModule(mod);
+            reply(200, JSON.stringify(next), "application/json");
+          } catch (err) {
+            reply(500, `Site contents could not save that: ${(err as Error).message}`);
+          }
+        });
+      });
+      // Someone edits the crafted layer by hand: serve it again.
+      server.watcher.on("change", (file) => {
+        if (path.resolve(file) !== configFile()) return;
+        let text: string | undefined;
+        try {
+          text = readFileSync(configFile(), "utf8");
+        } catch {
+          return;
+        }
+        if (text === wrote) return;
+        const mod = server.moduleGraph.getModuleById(RESOLVED_SITE_MODULE);
+        if (mod) {
+          server.moduleGraph.invalidateModule(mod);
+          server.ws.send({ type: "full-reload" });
+        }
+      });
     },
   };
   const build = options.build ?? spawnRegistryBuild;
