@@ -1371,7 +1371,7 @@ const view = toDefaultView(courses);
 
 ## Site contents
 
-<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, typeof withListsHidden, typeof listHiddenChange -->
+<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, SiteStore, typeof createSiteStore, typeof withListsHidden, typeof listHiddenChange -->
 
 Every list an app has, in one place, the way a SharePoint site has its "Site contents" and "Site
 settings". Two layers:
@@ -1393,16 +1393,28 @@ each and Show/Hide for many, held as a draft until Save, which writes every chan
 genesis.config.json (the virtual module's `setListsHidden` posts to the dev server, which writes
 the block with `withListsHidden`; `listHiddenChange` leaves no entry when a list goes back to its
 default), then returns to the lists; Cancel drops the draft. In a build `setListsHidden` is `null`
-and there is no editor, so what shows ships through code review. `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
+and there is no editor, so what shows ships through code review. The dev server takes a save only
+from its own pages on this computer: a loopback host, an Origin on that host, and a token only the
+served module carries. `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
 Features, People, Look and Recycle bin are the app's). `ListSettings` takes `siteVisibility` for
 its "Show in Site contents" switch. Off is presentation only: the list stays in the app, its menus
 and its access.
 
-```tsx
-// The app declares the module's type: default (the manifest), siteDefinition and setListsHidden.
-import { SiteContents } from "@marktiderman/genesis-ui/data";
+`genesis add site-contents` (the block genesis-ui declares) installs the packages and lists the
+steps: `genesisRegistry()` in vite.config, the module's types
+(`/// <reference types="@marktiderman/genesis-cli/site" />` in a .d.ts), one hook made with
+`createSiteStore`, which keeps every page on the last save, and the two pages behind the app's
+admin access rule.
 
-<SiteContents manifest={manifest} site={site} onHiddenChange={setListsHidden && (async (changes) => setSite(await setListsHidden(changes)))} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
+```tsx
+// site.ts: import { siteDefinition, setListsHidden } from "virtual:genesis/site";
+import { createSiteStore, SiteContents } from "@marktiderman/genesis-ui/data";
+
+export const useSite = createSiteStore(siteDefinition, setListsHidden);
+
+// The page: import manifest from "virtual:genesis/site";
+const { site, save } = useSite();
+<SiteContents manifest={manifest} site={site} onHiddenChange={save ?? undefined} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
 ```
 
 ## Custom views
