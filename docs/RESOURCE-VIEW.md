@@ -1371,38 +1371,37 @@ const view = toDefaultView(courses);
 
 ## Site contents
 
-<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, SiteVisibility -->
+<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, withListsHidden, listHiddenChange -->
 
 Every list an app has, in one place, the way a SharePoint site has its "Site contents" and "Site
-settings". Three layers, each kept by whoever knows it:
+settings". Two layers:
 
 1. **Generated.** `genesis registry build` writes a site manifest beside the registry
    (site.json): each view the app wrote is a list (one per table; the table's other views are
    named on it), with its menu entries, routes, record views, actions and feature, and each table
    with no view is a default list (`toDefaultView` makes it one). `genesisRegistry()` serves it to
    the app as `virtual:genesis/site` (an empty manifest before the first build).
-2. **Crafted.** `defineSite` (genesis-core/resource-view), a short file in code review, names,
-   describes, groups and hides lists, and says which tables are plumbing (`system`, added to
-   Genesis's `SYSTEM_PATTERNS`: audit trails, logs, deliveries, versions, and every schema but
-   `public`).
-3. **Chosen.** An admin hides or shows a list in Site contents (`SiteVisibility`, by list id),
-   kept where the app keeps settings; `useStoredSiteVisibility()` keeps them in the browser until
-   it does.
+2. **Crafted.** The `site` block of genesis.config.json (a `SiteDefinition`), in code review,
+   names, describes and groups lists, says which tables are plumbing (`system`, added to Genesis's
+   `SYSTEM_PATTERNS`: audit trails, logs, deliveries, versions, and every schema but `public`), and
+   turns each list on or off (`hidden`). With nothing said, a list is on and a system table is off.
 
-`resolveSiteLists(manifest, site, visibility)` puts them together; `<SiteContents>` (genesis-ui/data)
-lists them in tabs (Lists, No view yet, System, Hidden), hides and shows one row or many, and opens
-a list by its name. `<SiteSettings>` is the site's settings page (General and Site contents from
-the manifest; Features, People, Look and Recycle bin are the app's). `ListSettings` takes
-`siteVisibility` for its "Show in Site contents" switch. Hiding is presentation only: the list
-stays in the app, its menus and its access.
+`resolveSiteLists(manifest, site)` puts them together. `<SiteContents>` (genesis-ui/data) shows
+what's on under Active and what's off under Hidden, filters by type (lists, no view yet, system),
+and has a switch on each row and Turn on/off for many. The switches save to genesis.config.json:
+the virtual module's `setListsHidden` posts to the dev server, which writes the block
+(`withListsHidden`; `listHiddenChange` leaves no entry when a list goes back to its default). In a
+build `setListsHidden` is `null` and the switches are read-only, so what's on ships through code
+review. `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
+Features, People, Look and Recycle bin are the app's). `ListSettings` takes `siteVisibility` for
+its "Show in Site contents" switch. Off is presentation only: the list stays in the app, its menus
+and its access.
 
 ```tsx
-// manifest: `import manifest from "virtual:genesis/site"` (the app declares the module's type).
-import { defineSite } from "@marktiderman/genesis-core/resource-view";
+// The app declares the module's type: default (the manifest), siteDefinition and setListsHidden.
 import { SiteContents } from "@marktiderman/genesis-ui/data";
 
-const site = defineSite({ lists: { ticketsView: { title: "Support tickets", group: "Support" } }, system: ["*_imports"] });
-<SiteContents manifest={manifest} site={site} visibility={saved} onVisibilityChange={save} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
+<SiteContents manifest={manifest} site={site} onHiddenChange={setListsHidden && (async (changes) => setSite(await setListsHidden(changes)))} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
 ```
 
 ## Custom views

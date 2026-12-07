@@ -1215,7 +1215,7 @@
     {
       "id": "site-contents",
       "name": "Site contents",
-      "summary": "Every list an app has, the way a SharePoint site shows its contents: genesis registry build writes a site manifest (each view as a list, one per table, with its menu, routes, record views, actions and feature; each table with no view as a default list), genesisRegistry() serves it as virtual:genesis/site, the app's defineSite names, groups and hides what the code can't say, and <SiteContents> lists them in tabs (Lists, No view yet, System, Hidden) where an admin hides or shows each, one row or many. <SiteSettings> is the whole site's settings page, and ListSettings gains a Show in Site contents switch. A default list shows a few telling columns (defaultColumns), not every field.",
+      "summary": "Every list an app has, the way a SharePoint site shows its contents: genesis registry build writes a site manifest (each view as a list, one per table, with its menu, routes, record views, actions and feature; each table with no view as a default list), genesisRegistry() serves it as virtual:genesis/site with the crafted layer (genesis.config.json's site block: names, groups, which lists are on), and <SiteContents> shows what's on (Active) and off (Hidden, system tables by default) with a switch per list that saves to genesis.config.json from the dev server and is read-only in a build. <SiteSettings> is the whole site's settings page, and ListSettings gains a Show in Site contents switch. A default list shows a few telling columns (defaultColumns), not every field.",
       "status": "building",
       "claimedBy": "claude/registry",
       "kind": "pattern",

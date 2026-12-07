@@ -4,19 +4,18 @@ import manifest from "virtual:genesis/site";
 import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Settings2 } from "lucide-react";
-import { resolveSiteLists } from "@marktiderman/genesis-core/resource-view";
+import { listHiddenChange, resolveSiteLists } from "@marktiderman/genesis-core/resource-view";
 import { Button } from "@marktiderman/genesis-ui";
-import { ListSettings, toggleSiteVisibility, useStoredSiteVisibility } from "@marktiderman/genesis-ui/data";
+import { ListSettings } from "@marktiderman/genesis-ui/data";
 import { EmptyState } from "@marktiderman/genesis-ui/empty-state";
 import { PageHeader } from "@marktiderman/genesis-ui/layout";
-import { listPath, site, viewsById } from "../lib/site-contents";
+import { listPath, useSite, viewsById } from "../lib/site-contents";
 
 export default function ListSettingsPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const [visibility, setVisibility] = useStoredSiteVisibility();
-  const list = useMemo(() => resolveSiteLists(manifest, site, visibility).find((l) => l.id === id), [id, visibility]);
-  const codeHidden = useMemo(() => resolveSiteLists(manifest, site).find((l) => l.id === id)?.hidden ?? false, [id]);
+  const { site, save } = useSite();
+  const list = useMemo(() => resolveSiteLists(manifest, site).find((l) => l.id === id), [id, site]);
   const view = viewsById[id];
   const opens = list ? listPath(list) : null;
   return (
@@ -43,7 +42,7 @@ export default function ListSettingsPage() {
           view={view}
           description={list.description}
           feature={list.feature?.title}
-          siteVisibility={{ hidden: list.hidden, by: list.visibilityBy, onChange: (hidden) => setVisibility(toggleSiteVisibility(visibility, list, hidden, codeHidden)) }}
+          siteVisibility={{ hidden: list.hidden, hiddenByDefault: list.hiddenByDefault, onChange: save && ((hidden) => void save({ [list.id]: listHiddenChange(list, hidden) })) }}
         />
       ) : (
         <EmptyState title={list ? "No view to describe" : "No such list"} description="Site contents lists every list this app has." />
