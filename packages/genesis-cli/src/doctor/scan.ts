@@ -1,6 +1,7 @@
 /**
  * Collects the app files the doctor checks.
  */
+import { skipAppDir } from "../app-dirs.js";
 import { localPackages } from "../blocks/local.js";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as path from "node:path";
@@ -22,7 +23,6 @@ export const DEFAULT_IGNORE = [
   "**/__fixtures__/**",
   "**/__mocks__/**",
 ];
-const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".next", ".output", ".turbo", "coverage"]);
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 const toPosix = (p: string) => p.split(path.sep).join("/");
@@ -45,7 +45,8 @@ export function scanFiles(root: string, config: DoctorConfig): SourceFile[] {
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) walk(path.join(dir, entry.name));
+        const abs = path.join(dir, entry.name);
+        if (!skipAppDir(entry.name, abs)) walk(abs);
       } else if (entry.isFile()) {
         visit(path.join(dir, entry.name));
       }
