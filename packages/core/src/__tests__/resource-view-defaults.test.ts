@@ -42,9 +42,9 @@ const courses = defineResource<Course>()({
 });
 
 describe("toDefaultView", () => {
-  it("lists every field but the key, sensitive values and links, with tabs, filters and export", () => {
+  it("shows a few telling columns (never the key, sensitive values, links or long text), with tabs, filters and export", () => {
     const view = toDefaultView(courses);
-    expect(view.columns().map((c) => c.key)).toEqual(["org_id", "title", "status", "level", "featured", "summary", "meta", "created_at"]);
+    expect(view.columns().map((c) => c.key)).toEqual(["title", "status", "level", "featured", "created_at"]);
     expect(view.segments().map((s) => [s.id, s.label])).toEqual([
       ["all", "All"],
       ["draft", "Draft"],

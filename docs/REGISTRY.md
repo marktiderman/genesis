@@ -152,6 +152,9 @@ kinds this way.
   `genesisDoctor()` in a plugin array (an upgrade, only when the release it installs has it). Where
   they can't (no `genesisDoctor()`, or a config of another shape), they say so, and the app adds
   `genesisRegistry()` to its plugins by hand; until then the registry rebuilds only at install.
+- Beside it, the build writes `site.json`, the app's lists (`toSiteManifest`), which
+  `genesisRegistry()` serves as `virtual:genesis/site` for Site contents (docs/RESOURCE-VIEW.md,
+  "Site contents"). A view's `copy.title`, as a literal, is its node's `title`.
 - `genesis registry map <feature>` (MCP `registry_map`, `resolveMap`) is the feature's chain: its
   nav items, routes with the views and components each renders, views with their tables, actions
   and where they're rendered, and the functions it calls. `uses` walks 5 steps by default, and

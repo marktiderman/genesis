@@ -17,7 +17,9 @@ import * as path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { formatReport, loadConfig, loadGenesis, runDoctor, type DoctorResult, type GenesisFacts } from "./doctor/index.js";
 import { spawnRegistryBuild, type RegistryRun, type RegistryRunOptions } from "./registry-autorun.js";
+import { existsSync, readFileSync } from "node:fs";
 import { registryPath } from "./registry/path.js";
+import { sitePath } from "./registry/site.js";
 
 export interface GenesisDoctorOptions {
   /** The app root. Default: Vite's `root`. */
@@ -140,6 +142,10 @@ export function genesisDoctor(options: GenesisDoctorOptions = {}): Plugin[] {
   ];
 }
 
+/** The app's site manifest, as a module: `import site from "virtual:genesis/site"`. */
+export const SITE_MODULE = "virtual:genesis/site";
+const RESOLVED_SITE_MODULE = "\0virtual:genesis/site";
+
 export interface GenesisRegistryOptions {
   /** The app root. Default: Vite's `root`. */
   root?: string;
@@ -167,6 +173,31 @@ export interface GenesisRegistryOptions {
  */
 export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] {
   let root = options.root ?? process.cwd();
+  const siteFile = () => sitePath(path.resolve(root, registryPath(root, undefined, options.configPath)));
+  /**
+   * `virtual:genesis/site`: the site manifest (registry/site.ts), the app's lists for Site contents.
+   * Before the first build it is an empty manifest, never an error.
+   */
+  const site: Plugin = {
+    name: "genesis-registry:site",
+    configResolved(config) {
+      root = options.root ?? config.root;
+    },
+    resolveId(id) {
+      return id === SITE_MODULE ? RESOLVED_SITE_MODULE : null;
+    },
+    load(id) {
+      if (id !== RESOLVED_SITE_MODULE) return null;
+      const file = siteFile();
+      let text = '{"schema":1,"app":null,"lists":[]}';
+      try {
+        if (existsSync(file)) text = JSON.stringify(JSON.parse(readFileSync(file, "utf8")));
+      } catch {
+        // A half-written or broken file: the empty manifest until the next build.
+      }
+      return `const site = ${text};\nexport default site;\n`;
+    },
+  };
   const build = options.build ?? spawnRegistryBuild;
   const runOptions = (): RegistryRunOptions => ({ ...(options.configPath ? { configPath: options.configPath } : {}), ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}) });
   /** The build; any failure is a warning. */
@@ -192,6 +223,7 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
         await built;
       },
     },
+    site,
     {
       name: "genesis-registry:serve",
       apply: "serve",
@@ -202,6 +234,13 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
         // Vitest runs a dev server for every test run; the registry isn't a test's business.
         if (server.config.mode === "test") return;
         const warn = (message: string) => server.config.logger.warn(message, { timestamp: true });
+        const readSite = () => {
+          try {
+            return readFileSync(siteFile(), "utf8");
+          } catch {
+            return "";
+          }
+        };
         let timer: ReturnType<typeof setTimeout> | undefined;
         let running = false;
         let again = false;
@@ -211,8 +250,17 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
             return;
           }
           running = true;
+          const before = readSite();
           await attempt(warn);
           running = false;
+          // A new manifest: reload the module that serves it.
+          if (readSite() !== before) {
+            const mod = server.moduleGraph.getModuleById(RESOLVED_SITE_MODULE);
+            if (mod) {
+              server.moduleGraph.invalidateModule(mod);
+              server.ws.send({ type: "full-reload" });
+            }
+          }
           if (again) {
             again = false;
             void rebuild();
@@ -224,7 +272,7 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
         const schedule = (file: string) => {
           const abs = path.resolve(file);
           // `out` and the engine's temporary file beside it (`<out>.<pid>.tmp`).
-          if (abs === out || abs.startsWith(`${out}.`)) return;
+          if (abs === out || abs.startsWith(`${out}.`) || abs === siteFile() || abs.startsWith(`${siteFile()}.`)) return;
           if (abs !== config) {
             const rel = path.relative(root, abs).split(path.sep).join("/");
             if (rel.startsWith("..") || /(^|\/)(node_modules|\.git|dist)\//.test(rel)) return;
@@ -233,6 +281,7 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
           timer = setTimeout(() => void rebuild(), options.debounceMs ?? 500);
         };
         server.watcher.unwatch(out);
+        server.watcher.unwatch(siteFile());
         server.watcher.on("change", schedule);
         server.watcher.on("add", schedule);
         server.watcher.on("unlink", schedule);

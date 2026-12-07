@@ -22,6 +22,7 @@ export {
   type RunRegistryBuildResult,
 } from "./build.js";
 export { defineCollector, toCollector, loadExtensionCollectors, type CollectorDefinition, type CollectorOutput, type CollectorNode } from "./extension.js";
+export { toSiteManifest, writeSiteManifest, sitePath, humanTable, type SiteManifest, type SiteListEntry, type SiteListFeature } from "./site.js";
 export { inventoryCollector } from "./collectors/inventory.js";
 export { featuresCollector } from "./collectors/features.js";
 export { settingsCollector } from "./collectors/settings.js";

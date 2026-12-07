@@ -50,6 +50,10 @@ export default [
     // Genesis settings: <GenesisSettings> over createSettingsHandler (settings/vite-plugin.ts, dev only).
     route("platform-settings", "routes/platform-settings.tsx"),
     route("features", "routes/features.tsx"),
+    // Site contents: every list the app has, from its generated manifest (genesisRegistry()).
+    route("site-contents", "routes/site-contents.tsx"),
+    route("site-contents/:id", "routes/site-contents.$id.tsx"),
+    route("site-settings", "routes/site-settings.tsx"),
     // genesis-sites: two demo sites in frames (sites-demo/ serves them).
     route("sites", "routes/sites.tsx"),
     // genesis-chat: the panel on the in-memory client.

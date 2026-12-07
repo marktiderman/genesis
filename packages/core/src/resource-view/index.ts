@@ -4,7 +4,24 @@
 
 export { boardChoices, boardProblems, calendarProblems, defineView, galleryProblems, inboxProblems, deriveDisplay, plural, singular, valueText, ViewDefinitionError } from "./define-view";
 export { initialsOf, rowPicture } from "./picture";
-export { toDefaultRecordView, toDefaultView } from "./defaults";
+export { defaultColumns, toDefaultRecordView, toDefaultView } from "./defaults";
+export {
+  defineSite,
+  EMPTY_SITE_MANIFEST,
+  isSiteManifest,
+  plainDescription,
+  resolveSiteLists,
+  siteCounts,
+  SYSTEM_PATTERNS,
+  type SiteDefinition,
+  type SiteList,
+  type SiteListCrafted,
+  type SiteListEntry,
+  type SiteListFeature,
+  type SiteListKind,
+  type SiteManifest,
+  type SiteVisibility,
+} from "./site";
 export { groupRows, groupTotals, type GroupRowsOptions, type RowGroup } from "./group";
 export {
   decodeFilterValue,

@@ -1345,7 +1345,9 @@ A resource contract is a working list before anyone writes a view for it, the wa
 document library has its views, forms and settings the moment it exists.
 
 - `toDefaultView(contract, definition?)` (genesis-core/resource-view) is `defineView` with what the
-  contract alone says: its default columns and form, a tab per value of its lifecycle enum
+  contract alone says: a few telling columns (`defaultColumns`: what a row is called, its lifecycle,
+  its date and when it last changed, up to five; every field when nothing reads as a column), its
+  default form, a tab per value of its lifecycle enum
   (`status`, `state` or `stage`, else its first enum, up to eight values, "All" first), a choice
   filter for each other enum and yes/no field, and Export CSV. A `definition` merges over it key by
   key, so an app names tones or labels without writing the rest.
@@ -1365,6 +1367,42 @@ const view = toDefaultView(courses);
 <ResourceView view={view} />;
 <RecordView view={toDefaultRecordView(view)} row={course} presentation="peek" />;
 <ListSettings view={view} onOpenGrid={() => openGrid(view.resource)} />;
+```
+
+## Site contents
+
+<!-- api: SiteContentsProps, SiteSettingsProps, SiteManifest, SiteDefinition, SiteVisibility -->
+
+Every list an app has, in one place, the way a SharePoint site has its "Site contents" and "Site
+settings". Three layers, each kept by whoever knows it:
+
+1. **Generated.** `genesis registry build` writes a site manifest beside the registry
+   (site.json): each view the app wrote is a list (one per table; the table's other views are
+   named on it), with its menu entries, routes, record views, actions and feature, and each table
+   with no view is a default list (`toDefaultView` makes it one). `genesisRegistry()` serves it to
+   the app as `virtual:genesis/site` (an empty manifest before the first build).
+2. **Crafted.** `defineSite` (genesis-core/resource-view), a short file in code review, names,
+   describes, groups and hides lists, and says which tables are plumbing (`system`, added to
+   Genesis's `SYSTEM_PATTERNS`: audit trails, logs, deliveries, versions, and every schema but
+   `public`).
+3. **Chosen.** An admin hides or shows a list in Site contents (`SiteVisibility`, by list id),
+   kept where the app keeps settings; `useStoredSiteVisibility()` keeps them in the browser until
+   it does.
+
+`resolveSiteLists(manifest, site, visibility)` puts them together; `<SiteContents>` (genesis-ui/data)
+lists them in tabs (Lists, No view yet, System, Hidden), hides and shows one row or many, and opens
+a list by its name. `<SiteSettings>` is the site's settings page (General and Site contents from
+the manifest; Features, People, Look and Recycle bin are the app's). `ListSettings` takes
+`siteVisibility` for its "Show in Site contents" switch. Hiding is presentation only: the list
+stays in the app, its menus and its access.
+
+```tsx
+// manifest: `import manifest from "virtual:genesis/site"` (the app declares the module's type).
+import { defineSite } from "@marktiderman/genesis-core/resource-view";
+import { SiteContents } from "@marktiderman/genesis-ui/data";
+
+const site = defineSite({ lists: { ticketsView: { title: "Support tickets", group: "Support" } }, system: ["*_imports"] });
+<SiteContents manifest={manifest} site={site} visibility={saved} onVisibilityChange={save} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
 ```
 
 ## Custom views

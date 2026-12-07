@@ -14,6 +14,7 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { toSiteManifest, writeSiteManifest } from "./site.js";
 import * as path from "node:path";
 import { loadConfig } from "../doctor/config.js";
 import { discoverPackages } from "../doctor/package-rules.js";
@@ -369,6 +370,8 @@ export async function runRegistryBuild(root: string, options: BuildRegistryOptio
   }
   try {
     const written = writeRegistry(abs, registry, options.out, options.configPath);
+    // The app's lists, beside it (site.ts): what Site contents reads.
+    writeSiteManifest(path.resolve(abs, written.path), toSiteManifest(registry));
     return { registry, path: written.path, changed: written.changed, kept };
   } catch (err) {
     const where = registryPath(abs, options.out, options.configPath);

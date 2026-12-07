@@ -201,16 +201,19 @@ function arrayInitializer(code: string, blank: string, name: string): string | n
  * the constants it spreads read in (`{ ...shared, title }`). Its keys in order, and its named actions
  * (`actions: [{ name }]`, or a constant holding that list or those objects).
  */
-function viewOptions(file: SourceFile, blank: string, text: string): { keys: string[]; actions: string[] } {
+function viewOptions(file: SourceFile, blank: string, text: string): { keys: string[]; actions: string[]; title: string | null } {
   const objectOf = (t: string): string => {
     const x = t.trim();
     if (x.startsWith("{")) return balanced(x, 0);
     return /^[A-Za-z_$][\w$]*$/.test(x) ? (initializer(file.code, blank, x)?.text ?? "") : "";
   };
-  const read = (obj: string, depth: number): { keys: string[]; actions: string[] | null } => {
+  const read = (obj: string, depth: number): { keys: string[]; actions: string[] | null; title: string | null } => {
     const e = entries(obj);
     const keys = [...e.keys()];
     let actions: string[] | null = null;
+    // Its title for people: `copy: { title: "Goals" }`, a string literal only.
+    const copy = objectOf(e.get("copy")?.text ?? "");
+    let title = copy ? literal(entries(copy).get("title")?.text ?? "") : null;
     const list = e.get("actions");
     if (list) {
       const t = list.text.trim();
@@ -229,13 +232,14 @@ function viewOptions(file: SourceFile, blank: string, text: string): { keys: str
       const got = read(inner, depth + 1);
       for (const k of got.keys) if (!keys.includes(k)) keys.push(k);
       actions ??= got.actions;
+      title ??= got.title;
     }
-    return { keys, actions };
+    return { keys, actions, title };
   };
   const obj = objectOf(text);
-  if (!obj) return { keys: [], actions: [] };
+  if (!obj) return { keys: [], actions: [], title: null };
   const got = read(obj, 0);
-  return { keys: got.keys, actions: got.actions ?? [] };
+  return { keys: got.keys, actions: got.actions ?? [], title: got.title };
 }
 
 /** A file whose purpose is actions: `actions.ts` (the client layer's), or anything in an `actions/` folder. */
@@ -252,6 +256,8 @@ export interface ScannedContract extends InventoryLocation {
 
 export interface ScannedView extends InventoryLocation {
   name: string | null;
+  /** Its title for people, when its options say one as a literal (`copy: { title: "Goals" }`). */
+  title?: string;
   /** The resource, unqualified, when the contract argument resolves to one. */
   resource: string | null;
   /** The contract argument as written. */
@@ -570,9 +576,9 @@ export function scanApp(root: string, files: readonly SourceFile[], config: Doct
     for (const c of calls(file, "defineView")) {
       const [first, second] = splitTop(c.args);
       if (!first) continue;
-      const { keys, actions: names } = second ? viewOptions(file, blank, second.text) : { keys: [], actions: [] };
+      const { keys, actions: names, title } = second ? viewOptions(file, blank, second.text) : { keys: [], actions: [], title: null };
       const name = assignedName(blank, c.at);
-      views.push({ name, resource: resourceOfContract(first.text), table: tableOfContract(first.text), contract: first.text.trim(), actions: names, keys, factory: name ? null : enclosingFunction(file.code, c.at), file: file.path, line: lineAt(file.code, c.at) });
+      views.push({ name, ...(title ? { title } : {}), resource: resourceOfContract(first.text), table: tableOfContract(first.text), contract: first.text.trim(), actions: names, keys, factory: name ? null : enclosingFunction(file.code, c.at), file: file.path, line: lineAt(file.code, c.at) });
     }
     // resourceActions(view, options?) and actionsOfView(view).
     for (const c of calls(file, "resourceActions")) {
