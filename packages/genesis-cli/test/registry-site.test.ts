@@ -198,13 +198,17 @@ describe("the dev server's save endpoint", () => {
     (plugin.configureServer as (s: unknown) => void)(server);
     return (body: string, headers: Record<string, string> = {}, method = "POST") =>
       new Promise<{ status: number; body: string }>((resolve) => {
-        const req = Object.assign(new EventEmitter(), { method, headers: { "content-type": "application/json", host: "localhost:5173", ...headers }, setEncoding: () => undefined });
+        const req = Object.assign(new EventEmitter(), { method, headers: { "content-type": "application/json", host: "localhost:5173", ...headers }, });
         const res = { statusCode: 0, setHeader: () => undefined, end: (text: string) => resolve({ status: res.statusCode, body: text }) };
         handler(req, res);
-        req.emit("data", body);
+        req.emit("data", Buffer.from(body));
         req.emit("end");
       });
   };
+
+  it("runs before the framework's own middleware, which would read the body too", () => {
+    expect(sitePlugin(makeApp(null, { "package.json": "{}" })).enforce).toBe("pre");
+  });
 
   it("saves a switch to genesis.config.json and answers with the new block", async () => {
     const root = makeApp(null, { "genesis.config.json": '{\n  "doctor": {}\n}\n' });

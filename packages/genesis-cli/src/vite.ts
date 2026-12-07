@@ -196,6 +196,8 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
   let wrote: string | undefined;
   const site: Plugin = {
     name: "genesis-registry:site",
+    // Before a framework's own dev middleware (React Router's answers every path), so the save is ours alone.
+    enforce: "pre",
     configResolved(config) {
       root = options.root ?? config.root;
       serving = config.command === "serve";
@@ -242,18 +244,17 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
           }
           if (host !== req.headers.host) return reply(403, "Not from this app.");
         } else if (origin === "null") return reply(403, "Not from this app.");
-        let body = "";
-        let tooBig = false;
-        req.setEncoding("utf8");
-        req.on("data", (chunk: string) => {
-          body += chunk;
-          if (body.length > MAX_BODY) tooBig = true;
+        const chunks: Buffer[] = [];
+        let size = 0;
+        req.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size <= MAX_BODY) chunks.push(chunk);
         });
         req.on("end", () => {
-          if (tooBig) return reply(413, "Too many changes at once.");
+          if (size > MAX_BODY) return reply(413, "Too many changes at once.");
           let changes: unknown;
           try {
-            changes = JSON.parse(body);
+            changes = JSON.parse(Buffer.concat(chunks).toString("utf8"));
           } catch {
             return reply(400, "Not JSON.");
           }
