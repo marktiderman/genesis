@@ -49,6 +49,8 @@ export const SITE_PAGES: SitePage[] = [
   { path: "/forms", title: "Forms playground", description: "Genesis Forms: a serializable form definition with logic, validation and a live inspector." },
   { path: "/forms-builder", title: "Form builder", description: "The visual Genesis Forms builder: questions, choices, show and hide logic." },
   { path: "/settings", title: "Settings", description: "A settings screen on Genesis components." },
+  { path: "/site-contents", title: "Site contents", description: "Every list the app has, generated from its code, with an editor that shows and hides them." },
+  { path: "/site-settings", title: "Site settings", description: "The site's settings page: its title, and how many lists are shown and hidden." },
   { path: "/demo", title: "Live demo", description: "A multi-tenant demo app on Genesis: three organizations, three roles, lists, record pages, forms, chat, an assistant and Genesis Data, in your browser." },
   { path: "/data", title: "Genesis Data", description: "An Airtable-style workspace over an app's own tables." },
   { path: "/platform-settings", title: "Genesis settings", description: "The in-app Settings screen: every setting and its source, health, Vault secrets and proposals, for platform admins; a tenant's or a person's own slice for everyone else." },

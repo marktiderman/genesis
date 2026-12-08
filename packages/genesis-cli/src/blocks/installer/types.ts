@@ -13,9 +13,14 @@
  *     supports: { routers: ["react-router", "tanstack-router"], bundlers: ["vite"] },
  *     install(app) {
  *       app.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
- *       app.addRoute({ path: "/site-contents", title: "Site contents", signedIn: true, imports: [...], body: "..." });
+ *       app.addRoute({ path: "/site-contents", title: "Site contents", admin: true, imports: [...], body: "..." });
  *     },
  *   };
+ *
+ * Where screens go and how they're guarded is the app's install profile (genesis.config.json
+ * `install`, written by `genesis install init`): its signed-in layout, its admin guard (on the
+ * screen and on the server), its menu. A screen the profile has no place or guard for is never
+ * written where anyone could open it: Genesis prints a step instead.
  */
 
 /** The web and native routers Genesis installs screens into. */
@@ -50,16 +55,55 @@ export interface InstallImport {
 }
 
 export interface InstallRoute {
-  /** The URL path, e.g. `/site-contents`. Static segments only. */
+  /** The URL path, e.g. `/site-contents` or `/site-contents/:id` (a `:name` segment is a parameter). */
   path: string;
   /** Shown in the plan and in the steps. */
   title: string;
   /** Under the app's signed-in layout (genesis.config.json `install.signedIn`). */
   signedIn?: boolean;
+  /** For the app's admins: signed in, and behind the profile's admin guard (`install.guard.admin`). */
+  admin?: boolean;
+  /** The feature the guard names (`{feature}` in the profile); default the block's id. */
+  feature?: string;
   /** What the screen file imports; module ids starting `~/` are under the app's source folder. */
   imports?: InstallImport[];
   /** The screen component's body: statements ending in a `return` of JSX. */
   body: string;
+}
+
+/**
+ * A route on the app's own server that answers a request (an API route, a React Router resource
+ * route). Its imports load on the first request, so nothing of them reaches the browser bundle.
+ */
+export interface InstallServerRoute {
+  /** The URL path, e.g. `/api/genesis/site`. Static segments only. */
+  path: string;
+  title: string;
+  /** Only for the app's admins: `{authorize}` in `handler` is the profile's server check (`install.guard.admin.server.authorize`). */
+  admin?: boolean;
+  /** Loaded on the first request; module ids starting `~/` are under the app's source folder. */
+  imports?: InstallImport[];
+  /** An expression of a `(request: Request) => Response | Promise<Response>`, in the scope of `imports`. */
+  handler: string;
+  /** The methods it answers; default GET and HEAD. */
+  methods?: string[];
+}
+
+/** A menu entry, written into the app's menu list (genesis.config.json `install.menu`). */
+export interface InstallMenuItem {
+  /** Also how Genesis knows it's there already. */
+  id: string;
+  title: string;
+  path: string;
+  /** Goes in the admins' list (`install.menu.adminList`). */
+  admin?: boolean;
+}
+
+/** How the app's screens call its own server as the signed-in person (`install.guard.admin.server.fetch`). */
+export interface InstallFetch {
+  imports: InstallImport[];
+  /** An expression of a fetch: `authedFetch`. */
+  call: string;
 }
 
 export interface InstallVitePlugin {
@@ -78,6 +122,12 @@ export interface InstallApp {
   readonly block: string;
   /** Add a screen at a URL, written as the app's router expects. */
   addRoute(route: InstallRoute): void;
+  /** Add a route on the app's own server. Needs a server (SSR) and, with `admin`, the profile's server check. */
+  addServerRoute(route: InstallServerRoute): void;
+  /** Add an entry to the app's menu. */
+  addMenuItem(item: InstallMenuItem): void;
+  /** How screens fetch the app's server as the signed-in person; null when the app uses plain `fetch` (cookies). */
+  readonly fetch: InstallFetch | null;
   /** Add a plugin to the bundler's config (an import, and a call in `plugins`). */
   addVitePlugin(plugin: InstallVitePlugin): void;
   /** Add a `/// <reference types>` line to the app's Genesis types file. */

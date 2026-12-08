@@ -3,17 +3,42 @@
  * Genesis supports (React Router's route config, TanStack Router's file routes, Vite's config).
  * Every call plans a change against an in-memory view of the app, so later calls see earlier ones;
  * `genesis add` prints the plan and writes it after the plan is accepted (installer/run.ts).
+ *
+ * Edits to the app's own files are parsed (installer/edit.ts): one that can't find its place
+ * becomes a step. Where screens go, how they're guarded and where their menu entries go is the
+ * app's install profile (genesis.config.json `install`); a screen with no place or guard there is
+ * never written where anyone could open it.
  */
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { safeRelative } from "../manifest.js";
-import type { AppSetup, InstallApp, InstallImport, InstallRoute, InstallVitePlugin } from "./types.js";
+import { addReactRoute, addToList, addVitePlugin as addVitePluginEdit, configLiteral, routeRegistered } from "./edit.js";
+import type { AppSetup, InstallApp, InstallFetch, InstallImport, InstallMenuItem, InstallRoute, InstallServerRoute, InstallVitePlugin } from "./types.js";
 
 /** A planned change: a new file, an edit, or a step for the person. */
 export type InstallOp =
   | { kind: "create"; path: string; content: string; note?: string }
   | { kind: "edit"; path: string; content: string; note: string }
   | { kind: "step"; text: string };
+
+/** A guard: what a screen file imports and the code that guards it. `{feature}`, `{path}` and `{title}` are filled in. */
+export interface InstallGuard {
+  imports?: InstallImport[];
+  /**
+   * TanStack Router: route options, written into `createFileRoute(id)({ …, component })`
+   * (`beforeLoad: requireAccess("{feature}")`). React Router: module statements, written after
+   * the imports (`export const clientLoader = requireAdmin("{feature}");`).
+   */
+  route: string;
+  /** The same check on the server, for the routes that answer requests. */
+  server?: {
+    imports?: InstallImport[];
+    /** An expression of a `(request: Request) => boolean | Response | Promise<boolean | Response>`. */
+    authorize: string;
+    /** How screens call those routes as the signed-in person, when cookies don't carry the session. */
+    fetch?: InstallFetch;
+  };
+}
 
 /** How the app wants blocks installed: genesis.config.json `install`. */
 export interface InstallConfig {
@@ -23,117 +48,88 @@ export interface InstallConfig {
    * (`routes/_layout.tsx`).
    */
   signedIn?: string;
+  /** Where admin screens go, the same way; default `signedIn`. */
+  admin?: string;
+  /** The feature registry's owner for a block's entry; default the app's most common owner. */
+  owner?: string;
+  guard?: { admin?: InstallGuard };
+  /** The app's menu: the file, the list a block's entries join, and how an entry is written. */
+  menu?: {
+    file: string;
+    list: string;
+    /** The admins' list, for admin entries. */
+    adminList?: string;
+    /** An entry, with `{id}`, `{title}`, `{path}` and `{feature}` filled in. */
+    entry: string;
+  };
 }
 
-export function readInstallConfig(root: string): InstallConfig {
+export const CONFIG_FILE = "genesis.config.json";
+
+/** The app's install profile; null when it has none. */
+export function readInstallConfig(root: string): InstallConfig | null {
   try {
-    const install = (JSON.parse(readFileSync(path.join(root, "genesis.config.json"), "utf8")) as { install?: InstallConfig }).install;
-    return install && typeof install === "object" ? install : {};
+    const install = (JSON.parse(readFileSync(path.join(root, CONFIG_FILE), "utf8")) as { install?: InstallConfig }).install;
+    return install && typeof install === "object" ? install : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
 const pascal = (text: string) => text.replace(/[^A-Za-z0-9]+(.)?/g, (_m, c: string | undefined) => (c ? c.toUpperCase() : "")).replace(/^./, (c) => c.toUpperCase());
 const segmentsOf = (url: string) => url.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
 const posix = (p: string) => p.split(path.sep).join("/");
+const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 
-function importLines(imports: InstallImport[], fromFile: string, sourceDir: string, already: InstallImport[] = []): string[] {
-  // One line per module: the router's own import and the block's merge.
+/** A module id as a file imports it: `~/x` is under the source folder, relative to the file. */
+function moduleId(from: string, fromFile: string, sourceDir: string): string {
+  if (!from.startsWith("~/")) return from;
+  const rel = posix(path.relative(path.dirname(fromFile), path.join(sourceDir, from.slice(2))));
+  return rel.startsWith(".") ? rel : `./${rel}`;
+}
+
+/** Imports merged by module: `{ from, names, default }` per module, in first-seen order. */
+function mergeImports(imports: InstallImport[], fromFile: string, sourceDir: string): { from: string; names: string[]; default?: string }[] {
   const byModule = new Map<string, { names: Set<string>; default?: string }>();
-  for (const i of [...already, ...imports]) {
-    let from = i.from;
-    if (from.startsWith("~/")) {
-      const rel = posix(path.relative(path.dirname(fromFile), path.join(sourceDir, from.slice(2))));
-      from = rel.startsWith(".") ? rel : `./${rel}`;
-    }
+  for (const i of imports) {
+    const from = moduleId(i.from, fromFile, sourceDir);
     const entry = byModule.get(from) ?? { names: new Set<string>() };
     for (const n of i.names ?? []) entry.names.add(n);
     if (i.default) entry.default = i.default;
     byModule.set(from, entry);
   }
-  return [...byModule].map(([from, e]) => {
-    const parts = [e.default, e.names.size ? `{ ${[...e.names].join(", ")} }` : undefined].filter(Boolean).join(", ");
-    return `import ${parts} from ${JSON.stringify(from)};`;
+  return [...byModule].map(([from, e]) => ({ from, names: [...e.names], ...(e.default ? { default: e.default } : {}) }));
+}
+
+function importLines(imports: InstallImport[], fromFile: string, sourceDir: string): string[] {
+  return mergeImports(imports, fromFile, sourceDir).map((e) => {
+    const parts = [e.default, e.names.length ? `{ ${e.names.join(", ")} }` : undefined].filter(Boolean).join(", ");
+    return `import ${parts} from ${JSON.stringify(e.from)};`;
   });
 }
 
-/** Insert a line after the last import, or at the top. */
-function afterImports(text: string, line: string): string {
-  const re = /^import\b[\s\S]*?(?:from\s*)?["'][^"']+["'];?[ \t]*$/gm;
-  let end = -1;
-  for (let m = re.exec(text); m; m = re.exec(text)) end = m.index + m[0].length;
-  return end < 0 ? `${line}\n${text}` : `${text.slice(0, end)}\n${line}${text.slice(end)}`;
+/** The same imports, loaded on first use: `const [{ a }, { default: b }] = await Promise.all([import("x"), import("y")]);`. */
+function lazyImports(imports: InstallImport[], fromFile: string, sourceDir: string): string | null {
+  const merged = mergeImports(imports, fromFile, sourceDir);
+  if (!merged.length) return null;
+  const patterns = merged.map((e) => `{ ${[e.default ? `default: ${e.default}` : undefined, ...e.names].filter(Boolean).join(", ")} }`);
+  return `const [${patterns.join(", ")}] = await Promise.all([${merged.map((e) => `import(${JSON.stringify(e.from)})`).join(", ")}]);`;
 }
 
-/**
- * The text with comments blanked, and with `strings` the insides of string literals too: the same
- * length and line breaks, so a search over it finds positions in the text itself, never in a comment.
- */
-export function blankComments(text: string, strings = false): string {
-  let out = "";
-  let i = 0;
-  while (i < text.length) {
-    const c = text[i]!;
-    const n = text[i + 1];
-    if (c === '"' || c === "'" || c === "`") {
-      let j = i + 1;
-      while (j < text.length && text[j] !== c && !(c !== "`" && text[j] === "\n")) j += text[j] === "\\" ? 2 : 1;
-      const inner = text.slice(i + 1, Math.min(j, text.length));
-      out += c + (strings ? inner.replace(/[^\n]/g, " ") : inner) + (j < text.length ? text[j] : "");
-      i = j + 1;
-      continue;
-    }
-    if (c === "/" && n === "/") {
-      const j = text.indexOf("\n", i);
-      const stop = j < 0 ? text.length : j;
-      out += " ".repeat(stop - i);
-      i = stop;
-      continue;
-    }
-    if (c === "/" && n === "*") {
-      const j = text.indexOf("*/", i + 2);
-      const stop = j < 0 ? text.length : j + 2;
-      out += text.slice(i, stop).replace(/[^\n]/g, " ");
-      i = stop;
-      continue;
-    }
-    out += c;
-    i++;
-  }
-  return out;
+/** A place the profile names: a plain path inside the app, or nothing. */
+function place(value: string | undefined, key: string): string | undefined {
+  const p = value?.replace(/^\.\//, "").replace(/^\/+|\/+$/g, "");
+  if (p !== undefined && !safeRelative(p)) throw new Error(`${CONFIG_FILE} install.${key}: ${JSON.stringify(value)} isn't a plain path inside the app`);
+  return p;
 }
-
-/** The object keys a position sits inside, innermost first: at the `[` of `{ worker: { plugins: [`, `["worker"]`. */
-function enclosingKeys(code: string, index: number): string[] {
-  const keys: string[] = [];
-  let depth = 0;
-  for (let i = index - 1; i >= 0; i--) {
-    const c = code[i]!;
-    if (c === "}" || c === "]" || c === ")") depth++;
-    else if (c === "{" || c === "[" || c === "(") {
-      if (depth > 0) {
-        depth--;
-        continue;
-      }
-      const key = /([A-Za-z_$][\w$]*)\s*:\s*$/.exec(code.slice(Math.max(0, i - 80), i))?.[1];
-      if (key) keys.push(key);
-    }
-  }
-  return keys;
-}
-
-/** `plugins` lists that aren't the app's own: a worker's, the dependency optimizer's, Rollup's. */
-const NOT_APP_PLUGINS = new Set(["worker", "optimizeDeps", "esbuildOptions", "rollupOptions", "rolldownOptions"]);
-const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-const ROUTES_IMPORT = /import\s*\{([^}]*)\}\s*from\s*["']@react-router\/dev\/routes["']/;
 
 export interface PlannedInstall {
   ops: InstallOp[];
   api: InstallApp;
 }
 
-export function createInstallContext(root: string, block: string, setup: AppSetup, config: InstallConfig = readInstallConfig(root)): PlannedInstall {
+export function createInstallContext(root: string, block: string, setup: AppSetup, profile: InstallConfig | null = readInstallConfig(root)): PlannedInstall {
+  const config = profile ?? {};
   const ops: InstallOp[] = [];
   const view = new Map<string, string | null>();
   /** Every path an installer touches stays inside the app: refused before anything is planned. */
@@ -162,80 +158,159 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
     else ops.push({ kind: "edit", path: p, content, note });
   };
   const step = (text: string) => void ops.push({ kind: "step", text });
-  // Where signed-in screens go: a plain path inside the app, or nothing.
-  const signedInPlace = config.signedIn?.replace(/^\.\//, "").replace(/^\/+|\/+$/g, "");
-  if (signedInPlace !== undefined && !safeRelative(signedInPlace)) throw new Error(`genesis.config.json install.signedIn: ${JSON.stringify(config.signedIn)} isn't a plain path inside the app`);
+  const signedInPlace = place(config.signedIn, "signedIn");
+  const adminPlace = place(config.admin, "admin") ?? signedInPlace;
+  const adminGuard = config.guard?.admin;
+  const profileStep = profile ? `say where in ${CONFIG_FILE} ("install")` : `run genesis install init to write this app's install profile (${CONFIG_FILE} "install")`;
+  const again = `then run genesis add ${block} again`;
+
+  /** A route's files: one name per segment, `:name` as `$name`, and a parent route of the same block un-nested. */
+  const routeName = (segments: string[], folder: string): string[] =>
+    segments.map((s, i) => {
+      const name = s.startsWith(":") ? `$${s.slice(1)}` : s;
+      // TanStack nests `a.$id.tsx` inside `a.tsx`, which would then have to render an outlet: `a_` doesn't.
+      const parent = `${folder}/${segments.slice(0, i + 1).map((x) => (x.startsWith(":") ? `$${x.slice(1)}` : x)).join(".")}.tsx`;
+      return setup.router === "tanstack-router" && i < segments.length - 1 && read(parent) !== null ? `${name}_` : name;
+    });
 
   const addRoute = (route: InstallRoute) => {
     const segments = segmentsOf(route.path);
-    if (!segments.length || segments.some((s) => !/^[A-Za-z0-9_-]+$/.test(s))) throw new Error(`${block}: addRoute takes a path of plain segments, not ${JSON.stringify(route.path)}`);
+    if (!segments.length || segments.some((s) => !/^:?[A-Za-z0-9_-]+$/.test(s))) throw new Error(`${block}: addRoute takes a path of plain or :parameter segments, not ${JSON.stringify(route.path)}`);
     const ident = pascal(route.title);
     const name = `${/^[A-Za-z_$]/.test(ident) ? ident : `Screen${ident}`}Page`;
-    const signedIn = route.signedIn ? signedInPlace : undefined;
-    // A signed-in screen is never put where anyone can open it: without a place for it, a step.
-    const nowhere = `${route.path} (${route.title}) is for signed-in people, so it wasn't added: say where signed-in screens go in genesis.config.json ("install": { "signedIn": … }) and run genesis add ${block} again, or add it under your signed-in layout yourself.`;
-    if (route.signedIn && !signedIn) return step(nowhere);
+    const signedIn = route.admin ? adminPlace : route.signedIn ? signedInPlace : undefined;
+    const who = route.admin ? "for the app's admins" : "for signed-in people";
+    // Never put where anyone can open it: without a place or a guard, a step.
+    if ((route.signedIn || route.admin) && !signedIn) return step(`${route.path} (${route.title}) is ${who}, so it wasn't added: ${profileStep} signed-in screens go ("signedIn"), ${again}. Or add it under your signed-in layout yourself.`);
+    if (route.admin && !adminGuard) return step(`${route.path} (${route.title}) is ${who}, so it wasn't added: ${profileStep} how admin screens are guarded ("guard": { "admin": … }), ${again}.`);
+    const values = { feature: route.feature ?? block, path: route.path, title: route.title };
+    const guard = route.admin ? adminGuard : undefined;
+    const imports = [...(guard?.imports ?? []), ...(route.imports ?? [])];
     if (setup.router === "react-router") {
-      const file = `${setup.routesDir}/${segments.join(".")}.tsx`;
-      const config_ = setup.routesConfig!;
-      const text = read(config_) ?? "";
-      const comments = blankComments(text);
-      const code = blankComments(text, true);
-      const target = posix(path.relative(path.dirname(config_), file));
-      const registered = new RegExp(`["'](?:\\./)?${escapeRe(target)}["']`).test(comments);
+      const folder = setup.routesDir!;
+      const file = `${folder}/${routeName(segments, folder).join(".")}.tsx`;
+      const routes = setup.routesConfig!;
+      const text = read(routes) ?? "";
+      const target = posix(path.relative(path.dirname(routes), file));
+      const registered = routeRegistered(text, target);
+      if (typeof registered === "string") return step(`Add ${route.path} yourself: ${routes} ${registered}.`);
       const exists = read(file) !== null;
       if (registered && exists) return;
-      if (registered || exists) return step(`${route.path}: ${exists ? file : `its route in ${config_}`} is already there and the other half isn't; left alone.`);
-      const entry = `route(${JSON.stringify(segments.join("/"))}, ${JSON.stringify(target)}),`;
-      // Into the signed-in layout's children, else (a public screen) the top-level list.
-      let anchor = -1;
-      if (signedIn) {
-        const layout = new RegExp(`layout\\(\\s*(["'])(?:\\./)?${escapeRe(signedIn)}\\1\\s*,\\s*\\[`).exec(comments);
-        if (!layout) return step(`${nowhere} (${config_} has no layout("${signedIn}", [...]).)`);
-        anchor = layout.index + layout[0].length - 1;
-      } else {
-        const list = /export\s+default\s*\[/.exec(code);
-        anchor = list ? list.index + list[0].length - 1 : -1;
-      }
-      if (anchor < 0) return step(`Add ${route.path} yourself: ${config_}'s route list wasn't found (add ${entry}).`);
-      // `route` must be imported as itself from @react-router/dev/routes.
-      const imported = ROUTES_IMPORT.exec(comments);
-      const names = imported ? imported[1]!.split(",").map((n) => n.trim().replace(/^type\s+/, "")).filter(Boolean) : [];
-      if (names.some((n) => /^route\s+as\s+/.test(n))) return step(`Add ${route.path} yourself: ${config_} imports route under another name (add ${entry} with it).`);
-      const indent = /\n([ \t]*)\S/.exec(text.slice(anchor + 1))?.[1] ?? "  ";
-      let next = `${text.slice(0, anchor + 1)}\n${indent}${entry}${text.slice(anchor + 1)}`;
-      if (!names.includes("route")) {
-        if (imported) {
-          const brace = imported.index + imported[0].indexOf("{") + 1;
-          next = `${next.slice(0, brace)} route,${next.slice(brace)}`;
-        } else next = afterImports(next, `import { route } from "@react-router/dev/routes";`);
-      }
-      const body = [header(`the block's ${route.path} screen`), ...importLines(route.imports ?? [], file, setup.sourceDir), "", `export default function ${name}() {`, route.body.replace(/^/gm, "  "), "}", ""].join("\n");
-      create(file, body, "screen");
-      edit(config_, next, `adds ${route.path}`);
+      if (registered || exists) return step(`${route.path}: ${exists ? file : `its route in ${routes}`} is already there and the other half isn't; left alone.`);
+      // React Router: the place is the layout module as the route config names it.
+      const result = addReactRoute(text, { path: segments.join("/"), file: target, ...(signedIn ? { layout: signedIn } : {}) });
+      if ("why" in result) return step(`Add ${route.path} (${route.title}) yourself: ${routes} ${result.why}.${signedIn ? ` (${CONFIG_FILE} install.${route.admin && config.admin ? "admin" : "signedIn"} names ${signedIn}.)` : ""}`);
+      const body = [
+        header(`the block's ${route.path} screen`),
+        ...importLines(imports, file, setup.sourceDir),
+        ...(guard ? ["", fill(guard.route, values)] : []),
+        "",
+        `export default function ${name}() {`,
+        route.body.replace(/^(?=.)/gm, "  "),
+        "}",
+        "",
+      ].join("\n");
+      create(file, body, guard ? "screen, behind the admin guard" : "screen");
+      edit(routes, result.text, `adds ${route.path}`);
       return;
     }
     if (setup.router === "tanstack-router") {
       const folder = signedIn ? `${setup.routesDir}/${signedIn}` : setup.routesDir!;
-      const file = `${folder}/${segments.join(".")}.tsx`;
-      const id = `/${[...(signedIn ? signedIn.split("/") : []), ...segments].join("/")}`;
+      const names = routeName(segments, folder);
+      const file = `${folder}/${names.join(".")}.tsx`;
+      const id = `/${[...(signedIn ? signedIn.split("/") : []), ...names].join("/")}`;
       // A file route is its own registration: there already, nothing to do.
       if (read(file) !== null) return;
+      const options = [...(guard ? [fill(guard.route, values).trim().replace(/,$/, "")] : []), `component: ${name}`];
       const body = [
         header(`the block's ${route.path} screen`),
-        ...importLines(route.imports ?? [], file, setup.sourceDir, [{ from: "@tanstack/react-router", names: ["createFileRoute"] }]),
+        ...importLines([{ from: "@tanstack/react-router", names: ["createFileRoute"] }, ...imports], file, setup.sourceDir),
         "",
-        `export const Route = createFileRoute(${JSON.stringify(id)})({ component: ${name} });`,
+        options.length === 1 ? `export const Route = createFileRoute(${JSON.stringify(id)})({ ${options[0]} });` : `export const Route = createFileRoute(${JSON.stringify(id)})({\n${options.map((o) => `  ${o.replace(/\n/g, "\n  ")},`).join("\n")}\n});`,
         "",
         `function ${name}() {`,
-        route.body.replace(/^/gm, "  "),
+        route.body.replace(/^(?=.)/gm, "  "),
         "}",
         "",
       ].join("\n");
-      create(file, body, "screen");
+      create(file, body, guard ? "screen, behind the admin guard" : "screen");
       return;
     }
-    step(`Add a ${route.path} screen (${route.title})${route.signedIn ? ", for signed-in people only" : ""}: Genesis doesn't install screens into this app's router${setup.router ? ` (${setup.router})` : ""}.`);
+    step(`Add a ${route.path} screen (${route.title})${route.admin ? ", for the app's admins only" : route.signedIn ? ", for signed-in people only" : ""}: Genesis doesn't install screens into this app's router${setup.router ? ` (${setup.router})` : ""}.`);
+  };
+
+  const addServerRoute = (route: InstallServerRoute) => {
+    const segments = segmentsOf(route.path);
+    if (!segments.length || segments.some((s) => !/^[A-Za-z0-9_-]+$/.test(s))) throw new Error(`${block}: addServerRoute takes a path of plain segments, not ${JSON.stringify(route.path)}`);
+    const server = route.admin ? adminGuard?.server : undefined;
+    if (route.admin && !server) return step(`${route.path} (${route.title}) answers only the app's admins, so it wasn't added: ${profileStep} how the server checks an admin ("guard": { "admin": { "server": { "authorize": … } } }), ${again}.`);
+    const imports = [...(server?.imports ?? []), ...(route.imports ?? [])];
+    const handler = fill(route.handler, { authorize: server?.authorize ?? "() => false" });
+    const methods = route.methods ?? ["GET", "HEAD"];
+    const lazy = (file: string) =>
+      [
+        `let handler: ((request: Request) => Response | Promise<Response>) | undefined;`,
+        "",
+        `// Loaded on the first request, so none of it reaches the browser.`,
+        `async function handle(request: Request): Promise<Response> {`,
+        `  if (!handler) {`,
+        ...(lazyImports(imports, file, setup.sourceDir) ? [`    ${lazyImports(imports, file, setup.sourceDir)}`] : []),
+        `    handler = ${handler.replace(/\n/g, "\n    ")};`,
+        `  }`,
+        `  return handler(request);`,
+        `}`,
+      ].join("\n");
+    if (setup.router === "react-router") {
+      const ssr = ["react-router.config.ts", "react-router.config.js", "react-router.config.mjs"].map((f) => read(f)).find((t) => t !== null);
+      if (ssr && configLiteral(ssr, "ssr") === false) return step(`${route.path} (${route.title}) needs a server, and this app is built without one (react-router.config: ssr: false): serve it from your API, or turn SSR on and run genesis add ${block} again.`);
+      const file = `${setup.routesDir}/${segments.join(".")}.ts`;
+      const routes = setup.routesConfig!;
+      const target = posix(path.relative(path.dirname(routes), file));
+      if (read(file) !== null) return void (routeRegistered(read(routes) ?? "", target) === true || step(`${route.path}: ${file} is there and isn't in ${routes}; left alone.`));
+      const result = addReactRoute(read(routes) ?? "", { path: segments.join("/"), file: target });
+      if ("why" in result) return step(`Add ${route.path} (${route.title}) yourself: ${routes} ${result.why}.`);
+      if (!result.changed) return step(`${route.path}: ${routes} has it and ${file} isn't there; left alone.`);
+      const exports = methods.includes("GET") || methods.includes("HEAD") ? [`export const loader = ({ request }: { request: Request }) => handle(request);`] : [];
+      if (methods.some((m) => m !== "GET" && m !== "HEAD")) exports.push(`export const action = ({ request }: { request: Request }) => handle(request);`);
+      create(file, [header(`the block's ${route.path} route`), lazy(file), "", ...exports, ""].join("\n"), route.admin ? "server route, admins only" : "server route");
+      edit(routes, result.text, `adds ${route.path}`);
+      return;
+    }
+    if (setup.router === "tanstack-router") {
+      const deps = appDependencies(root);
+      if (!deps["@tanstack/react-start"] && !deps["@tanstack/start"]) return step(`${route.path} (${route.title}) needs a server, and this app isn't on TanStack Start: serve it from your API.`);
+      const file = `${setup.routesDir}/${segments.join("/")}.ts`;
+      if (read(file) !== null) return;
+      create(
+        file,
+        [
+          header(`the block's ${route.path} route`),
+          `import { createFileRoute } from "@tanstack/react-router";`,
+          "",
+          lazy(file),
+          "",
+          `export const Route = createFileRoute(${JSON.stringify(`/${segments.join("/")}`)})({`,
+          `  server: { handlers: { ${methods.map((m) => `${m}: ({ request }) => handle(request)`).join(", ")} } },`,
+          `});`,
+          "",
+        ].join("\n"),
+        route.admin ? "server route, admins only" : "server route",
+      );
+      return;
+    }
+    step(`Add a ${route.path} route on your server (${route.title}): Genesis doesn't install server routes into this app${setup.router ? ` (${setup.router})` : ""}.`);
+  };
+
+  const addMenuItem = (item: InstallMenuItem) => {
+    const menu = config.menu;
+    const list = item.admin ? menu?.adminList : menu?.list;
+    if (!menu || !list) return step(`Add ${item.title} (${item.path}) to your ${item.admin ? "admins' " : ""}menu: ${profileStep} the menu is ("menu": { "file", "list"${item.admin ? ', "adminList"' : ""}, "entry" }).`);
+    const text = read(inside(menu.file));
+    if (text === null) return step(`Add ${item.title} (${item.path}) to your menu: ${menu.file} (${CONFIG_FILE} install.menu.file) isn't there.`);
+    const entry = fill(menu.entry, { id: item.id, title: item.title, path: item.path, feature: item.id });
+    const result = addToList(text, list, entry, item.id);
+    if ("why" in result) return step(`Add ${item.title} (${item.path}) to ${menu.file} yourself: ${result.why}. The entry: ${entry}`);
+    if (result.changed) edit(menu.file, result.text, `adds ${item.title} to ${list}`);
   };
 
   const addVitePlugin = (plugin: InstallVitePlugin) => {
@@ -243,26 +318,9 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
     const file = setup.bundlerConfig;
     const yourself = (why: string) => step(`Add ${call} (import { ${plugin.name} } from "${plugin.from}") to ${file ?? "the bundler config"}'s plugins: ${why}.`);
     if (setup.bundler !== "vite" || !file) return yourself("Genesis doesn't edit this app's bundler config");
-    const text = read(file) ?? "";
-    const code = blankComments(text, true);
-    if (new RegExp(`\\b${escapeRe(plugin.name)}\\s*\\(`).test(code)) return;
-    // The app's own plugins list: exactly one, not a worker's, the optimizer's or Rollup's.
-    const lists = [...code.matchAll(/\bplugins\s*:\s*\[/g)].filter((m) => !enclosingKeys(code, m.index).some((k) => NOT_APP_PLUGINS.has(k)));
-    if (lists.length !== 1) return yourself(lists.length ? "it has more than one plugins list" : "no plugins list was found");
-    const at = lists[0]!.index + lists[0]![0].length - 1;
-    // A list on its own lines gets a line at its own indentation; a one-line list gets the call first.
-    const multiline = /^[ \t]*\r?\n/.test(text.slice(at + 1));
-    const indent = /^[ \t]*\r?\n([ \t]*)/.exec(text.slice(at + 1))?.[1] || "    ";
-    let next = `${text.slice(0, at + 1)}${multiline ? `\n${indent}${call},` : `${call}, `}${text.slice(at + 1)}`;
-    // The import, merged into one from the same module (above the list, so the list's place holds).
-    const fromRe = new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*["']${escapeRe(plugin.from)}["']`);
-    const existing = fromRe.exec(blankComments(next));
-    if (existing) {
-      const names = existing[1]!.split(",").map((n) => n.trim()).filter(Boolean);
-      const close = existing.index + existing[0].indexOf("}");
-      if (!names.includes(plugin.name)) next = `${next.slice(0, close).replace(/\s*$/, "")}${names.length ? "," : ""} ${plugin.name} ${next.slice(close)}`;
-    } else next = afterImports(next, `import { ${plugin.name} } from ${JSON.stringify(plugin.from)};`);
-    edit(file, next, `adds ${call}`);
+    const result = addVitePluginEdit(read(file) ?? "", { from: plugin.from, name: plugin.name, call });
+    if ("why" in result) return yourself(result.why);
+    if (result.changed) edit(file, result.text, `adds ${call}`);
   };
 
   const typesFile = `${setup.sourceDir}/genesis-env.d.ts`;
@@ -283,7 +341,10 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
   const api: InstallApp = {
     setup,
     block,
+    fetch: adminGuard?.server?.fetch ?? null,
     addRoute,
+    addServerRoute,
+    addMenuItem,
     addVitePlugin,
     addTypes,
     addFile,
@@ -291,4 +352,13 @@ export function createInstallContext(root: string, block: string, setup: AppSetu
     step,
   };
   return { ops, api };
+}
+
+function appDependencies(root: string): Record<string, string> {
+  try {
+    const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as Record<string, Record<string, string> | undefined>;
+    return { ...pkg.dependencies, ...pkg.devDependencies };
+  } catch {
+    return {};
+  }
 }

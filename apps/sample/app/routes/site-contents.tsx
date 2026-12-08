@@ -1,6 +1,5 @@
 // Site contents: every list this app has, generated from its code (genesis-ui SiteContents over the
-// `virtual:genesis/site` manifest); Edit visibility saves to genesis.config.json in `vite dev`.
-import manifest from "virtual:genesis/site";
+// site `useSite()` loads); Edit visibility saves to genesis.config.json in `vite dev`.
 import { useNavigate, useSearchParams } from "react-router";
 import { Settings } from "lucide-react";
 import { Button } from "@marktiderman/genesis-ui";
@@ -10,11 +9,12 @@ import { useSite } from "../lib/site-contents";
 export default function SiteContentsPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { site, save } = useSite();
+  const { manifest, site, save, error } = useSite();
   return (
     <SiteContents
       key={params.get("edit") ?? "view"}
       manifest={manifest}
+      error={error}
       site={site}
       onHiddenChange={save}
       defaultEditing={params.get("edit") === "hidden" ? ("hidden" as const) : params.has("edit")}
@@ -28,5 +28,3 @@ export default function SiteContentsPage() {
     />
   );
 }
-
-

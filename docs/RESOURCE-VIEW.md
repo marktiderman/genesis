@@ -1379,12 +1379,25 @@ settings". Two layers:
 1. **Generated.** `genesis registry build` writes a site manifest beside the registry
    (site.json): each view the app wrote is a list (one per table; the table's other views are
    named on it), with its menu entries, routes, record views, actions and feature, and each table
-   with no view is a default list (`toDefaultView` makes it one). `genesisRegistry()` serves it to
-   the app as `virtual:genesis/site` (an empty manifest before the first build).
+   with no view is a default list (`toDefaultView` makes it one). The app loads it through
+   `virtual:genesis/site` (below); it is never in the app's bundle.
 2. **Crafted.** The `site` block of genesis.config.json (a `SiteDefinition`), in code review,
    names, describes and groups lists, says which tables are plumbing (`system`, added to Genesis's
    `SYSTEM_PATTERNS`: audit trails, logs, deliveries, versions, and every schema but `public`), and
    turns each list on or off (`hidden`). With nothing said, a list is on and a system table is off.
+
+**Where the app reads it.** The inventory names every table, route and source file, so it isn't
+built into the browser bundle: `virtual:genesis/site` (from `genesisRegistry()`) holds no data,
+only `loadSite()`, which fetches it. In `vite dev` it comes from the dev server (this computer
+only, with the served module's token); in the live app from an admin-only route on the app's own
+server, `/api/genesis/site` (`siteRoute` to name another), which answers with
+`createSiteHandler({ site: serverSite, authorize })` (genesis-core/resource-view):
+`serverSite` from `virtual:genesis/site/server` (server-side only; a browser import fails the
+build) and `authorize` the app's admin check of the request. The handler sends the live copy
+(`toLiveSite`: no source paths, and nothing of tables outside `public`), `private, no-store`, and
+answers 403 to anyone `authorize` refuses. An app whose inventory is public anyway (the Genesis
+sample, a static site with no server) can build the live copy in with `genesisRegistry({
+publicSite: true })`.
 
 `resolveSiteLists(manifest, site)` puts them together. `<SiteContents>` (genesis-ui/data) shows
 the lists that are shown, filtered by type (lists, no view yet, system), with nothing to change.
@@ -1399,28 +1412,42 @@ served module carries. That keeps out other computers and other sites open in th
 program on the same computer is trusted, as it is by the rest of the dev server. The plugin reads
 site.json beside genesis.config.json's `registry.out`, where its own builds write it (a
 `genesis registry build --out` elsewhere writes beside that path instead). `<SiteSettings>` is the site's settings page (General and Site contents from the manifest;
-Features, People, Look and Recycle bin are the app's). `ListSettings` takes `siteVisibility` for
-its "Show in Site contents" switch. Off is presentation only: the list stays in the app, its menus
+Features, People, Look and Recycle bin are the app's). `<SiteListPage>` is one list's page
+(`/site-contents/:id`): the full `ListSettings` when the app passes the list's `view`, else what
+the manifest knows of it (table, columns, menus, routes, actions), with a way back and a way in
+(`siteListPath`: its menu entry, else a route without parameters). `ListSettings` takes
+`siteVisibility` for its "Show in Site contents" switch. Off is presentation only: the list stays in the app, its menus
 and its access.
 
 `genesis add site-contents` (the block genesis-ui declares) installs it. In a React Router or
-TanStack Router app on Vite, its installer writes everything: `genesisRegistry()` in vite.config,
-the module's types (`/// <reference types="@marktiderman/genesis-cli/site" />` in
-`<source>/genesis-env.d.ts`), one hook made with `createSiteStore` (`<source>/lib/genesis-site.ts`),
-which keeps every page on the last save, and the two pages, under the signed-in screens' place in
-genesis.config.json (`"install": { "signedIn": … }`; without it the pages aren't added). Putting
-them behind the app's admin access rule and in its menu is left to the app. In any other setup it
-prints those steps. How installers work: genesis-cli's README, "A block's installer".
+TanStack Router app on Vite, its installer writes everything the Genesis sample has:
+`genesisRegistry()` in vite.config, the modules' types (`/// <reference
+types="@marktiderman/genesis-cli/site" />` in `<source>/genesis-env.d.ts`), one hook made with
+`createSiteStore` (`<source>/lib/genesis-site.ts`), which loads the site once and keeps every page
+on the last save, the admin-only `/api/genesis/site` route, the three pages (`/site-contents`,
+`/site-contents/:id`, `/site-settings`) and their admin menu entries. Where they go and how they're
+guarded is the app's install profile (genesis.config.json `install`): without its admin guard, the
+pages and the route aren't added, and a step says so. In any other setup it prints those steps.
+How installers and the profile work: genesis-cli's README, "A block's installer".
 
 ```tsx
-// site.ts: import { siteDefinition, setListsHidden } from "virtual:genesis/site";
+// lib/genesis-site.ts
+import { loadSite, setListsHidden } from "virtual:genesis/site";
 import { createSiteStore, SiteContents } from "@marktiderman/genesis-ui/data";
 
-export const useSite = createSiteStore(siteDefinition, setListsHidden);
+export const useSite = createSiteStore(loadSite, setListsHidden);
 
-// The page: import manifest from "virtual:genesis/site";
-const { site, save } = useSite();
-<SiteContents manifest={manifest} site={site} onHiddenChange={save ?? undefined} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
+// The page: null while it loads; `save` is null in the live app.
+const { manifest, site, save, error } = useSite();
+<SiteContents manifest={manifest} error={error} site={site} onHiddenChange={save} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />;
+```
+
+```ts
+// The live app's route (a TanStack Start server handler, a React Router loader): admins only.
+import { createSiteHandler } from "@marktiderman/genesis-core/resource-view";
+import { serverSite } from "virtual:genesis/site/server";
+
+export const handle = createSiteHandler({ site: serverSite, authorize: (request) => isAdmin(request) });
 ```
 
 ## Custom views

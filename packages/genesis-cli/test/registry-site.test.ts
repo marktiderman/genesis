@@ -3,11 +3,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { isSiteManifest, resolveSiteLists, withListsHidden as coreWithListsHidden } from "../../core/src/resource-view/site.js";
+import { isSiteManifest, resolveSiteLists, toLiveSite, withListsHidden as coreWithListsHidden } from "../../core/src/resource-view/site.js";
 import { cleanupApps, makeApp } from "./doctor-helpers.js";
 
 const { runRegistryBuild, toSiteManifest, DEFAULT_REGISTRY_OUT } = await import("../src/registry/index.js");
-const { genesisRegistry, SITE_MODULE, SITE_ENDPOINT, SITE_TOKEN_HEADER, isLoopbackHost } = await import("../src/vite.js");
+const { genesisRegistry, SITE_MODULE, SITE_SERVER_MODULE, SITE_ENDPOINT, SITE_ROUTE, SITE_TOKEN_HEADER, isLoopbackHost } = await import("../src/vite.js");
+const { toLiveSiteBundle } = await import("../src/registry/site.js");
 const { writeListsHidden, withListsHidden, siteConfigFile } = await import("../src/registry/site-config.js");
 type Registry = import("../src/registry/index.js").Registry;
 type RegistryNode = import("../src/registry/index.js").RegistryNode;
@@ -129,28 +130,81 @@ describe("genesis registry build", () => {
 });
 
 type Site = import("vite").Plugin;
-const sitePlugin = (root: string) => genesisRegistry({ root }).find((p) => p.name === "genesis-registry:site")! as Site;
-const load = (plugin: Site, command: "serve" | "build" = "build") => {
+const sitePlugin = (root: string, options: Record<string, unknown> = {}) => genesisRegistry({ root, ...options }).find((p) => p.name === "genesis-registry:site")! as Site;
+const load = (plugin: Site, command: "serve" | "build" = "build", module = SITE_MODULE, ssr = false) => {
   (plugin.configResolved as (c: unknown) => void)({ root: (plugin as unknown as { root?: string }).root, command });
-  const resolved = (plugin.resolveId as (id: string) => string | null)(SITE_MODULE)!;
-  return (plugin.load as (id: string) => string)(resolved);
+  const resolved = (plugin.resolveId as (id: string) => string | null)(module)!;
+  const errors: string[] = [];
+  const ctx = {
+    error: (message: string) => {
+      errors.push(message);
+      throw new Error(message);
+    },
+  };
+  try {
+    return (plugin.load as (this: unknown, id: string, o?: { ssr?: boolean }) => string).call(ctx, resolved, { ssr });
+  } catch (err) {
+    if (errors.length) return `ERROR: ${errors[0]}`;
+    throw err;
+  }
+};
+const SECRET_APP = {
+  ...APP,
+  "supabase/migrations/20260101000000_secrets.sql": "create table private.api_keys (id uuid primary key, secret text);\n",
+  "genesis.config.json": JSON.stringify({ site: { lists: { tasksView: { group: "Work" }, "table:private.api_keys": { hidden: true } } } }),
 };
 
 describe("virtual:genesis/site", () => {
-  it("serves the manifest and the crafted layer, read-only in a build", async () => {
-    const root = makeApp(null, { ...APP, "genesis.config.json": JSON.stringify({ site: { lists: { tasksView: { group: "Work" } } } }) });
+  it("holds no inventory in a build: it loads it from the app's admin route", async () => {
+    const root = makeApp(null, SECRET_APP);
     await runRegistryBuild(root, { config: {} });
     const code = load(sitePlugin(root));
-    expect(code).toMatch(/^const site = \{"schema":1,"app":"acme-app","lists":\[.*"tasksView".*\]\};\nexport default site;\n/s);
-    expect(code).toContain('export const siteDefinition = {"lists":{"tasksView":{"group":"Work"}}};');
-    expect(code).toContain("const setListsHidden = null;");
+    expect(code).not.toMatch(/tasksView|api_keys|private|\.view\.ts|migrations/);
+    expect(code).toContain(`const route = "${SITE_ROUTE}";`);
+    expect(code).toContain('credentials: "same-origin"');
+    expect(code).toContain("export const setListsHidden = null;");
+    expect(code).toContain('export const siteMode = "route";');
+    expect(load(sitePlugin(root, { siteRoute: "/admin/site.json" }))).toContain('const route = "/admin/site.json";');
+    expect(() => sitePlugin(root, { siteRoute: "https://evil.example/x" })).toThrow(/isn't a path/);
   });
 
-  it("saves in vite dev, and serves an empty site before the first build", () => {
-    const root = makeApp(null, { "package.json": "{}" });
+  it("builds only the live copy into a public bundle, when the app says its inventory is public", async () => {
+    const root = makeApp(null, SECRET_APP);
+    await runRegistryBuild(root, { config: {} });
+    const code = load(sitePlugin(root, { publicSite: true }));
+    expect(code).toContain('export const siteMode = "public";');
+    expect(code).toContain('"tasksView"');
+    expect(code).toContain('"group":"Work"');
+    expect(code).not.toMatch(/api_keys|private\.|"at":/);
+  });
+
+  it("loads and saves through the dev server in vite dev, and holds nothing itself", () => {
+    const root = makeApp(null, SECRET_APP);
     const code = load(sitePlugin(root), "serve");
-    expect(code).toMatch(/^const site = \{"schema":1,"app":null,"lists":\[\]\};\nexport default site;\nexport const siteDefinition = \{\};\n/);
-    expect(code).toContain(`fetch("${SITE_ENDPOINT}", { method: "POST"`);
+    expect(code).toContain('export const siteMode = "dev";');
+    expect(code).toContain(`const endpoint = "${SITE_ENDPOINT}";`);
+    expect(code).toContain('method: "POST"');
+    expect(code).not.toMatch(/tasksView|api_keys/);
+  });
+
+  it("serves the live copy to server code only", async () => {
+    const root = makeApp(null, SECRET_APP);
+    await runRegistryBuild(root, { config: {} });
+    const plugin = sitePlugin(root);
+    expect(load(plugin, "build", SITE_SERVER_MODULE)).toMatch(/^ERROR: virtual:genesis\/site\/server is for server code only/);
+    const server = load(plugin, "build", SITE_SERVER_MODULE, true);
+    expect(server).toMatch(/^export const serverSite = \{"manifest":\{"schema":1,"app":"acme-app","lists":\[/);
+    expect(server).toContain('"tasksView"');
+    expect(server).not.toMatch(/api_keys|"at":/);
+  });
+
+  it("redacts as genesis-core does", async () => {
+    const root = makeApp(null, SECRET_APP);
+    await runRegistryBuild(root, { config: {} });
+    const manifest = JSON.parse(readFileSync(path.join(root, DEFAULT_REGISTRY_OUT.replace(/registry\.json$/, "site.json")), "utf8"));
+    expect(manifest.lists.some((l: { table?: string }) => l.table === "private.api_keys")).toBe(true);
+    const bundle = { manifest, site: { title: "A", lists: { tasksView: { group: "Work" }, "table:private.api_keys": { hidden: true } } } };
+    expect(toLiveSiteBundle(bundle)).toEqual(toLiveSite(bundle));
   });
 });
 
@@ -242,7 +296,7 @@ describe("the dev server's save endpoint", () => {
     expect((await post("{}")).status).toBe(400);
     expect((await post("nope")).status).toBe(400);
     expect((await post('{"a":true}', { "content-type": "text/plain" })).status).toBe(415);
-    expect((await post("", {}, "GET")).status).toBe(405);
+    expect((await post("", {}, "PUT")).status).toBe(405);
     expect(readFileSync(path.join(root, "genesis.config.json"), "utf8")).toBe("{}");
   });
 
@@ -258,6 +312,16 @@ describe("the dev server's save endpoint", () => {
     expect(readFileSync(path.join(root, "genesis.config.json"), "utf8")).toBe("{}");
     expect((await post('{"a":true}', { host: "127.0.0.1:5173", origin: "http://127.0.0.1:5173" })).status).toBe(200);
     expect((await post('{"a":null}', { host: "app.localhost:3999", origin: "http://app.localhost:3999" })).status).toBe(200);
+  });
+
+  it("answers its own pages on this computer with everything, and nobody else", async () => {
+    const root = makeApp(null, { "genesis.config.json": JSON.stringify({ site: { title: "Acme" } }) });
+    const get = serve(root);
+    const ok = await get("", { origin: "" }, "GET");
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(ok.body)).toEqual({ manifest: { schema: 1, app: null, lists: [] }, site: { title: "Acme" } });
+    expect((await get("", { [SITE_TOKEN_HEADER]: "" }, "GET")).status).toBe(403);
+    expect((await get("", { host: "evil.example:5173" }, "GET")).status).toBe(403);
   });
 
   it("knows this computer's hosts", () => {

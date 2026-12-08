@@ -42,7 +42,11 @@ export default defineConfig(({ mode }) => ({
   // production build of this static sample is unchanged by them.
   // The genesis-sites demo answers /sites-demo/* in dev and preview, and is
   // prerendered into the static build (sites-demo/vite-plugin.ts).
-  plugins: [sitesDemo(), tailwindcss(), reactRouter(), genesisRegistry(), studioDevServer(loadEnv(mode, process.cwd(), "STUDIO_")), settingsDevServer(loadEnv(mode, process.cwd(), "SETTINGS_"))],
+  plugins: [sitesDemo(), tailwindcss(), reactRouter(),
+    // The sample is public code on a static host with no server: its inventory is public anyway, so
+    // the live copy (no source paths, nothing outside `public`) is built in. A deployed app serves it
+    // from an admin-only route instead (genesis-core's createSiteHandler).
+    genesisRegistry({ publicSite: true }), studioDevServer(loadEnv(mode, process.cwd(), "STUDIO_")), settingsDevServer(loadEnv(mode, process.cwd(), "SETTINGS_"))],
   resolve: { tsconfigPaths: true },
   server: { port: 3200 },
 }));

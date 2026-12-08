@@ -6,16 +6,21 @@ export { boardChoices, boardProblems, calendarProblems, defineView, galleryProbl
 export { initialsOf, rowPicture } from "./picture";
 export { defaultColumns, toDefaultRecordView, toDefaultView } from "./defaults";
 export {
+  createSiteHandler,
   defineSite,
   EMPTY_SITE_MANIFEST,
+  isSiteBundle,
   isSiteManifest,
   listHiddenChange,
   plainDescription,
   resolveSiteLists,
   siteCounts,
   SYSTEM_PATTERNS,
+  toLiveSite,
   withListsHidden,
+  type SiteBundle,
   type SiteDefinition,
+  type SiteHandlerOptions,
   type SiteList,
   type SiteListCrafted,
   type SiteListEntry,

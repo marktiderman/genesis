@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { resolveSiteLists, siteCounts, type SiteDefinition, type SiteManifest } from "@marktiderman/genesis-core/resource-view";
+import { EMPTY_SITE_MANIFEST, resolveSiteLists, siteCounts, type SiteDefinition, type SiteManifest } from "@marktiderman/genesis-core/resource-view";
 import { Compass, FolderTree, Info, Palette, ShieldCheck, Trash2 } from "lucide-react";
 import { fillMessage, useUiMessages } from "../../../messages";
 import { SettingsRow } from "../../patterns/settings-row";
@@ -9,7 +9,8 @@ import { ResourceSettingsPage, type ResourceSettingsSection } from "../../resour
 import { Button } from "../../ui/button";
 
 export interface SiteSettingsProps {
-  manifest: SiteManifest;
+  /** The generated manifest, from `useSite()`; `null` while it loads (the counts read 0). */
+  manifest: SiteManifest | null;
   site?: SiteDefinition | undefined;
   /** Opens Site contents, on its Active tab, or on Hidden. */
   onOpenContents?: ((tab?: "active" | "hidden") => void) | undefined;
@@ -31,8 +32,9 @@ export interface SiteSettingsProps {
  *
  * @stability Beta
  */
-export function SiteSettings({ manifest, site, onOpenContents, features, people, look, recycleBin, sections: extra = [], className }: SiteSettingsProps) {
+export function SiteSettings({ manifest: loaded, site, onOpenContents, features, people, look, recycleBin, sections: extra = [], className }: SiteSettingsProps) {
   const m = useUiMessages().site;
+  const manifest = loaded ?? EMPTY_SITE_MANIFEST;
   const counts = siteCounts(resolveSiteLists(manifest, site));
   const sections: ResourceSettingsSection[] = [
     {

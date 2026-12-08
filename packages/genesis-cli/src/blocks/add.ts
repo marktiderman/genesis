@@ -31,6 +31,8 @@ import { addCommand, detectPackageManager, pinnedVersion, run, shellLine } from 
 import { addFeatureEntry, featureKindField, featureSnippet } from "./registry-edit.js";
 import { planRouteStubs, routeStub } from "./routes.js";
 import { planInstaller, type InstallerPlan } from "./installer/run.js";
+import { readInstallConfig } from "./installer/context.js";
+import { featureOwner, writeInstallProfile } from "./installer/profile.js";
 
 export interface Logger {
   info(msg: string): void;
@@ -51,7 +53,7 @@ export interface AddOptions {
   featuresBuild?: boolean;
   now?: Date;
   log?: Logger;
-  /** Asked before writing when `yes` is off. */
+  /** Asked before writing when `yes` is off; again when the plan changed after the install. */
   confirm?: (question: string) => Promise<boolean>;
   /**
    * Only the block's database side: its migrations, pgTAP tests, Edge Functions and config.toml
@@ -64,7 +66,8 @@ export interface AddOptions {
 
 export interface AddReport {
   block: BlockManifest;
-  install: string[] | null;
+  /** The install commands: the packages, then the dev-only ones. */
+  install: string[][];
   migrations: MigrationPlan;
   created: string[];
   kept: { path: string; why: string }[];
@@ -220,6 +223,7 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
   const deps = appDependencies(root);
   const pm = detectPackageManager(root);
   const specs: string[] = [];
+  const devSpecs: string[] = [];
   const local = localPackageNames(root);
   const needed = databaseOnly ? [...new Set([...found.manifest.migrations.map((m) => m.package), ...found.manifest.functions.map((f) => f.package)])] : found.manifest.packages;
   for (const name of needed) {
@@ -228,11 +232,16 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
     const pin = pinnedVersion(root, name);
     specs.push(pin ? `${name}@${pin.version}` : name);
   }
+  for (const name of databaseOnly ? [] : (found.manifest.devPackages ?? [])) {
+    if (deps[name] || local.has(name)) continue;
+    const pin = pinnedVersion(root, name);
+    devSpecs.push(pin ? `${name}@${pin.version}` : name);
+  }
   for (const spec of databaseOnly ? [] : found.manifest.install) {
     const name = spec.startsWith("@") ? `@${spec.slice(1).split("@")[0]}` : spec.split("@")[0]!;
     if (!deps[name]) specs.push(spec);
   }
-  const command = specs.length ? addCommand(pm, specs) : null;
+  const commands = [...(specs.length ? [addCommand(pm, specs)] : []), ...(devSpecs.length ? [addCommand(pm, devSpecs, true)] : [])];
 
   // 2. Requirements: other blocks or app features that must be there.
   const registry = registryFile(root);
@@ -243,6 +252,18 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
   for (const req of databaseOnly ? [] : found.manifest.requires) {
     if (lock.blocks[req] || ids?.has(req)) continue;
     warnings.push(blockIds.has(req) ? `${options.block} requires the ${req} block: add it too (genesis add ${req}), unless the app already has it.` : `${options.block} requires the ${req} feature; make sure the app has it.`);
+  }
+
+  // Where the block's screens go and how they're guarded: the app's install profile. Without one,
+  // offer to write it first (from what Genesis can detect); a run that doesn't ask says how.
+  let profile = readInstallConfig(root);
+  if (!profile && !databaseOnly && found.manifest.installer) {
+    const ask = !options.dryRun && !options.yes && options.confirm;
+    if (ask && (await ask(`This app has no install profile (genesis.config.json "install": where screens go and how they're guarded). Write one now from what Genesis detects (genesis install init)?`))) {
+      const written = writeInstallProfile(root, { registry: registryFile(root) });
+      for (const line of written.lines) log.info(`  ${line}`);
+      profile = readInstallConfig(root);
+    } else warnings.push(`No install profile (genesis.config.json "install"): screens for signed-in people or admins aren't installed until it says where they go and how they're guarded. Run genesis install init.`);
   }
 
   const steps: string[] = [];
@@ -286,14 +307,19 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
     let snippet: string | undefined;
     let registryEdit: string | null = null;
     if (!databaseOnly && !ids?.has(manifest.id)) {
-      const owner = (JSON.parse(readApp(root, "package.json") ?? "{}") as { name?: string }).name ?? "app";
-      snippet = featureSnippet(manifest, owner, featureKindField(root));
+      snippet = featureSnippet(manifest, featureOwner(root, registry, profile), featureKindField(root));
       if (registry) registryEdit = addFeatureEntry(readApp(root, registry) ?? "", snippet);
     }
-    const print = (mark: string, p: string, note = "") => log.info(`  ${mark} ${p}${note ? ` ${note}` : ""}`);
+    // What it will write, line by line: printed, and compared after the install.
+    const lines: string[] = [];
+    const say = (line: string) => {
+      lines.push(line);
+      log.info(line);
+    };
+    const print = (mark: string, p: string, note = "") => say(`  ${mark} ${p}${note ? ` ${note}` : ""}`);
     log.info(`${manifest.id}${databaseOnly ? " (database only)" : ""}: from ${manifest.package}${manifest.version ? ` ${manifest.version}` : ""} (${from === "local" ? "local package" : from === "installed" ? "installed" : "not installed yet: files are read after the install"})`);
-    if (command) log.info(`  install: ${shellLine(command)}${install ? "" : " (skipped: --no-install)"}`);
-    log.info(`  ${home ? elsewhereNote(home, addThereCommand(manifest.id)) : formatMigrationRows(migrations.rows).replace(/^/gm, "  ").trimStart()}`);
+    for (const command of commands) log.info(`  install: ${shellLine(command)}${install ? "" : " (skipped: --no-install)"}`);
+    say(`  ${home ? elsewhereNote(home, addThereCommand(manifest.id)) : formatMigrationRows(migrations.rows).replace(/^/gm, "  ").trimStart()}`);
     for (const c of migrations.creates) if (c.kind === "test") print("+", c.path, "(pgTAP test)");
     for (const w of owned) {
       const existing = readApp(root, w.path);
@@ -309,19 +335,26 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
     if (fragment) print("~", "AGENTS.md", `(${fragmentMarkers(manifest.id).start})`);
     if (registryEdit && registry) print("~", registry, `(adds ${manifest.id})`);
     for (const r of replaced) print("-", `supabase/functions/${r.name}`, `(superseded: ${r.by.package} ${r.by.file} provides its migration)`);
-    return { manifest, migrations, owned, fragment, routerRoot, stubs, toml, snippet, registryEdit, planWarnings, replaced, installed };
+    for (const step of installed?.flatMap((op) => (op.kind === "step" ? [op.text] : [])) ?? []) lines.push(`  step: ${step}`);
+    return { manifest, migrations, owned, fragment, routerRoot, stubs, toml, snippet, registryEdit, planWarnings, replaced, installed, lines };
   };
 
-  let plan = makePlan(found.manifest, found.from, await planInstaller(root, found.manifest));
+  let plan = makePlan(found.manifest, found.from, await planInstaller(root, found.manifest, { config: profile }));
   if (!options.dryRun && !options.yes) {
     const ok = options.confirm ? await options.confirm(`Add ${found.manifest.id} to ${root}?`) : false;
     if (!ok) throw new Error("Nothing written. Pass --yes to add without asking, or --dry-run to see the plan.");
   }
-  if (command && install && !options.dryRun) {
-    run(root, command);
+  if (commands.length && install && !options.dryRun) {
+    for (const command of commands) run(root, command);
     found = await findBlock(root, options.block, { package: found.manifest.package, warnings });
     log.info("After the install:");
-    plan = makePlan(found.manifest, found.from, await planInstaller(root, found.manifest));
+    const before = plan.lines.join("\n");
+    plan = makePlan(found.manifest, found.from, await planInstaller(root, found.manifest, { config: profile }));
+    // The installed packages' files can plan more (or other) changes than were accepted: ask again.
+    if (plan.lines.join("\n") !== before && !options.yes) {
+      const ok = options.confirm ? await options.confirm(`The plan changed now that the packages are installed (above). Write it?`) : false;
+      if (!ok) throw new Error(`Packages installed; nothing written. Run genesis add ${found.manifest.id} again to see the plan.`);
+    }
   }
   warnings.push(...plan.planWarnings);
   if (found.from === "catalog") warnings.push(`${found.manifest.package} isn't installed, so its files can't be read yet: migrations, functions and skills are listed, not copied. Install it and run genesis add ${found.manifest.id} again.`);
@@ -362,7 +395,7 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
   if (snippet && registry && !registryEdit) steps.push(`Add ${manifest.id} to ${registry} (the edit wasn't safe to make automatically):\n${snippet}`);
   if (snippet && !registry) steps.push(`No feature registry (features.ts) here; when you add one, list ${manifest.id}:\n${snippet}`);
 
-  if (options.dryRun) return { block: manifest, install: command, migrations, created, kept, edited, steps, ...(snippet ? { featureSnippet: snippet } : {}), warnings };
+  if (options.dryRun) return { block: manifest, install: commands, migrations, created, kept, edited, steps, ...(snippet ? { featureSnippet: snippet } : {}), warnings };
 
   // 5. Write.
   created.push(...applyMigrationPlan(root, migrations));
@@ -433,7 +466,7 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
     }
   }
   if (!databaseOnly && !installed && !routerRoot && manifest.routes.length) warnings.push("No Expo Router root (a _layout.tsx in src/app or app), so no route stubs were written; the steps list the screens.");
-  return { block: manifest, install: command, migrations, created, kept, edited, steps, ...(snippet ? { featureSnippet: snippet } : {}), warnings };
+  return { block: manifest, install: commands, migrations, created, kept, edited, steps, ...(snippet ? { featureSnippet: snippet } : {}), warnings };
 }
 
 /** Record a file the migration plan created (a pgTAP test) as owned, like copyOwned does. */

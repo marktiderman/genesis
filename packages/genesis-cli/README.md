@@ -23,13 +23,15 @@ secrets and the guided setup steps, where every change is a plan you approve. Wi
 headless; with no terminal and no `--yes` it only prints the plans. See [genesis setup](#genesis-setup).
 
 ```bash
-npx @marktiderman/genesis-cli add <block> [--dry-run] [--yes] [--no-install]
+npx @marktiderman/genesis-cli add <block> [--dry-run] [--yes] [--no-install] [--no-doctor] [--typecheck]
+npx @marktiderman/genesis-cli install init [--dry-run]
 npx @marktiderman/genesis-cli migrate [--dry-run] [--forward]
 npx @marktiderman/genesis-cli upgrade [--version <v>] [--dry-run] [--keep-mine] [--pr]
 ```
 
-Add a block to an app, copy new package migrations in, and move every Genesis package to one
-release. See [Blocks: add, migrate, upgrade](#blocks-add-migrate-upgrade).
+Add a block to an app, write the app's install profile (where blocks put screens and how they're
+guarded), copy new package migrations in, and move every Genesis package to one release. See
+[Blocks: add, migrate, upgrade](#blocks-add-migrate-upgrade).
 
 ```bash
 npx @marktiderman/genesis-cli dev [--no-stack]
@@ -225,6 +227,9 @@ A manifest entry:
 }
 ```
 
+`devPackages` are Genesis packages a block needs only to build (a Vite plugin's): `genesis add`
+installs them as dev dependencies.
+
 `detect` says how the doctor tells whether an app uses the block (rule `missed-value`): `imports`
 are names a file imports from the block's `packages` (a block in `genesis.lock.json` counts as
 used too), and each `off` pattern, matched in the app's code, means it is adopted but switched off
@@ -250,8 +255,10 @@ export default {
     app.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
     app.addTypes("@marktiderman/genesis-cli/site");
     app.addFile(app.source("lib/genesis-site.ts"), HOOK);
-    app.addRoute({ path: "/site-contents", title: "Site contents", signedIn: true, imports: [/* … */], body: "return <SiteContents />;" });
-    app.step("Put /site-contents behind your admin access rule.");
+    app.addServerRoute({ path: "/api/genesis/site", title: "Site contents' data", admin: true, imports: [/* … */], handler: "createSiteHandler({ site: serverSite, authorize: {authorize} })" });
+    app.addRoute({ path: "/site-contents", title: "Site contents", admin: true, imports: [/* … */], body: "return <SiteContents />;" });
+    app.addRoute({ path: "/site-contents/:id", title: "List settings", admin: true, imports: [/* … */], body: "…" });
+    app.addMenuItem({ id: "site-contents", title: "Site contents", path: "/site-contents", admin: true });
   },
 };
 ```
@@ -262,20 +269,76 @@ writes it the way the app is built:
 
 | Call | React Router | TanStack Router | Vite | Otherwise |
 | --- | --- | --- | --- | --- |
-| `addRoute` | a screen in `app/routes`, and `route(…)` in `app/routes.ts` | a file route in the routes folder (`createFileRoute`) | | a step |
-| `addVitePlugin` | | | the import (merged into one from the same module) and the call in `plugins` | a step |
+| `addRoute` | a screen in `app/routes`, and `route(…)` in `app/routes.ts` | a file route in the routes folder (`createFileRoute`; a `:id` page beside its list's is un-nested, `a_.$id.tsx`) | | a step |
+| `addServerRoute` | a resource route (`loader`), and `route(…)` at the top of `app/routes.ts`; a step when `react-router.config` says `ssr: false` | a TanStack Start server route (`server.handlers`) under `routes/api/…`; a step without Start | | a step |
+| `addMenuItem` | the entry in the profile's menu list (`install.menu`) | the same | | a step |
+| `addVitePlugin` | | | the import (merged into one from the same module) and the call in `plugins` (the config's own, or `vite.plugins` in a framework config that nests Vite's) | a step |
 | `addTypes` | `/// <reference types>` in `<source>/genesis-env.d.ts` | the same | | |
 | `addFile`, `step` | any setup | | | |
+
+A server route's imports load on its first request, so none of them reaches the browser bundle.
+`app.fetch` is how the app's screens call its server as the signed-in person (the profile's
+`guard.admin.server.fetch`), or null for plain `fetch`.
+
+Edits to the app's own files (vite.config, `app/routes.ts`, the menu) are parsed with magicast:
+the change goes in at the place the parse finds, and the rest of the file stays as the app wrote
+it. An edit that can't find its place (a plugins list built by a call, a route list that isn't
+literal) becomes a step that says why.
 
 Nothing is written while the installer runs: each call is a planned change that `--dry-run`
 prints and `genesis add` writes after the plan is accepted. What it writes is the app's own from
 then on (each file's header says so): upgrade doesn't refresh it, and a file or route the app
 already has is left alone with a step. An installer whose `supports` doesn't include
 the app's setup, or that fails to load, doesn't run: the block's `steps` are printed instead, so
-`steps` stays the manual install. Where signed-in screens go is the app's choice, in
-genesis.config.json: `"install": { "signedIn": "_authenticated/_shell" }` (TanStack Router: a
-folder under the routes folder) or `"routes/_layout.tsx"` (React Router: the layout whose children
-they join).
+`steps` stays the manual install. When the packages it installs plan something other than the
+plan that was accepted (a newer installer, say), `genesis add` asks again before it writes. After
+it writes, it runs `genesis doctor` (`--no-doctor` to skip it; `--typecheck` adds the app's
+typecheck and build) and exits 1 when the doctor fails.
+
+#### The install profile
+
+Where a block's screens go and how they're guarded is the app's choice, in genesis.config.json
+`install`:
+
+```json
+{
+  "install": {
+    "signedIn": "_authenticated/_shell",
+    "owner": "web",
+    "guard": {
+      "admin": {
+        "imports": [{ "from": "~/lib/access", "names": ["requireAdmin"] }],
+        "route": "beforeLoad: requireAdmin(\"{feature}\")",
+        "server": {
+          "imports": [{ "from": "~/lib/access.server", "names": ["isAdminRequest"] }],
+          "authorize": "isAdminRequest",
+          "fetch": { "imports": [{ "from": "~/lib/authed-fetch", "names": ["authedFetch"] }], "call": "authedFetch" }
+        }
+      }
+    },
+    "menu": { "file": "src/lib/navigation.ts", "list": "items", "adminList": "adminItems", "entry": "{ id: \"{id}\", title: \"{title}\", path: \"{path}\" }" }
+  }
+}
+```
+
+- `signedIn`: TanStack Router, a folder under the routes folder; React Router, the layout module
+  (as `app/routes.ts` names it) whose children they join. `admin` puts admin screens elsewhere;
+  default `signedIn`.
+- `guard.admin.route`: TanStack Router, route options written into `createFileRoute(id)({ …,
+  component })`; React Router, module statements written after the imports (`export const
+  clientLoader = …`). `{feature}`, `{path}` and `{title}` are filled in.
+- `guard.admin.server.authorize`: an expression of a `(request) => boolean | Response` that guards
+  the server routes a block adds for admins.
+- `owner`: the owner of a block's feature entry; without it, the owner most of the registry's
+  entries name, else the package's name.
+
+A screen for signed-in people needs `signedIn`, and one for admins `guard.admin` too: without
+them it's never written where anyone could open it, and a step says what's missing; the same for
+an admin server route without `guard.admin.server`, and a menu entry without `menu`.
+`genesis install init` writes what it can tell from the code (the signed-in layout: a single
+pathless TanStack folder chain or `layout()` that looks signed in; the registry's owner) and
+prints an example of the rest for the app's router; `genesis add` offers to run it when an app
+has no profile.
 
 ### Local packages
 

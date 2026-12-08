@@ -3,7 +3,8 @@
  * changes, or why it can't (the package isn't installed yet, the setup isn't one it supports, the
  * module is broken): then `genesis add` prints the block's steps instead.
  */
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageDir } from "../discover.js";
@@ -16,7 +17,7 @@ export type InstallerPlan = { ran: true; setup: AppSetup; ops: InstallOp[] } | {
 
 const describe = (setup: AppSetup) => [setup.router ?? "no router Genesis knows", setup.bundler ?? "no bundler Genesis knows"].join(", ");
 
-export async function planInstaller(root: string, manifest: BlockManifest, options: { config?: InstallConfig; load?: (file: string) => Promise<unknown> } = {}): Promise<InstallerPlan | null> {
+export async function planInstaller(root: string, manifest: BlockManifest, options: { config?: InstallConfig | null; load?: (file: string) => Promise<unknown> } = {}): Promise<InstallerPlan | null> {
   if (!manifest.installer) return null;
   const setup = detectSetup(root);
   const dir = packageDir(root, manifest.installer.package);
@@ -24,7 +25,9 @@ export async function planInstaller(root: string, manifest: BlockManifest, optio
   if (!file || !existsSync(file)) return { ran: false, setup, why: `${manifest.installer.package} isn't installed yet, so its installer can't run` };
   let installer: BlockInstaller;
   try {
-    const mod = (await (options.load ?? ((f: string) => import(pathToFileURL(f).href)))(file)) as { default?: BlockInstaller };
+    // Node keeps a module by its URL: the file's hash in it loads the installer an install just put there, not the one before it.
+    const version = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
+    const mod = (await (options.load ?? ((f: string) => import(`${pathToFileURL(f).href}?v=${version}`)))(file)) as { default?: BlockInstaller };
     if (!mod.default || typeof mod.default.install !== "function") throw new Error("its default export has no install()");
     installer = mod.default;
   } catch (err) {

@@ -908,7 +908,9 @@
         ],
         "packages": [
           "@marktiderman/genesis-ui",
-          "@marktiderman/genesis-core",
+          "@marktiderman/genesis-core"
+        ],
+        "devPackages": [
           "@marktiderman/genesis-cli"
         ],
         "feature": {
@@ -929,21 +931,27 @@
         "routes": [
           {
             "path": "/site-contents",
-            "description": "Site contents: every list the app shows, with Edit visibility",
+            "description": "Site contents: every list the app shows, with Edit visibility (for the app's admins)",
+            "signedIn": true
+          },
+          {
+            "path": "/site-contents/[id]",
+            "description": "One list's settings and its Show in Site contents switch (for the app's admins)",
             "signedIn": true
           },
           {
             "path": "/site-settings",
-            "description": "Site settings: the site's title and how many lists are shown and hidden",
+            "description": "Site settings: the site's title and how many lists are shown and hidden (for the app's admins)",
             "signedIn": true
           }
         ],
         "steps": [
-          "Without the installer (a router or bundler it doesn't install into): add genesisRegistry() from @marktiderman/genesis-cli/vite to vite.config's plugins, which builds the registry and serves virtual:genesis/site.",
+          "Without the installer (a router or bundler it doesn't install into): add genesisRegistry() from @marktiderman/genesis-cli/vite (a dev dependency) to vite.config's plugins; it builds the registry and serves virtual:genesis/site.",
           "Add /// <reference types=\"@marktiderman/genesis-cli/site\" /> to a .d.ts the app compiles.",
-          "Make the hook once: export const useSite = createSiteStore(siteDefinition, setListsHidden), from virtual:genesis/site and @marktiderman/genesis-ui/data.",
-          "Render <SiteContents manifest={site} site={useSite().site} onHiddenChange={useSite().save ?? undefined} /> on /site-contents and <SiteSettings> on /site-settings, each behind the app's admin access rule and in its settings menu (docs/RESOURCE-VIEW.md, Site contents).",
-          "Optional: name, group and hide lists in genesis.config.json's site block; the visibility editor writes it in vite dev, and a build shows it read-only."
+          "Make the hook once: export const useSite = createSiteStore(loadSite, setListsHidden), from virtual:genesis/site and @marktiderman/genesis-ui/data (pass { fetch } when the server needs the person's token rather than cookies).",
+          "Serve the live app's copy to admins only: a GET route at /api/genesis/site on the app's server returning createSiteHandler({ site: serverSite, authorize }) (createSiteHandler from @marktiderman/genesis-core/resource-view, serverSite from virtual:genesis/site/server, authorize your admin check of the request).",
+          "Render <SiteContents>, <SiteListPage> and <SiteSettings> on /site-contents, /site-contents/:id and /site-settings with useSite()'s manifest, site, save and error, each behind the app's admin guard and in its admin menu (docs/RESOURCE-VIEW.md, Site contents).",
+          "Optional: name, group and hide lists in genesis.config.json's site block; the visibility editor writes it in vite dev, and the live app shows it read-only."
         ],
         "detect": {
           "imports": [

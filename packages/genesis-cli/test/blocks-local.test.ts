@@ -68,7 +68,7 @@ describe("local packages", () => {
   it("adds a local block without installing anything, and migrate keeps its copies current", async () => {
     const root = appWithLocalPackage();
     const report = await runAdd({ root, block: "team-metrics", yes: true, install: false, featuresBuild: false, now: NOW });
-    expect(report.install).toBeNull();
+    expect(report.install).toEqual([]);
     const copies = readdirSync(path.join(root, "supabase/migrations")).filter((f) => f.includes("acme_metrics"));
     expect(copies).toHaveLength(1);
     expect(read(root, `supabase/migrations/${copies[0]}`)).toMatch(/^-- genesis-migration: @acme\/os migrations\/0001_acme_metrics\.sql sha256:/);

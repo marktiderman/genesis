@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { defineResource } from "@marktiderman/genesis-core";
 import {
   defineView,
+  EMPTY_SITE_MANIFEST,
   listHiddenChange,
   resolveSiteLists,
   siteCounts,
@@ -23,8 +24,10 @@ import { Switch } from "../../ui/switch";
 export type SiteContentsTab = "all" | "active" | "hidden";
 
 export interface SiteContentsProps {
-  /** The generated manifest: `import manifest from "virtual:genesis/site"` (genesis-cli's `genesisRegistry()`). */
-  manifest: SiteManifest;
+  /** The generated manifest, from `useSite()` (genesis-cli's `virtual:genesis/site`); `null` while it loads. */
+  manifest: SiteManifest | null;
+  /** Why the site didn't load (`useSite().error`), shown in place of the lists. */
+  error?: string | null | undefined;
   /** The crafted layer: genesis.config.json's `site` (`import { siteDefinition } from "virtual:genesis/site"`). */
   site?: SiteDefinition | undefined;
   /**
@@ -86,15 +89,16 @@ type KindFilter = "all" | SiteList["kind"];
  * with a switch on each and many at once, saved together.
  *
  * ```tsx
- * import manifest, { siteDefinition, setListsHidden } from "virtual:genesis/site";
- * <SiteContents manifest={manifest} site={site} onHiddenChange={setListsHidden && (async (c) => setSite(await setListsHidden(c)))} />
+ * const { manifest, site, save, error } = useSite(); // createSiteStore(loadSite, setListsHidden)
+ * <SiteContents manifest={manifest} error={error} site={site} onHiddenChange={save} onOpen={(list) => navigate(`/site-contents/${list.id}`)} />
  * ```
  *
  * Hidden is presentation: a hidden list stays in the app and its menus, and access is unchanged.
  *
  * @stability Beta
  */
-export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, toolbar, defaultEditing, title, subtitle, className }: SiteContentsProps) {
+export function SiteContents({ manifest: loaded, error: loadError, site, onHiddenChange, items, onOpen, toolbar, defaultEditing, title, subtitle, className }: SiteContentsProps) {
+  const manifest = loaded ?? EMPTY_SITE_MANIFEST;
   const m = useUiMessages().site;
   const canManage = !!onHiddenChange;
   const [editing, setEditing] = useState(canManage && !!defaultEditing);
@@ -250,7 +254,7 @@ export function SiteContents({ manifest, site, onHiddenChange, items, onOpen, to
       rowActions={editing}
       refusals="hide"
       onAction={act}
-      emptyMessage={m.empty}
+      emptyMessage={loadError ?? (loaded ? m.empty : m.loading)}
       // The tabs sit where a view's segments do; the filter row shows for them.
       filterSlot={<span hidden />}
       slotProps={{ filters: { leading: tabBar } }}
