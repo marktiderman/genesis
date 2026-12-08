@@ -11,7 +11,7 @@ import { GenesisProvider, type DataProvider } from "@marktiderman/genesis-core";
 import { defineSite, toDefaultView, type SiteDefinition, type SiteManifest } from "@marktiderman/genesis-core/resource-view";
 import { defineResource } from "@marktiderman/genesis-core";
 import { ListSettings, ResourceViewDefaultsProvider } from "../resource-view";
-import { SiteContents, SiteSettings } from "../site";
+import { SiteContents, SiteListPage, SiteSettings, siteListPath } from "../site";
 
 const manifest: SiteManifest = {
   schema: 1,
@@ -138,5 +138,50 @@ describe("ListSettings' Site contents switch", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle);
     expect(onChange).toHaveBeenCalledWith(true);
+  });
+});
+
+describe("SiteContents while the site loads", () => {
+  it("says it's loading, then shows the load's error", () => {
+    const { rerender } = render(<SiteContents manifest={null} />, { wrapper: wrap });
+    expect(screen.getAllByText("Loading the site's lists…")[0]).toBeTruthy();
+    rerender(<SiteContents manifest={null} error="Not allowed." />);
+    expect(screen.getByText("Not allowed.")).toBeTruthy();
+  });
+});
+
+describe("SiteListPage", () => {
+  it("shows what the manifest knows, opens the list and hides it", async () => {
+    const onHiddenChange = vi.fn(async () => {});
+    const onOpenList = vi.fn();
+    const onOpenContents = vi.fn();
+    render(<SiteListPage id="ordersView" manifest={manifest} onHiddenChange={onHiddenChange} onOpenList={onOpenList} onOpenContents={onOpenContents} />, { wrapper: wrap });
+    expect(screen.getByText("Orders settings")).toBeTruthy();
+    expect(screen.getByText("public.orders")).toBeTruthy();
+    expect(screen.getByText("Orders · /orders")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("site-list-open"));
+    expect(onOpenList).toHaveBeenCalledWith("/orders", expect.objectContaining({ id: "ordersView" }));
+    fireEvent.click(screen.getByTestId("site-list-contents"));
+    expect(onOpenContents).toHaveBeenCalled();
+    const toggle = screen.getByTestId("site-list-visibility");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(onHiddenChange).toHaveBeenCalledWith({ ordersView: true }));
+  });
+
+  it("is read-only with nowhere to save, and says when the list isn't there", () => {
+    const { rerender } = render(<SiteListPage id="ticketsView" manifest={manifest} />, { wrapper: wrap });
+    expect((screen.getByTestId("site-list-visibility") as HTMLButtonElement).disabled).toBe(true);
+    // No menu entry or plain route: nowhere to open.
+    expect(screen.queryByTestId("site-list-open")).toBeNull();
+    rerender(<SiteListPage id="nope" manifest={manifest} />);
+    expect(screen.getAllByText("List not found").length).toBeGreaterThan(0);
+    rerender(<SiteListPage id="ordersView" manifest={null} />);
+    expect(screen.getAllByText("Loading the site's lists…")[0]).toBeTruthy();
+  });
+
+  it("opens a list at its menu entry, else a route with no parameters", () => {
+    expect(siteListPath({ ...manifest.lists[1]!, routes: ["/t/:id", "/tickets"] } as never)).toBe("/tickets");
+    expect(siteListPath({ ...manifest.lists[1]!, routes: ["/t/$id"] } as never)).toBeNull();
   });
 });

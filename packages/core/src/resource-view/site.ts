@@ -263,3 +263,83 @@ export function isSiteManifest(value: unknown): value is SiteManifest {
   const v = value as { schema?: unknown; lists?: unknown };
   return v.schema === 1 && Array.isArray(v.lists) && v.lists.every((l) => !!l && typeof l === "object" && typeof (l as SiteListEntry).id === "string" && typeof (l as SiteListEntry).title === "string" && ["list", "default", "system"].includes((l as SiteListEntry).kind));
 }
+
+/** What a page loads to draw Site contents: the generated manifest and the crafted layer. */
+export interface SiteBundle {
+  readonly manifest: SiteManifest;
+  readonly site: SiteDefinition;
+}
+
+/** Whether a list reads a table outside the `public` schema (`private.*`, `auth.*`). */
+const outsidePublic = (entry: SiteListEntry) => !!entry.table && !entry.table.startsWith("public.");
+
+/**
+ * The manifest a live app may serve to its admins: no source paths (`at`), and no list over a table
+ * outside the `public` schema. In `vite dev` the developer sees everything; a deployed app answers
+ * with this, from a server route behind its admin guard (`createSiteHandler`), never in its bundle.
+ * The crafted layer keeps only what the remaining lists need, so a hidden private table's id doesn't
+ * leave the server either.
+ */
+export function toLiveSite(bundle: SiteBundle): SiteBundle {
+  const lists = bundle.manifest.lists.filter((l) => !outsidePublic(l)).map(({ at: _at, ...rest }) => rest);
+  const ids = new Set(lists.map((l) => l.id));
+  const crafted = bundle.site.lists ? Object.entries(bundle.site.lists).filter(([id]) => ids.has(id)) : [];
+  const { lists: _lists, ...others } = bundle.site;
+  const site: SiteDefinition = crafted.length ? { ...others, lists: Object.fromEntries(crafted) } : others;
+  return { manifest: { ...bundle.manifest, lists }, site };
+}
+
+/** Whether a value is a site bundle this version reads: what `createSiteHandler` answers. */
+export function isSiteBundle(value: unknown): value is SiteBundle {
+  if (!value || typeof value !== "object") return false;
+  const v = value as { manifest?: unknown; site?: unknown };
+  return isSiteManifest(v.manifest) && !!v.site && typeof v.site === "object" && !Array.isArray(v.site);
+}
+
+export interface SiteHandlerOptions {
+  /** The bundle to serve: `serverSite` from `virtual:genesis/site/server` (genesis-cli's `genesisRegistry()`). */
+  site: SiteBundle | (() => SiteBundle | Promise<SiteBundle>);
+  /**
+   * Whether this request may read the app's inventory: the app's admin check, on the server. Answer
+   * `true` to serve it, `false` to refuse (403), or a `Response` of the app's own (a redirect, a 401).
+   */
+  authorize: (request: Request) => boolean | Response | Promise<boolean | Response>;
+}
+
+const JSON_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  // Per person, never shared by a cache, never sniffed as something else.
+  "cache-control": "private, no-store",
+  vary: "authorization, cookie",
+  "x-content-type-options": "nosniff",
+} as const;
+
+/**
+ * The server route a live app mounts for Site contents (ADR 0032): answers `GET` with the app's
+ * inventory (`toLiveSite`: no source paths, no tables outside `public`), only when `authorize` says
+ * the caller is an admin. Web-standard `Request` in, `Response` out, so it fits a React Router
+ * resource route's `loader` and a TanStack Start server route's `GET` handler alike.
+ *
+ * ```ts
+ * import { serverSite } from "virtual:genesis/site/server";
+ * const handle = createSiteHandler({ site: serverSite, authorize: (request) => isAdmin(request) });
+ * export const loader = ({ request }: { request: Request }) => handle(request);
+ * ```
+ *
+ * @stability Beta
+ */
+export function createSiteHandler(options: SiteHandlerOptions): (request: Request) => Promise<Response> {
+  return async (request) => {
+    if (request.method !== "GET" && request.method !== "HEAD") return new Response("GET the site.", { status: 405, headers: { allow: "GET, HEAD", "cache-control": "no-store" } });
+    let verdict: boolean | Response;
+    try {
+      verdict = await options.authorize(request);
+    } catch {
+      verdict = false;
+    }
+    if (verdict instanceof Response) return verdict;
+    if (verdict !== true) return new Response("Not allowed.", { status: 403, headers: { "cache-control": "no-store" } });
+    const bundle = typeof options.site === "function" ? await options.site() : options.site;
+    return new Response(request.method === "HEAD" ? null : JSON.stringify(toLiveSite(bundle)), { status: 200, headers: JSON_HEADERS });
+  };
+}

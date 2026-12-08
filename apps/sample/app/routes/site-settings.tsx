@@ -1,6 +1,5 @@
 // Site settings: the whole app's settings on one page (genesis-ui SiteSettings), with Site contents'
-// numbers from the generated manifest and the crafted layer in genesis.config.json.
-import manifest from "virtual:genesis/site";
+// numbers from the site `useSite()` loads.
 import { useNavigate } from "react-router";
 import { Settings } from "lucide-react";
 import { SiteSettings } from "@marktiderman/genesis-ui/data";
@@ -10,7 +9,7 @@ import { useSite } from "../lib/site-contents";
 
 export default function SiteSettingsPage() {
   const navigate = useNavigate();
-  const { site } = useSite();
+  const { manifest, site } = useSite();
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-8">
       <PageHeader title="Site settings" subtitle="This app's lists, features, people and look, in one place." icon={Settings} />

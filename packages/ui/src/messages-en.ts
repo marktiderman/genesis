@@ -601,6 +601,21 @@ export const uiMessages = {
     recycleBin: "Recycle bin",
     recycleBinAbout: "Deleted rows from every list, kept for a while before they go.",
     empty: "No lists here.",
+    loading: "Loading the site's lists…",
+    /** `{title}`: the list's name. */
+    listSettings: "{title} settings",
+    listNotFound: "List not found",
+    listNotFoundAbout: "Site contents lists every list this app has; this one isn't among them.",
+    openList: "Open list",
+    showInContents: "Show in Site contents",
+    showInContentsAbout: "Presentation only: a hidden list stays in the app, its menus and its access rules.",
+    menus: "In menus",
+    routes: "Rendered on",
+    otherViews: "Other views",
+    recordViews: "Record pages",
+    actions: "Actions",
+    columns: "Columns",
+    none: "None",
   },
   auth: {
     /** What each mode is for: a page headline to match (`AuthPage`'s `branding.headline`). */

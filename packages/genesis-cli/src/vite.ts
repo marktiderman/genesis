@@ -20,7 +20,7 @@ import { spawnRegistryBuild, type RegistryRun, type RegistryRunOptions } from ".
 import { existsSync, readFileSync } from "node:fs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { registryPath } from "./registry/path.js";
-import { sitePath } from "./registry/site.js";
+import { sitePath, toLiveSiteBundle, type SiteBundleJson, type SiteManifest } from "./registry/site.js";
 import { isSiteHiddenChanges, readSiteDefinition, siteConfigFile, writeListsHidden } from "./registry/site-config.js";
 
 export interface GenesisDoctorOptions {
@@ -145,22 +145,37 @@ export function genesisDoctor(options: GenesisDoctorOptions = {}): Plugin[] {
 }
 
 /**
- * The app's site, as a module:
+ * The app's site, as a module the browser loads, holding no data itself:
  *
- *   import manifest, { siteDefinition, setListsHidden } from "virtual:genesis/site";
+ *   import { loadSite, setListsHidden } from "virtual:genesis/site";
+ *   const { manifest, site } = await loadSite();
  *
- * `default` is the generated manifest, `siteDefinition` the crafted layer (genesis.config.json's
- * `site`), and `setListsHidden` saves Site contents' switches to that file: a function in
- * `vite dev`, `null` in a build, where the switches are read-only.
+ * The inventory (every table, `private.*` included, and the files that declare them) never rides in
+ * a client bundle, which anyone can download (ADR 0032, "Site contents is for admins"):
+ *
+ * - `vite dev`: `loadSite` asks this dev server (`SITE_ENDPOINT`), which answers its own pages on
+ *   this computer with everything; `setListsHidden` saves Site contents' switches to the config.
+ * - A build: `loadSite` asks the app's own server route (`siteRoute`, default `/api/genesis/site`),
+ *   which the app mounts with genesis-core's `createSiteHandler` over `virtual:genesis/site/server`
+ *   and its admin check; `setListsHidden` is `null` (read-only). An app whose inventory is public
+ *   anyway (a static demo) says so with `publicSite: true`, and the live copy (`toLiveSite`: no
+ *   source paths, nothing outside `public`) is built into the bundle instead.
+ *
+ * `virtual:genesis/site/server` exports `serverSite`, the live copy, and only to server code: a
+ * client import of it fails the build.
  */
 export const SITE_MODULE = "virtual:genesis/site";
 const RESOLVED_SITE_MODULE = "\0virtual:genesis/site";
-/** The dev server's endpoint `setListsHidden` posts to. */
+/** The server-only module: `serverSite`, for the app's `createSiteHandler` route. */
+export const SITE_SERVER_MODULE = "virtual:genesis/site/server";
+const RESOLVED_SITE_SERVER_MODULE = "\0virtual:genesis/site/server";
+/** The dev server's endpoint: `GET` loads the site, `POST` saves switches. */
 export const SITE_ENDPOINT = "/__genesis/site";
-/** The header the save sends its dev server's token in. */
+/** Where a build's `loadSite` asks by default: the route `genesis add site-contents` writes. */
+export const SITE_ROUTE = "/api/genesis/site";
+/** The header the dev server's pages send its token in. */
 export const SITE_TOKEN_HEADER = "x-genesis-site-token";
 const MAX_BODY = 64 * 1024;
-
 /** Whether a host (`host[:port]`) is this computer: `localhost`, `*.localhost` or a loopback address. */
 export function isLoopbackHost(host: string | undefined): boolean {
   if (!host) return false;
@@ -192,6 +207,21 @@ export function siteSaveRefusal(headers: Record<string, string | string[] | unde
     from = undefined;
   }
   if (!from || from !== host) return "Not from this app.";
+  return tokenRefusal(headers, token);
+}
+
+/**
+ * Why a load is refused, or null to answer. A same-origin `GET` carries no Origin, so a load asks for
+ * a loopback host and the served token: another site's page can't read the answer (no CORS) or
+ * learn the token, and no other computer reaches the endpoint.
+ */
+export function siteLoadRefusal(headers: Record<string, string | string[] | undefined>, token: string): string | null {
+  const host = typeof headers.host === "string" ? headers.host : undefined;
+  if (!isLoopbackHost(host)) return "Site contents loads only on this computer (localhost).";
+  return tokenRefusal(headers, token);
+}
+
+function tokenRefusal(headers: Record<string, string | string[] | undefined>, token: string): string | null {
   const sent = headers[SITE_TOKEN_HEADER];
   const given = Buffer.from(typeof sent === "string" ? sent : "");
   const want = Buffer.from(token);
@@ -210,6 +240,14 @@ export interface GenesisRegistryOptions {
   budgetMs?: number;
   /** The build. Default `genesis registry build` (registry-autorun.ts). */
   build?: (root: string, options: RegistryRunOptions) => Promise<RegistryRun>;
+  /** Where a build's `loadSite` asks for the site: the app's admin-only route. Default `/api/genesis/site`. */
+  siteRoute?: string;
+  /**
+   * Build the live copy of the inventory (no source paths, nothing outside `public`) into the client
+   * bundle, for an app whose inventory is public anyway (a static demo with no server). Off by
+   * default: anyone can download a bundle, so a deployed app serves the site from `siteRoute`.
+   */
+  publicSite?: boolean;
 }
 
 /**
@@ -237,6 +275,19 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
   let wrote: string | undefined;
   /** The dev server's save token: in the module its own pages load, nowhere else. */
   const token = randomBytes(24).toString("hex");
+  const siteRoute = options.siteRoute ?? SITE_ROUTE;
+  if (!siteRoute.startsWith("/") || siteRoute.startsWith("//")) throw new Error(`genesisRegistry({ siteRoute }): ${JSON.stringify(siteRoute)} isn't a path on the app's own server`);
+  /** The generated manifest and the crafted layer, everything in them: the dev server's answer. Before the first build, an empty manifest. */
+  const readBundle = (): SiteBundleJson => {
+    let manifest: SiteManifest = { schema: 1, app: null, lists: [] };
+    try {
+      const file = siteFile();
+      if (existsSync(file)) manifest = JSON.parse(readFileSync(file, "utf8")) as SiteManifest;
+    } catch {
+      // A half-written or broken file: the empty manifest until the next build.
+    }
+    return { manifest, site: readSiteDefinition(configFile()) };
+  };
   const site: Plugin = {
     name: "genesis-registry:site",
     // Before a framework's own dev middleware (React Router's answers every path), so the save is ours alone.
@@ -246,25 +297,54 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
       serving = config.command === "serve";
     },
     resolveId(id) {
-      return id === SITE_MODULE ? RESOLVED_SITE_MODULE : null;
+      if (id === SITE_MODULE) return RESOLVED_SITE_MODULE;
+      if (id === SITE_SERVER_MODULE) return RESOLVED_SITE_SERVER_MODULE;
+      return null;
     },
-    load(id) {
-      if (id !== RESOLVED_SITE_MODULE) return null;
-      const file = siteFile();
-      let text = '{"schema":1,"app":null,"lists":[]}';
-      try {
-        if (existsSync(file)) text = JSON.stringify(JSON.parse(readFileSync(file, "utf8")));
-      } catch {
-        // A half-written or broken file: the empty manifest until the next build.
+    load(id, loadOptions) {
+      if (id === RESOLVED_SITE_SERVER_MODULE) {
+        // Server code only: in a client bundle it would be the leak it exists to prevent.
+        if (!loadOptions?.ssr) this.error(`${SITE_SERVER_MODULE} is for server code only (the app's createSiteHandler route); the browser loads the site with loadSite() from ${SITE_MODULE}.`);
+        return `export const serverSite = ${JSON.stringify(toLiveSiteBundle(readBundle()))};\nexport default serverSite;\n`;
       }
-      const save = serving
-        ? `async function setListsHidden(changes) {
-  const res = await fetch(${JSON.stringify(SITE_ENDPOINT)}, { method: "POST", headers: { "content-type": "application/json", ${JSON.stringify(SITE_TOKEN_HEADER)}: ${JSON.stringify(token)} }, body: JSON.stringify(changes) });
-  if (!res.ok) throw new Error((await res.text()) || "Site contents could not save that.");
+      if (id !== RESOLVED_SITE_MODULE) return null;
+      const fail = (what: string) => `throw new Error((await res.text()) || ${JSON.stringify(what)});`;
+      if (serving) {
+        return `const endpoint = ${JSON.stringify(SITE_ENDPOINT)};
+const headers = { ${JSON.stringify(SITE_TOKEN_HEADER)}: ${JSON.stringify(token)} };
+export const siteMode = "dev";
+export async function loadSite(init = {}) {
+  const res = await (init.fetch ?? fetch)(endpoint, { headers });
+  if (!res.ok) ${fail("Site contents could not load the site.")}
   return res.json();
-}`
-        : "const setListsHidden = null;";
-      return `const site = ${text};\nexport default site;\nexport const siteDefinition = ${JSON.stringify(readSiteDefinition(configFile()))};\n${save}\nexport { setListsHidden };\n`;
+}
+export async function setListsHidden(changes) {
+  const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(changes) });
+  if (!res.ok) ${fail("Site contents could not save that.")}
+  return res.json();
+}
+`;
+      }
+      if (options.publicSite) {
+        return `const bundle = ${JSON.stringify(toLiveSiteBundle(readBundle()))};
+export const siteMode = "public";
+export async function loadSite() {
+  return bundle;
+}
+export const setListsHidden = null;
+`;
+      }
+      return `const route = ${JSON.stringify(siteRoute)};
+export const siteMode = "route";
+export async function loadSite(init = {}) {
+  const base = String(import.meta.env?.BASE_URL ?? "/").replace(/\/+$/, "");
+  const res = await (init.fetch ?? fetch)(base + route, { credentials: "same-origin", headers: { accept: "application/json" } });
+  if (res.status === 401 || res.status === 403) throw new Error("Only the app's admins can see Site contents.");
+  if (!res.ok) throw new Error("Site contents could not load the site (" + res.status + ").");
+  return res.json();
+}
+export const setListsHidden = null;
+`;
     },
     configureServer(server: ViteDevServer) {
       // Site contents' switches: `{ [listId]: true | false | null }`, saved to the config file.
@@ -274,7 +354,13 @@ export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] 
           res.setHeader("content-type", type);
           res.end(body);
         };
-        if (req.method !== "POST") return reply(405, "POST a set of changes.");
+        if (req.method === "GET") {
+          const refusedLoad = siteLoadRefusal(req.headers, token);
+          if (refusedLoad) return reply(403, refusedLoad);
+          res.setHeader("cache-control", "no-store");
+          return reply(200, JSON.stringify(readBundle()), "application/json");
+        }
+        if (req.method !== "POST") return reply(405, "GET the site, or POST a set of changes.");
         if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return reply(415, "Send JSON.");
         const refused = siteSaveRefusal(req.headers, token);
         if (refused) return reply(403, refused);

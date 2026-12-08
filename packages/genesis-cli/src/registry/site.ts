@@ -12,6 +12,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
+import type { SiteDefinitionJson } from "./site-config.js";
 import type { Registry, RegistryEdge, RegistryNode } from "./types.js";
 
 // The manifest's shape is genesis-core's (`SiteManifest`, resource-view/site.ts), the app's reader.
@@ -179,4 +180,24 @@ export function writeSiteManifest(registryFile: string, manifest: SiteManifest):
   writeFileSync(tmp, text);
   renameSync(tmp, file);
   return { path: file, changed: true };
+}
+
+/** What a page loads: the generated manifest and the crafted layer (genesis-core's `SiteBundle`). */
+export interface SiteBundleJson {
+  readonly manifest: SiteManifest;
+  readonly site: SiteDefinitionJson;
+}
+
+/**
+ * The live copy of a bundle: no source paths, no list over a table outside `public`, and only the
+ * crafted entries the remaining lists need. genesis-core's `toLiveSite`, written out here because
+ * the CLI doesn't depend on core; a test checks the two agree.
+ */
+export function toLiveSiteBundle(bundle: SiteBundleJson): SiteBundleJson {
+  const lists = bundle.manifest.lists.filter((l) => !l.table || l.table.startsWith("public.")).map(({ at: _at, ...rest }) => rest);
+  const ids = new Set(lists.map((l) => l.id));
+  const crafted = bundle.site.lists ? Object.entries(bundle.site.lists).filter(([id]) => ids.has(id)) : [];
+  const { lists: _lists, ...others } = bundle.site;
+  const site: SiteDefinitionJson = crafted.length ? { ...others, lists: Object.fromEntries(crafted) } : others;
+  return { manifest: { ...bundle.manifest, lists }, site };
 }
