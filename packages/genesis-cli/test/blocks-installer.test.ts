@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { runAdd } from "../src/blocks/add.js";
@@ -66,12 +66,12 @@ describe("the install API", () => {
     expect(screen).toContain('import { useSite } from "../lib/genesis-site";');
     expect(screen).toContain("export default function SiteContentsPage() {\n  const { site } = useSite();");
     const routes = (byPath["app/routes.ts"] as { content: string }).content;
-    expect(routes).toContain('import { route, type RouteConfig');
-    expect(routes).toContain('layout("routes/_layout.tsx", [\n    route("site-contents", "routes/site-contents.tsx"),');
+    expect(routes).toContain('import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";');
+    expect(routes).toContain('    index("routes/home.tsx"),\n    route("site-contents", "routes/site-contents.tsx"),\n  ]),');
     const vite = (byPath["vite.config.ts"] as { content: string }).content;
     expect(vite).toContain('import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";');
     expect(vite.match(/genesisRegistry\(\)/g)).toHaveLength(1);
-    expect(vite).toContain("plugins: [genesisRegistry(), reactRouter(), genesisDoctor()]");
+    expect(vite).toContain("plugins: [reactRouter(), genesisDoctor(), genesisRegistry()]");
     expect((byPath["app/genesis-env.d.ts"] as { content: string }).content.match(/reference/g)).toHaveLength(1);
     expect(ops.filter((o) => o.kind === "step")).toEqual([]);
   });
@@ -82,8 +82,13 @@ describe("the install API", () => {
       const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), config);
       api.addRoute(SCREEN);
       expect(ops.map((o) => o.kind)).toEqual(["step"]);
-      expect((ops[0] as { text: string }).text).toMatch(/wasn't added.*"install": \{ "signedIn"/);
+      expect((ops[0] as { text: string }).text).toMatch(/wasn't added: say where in genesis.config.json \("install"\) signed-in screens go|yourself: app\/routes.ts it has no layout\("routes\/_missing.tsx"/);
     }
+    // No profile at all: it says how to write one.
+    const bare = reactRouterApp();
+    const n = createInstallContext(bare, "site-contents", detectSetup(bare), null);
+    n.api.addRoute(SCREEN);
+    expect((n.ops[0] as { text: string }).text).toMatch(/run genesis install init/);
     const tan = tanstackApp();
     const t = createInstallContext(tan, "site-contents", detectSetup(tan), {});
     t.api.addRoute(SCREEN);
@@ -107,8 +112,9 @@ describe("the install API", () => {
     const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), { signedIn: "routes/_layout.tsx" });
     api.addRoute(SCREEN);
     const next = (ops.find((o) => o.kind === "edit") as { content: string }).content;
-    expect(next).toContain("import { route, index, layout } from '@react-router/dev/routes';");
-    expect(next).toContain("layout('./routes/_layout.tsx', [\n    route(\"site-contents\", \"routes/site-contents.tsx\"),");
+    expect(next).toContain("import { index, layout, route } from '@react-router/dev/routes';");
+    expect(next).toContain("    index(\"routes/home.tsx\"),\n    route(\"site-contents\", \"routes/site-contents.tsx\"),\n  ]),");
+    expect(next.startsWith("// Each route below is the app's.\n")).toBe(true);
     const aliased = reactRouterApp({ "app/routes.ts": ROUTES.replace("index, layout }", "index, layout, route as r }") });
     const c = createInstallContext(aliased, "site-contents", detectSetup(aliased), { signedIn: "routes/_layout.tsx" });
     c.api.addRoute(SCREEN);
@@ -121,12 +127,19 @@ describe("the install API", () => {
     const { ops, api } = createInstallContext(root, "x", detectSetup(root), {});
     api.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
     const next = (ops[0] as { content: string }).content;
-    expect(next).toContain("  plugins: [genesisRegistry(), react()],");
+    expect(next).toContain("  plugins: [react(), genesisRegistry()],");
+    expect(next).toContain("// genesisRegistry() goes here one day; plugins: [x]");
     expect(next).toContain("esbuildOptions: { plugins: [shim()] }");
+    // The config's own plugins, never a nested one.
     const two = tanstackApp({ "vite.config.ts": `export default defineConfig({ plugins: [a()], build: { x: { plugins: [b()] } } });\n` });
     const t = createInstallContext(two, "x", detectSetup(two), {});
     t.api.addVitePlugin({ from: "p", name: "plug" });
-    expect(t.ops.map((o) => o.kind)).toEqual(["step"]);
+    expect((t.ops[0] as { content: string }).content).toContain("plugins: [a(), plug()], build: { x: { plugins: [b()] } }");
+    // A list built by a call isn't one Genesis can add to.
+    const built = tanstackApp({ "vite.config.ts": `export default defineConfig({ plugins: makePlugins() });\n` });
+    const u = createInstallContext(built, "x", detectSetup(built), {});
+    u.api.addVitePlugin({ from: "p", name: "plug" });
+    expect(u.ops.map((o) => o.kind)).toEqual(["step"]);
   });
 
   it("refuses paths outside the app, and names a screen with a valid identifier", () => {
@@ -151,14 +164,14 @@ describe("the install API", () => {
     expect(screen.content.match(/from "@tanstack\/react-router"/g)).toHaveLength(1);
     const vite = ops.find((o) => o.kind === "edit") as { content: string };
     expect(vite.content).toContain('import { defineConfig } from "vite";\nimport { genesisRegistry } from "@marktiderman/genesis-cli/vite";');
-    expect(vite.content).toContain("plugins: [genesisRegistry(), ]");
+    expect(vite.content).toContain("plugins: [genesisRegistry()]");
   });
 
   it("adds the plugin at a multi-line list's own indentation", () => {
     const root = tanstackApp({ "vite.config.ts": `import { defineConfig } from "vite";\n\nexport default defineConfig({\n  vite: {\n    plugins: [\n      react(),\n    ],\n  },\n});\n` });
     const { ops, api } = createInstallContext(root, "x", detectSetup(root), {});
     api.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
-    expect((ops[0] as { content: string }).content).toContain("    plugins: [\n      genesisRegistry(),\n      react(),");
+    expect((ops[0] as { content: string }).content).toContain("    plugins: [\n      react(),\n      genesisRegistry(),\n    ],");
   });
 
   it("turns what it can't do into steps", () => {
@@ -167,7 +180,7 @@ describe("the install API", () => {
     api.addRoute(SCREEN);
     api.addVitePlugin({ from: "p", name: "plug" });
     expect(ops.map((o) => o.kind)).toEqual(["step", "step"]);
-    expect(() => api.addRoute({ ...SCREEN, path: "/a/:id" })).toThrow(/plain segments/);
+    expect(() => api.addRoute({ ...SCREEN, path: "/a/b c" })).toThrow(/plain or :parameter segments/);
   });
 });
 
@@ -219,5 +232,128 @@ describe("genesis add with a block's installer", () => {
     writeTree(root, { "package.json": JSON.stringify({ name: "acme", dependencies: { "@marktiderman/genesis-ui": "1.0.0" } }) });
     const plan = await planInstaller(root, { id: "site-contents", package: "@marktiderman/genesis-ui", installer: { package: "@marktiderman/genesis-ui", path: "blocks/site-contents/install.mjs" } } as never);
     expect(plan).toMatchObject({ ran: false, why: expect.stringContaining("no install()") });
+  });
+});
+
+const ADMIN_PROFILE = {
+  signedIn: "_authenticated/_shell",
+  guard: {
+    admin: {
+      imports: [{ from: "~/lib/navigation", names: ["requireAccess"] }],
+      route: 'beforeLoad: requireAccess("{feature}")',
+      server: { imports: [{ from: "~/lib/access.server", names: ["isAdminRequest"] }], authorize: "isAdminRequest", fetch: { imports: [{ from: "~/lib/authed-fetch", names: ["authedFetch"] }], call: "authedFetch" } },
+    },
+  },
+  menu: { file: "src/lib/navigation.ts", list: "items", adminList: "adminItems", entry: '{ id: "{id}", title: "{title}", path: "{path}" }' },
+};
+const ADMIN_SCREEN = { ...SCREEN, signedIn: undefined, admin: true };
+
+describe("the install profile: admin screens, server routes and the menu", () => {
+  it("guards a TanStack admin screen, un-nests its :id page, and adds the menu entry once", () => {
+    const root = tanstackApp({
+      "package.json": JSON.stringify({ name: "acme", dependencies: { "@tanstack/react-router": "^1", "@tanstack/react-start": "^1" } }),
+      "src/lib/navigation.ts": `export const items = [];\nexport const adminItems = [\n  { id: "people", title: "People", path: "/admin/people" },\n];\n`,
+    });
+    const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), ADMIN_PROFILE);
+    expect(api.fetch).toEqual(ADMIN_PROFILE.guard.admin.server.fetch);
+    api.addRoute(ADMIN_SCREEN);
+    api.addRoute({ ...ADMIN_SCREEN, path: "/site-contents/:id", title: "List settings", body: "const { id } = Route.useParams();\nreturn <p>{id}</p>;" });
+    api.addMenuItem({ id: "site-contents", title: "Site contents", path: "/site-contents", admin: true });
+    api.addMenuItem({ id: "site-contents", title: "Site contents", path: "/site-contents", admin: true });
+    const files = Object.fromEntries(ops.filter((o) => o.kind !== "step").map((o) => [(o as { path: string }).path, (o as { content: string }).content]));
+    expect(ops.filter((o) => o.kind === "step")).toEqual([]);
+    expect(files["src/routes/_authenticated/_shell/site-contents.tsx"]).toContain('export const Route = createFileRoute("/_authenticated/_shell/site-contents")({\n  beforeLoad: requireAccess("site-contents"),\n  component: SiteContentsPage,\n});');
+    expect(files["src/routes/_authenticated/_shell/site-contents.tsx"]).toContain('import { requireAccess } from "../../../lib/navigation";');
+    expect(files["src/routes/_authenticated/_shell/site-contents_.$id.tsx"]).toContain('createFileRoute("/_authenticated/_shell/site-contents_/$id")');
+    expect(files["src/lib/navigation.ts"]).toBe(`export const items = [];\nexport const adminItems = [\n  { id: "people", title: "People", path: "/admin/people" },\n  { id: "site-contents", title: "Site contents", path: "/site-contents" },\n];\n`);
+  });
+
+  it("writes a TanStack Start server route that loads its code on the first request", () => {
+    const root = tanstackApp({ "package.json": JSON.stringify({ name: "acme", dependencies: { "@tanstack/react-router": "^1", "@tanstack/react-start": "^1" } }) });
+    const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), ADMIN_PROFILE);
+    api.addServerRoute({ path: "/api/genesis/site", title: "Site contents' data", admin: true, imports: [{ from: "virtual:genesis/site/server", names: ["serverSite"] }], handler: "createSiteHandler({ site: serverSite, authorize: {authorize} })" });
+    const file = ops[0] as { path: string; content: string };
+    expect(file.path).toBe("src/routes/api/genesis/site.ts");
+    expect(file.content).toContain('const [{ isAdminRequest }, { serverSite }] = await Promise.all([import("../../../lib/access.server"), import("virtual:genesis/site/server")]);');
+    expect(file.content).toContain("handler = createSiteHandler({ site: serverSite, authorize: isAdminRequest });");
+    expect(file.content).toContain('createFileRoute("/api/genesis/site")({\n  server: { handlers: { GET: ({ request }) => handle(request), HEAD: ({ request }) => handle(request) } },');
+    // Nothing static but the router: the server code stays out of the browser.
+    expect(file.content.match(/^import /gm)).toHaveLength(1);
+  });
+
+  it("adds a React Router resource route at the top level, and refuses one without a server", () => {
+    const profile = { ...ADMIN_PROFILE, signedIn: "routes/_layout.tsx", guard: { admin: { ...ADMIN_PROFILE.guard.admin, route: 'export const clientLoader = requireAccess("{feature}");' } } };
+    const root = reactRouterApp();
+    const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), profile);
+    api.addRoute({ ...ADMIN_SCREEN, path: "/site-contents/:id", title: "List settings" });
+    api.addServerRoute({ path: "/api/genesis/site", title: "Site contents' data", admin: true, handler: "createSiteHandler({ site: serverSite, authorize: {authorize} })" });
+    const files = Object.fromEntries(ops.filter((o) => o.kind !== "step").map((o) => [(o as { path: string }).path, (o as { content: string }).content]));
+    expect(files["app/routes/site-contents.$id.tsx"]).toContain('\nexport const clientLoader = requireAccess("site-contents");\n\nexport default function ListSettingsPage() {');
+    expect(files["app/routes.ts"]).toContain('    route("site-contents/:id", "routes/site-contents.$id.tsx"),\n  ]),\n  route("api/genesis/site", "routes/api.genesis.site.ts"),\n] satisfies RouteConfig;');
+    expect(files["app/routes/api.genesis.site.ts"]).toContain("export const loader = ({ request }: { request: Request }) => handle(request);");
+    const spa = reactRouterApp({ "react-router.config.ts": `export default { ssr: false } satisfies Config;\n` });
+    const s = createInstallContext(spa, "site-contents", detectSetup(spa), profile);
+    s.api.addServerRoute({ path: "/api/genesis/site", title: "Site contents' data", admin: true, handler: "x" });
+    expect(s.ops).toEqual([{ kind: "step", text: expect.stringContaining("built without one (react-router.config: ssr: false)") }]);
+  });
+
+  it("writes no admin screen, server route or menu entry the profile doesn't say how to guard or place", () => {
+    const root = tanstackApp({ "package.json": JSON.stringify({ name: "acme", dependencies: { "@tanstack/react-router": "^1", "@tanstack/react-start": "^1" } }) });
+    const { ops, api } = createInstallContext(root, "site-contents", detectSetup(root), { signedIn: "_authenticated/_shell" });
+    api.addRoute(ADMIN_SCREEN);
+    api.addServerRoute({ path: "/api/genesis/site", title: "Site contents' data", admin: true, handler: "x" });
+    api.addMenuItem({ id: "site-contents", title: "Site contents", path: "/site-contents", admin: true });
+    expect(ops.map((o) => o.kind)).toEqual(["step", "step", "step"]);
+    expect(ops.map((o) => (o as { text: string }).text).join("\n")).toMatch(/"guard": \{ "admin": … \}[\s\S]*"server": \{ "authorize"[\s\S]*"adminList"/);
+  });
+});
+
+describe("the site-contents block's own installer", () => {
+  const REAL = readFileSync(path.join(__dirname, "../../ui/blocks/site-contents/install.mjs"), "utf8");
+  const manifest = { id: "site-contents", package: "@marktiderman/genesis-ui", installer: { package: "@marktiderman/genesis-ui", path: "blocks/site-contents/install.mjs" } } as never;
+
+  it("installs its hook, server route, guarded screens and menu entries into a TanStack Start app", async () => {
+    const root = tanstackApp({
+      "package.json": JSON.stringify({ name: "acme", dependencies: { "@tanstack/react-router": "^1", "@tanstack/react-start": "^1" } }),
+      "src/lib/navigation.ts": `export const items = [];\nexport const adminItems = [];\n`,
+    });
+    fakePackage(root, "@marktiderman/genesis-ui", {}, { "blocks/site-contents/install.mjs": REAL });
+    const plan = await planInstaller(root, manifest, { config: ADMIN_PROFILE });
+    if (!plan?.ran) throw new Error(plan ? plan.why : "no plan");
+    const files = Object.fromEntries(plan.ops.filter((o) => o.kind !== "step").map((o) => [(o as { path: string }).path, (o as { content: string }).content]));
+    expect(Object.keys(files).sort()).toEqual([
+      "src/genesis-env.d.ts",
+      "src/lib/genesis-site.ts",
+      "src/lib/navigation.ts",
+      "src/routes/_authenticated/_shell/site-contents.tsx",
+      "src/routes/_authenticated/_shell/site-contents_.$id.tsx",
+      "src/routes/_authenticated/_shell/site-settings.tsx",
+      "src/routes/api/genesis/site.ts",
+      "vite.config.ts",
+    ]);
+    expect(files["src/lib/genesis-site.ts"]).toContain('import { authedFetch } from "./authed-fetch";\n\nexport const useSite = createSiteStore(loadSite, setListsHidden, { fetch: authedFetch });');
+    expect(files["src/routes/_authenticated/_shell/site-contents_.$id.tsx"]).toContain("const { id } = Route.useParams();");
+    expect(files["src/routes/_authenticated/_shell/site-contents.tsx"]).toContain('beforeLoad: requireAccess("site-contents"),');
+    expect(files["src/routes/_authenticated/_shell/site-contents.tsx"]).toContain("const search = new URLSearchParams(useLocation().searchStr);");
+    expect(files["src/routes/api/genesis/site.ts"]).toContain("handler = createSiteHandler({ site: serverSite, authorize: isAdminRequest });");
+    expect(files["src/lib/navigation.ts"]).toContain('{ id: "site-settings", title: "Site settings", path: "/site-settings" }');
+    expect(plan.ops.filter((o) => o.kind === "step")).toHaveLength(1);
+  });
+
+  it("installs into a React Router app with its params and search, and steps for what the profile leaves out", async () => {
+    const root = reactRouterApp();
+    fakePackage(root, "@marktiderman/genesis-ui", {}, { "blocks/site-contents/install.mjs": REAL });
+    const plan = await planInstaller(root, manifest, { config: { signedIn: "routes/_layout.tsx" } });
+    if (!plan?.ran) throw new Error(plan ? plan.why : "no plan");
+    // No admin guard: no screens, no server route, no menu; the plugin, types and hook are safe to add.
+    expect(plan.ops.filter((o) => o.kind !== "step").map((o) => (o as { path: string }).path).sort()).toEqual(["app/genesis-env.d.ts", "app/lib/genesis-site.ts", "vite.config.ts"]);
+    expect(plan.ops.filter((o) => o.kind === "step").length).toBe(7);
+    const guarded = await planInstaller(root, manifest, { config: { signedIn: "routes/_layout.tsx", guard: { admin: { imports: [{ from: "~/lib/access", names: ["requireAdmin"] }], route: 'export const clientLoader = requireAdmin("{feature}");', server: { authorize: "isAdmin", imports: [{ from: "~/lib/access.server", names: ["isAdmin"] }] } } } } });
+    if (!guarded?.ran) throw new Error("no plan");
+    const files = Object.fromEntries(guarded.ops.filter((o) => o.kind !== "step").map((o) => [(o as { path: string }).path, (o as { content: string }).content]));
+    expect(files["app/routes/site-contents.$id.tsx"]).toContain('import { useNavigate, useParams } from "react-router";');
+    expect(files["app/routes/site-contents.$id.tsx"]).toContain('const { id = "" } = useParams();');
+    expect(files["app/routes/site-contents.tsx"]).toContain("const [search] = useSearchParams();");
+    expect(files["app/routes.ts"]).toContain('route("api/genesis/site", "routes/api.genesis.site.ts"),');
   });
 });

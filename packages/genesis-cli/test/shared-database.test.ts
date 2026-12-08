@@ -212,7 +212,7 @@ describe("overlapping migrations (provides)", () => {
     for (const [name, folder] of [[SUPABASE, "supabase"], ["@marktiderman/genesis-native", "native"]] as const) linkWorkspacePackage(root, name, folder);
     const dry = await runAdd({ root, block: "push", databaseOnly: true, dryRun: true, install: false, featuresBuild: false, now: NOW });
     // Only the package its files come from: genesis-supabase is there, so nothing to install.
-    expect(dry.install).toBeNull();
+    expect(dry.install).toEqual([]);
     expect(dry.migrations.rows.map((r) => `${r.file} ${r.state}`)).toEqual(["migrations/0005_genesis_push.sql new"]);
     expect(dry.featureSnippet).toBeUndefined();
     expect(dry.steps.some((s) => /expo-notifications|createPush|eas init|screen/.test(s))).toBe(false);

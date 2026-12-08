@@ -92,6 +92,8 @@ export interface BlockManifest {
   platforms?: FeaturePlatform[];
   /** Genesis packages to install (default: the declaring package). */
   packages: string[];
+  /** Genesis packages it needs only to build (a Vite plugin's): installed as dev dependencies. */
+  devPackages: string[];
   /** Other packages to install, with a range: `expo-notifications@~58.1.6`. */
   install: string[];
   migrations: ManifestMigration[];
@@ -189,6 +191,8 @@ export function parseManifest(home: string, id: string, raw: unknown, version?: 
     });
   }
   const packages = list("packages").map((p, i) => pkgOf(p, `${at}.packages[${i}]`));
+  const devPackages = list("devPackages").map((p, i) => pkgOf(p, `${at}.devPackages[${i}]`));
+  for (const p of devPackages) if (packages.includes(p)) problems.push(`${at}.devPackages: ${p} is in packages too; name it once`);
   const install = list("install").filter((s): s is string => {
     const ok = typeof s === "string" && INSTALL_SPEC.test(s) && !s.startsWith("-");
     if (!ok) problems.push(`${at}.install: ${JSON.stringify(s)} is not a package name with an optional range`);
@@ -347,6 +351,7 @@ export function parseManifest(home: string, id: string, raw: unknown, version?: 
     requires,
     ...(platforms ? { platforms } : {}),
     packages: packages.length ? [...new Set(packages)] : [home],
+    devPackages: [...new Set(devPackages)],
     install,
     migrations,
     functions,

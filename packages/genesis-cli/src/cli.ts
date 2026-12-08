@@ -1093,7 +1093,9 @@ program
   .option("--no-install", "Don't install packages (print the command instead)")
   .option("--no-features-build", "Don't run features build after")
   .option("--database-only", "Only the block's migrations, pgTAP tests, Edge Functions and config.toml sections: in the app that holds another app's database", false)
-  .action(async (block: string | undefined, templates: string[], opts: { dir: string; package?: string; list: boolean; dryRun: boolean; yes: boolean; install: boolean; featuresBuild: boolean; databaseOnly: boolean; replace: boolean; replaceRival: boolean; trigger?: string }) => {
+  .option("--no-doctor", "Don't run genesis doctor after adding")
+  .option("--typecheck", "After adding, run the doctor with the app's typecheck and build", false)
+  .action(async (block: string | undefined, templates: string[], opts: { dir: string; package?: string; list: boolean; dryRun: boolean; yes: boolean; install: boolean; featuresBuild: boolean; databaseOnly: boolean; replace: boolean; replaceRival: boolean; trigger?: string; doctor: boolean; typecheck: boolean }) => {
     const root = path.resolve(opts.dir);
     if (block === "template" || block === "release") {
       const { addTemplates } = await import("./blocks/add-template.js");
@@ -1116,7 +1118,7 @@ program
     for (const w of report.warnings) logger.warn(w);
     for (const k of report.kept) logger.warn(`${k.path}: ${k.why}`);
     console.log("");
-    if (opts.dryRun) console.log(`Dry run: nothing written${report.install ? " or installed" : ""}.`);
+    if (opts.dryRun) console.log(`Dry run: nothing written${report.install.length ? " or installed" : ""}.`);
     else if (!report.created.length && !report.edited.length) console.log(`✔ ${report.block.id} is already in this app: nothing to copy or change.`);
     else console.log(`✔ Added ${report.block.id}: ${report.created.length} files created${report.edited.length ? `, ${report.edited.length} edited (${report.edited.join(", ")})` : ""}.`);
     if (report.steps.length) {
@@ -1124,6 +1126,43 @@ program
       console.log("To finish:");
       report.steps.forEach((s, i) => console.log(`  ${i + 1}. ${s}`));
     }
+    // What the block wrote has to pass what the app checks: the doctor (and, asked, the typecheck and build).
+    if (!opts.dryRun && opts.doctor && (report.created.length || report.edited.length)) {
+      console.log("");
+      console.log(`genesis doctor${opts.typecheck ? " (with the typecheck and build)" : ""}:`);
+      const doctor = await import("./doctor/index.js");
+      try {
+        const result = await doctor.runDoctor({ root, build: opts.typecheck, network: false, contracts: false, figma: false });
+        console.log(doctor.formatReport(result, { verbose: false }));
+        if (!result.ok) {
+          logger.warn(`${report.block.id} was added, and the doctor fails: fix what it says before you commit.`);
+          process.exitCode = 1;
+        }
+      } catch (err) {
+        logger.warn(`The doctor didn't run: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  });
+
+program
+  .command("install")
+  .description("The app's install profile (genesis.config.json install): where blocks put screens, how admin screens are guarded, where menu entries go")
+  .argument("<action>", "init: write it from what Genesis detects in the code")
+  .option("-d, --dir <dir>", "The app's folder", process.cwd())
+  .option("--dry-run", "Print what it found; write nothing", false)
+  .action(async (action: string, opts: { dir: string; dryRun: boolean }) => {
+    if (action !== "init") {
+      logger.warn(`genesis install ${action}: the only action is init.`);
+      process.exitCode = 2;
+      return;
+    }
+    const root = path.resolve(opts.dir);
+    const { writeInstallProfile } = await import("./blocks/installer/profile.js");
+    const { registryFile } = await import("./blocks/add.js");
+    const result = writeInstallProfile(root, { registry: registryFile(root), write: !opts.dryRun });
+    for (const line of result.lines) console.log(`  ${line}`);
+    console.log("");
+    console.log(opts.dryRun ? "Dry run: nothing written." : result.written ? "✔ Wrote genesis.config.json install." : "genesis.config.json install already has everything Genesis can detect.");
   });
 
 program
