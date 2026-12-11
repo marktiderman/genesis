@@ -12,7 +12,7 @@
   --badge-radius: 9999px;
   --card-border-width: 1px;
   --card-padding: 1.5rem;
-  --card-radius: calc(var(--radius) * 1.4);
+  --card-radius: var(--radius-xl, calc(var(--radius) * 1.4));
   --card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   --control-height: 2.5rem;
   --control-height-lg: 2.75rem;
@@ -20,7 +20,7 @@
   --control-padding-x: 1rem;
   --control-padding-x-lg: 2rem;
   --control-padding-x-sm: 0.75rem;
-  --control-radius: calc(var(--radius) * 0.8);
+  --control-radius: var(--radius-md, calc(var(--radius) * 0.8));
   --input-border-width: 1px;
   --input-padding-x: 0.75rem;
 }

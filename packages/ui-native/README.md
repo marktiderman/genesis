@@ -405,7 +405,8 @@ tests are left alone.
 `NativeButton`, `NativeInput`, `NativeCard` and `NativeBadge` read design-system's component
 tokens (`COMPONENT_TOKENS`: `--control-height`, `--control-radius`, `--card-radius`,
 `--card-shadow`, `--badge-radius`, …), the same names genesis-ui reads on the web. Each read falls
-back to the token's default, so an app that sets none draws the defaults.
+back to its default, so an app that sets none draws the defaults. The corners take the app's own
+`--radius-md` and `--radius-xl` first, then the token's default.
 
 To change them, declare the tokens in a scope and put that scope's class on a view (on
 NativeWind 4, Tailwind 3, write the scope as a plain `.app-style-arena { … }` rule):
@@ -419,7 +420,7 @@ NativeWind 4, Tailwind 3, write the scope as a plain `.app-style-arena { … }` 
 }
 ```
 
-Import `tokens.css` first. NativeWind inlines a variable it sees declared once, everywhere, at
+Import `tokens.css` first: it's required once your app declares any of these tokens. NativeWind inlines a variable it sees declared once, everywhere, at
 compile time; `tokens.css` declares each token at `:root`, so the app style's declaration is the
 second one and stays inside its scope.
 

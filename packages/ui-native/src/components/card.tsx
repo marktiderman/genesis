@@ -16,7 +16,7 @@ function NativeCard({ className, children, ...props }: NativeCardProps) {
   return (
     <View
       className={cn(
-        "rounded-[var(--card-radius,calc(var(--radius)_*_1.4))] border-[length:var(--card-border-width,1px)] border-border bg-card p-0 shadow-[var(--card-shadow,0_1px_3px_0_rgb(0_0_0_/_0.1),_0_1px_2px_-1px_rgb(0_0_0_/_0.1))]",
+        "rounded-[var(--card-radius,var(--radius-xl,calc(var(--radius)_*_1.4)))] border-[length:var(--card-border-width,1px)] border-border bg-card p-0 shadow-[shadow:var(--card-shadow,0_1px_3px_0_rgb(0_0_0_/_0.1),_0_1px_2px_-1px_rgb(0_0_0_/_0.1))]",
         className
       )}
       {...props}

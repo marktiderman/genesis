@@ -1,6 +1,6 @@
 /**
- * Writes tokens.css: every component token genesis-ui-native's components read, at its
- * default in design-system's COMPONENT_TOKENS (src/theme/component-tokens.ts says why).
+ * Writes tokens.css: every component token genesis-ui-native's components read, at its native
+ * default (design-system's COMPONENT_TOKENS default; src/theme/component-tokens.ts says why).
  *
  *   pnpm --filter @marktiderman/genesis-ui-native tokens          write
  *   pnpm --filter @marktiderman/genesis-ui-native tokens --check  fail when stale
@@ -9,7 +9,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getComponentToken } from "@marktiderman/genesis-design-system";
-import { renderTokensCss, tokenReads } from "../src/theme/component-tokens";
+import { nativeDefault, renderTokensCss, tokenReads } from "../src/theme/component-tokens";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const components = join(root, "src", "components");
@@ -30,7 +30,9 @@ if (problems.length) {
   process.exit(1);
 }
 
-const css = renderTokensCss([...names].map((name) => ({ name, value: getComponentToken(name)!.default })));
+const css = renderTokensCss(
+  [...names].map((name) => ({ name, value: nativeDefault(name, getComponentToken(name)!.default) }))
+);
 if (process.argv.includes("--check")) {
   let current = "";
   try {

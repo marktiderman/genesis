@@ -17,7 +17,7 @@ import { usePressFeedback } from "../hooks/use-press-feedback";
 import { cn } from "../utils";
 
 const buttonVariants = cva(
-  "flex-row items-center justify-center rounded-[var(--control-radius,calc(var(--radius)_*_0.8))]",
+  "flex-row items-center justify-center rounded-[var(--control-radius,var(--radius-md,calc(var(--radius)_*_0.8)))]",
   {
     variants: {
       variant: {

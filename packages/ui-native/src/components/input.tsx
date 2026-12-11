@@ -39,7 +39,7 @@ function NativeInput({
   const input = (
     <TextInput
       className={cn(
-        "h-[var(--control-height,2.5rem)] rounded-[var(--control-radius,calc(var(--radius)_*_0.8))] border-[length:var(--input-border-width,1px)] border-input bg-background px-[var(--input-padding-x,0.75rem)] text-base text-foreground",
+        "h-[var(--control-height,2.5rem)] rounded-[var(--control-radius,var(--radius-md,calc(var(--radius)_*_0.8)))] border-[length:var(--input-border-width,1px)] border-input bg-background px-[var(--input-padding-x,0.75rem)] text-base text-foreground",
         !editable && !grouped && "opacity-50",
         error && "border-destructive",
         grouped && "h-full min-w-0 flex-1 border-0 bg-transparent",
@@ -61,7 +61,7 @@ function NativeInput({
       {grouped ? (
         <View
           className={cn(
-            "h-[var(--control-height,2.5rem)] flex-row items-center rounded-[var(--control-radius,calc(var(--radius)_*_0.8))] border-[length:var(--input-border-width,1px)] border-input bg-background",
+            "h-[var(--control-height,2.5rem)] flex-row items-center rounded-[var(--control-radius,var(--radius-md,calc(var(--radius)_*_0.8)))] border-[length:var(--input-border-width,1px)] border-input bg-background",
             !editable && "opacity-50",
             error && "border-destructive"
           )}

@@ -18,28 +18,56 @@
  * read them under Node. Not exported from the package.
  */
 
-/** A token read in a class: `var(--name,fallback)`, the fallback in Tailwind's form (`_` for a space). */
-const READ = /var\(--([a-z0-9-]+),((?:[^()]|\((?:[^()]|\([^()]*\))*\))+)\)/g;
-
 export interface TokenRead {
   name: string;
-  /** The fallback as CSS: Tailwind's `_` turned back into spaces. */
+  /** The fallback as CSS: Tailwind's `_` turned back into spaces. `""` for a read with none. */
   fallback: string;
 }
 
 /**
- * Every variable a source file reads, in order, with its fallback (`""` for none). Theme roles
- * (`--primary`, `--radius`) come back too: callers keep the names that are component tokens.
+ * Every variable a source file reads, outermost first, with its fallback. A fallback can hold
+ * more reads (`var(--control-radius,var(--radius-md,calc(var(--radius)_*_0.8)))`); those come back
+ * too, so callers keep the names that are component tokens. Theme roles (`--primary`, `--radius`)
+ * come back as well.
  */
 export function tokenReads(source: string): TokenRead[] {
   const reads: TokenRead[] = [];
-  for (const match of source.matchAll(READ)) {
-    reads.push({ name: match[1], fallback: match[2].replace(/_/g, " ") });
-  }
-  for (const match of source.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
-    reads.push({ name: match[1], fallback: "" });
+  const open = /var\(--([a-z0-9-]+)/g;
+  for (let match = open.exec(source); match; match = open.exec(source)) {
+    let i = match.index + match[0].length;
+    let fallback = "";
+    if (source[i] === ",") {
+      let depth = 0;
+      const startAt = ++i;
+      for (; i < source.length; i++) {
+        if (source[i] === "(") depth++;
+        else if (source[i] === ")") {
+          if (depth === 0) break;
+          depth--;
+        }
+      }
+      fallback = source.slice(startAt, i).replace(/_/g, " ");
+    }
+    reads.push({ name: match[1], fallback });
   }
   return reads;
+}
+
+/**
+ * What a token falls back to on native: its design-system default, except for the two corners,
+ * which first take the app's own `--radius-md` and `--radius-xl` (what `rounded-md` and
+ * `rounded-xl` read under Tailwind 4), so an app with its own radius scale keeps its corners. The
+ * design-system default stays the last resort, which is what the Genesis NativeWind 4 preset's
+ * `rounded-md` and `rounded-xl` already are.
+ */
+const NATIVE_FIRST: Readonly<Record<string, string>> = {
+  "control-radius": "var(--radius-md, {default})",
+  "card-radius": "var(--radius-xl, {default})",
+};
+
+/** The native default of a token whose design-system default is `tokenDefault`. */
+export function nativeDefault(name: string, tokenDefault: string): string {
+  return NATIVE_FIRST[name]?.replace("{default}", tokenDefault) ?? tokenDefault;
 }
 
 /** Spaces dropped, so `rgb(0 0 0 / 0.1)` and `rgb(0 0 0/0.1)` compare equal. */
