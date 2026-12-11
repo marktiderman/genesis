@@ -17,10 +17,10 @@ HEAD_SHA=aaaa
 pass=0
 fail=0
 
-# review <time> <state> <body> [author_association] [commit] [user type]
+# review <time> <state> <body> [author_association] [commit] [user type] [login]
 review() {
-  jq -n --arg t "$1" --arg s "$2" --arg b "$3" --arg a "${4:-OWNER}" --arg c "${5:-$HEAD_SHA}" --arg u "${6:-User}" \
-    '{submitted_at: $t, state: $s, body: $b, author_association: $a, commit_id: $c, user: {type: $u}}'
+  jq -n --arg t "$1" --arg s "$2" --arg b "$3" --arg a "${4:-OWNER}" --arg c "${5:-$HEAD_SHA}" --arg u "${6:-User}" --arg l "${7:-reviewer}" \
+    '{submitted_at: $t, state: $s, body: $b, author_association: $a, commit_id: $c, user: {type: $u, login: $l}}'
 }
 
 # expect <name> <expected verdict, "none" for no verdict> <review JSON objects…>
@@ -102,6 +102,17 @@ expect "outsider approve" none "$(review $A COMMENTED 'Verdict: approve' NONE)"
 expect "outsider changes after approve" approve "$(review $A COMMENTED 'Verdict: approve')" "$(review $B COMMENTED 'Verdict: changes requested' CONTRIBUTOR)"
 expect "collaborator counts" changes "$(review $A COMMENTED 'Verdict: approve')" "$(review $B COMMENTED 'Verdict: changes requested' COLLABORATOR)"
 expect "no reviews" none
+
+# Each line names who gave the verdict (its third field): the gate tells a maintainer's own
+# approval from an agent account's by it, and into main only a maintainer's counts.
+who=$(review $A COMMENTED 'Verdict: approve' COLLABORATOR "$HEAD_SHA" User agent-account | jq -s '.' \
+  | jq -r --arg head "$HEAD_SHA" "$program" | cut -f 3)
+if [ "$who" = "agent-account" ]; then
+  pass=$((pass + 1))
+else
+  fail=$((fail + 1))
+  echo "FAIL login field: wanted agent-account, got ${who:-none}"
+fi
 
 echo "review-gate verdict: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

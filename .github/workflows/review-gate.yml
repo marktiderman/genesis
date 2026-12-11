@@ -17,9 +17,13 @@
 # and a review counts only from a maintainer (owner, member or collaborator): the repo is public.
 # A review that has any "changes requested" (a verdict line, or the phrase anywhere) and no clean
 # approve never approves; scripts/review-gate-verdict.test.sh pins those rules.
-# That filter doesn't tell the reviewer from the author: every agent acts as the account that
-# opened the PR, so keeping the reviewer apart from the author is process ("Never approve or
-# label your own PR").
+# Agents act from their own GitHub account (the one connected to Claude), never a maintainer's,
+# so the check says whose verdict passed it: a maintainer's (MAINTAINERS, in the step) or an agent
+# account's. Into a staging batch either counts. Into the default branch only a maintainer's own
+# approval of the head counts: an agent's review never stands in for the maintainer's merge
+# decision. The filter doesn't tell one agent session from another (a builder and its reviewer
+# act as the same account), so keeping the reviewer apart from the author is process ("Never
+# approve or label your own PR").
 #
 # It runs on `pull_request_target`, which always loads this file from the default branch (main),
 # whatever the PR's base: a PR into `staging/**` is judged by main's copy too. So a PR can't
@@ -143,19 +147,43 @@ jobs:
              elif ($body | test("changes[\\s-]*requested|request(ed|ing)?\\s+changes")) then "changes"
              elif .state == "APPROVED" then "approve"
              else empty end) as $v
-          | "\(.submitted_at)\t\($v)"
+          | "\(.submitted_at)\t\($v)\t\(.user.login)"
           JQ
           )
           reviews=$(mktemp)
           gh api --paginate "repos/$REPO/pulls/$PR/reviews" > "$reviews"
-          verdict=$(jq -r --arg head "$HEAD" "$VERDICT_JQ" "$reviews" | sort | tail -n 1 | cut -f 2)
+          # Each line is "time<TAB>verdict<TAB>login"; sorted, the last line is the latest verdict.
+          verdicts=$(jq -r --arg head "$HEAD" "$VERDICT_JQ" "$reviews" | sort)
+          latest=$(tail -n 1 <<< "$verdicts")
+          verdict=$(cut -f 2 <<< "$latest")
+          by=$(cut -f 3 <<< "$latest")
           if [ "$verdict" != "approve" ]; then
             echo "::error::'review: approved' is on, but the latest verdict on the head ($HEAD) is '${verdict:-none}', not an approve. Review the latest head."
             exit 1
           fi
-          echo "Reviewed: the latest verdict on $HEAD approves, and 'review: approved' is on."
+          # Who reviewed. Agents review from their own GitHub account, never a maintainer's, so a
+          # verdict from a login in MAINTAINERS is that person's own, and any other is an agent's.
+          is_maintainer() { local m; for m in ${MAINTAINERS//,/ }; do [ "${m,,}" = "${1,,}" ] && return 0; done; return 1; }
+          if is_maintainer "$by"; then who="$by (a maintainer)"; else who="$by (an agent account, not a maintainer)"; fi
+          # Into the default branch, only a maintainer's own approval of the head counts: an agent's
+          # review, however clean, never stands in for it. The latest verdict overall must still
+          # approve (above), so a later agent "changes requested" still blocks.
+          if [ "$BASE" = "$DEFAULT" ]; then
+            mine=$(awk -F '\t' -v m="$MAINTAINERS" 'BEGIN { n = split(tolower(m), a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] != "") ok[a[i]] = 1 } (tolower($3) in ok)' <<< "$verdicts" | tail -n 1 | cut -f 2)
+            if [ "$mine" != "approve" ]; then
+              echo "::error::Into $DEFAULT, a maintainer ($MAINTAINERS) must approve the head ($HEAD) from their own account; the latest maintainer verdict is '${mine:-none}'. An agent's review ($who) doesn't count here."
+              exit 1
+            fi
+          fi
+          echo "Reviewed: the latest verdict on $HEAD approves (by $who), and 'review: approved' is on."
+          echo "Adversarial review: approved on \`$HEAD\` by $who." >> "$GITHUB_STEP_SUMMARY"
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          # The people whose own approval a merge into the default branch needs. Agents never act
+          # from these accounts; they review from the agent account connected to Claude.
+          MAINTAINERS: marktiderman

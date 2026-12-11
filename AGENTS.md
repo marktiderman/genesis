@@ -119,11 +119,16 @@ base), so a PR can't change its own gate, and a gate change takes effect only on
 `main`.
 
 - An independent adversarial reviewer, never the PR's author, reviews the latest head and posts a
-  formal GitHub review with its findings. Every agent acts as the account that opened the PR, and
-  GitHub refuses `--approve` and `--request-changes` from a PR's author, so post
+  formal GitHub review with its findings. Agents act from their own GitHub account (the one
+  connected to Claude), never the maintainer's; a builder and its reviewer act as the same account,
+  and GitHub refuses `--approve` and `--request-changes` from a PR's author, so post
   `gh pr review <n> --comment` with a body that starts `Verdict: approve` or
   `Verdict: changes requested`, then lists the findings. Only a maintainer's review (owner, member
-  or collaborator) counts. Write exactly one line that starts with `Verdict`, and don't quote an
+  or collaborator) counts. Into a staging batch an agent's verdict is enough; into `main` the
+  check also needs the maintainer's own approval of the head (`MAINTAINERS` in the gate), so an
+  agent's review never stands in for the maintainer's merge decision. A session that finds itself
+  signed in as the maintainer (`gh api user`) posts its findings with no verdict line on a PR into
+  `main`. Write exactly one line that starts with `Verdict`, and don't quote an
   earlier verdict line: every line starting "verdict" is read, so a second one ("Verdicts below…")
   makes the review unreadable and a quoted `> Verdict: changes requested` counts against the PR. A
   review with no verdict line that says "changes requested" or "request changes" anywhere also
