@@ -36,6 +36,7 @@
   "files": [
     "dist",
     "src",
+    "tokens.css",
     "README.md"
   ],
   "scripts": {
@@ -43,7 +44,8 @@
     "dev": "tsup --watch",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run && tsx scripts/generate-tokens-css.ts --check",
+    "tokens": "tsx scripts/generate-tokens-css.ts"
   },
   "exports": {
     ".": {
@@ -90,6 +92,7 @@
       "import": "./dist/menus/expo-ui.js",
       "default": "./dist/menus/expo-ui.js"
     },
+    "./tokens.css": "./tokens.css",
     "./package.json": "./package.json"
   },
   "peerDependencies": {

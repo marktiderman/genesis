@@ -16,7 +16,7 @@ function NativeCard({ className, children, ...props }: NativeCardProps) {
   return (
     <View
       className={cn(
-        "rounded-xl border border-border bg-card p-0 shadow-sm",
+        "rounded-[var(--card-radius,calc(var(--radius)_*_1.4))] border-[length:var(--card-border-width,1px)] border-border bg-card p-0 shadow-[var(--card-shadow,0_1px_3px_0_rgb(0_0_0_/_0.1),_0_1px_2px_-1px_rgb(0_0_0_/_0.1))]",
         className
       )}
       {...props}
@@ -32,7 +32,7 @@ function NativeCardHeader({
   ...props
 }: NativeCardProps) {
   return (
-    <View className={cn("flex-col gap-1.5 p-6", className)} {...props}>
+    <View className={cn("flex-col gap-1.5 p-[var(--card-padding,1.5rem)]", className)} {...props}>
       {children}
     </View>
   );
@@ -89,7 +89,7 @@ function NativeCardContent({
   ...props
 }: NativeCardProps) {
   return (
-    <View className={cn("p-6 pt-0", className)} {...props}>
+    <View className={cn("p-[var(--card-padding,1.5rem)] pt-0", className)} {...props}>
       {children}
     </View>
   );
@@ -102,7 +102,7 @@ function NativeCardFooter({
 }: NativeCardProps) {
   return (
     <View
-      className={cn("flex-row items-center p-6 pt-0", className)}
+      className={cn("flex-row items-center p-[var(--card-padding,1.5rem)] pt-0", className)}
       {...props}
     >
       {children}
