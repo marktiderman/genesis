@@ -114,5 +114,72 @@ else
   echo "FAIL login field: wanted agent-account, got ${who:-none}"
 fi
 
+# The whole "Reviewed?" step, run as the gate runs it against a stubbed `gh`: into a staging
+# batch any approving verdict passes, into main only a maintainer's own approval of the head does.
+step=$(awk '
+  /^      - name: Reviewed\?$/ { in_step = 1; next }
+  in_step && /^        run: \|$/ { in_run = 1; next }
+  in_run && /^        env:$/ { exit }
+  in_run { sub(/^          /, ""); print }
+' "$workflow")
+maintainers=$(awk '/^          MAINTAINERS:/ { sub(/^          MAINTAINERS:[ ]*/, ""); print; exit }' "$workflow")
+if [ -z "$step" ] || [ -z "$maintainers" ]; then
+  echo "Could not find the Reviewed? step or MAINTAINERS in $workflow" >&2
+  exit 1
+fi
+maintainer=${maintainers%%[ ,]*}
+stub=$(mktemp -d)
+trap 'rm -rf "$stub"' EXIT
+cat > "$stub/gh" <<'GH'
+#!/usr/bin/env bash
+# gh api [--paginate] <path> [--jq <query>]: answers from the fixture files beside it.
+path="" query=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    api | --paginate) ;;
+    --jq) query=$2; shift ;;
+    *) path=$1 ;;
+  esac
+  shift
+done
+case "$path" in
+  */labels) file=labels.json ;;
+  */events) file=events.json ;;
+  */reviews) file=reviews.json ;;
+  *) echo "stub gh: unexpected $path" >&2; exit 1 ;;
+esac
+if [ -n "$query" ]; then jq -r "$query" "$(dirname "$0")/$file"; else cat "$(dirname "$0")/$file"; fi
+GH
+chmod +x "$stub/gh"
+echo '[{"name":"review: approved"}]' > "$stub/labels.json"
+echo '[{"event":"labeled","label":{"name":"review: approved"},"actor":{"type":"User"}}]' > "$stub/events.json"
+
+# gate <name> <base> <want: pass|fail> <review JSON objects…>
+gate() {
+  local name=$1 base=$2 want=$3 got
+  shift 3
+  printf '%s\n' "$@" | jq -s '.' > "$stub/reviews.json"
+  if PATH="$stub:$PATH" PR=1 REPO=o/r HEAD="$HEAD_SHA" BASE="$base" DEFAULT=main \
+    MAINTAINERS="$maintainers" GITHUB_STEP_SUMMARY=/dev/null GH_TOKEN=x \
+    bash -eo pipefail -c "$step" > /dev/null 2>&1; then got=pass; else got=fail; fi
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1))
+  else
+    fail=$((fail + 1))
+    echo "FAIL gate $name: wanted $want, got $got"
+  fi
+}
+agent() { review "$1" COMMENTED "$2" COLLABORATOR "${3:-$HEAD_SHA}" User agent-account; }
+owner() { review "$1" "${3:-COMMENTED}" "$2" OWNER "${4:-$HEAD_SHA}" User "$maintainer"; }
+
+gate "staging, agent approves" staging/2026-11-01/a pass "$(agent $A 'Verdict: approve')"
+gate "staging, agent changes requested" staging/2026-11-01/a fail "$(agent $A 'Verdict: changes requested')"
+gate "main, agent approves alone" main fail "$(agent $A 'Verdict: approve')"
+gate "main, maintainer approves" main pass "$(owner $A 'Looks right' APPROVED)"
+gate "main, agent then maintainer approve" main pass "$(agent $A 'Verdict: approve')" "$(owner $B 'Verdict: approve')"
+gate "main, maintainer changes then agent approves" main fail "$(owner $A 'Verdict: changes requested')" "$(agent $B 'Verdict: approve')"
+gate "main, maintainer approves then agent changes" main fail "$(owner $A 'Verdict: approve')" "$(agent $B 'Verdict: changes requested')"
+gate "main, maintainer approved an older head" main fail "$(owner $A 'Verdict: approve' COMMENTED bbbb)" "$(agent $B 'Verdict: approve')"
+
 echo "review-gate verdict: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -126,9 +126,10 @@ base), so a PR can't change its own gate, and a gate change takes effect only on
   `Verdict: changes requested`, then lists the findings. Only a maintainer's review (owner, member
   or collaborator) counts. Into a staging batch an agent's verdict is enough; into `main` the
   check also needs the maintainer's own approval of the head (`MAINTAINERS` in the gate), so an
-  agent's review never stands in for the maintainer's merge decision. A session that finds itself
-  signed in as the maintainer (`gh api user`) posts its findings with no verdict line on a PR into
-  `main`. Write exactly one line that starts with `Verdict`, and don't quote an
+  agent's review never stands in for the maintainer's merge decision. Until that account is
+  connected, a session can find itself signed in as the maintainer (`gh api user`): into a staging
+  batch it still posts its verdict, and on a PR into `main` it posts its findings with no verdict
+  line, since a verdict there would read as the maintainer's own. Write exactly one line that starts with `Verdict`, and don't quote an
   earlier verdict line: every line starting "verdict" is read, so a second one ("Verdicts below…")
   makes the review unreadable and a quoted `> Verdict: changes requested` counts against the PR. A
   review with no verdict line that says "changes requested" or "request changes" anywhere also

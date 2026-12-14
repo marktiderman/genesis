@@ -17,8 +17,9 @@
 # and a review counts only from a maintainer (owner, member or collaborator): the repo is public.
 # A review that has any "changes requested" (a verdict line, or the phrase anywhere) and no clean
 # approve never approves; scripts/review-gate-verdict.test.sh pins those rules.
-# Agents act from their own GitHub account (the one connected to Claude), never a maintainer's,
-# so the check says whose verdict passed it: a maintainer's (MAINTAINERS, in the step) or an agent
+# Agents act from their own GitHub account (the one connected to Claude), not a maintainer's
+# (until it is connected, a session signed in as the maintainer posts no verdict on a PR into the
+# default branch), so the check says whose verdict passed it: a maintainer's (MAINTAINERS, in the step) or an agent
 # account's. Into a staging batch either counts. Into the default branch only a maintainer's own
 # approval of the head counts: an agent's review never stands in for the maintainer's merge
 # decision. The filter doesn't tell one agent session from another (a builder and its reviewer
