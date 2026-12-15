@@ -1,0 +1,34 @@
+packages/ui/src/components/ui/command-palette.tsx
+  s_9cfddafcca8eb7::t_1faf4819c8ce46 124
+packages/forms-builder/src/FormBuilder.tsx
+  s_9cfddafcca8eb7::t_1faf4819c8ce46 382
+packages/ui/src/components/ui/__tests__/command-palette-hotkey.test.tsx
+  s_9cfddafcca8eb7::t_a63cf1eeff6fb8 1-4,6-24,37-39
+  s_9cfddafcca8eb7::t_b6f5abad839ed2 25-36
+  s_9cfddafcca8eb7::t_d317b93eb335cc 5
+.changeset/keyless-keydown.md
+  s_9cfddafcca8eb7::t_1762c326ee897a 1-9
+  s_9cfddafcca8eb7::t_c8119418869e29 10
+packages/forms-web/src/renderers.tsx
+  s_9cfddafcca8eb7::t_1faf4819c8ce46 389
+packages/support/src/web/shortcut.ts
+  s_9cfddafcca8eb7::t_1faf4819c8ce46 19
+packages/ui/src/components/sheet-grid/sheet-grid.tsx
+  s_9cfddafcca8eb7::t_3036902b92f95d 333
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "127840e08a6339dcda5b9c32d2ab0ce6fc4c961c",
+  "prompts": {},
+  "sessions": {
+    "s_9cfddafcca8eb7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66b80a1d-8195-48e9-aa15-54e82006a6be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
