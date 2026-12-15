@@ -1,0 +1,19 @@
+.changeset/wizard-doctor-config.md
+  s_76ec7f6da8d25e::t_2d338823eff7c7 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e959e2e3c620ad04dd3d11e88620dde6d1dc8e2f",
+  "prompts": {},
+  "sessions": {
+    "s_76ec7f6da8d25e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e64c8977-adce-4cb3-b9e8-809f6b7ae1eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

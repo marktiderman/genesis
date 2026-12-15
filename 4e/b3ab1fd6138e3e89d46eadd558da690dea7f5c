@@ -1,0 +1,26 @@
+apps/native-workbench/.maestro/prove-ios.mjs
+  s_4ce53122b30ab8::t_7305b4fd3959f8 155
+  s_4ce53122b30ab8::t_993de46a6018f2 159
+templates/maestro/prove-ios.mjs
+  s_4ce53122b30ab8::t_993de46a6018f2 159
+  s_4ce53122b30ab8::t_7305b4fd3959f8 155
+apps/genesis-rn-starter/.maestro/prove-ios.mjs
+  s_4ce53122b30ab8::t_7305b4fd3959f8 155
+  s_4ce53122b30ab8::t_993de46a6018f2 159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4eb3ab1fd6138e3e89d46eadd558da690dea7f5c",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

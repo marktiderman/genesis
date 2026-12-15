@@ -1,0 +1,23 @@
+packages/genesis-cli/src/registry/opportunities/command.ts
+  s_c0536bc38407da::t_74f26422afe0ca 31-33,42,49-55,66,77
+packages/genesis-cli/src/registry/opportunities/resolve.ts
+  s_c0536bc38407da::t_b8251ff121a437 88,241-244,246-252,254-260,262
+packages/genesis-cli/test/registry-opportunities.test.ts
+  s_c0536bc38407da::t_92276158da71fb 118-132,226-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c6202fd52b56b713dc364adac474b3aea08e95be",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

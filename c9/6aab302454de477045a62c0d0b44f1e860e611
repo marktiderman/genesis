@@ -1,0 +1,31 @@
+.changeset/site-analytics.md
+  s_4711bff22704d7::t_e9d51c0a16270d 5
+features.json
+  s_4711bff22704d7::t_f6231c22a3d3f1 2808,2845-2846
+features.ts
+  s_4711bff22704d7::t_24899579299f8f 1239,1255-1256
+packages/sites/src/__tests__/analytics-loader.test.ts
+  s_4711bff22704d7::t_98b3bb4a7b95b5 64-78
+packages/sites/src/__tests__/analytics.test.ts
+  s_4711bff22704d7::t_1a306ee515ccae 98-114,127-132,175-184
+packages/sites/src/analytics/index.ts
+  s_4711bff22704d7::t_a4ef7e2f777992 124,130,136-154,215-216,313-337,339-342,347,349,353,380-382,384,394-395,404,407
+packages/sites/src/islands/loader.ts
+  s_4711bff22704d7::t_7176111b958b01 171-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c96aab302454de477045a62c0d0b44f1e860e611",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

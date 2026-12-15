@@ -1,0 +1,35 @@
+.changeset/registry.md
+  s_c0536bc38407da::t_e0e3f2f5baf7e4 11
+packages/genesis-cli/README.md
+  s_c0536bc38407da::t_6624c0613d1c3e 1849-1854
+packages/genesis-cli/src/doctor/registry-hooks.ts
+  s_c0536bc38407da::t_24202687e1d286 14,25-26,31,34-36,40-47,49,51,54-55,132-190,194-196,210-218,221,223
+packages/genesis-cli/src/registry/collectors/components.ts
+  s_c0536bc38407da::t_f31968fabcdda6 24,54-56,61-94,471
+packages/genesis-cli/src/registry/collectors/inventory.ts
+  s_c0536bc38407da::t_557602821555c8 12,183-185
+packages/genesis-cli/src/registry/docs.ts
+  s_c0536bc38407da::t_c503996eefd5ea 58-80
+packages/genesis-cli/src/registry/query.ts
+  s_c0536bc38407da::t_53aa17743c972f 9,30-56,61-67,69-74,95-115,120-123,126-154,156-158,161-170,173-181,192
+packages/genesis-cli/test/registry-hooks.test.ts
+  s_c0536bc38407da::t_b2839e49216bd1 44,86,89,104-171,225-276
+packages/genesis-cli/test/registry-query.test.ts
+  s_c0536bc38407da::t_8e27d3baad640b 52,65-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1eed777f6df90f8e014b7012137f73bff649df55",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+apps/native-workbench/src/workbench/screens/push.tsx
+  s_9538c14f383c95::t_6e074749540330 1-12,15-17,19-26,28-146,152-156,158-167,191,194,199-210,212-214,217-327,332-360
+  s_9538c14f383c95::t_87afe4e9b3b7de 14,27,147-151,168-169,171,175-181,186-190,192-193,195-198,211,328-331
+  s_9538c14f383c95::t_adcf31bddac0a5 157
+  s_9538c14f383c95::t_cb449727b83afd 18
+  s_9538c14f383c95::t_4097204c399472 215-216
+  s_9538c14f383c95::t_fd6102d7302209 13,170,172-174,182-185
+apps/native-workbench/src/workbench/registry.ts
+  s_9538c14f383c95::t_cb449727b83afd 19,63
+apps/native-workbench/.maestro/workbench/push.yaml
+  s_9538c14f383c95::t_04779cf77fad4c 1-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd7ebd1d0b3feb579feb21e109b3d8bb1f61e6f0",
+  "prompts": {},
+  "sessions": {
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+apps/native-workbench/eas.json
+  s_9538c14f383c95::t_3a1bf43057a812 54
+apps/native-workbench/README.md
+  s_9538c14f383c95::t_39f345407a0723 60-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "90bde0423cb8336850f3c4e214489b5a14b851f6",
+  "prompts": {},
+  "sessions": {
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

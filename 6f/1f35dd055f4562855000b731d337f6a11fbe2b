@@ -1,0 +1,25 @@
+.changeset/doctor-skips-other-checkouts.md
+  s_c38d0f69a886a3::t_6d20ad9aadd202 5
+packages/genesis-cli/src/app-dirs.ts
+  s_c38d0f69a886a3::t_f0dbec43a4d92e 8-35,38
+packages/genesis-cli/test/app-dirs.test.ts
+  s_c38d0f69a886a3::t_5c32ebd70cfaed 22,33,35-36
+packages/genesis-cli/test/codemod-features-renamed.test.ts
+  s_c38d0f69a886a3::t_3cd9f50665a0bd 149-152,156-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6f1f35dd055f4562855000b731d337f6a11fbe2b",
+  "prompts": {},
+  "sessions": {
+    "s_c38d0f69a886a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c72ecc6e-9491-45e7-a574-f16403a5b35d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

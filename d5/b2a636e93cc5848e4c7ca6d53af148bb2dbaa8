@@ -1,0 +1,54 @@
+docs/REGISTRY.md
+  s_c0536bc38407da::t_95b065b14209b3 68-116
+packages/genesis-cli/src/registry/extension.ts
+  s_c0536bc38407da::t_e4e35f0a551d4e 1-114
+  s_c0536bc38407da::t_92765938256b1b 115
+packages/genesis-cli/test/registry-extension.test.ts
+  s_c0536bc38407da::t_741cde4f2db938 1-135
+.changeset/registry.md
+  s_c0536bc38407da::t_33ad4e0f9e1acc 13
+docs/GLOSSARY.md
+  s_c0536bc38407da::t_67b45da798f604 134
+docs/adr/0032-registry.md
+  s_c0536bc38407da::t_ed3827bba758c2 37-39,86-87
+packages/genesis-cli/src/doctor/plugin-files.ts
+  s_c0536bc38407da::t_7d733b92016090 18,23
+packages/genesis-cli/src/doctor/plugins.ts
+  s_c0536bc38407da::t_7310c8c147ae7c 2-3,26-49,53,59,65-66,69
+packages/genesis-cli/src/registry/build.ts
+  s_c0536bc38407da::t_f3677887f6dfb1 25,41-44,117-118,125
+packages/genesis-cli/src/registry/collector.ts
+  s_c0536bc38407da::t_f350da1c2e0666 3-4
+packages/genesis-cli/src/registry/index.ts
+  s_c0536bc38407da::t_148d532690330f 24
+packages/genesis-cli/test/fixtures/registry-extension/genesis.config.json
+  s_c0536bc38407da::t_e0410fd8030c38 1-5
+packages/genesis-cli/test/fixtures/registry-extension/package.json
+  s_c0536bc38407da::t_8dab285bcda101 1-4
+packages/genesis-cli/test/fixtures/registry-extension/registry/app.collector.ts
+  s_c0536bc38407da::t_046ad1f9107676 1-40
+packages/genesis-cli/test/fixtures/registry-extension/src/contracts.ts
+  s_c0536bc38407da::t_0814b6a256fc7c 1-3
+packages/genesis-cli/test/fixtures/registry-extension/src/navigation.ts
+  s_c0536bc38407da::t_aa9144758c1da1 1-18
+packages/genesis-cli/test/fixtures/registry-extension/src/views/tasks.view.ts
+  s_c0536bc38407da::t_616f81c8544818 1-5
+packages/genesis-cli/test/fixtures/registry-extension/supabase/migrations/20260101000000_init.sql
+  s_c0536bc38407da::t_932544c706bf9a 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d5b2a636e93cc5848e4c7ca6d53af148bb2dbaa8",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

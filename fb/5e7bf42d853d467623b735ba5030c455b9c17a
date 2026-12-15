@@ -1,0 +1,29 @@
+.changeset/site-builder-walk-2.md
+  s_4711bff22704d7::t_dd034d9b810454 16-18
+packages/sites/src/__tests__/editor-mount.test.tsx
+  s_4711bff22704d7::t_353e70080de6ba 475-488
+packages/sites/src/__tests__/editor-qa-2.test.tsx
+  s_4711bff22704d7::t_a7b021af6800fa 51-60
+packages/sites/src/editor/overrides.tsx
+  s_4711bff22704d7::t_183c2bdec1fabb 200,290-338,364
+packages/sites/src/editor/preview.ts
+  s_4711bff22704d7::t_cf7ad7db308941 54-56
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_5d8b9510108d16 277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fb5e7bf42d853d467623b735ba5030c455b9c17a",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

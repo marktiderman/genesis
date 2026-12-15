@@ -1,0 +1,23 @@
+packages/sites/src/__tests__/editor-qa-2.test.tsx
+  s_4711bff22704d7::t_efc7d3b1c48c1a 50-62
+packages/sites/src/editor/data.ts
+  s_4711bff22704d7::t_246914ea1ec9a3 109-110,112-114
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_b0cc5b128cfd3f 56-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f966be4f8187120cb3d58355cdf0426b5b93e180",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

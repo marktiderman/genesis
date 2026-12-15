@@ -1,0 +1,38 @@
+packages/genesis-cli/src/wizard/config-docs.ts
+  s_76ec7f6da8d25e::t_79500913d58a4b 1-89
+  s_76ec7f6da8d25e::t_3e7fea928ea131 90-111
+packages/genesis-cli/src/wizard/config-view.ts
+  s_76ec7f6da8d25e::t_caf6823a73f15d 1-304
+  s_76ec7f6da8d25e::t_116008535602cc 305-319
+packages/genesis-cli/src/wizard/doctor-view.ts
+  s_76ec7f6da8d25e::t_8364178adbbe8a 55-61
+  s_76ec7f6da8d25e::t_7b840184034677 1-54,62-176
+packages/genesis-cli/wizard/src/client.ts
+  s_76ec7f6da8d25e::t_0c4ea09fdd7d03 174-200
+packages/genesis-cli/test/wizard-views.test.ts
+  s_76ec7f6da8d25e::t_1f69d62dc7d91e 1-212
+packages/features/src/settings-protocol.ts
+  s_76ec7f6da8d25e::t_a1624dd934b233 59-60,127,187-257,399-405,594-605
+packages/genesis-cli/src/wizard/command.ts
+  s_76ec7f6da8d25e::t_f131929c565fe5 11,63,73-77,82
+packages/genesis-cli/src/wizard/host.ts
+  s_76ec7f6da8d25e::t_2a4d8defaecde9 35-40,71-72,83-84,96,115,118-121,321-322,340-350,352-360,390-393,402-404,476,545-554,556-571,573-584,592,597-603,620-629,665-704,781
+packages/genesis-cli/tsup.config.ts
+  s_76ec7f6da8d25e::t_dba26a890f4be8 4,14,16-17,31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1097a995f1c1571d3d5498018bdedd092caf6e54",
+  "prompts": {},
+  "sessions": {
+    "s_76ec7f6da8d25e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e64c8977-adce-4cb3-b9e8-809f6b7ae1eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

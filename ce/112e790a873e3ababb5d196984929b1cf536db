@@ -1,0 +1,168 @@
+apps/native-workbench/src/app/(app)/_layout.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 3,16
+apps/native-workbench/src/lib/native-modules.ts
+  s_4ce53122b30ab8::t_e8d47052bf16c1 10,27,45-46
+packages/ui-native/src/components/__tests__/row-actions.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 6,10,13-16,171,175,184,194-288
+  s_4ce53122b30ab8::t_817ead876ecc73 289
+packages/chat/src/native/__tests__/messages-look.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 16,22,266-267,274-299,396-420
+  s_4ce53122b30ab8::t_faeb358a437bff 421
+packages/chat/src/native/details-screen.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 132,142-146,149-153,156-160,166-184,198,203-204,206-207,210,212-213,217
+packages/ui-native/src/layouts/inbox-page.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 24-30,51,53,332-333,437-456,475-477,491,544
+packages/ui-native/src/components/widget-tile.tsx
+  s_4ce53122b30ab8::t_970405a1faa03d 31-32
+  s_4ce53122b30ab8::t_695c2ba3bb7f19 18-19
+packages/ui-native/tsup.config.ts
+  s_4ce53122b30ab8::t_9d365ffddb5cc7 18-19,42
+packages/core/src/headless/index.ts
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 69-70
+apps/native-workbench/src/workbench/registry.ts
+  s_4ce53122b30ab8::t_7fe9d869c270d5 29-30
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 27-28,31
+packages/chat/src/native/inbox-screen.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 616-619,624-625,655-661
+apps/native-workbench/src/workbench/place-exit-path.ts
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 1-7
+packages/ui-native/src/menus/types.ts
+  s_4ce53122b30ab8::t_e14a0ad5e9ac17 1-15
+packages/core/src/headless/__tests__/headless.test.ts
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 306-311,313-317
+packages/ui/src/components/data/__tests__/widget.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 162-177
+.changeset/rows-and-swipes.md
+  s_4ce53122b30ab8::t_ce9cb9c729c0d4 1-13
+.changeset/stat-trend-tone-and-adjustable-controls.md
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 1-13
+apps/native-workbench/src/workbench/screens/place-exit.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 7-10,12-23,27,30,32,41
+apps/native-workbench/src/workbench/screen-route.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 5,21-26
+packages/chat/src/native/copy.ts
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 237-249,443-450,459-464
+  s_4ce53122b30ab8::t_3b4ba2223a4856 465-466
+packages/ui-native/src/components/__tests__/number-input.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 2,158-197
+  s_4ce53122b30ab8::t_5952fe2fe7c9ea 198
+packages/ui-native/src/menus/native-system-menu.ios.tsx
+  s_4ce53122b30ab8::t_e14a0ad5e9ac17 1-42
+packages/ui-native/src/menus/expo-ui.ts
+  s_4ce53122b30ab8::t_e14a0ad5e9ac17 1-14
+apps/native-workbench/src/workbench/section-index.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 4,17,19-20,23-37,39,45-80
+packages/core/src/headless/display.ts
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 7-23,25-28
+apps/native-workbench/__tests__/components/registry.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 4-5,26-41
+apps/native-workbench/src/workbench/try-line.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 1-50
+packages/ui-native/src/data/resource-view/NativeResourceView.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 42,357-358,360,381-396,955-956
+packages/chat/src/native/message-bubble.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 33,99-106,305,469-470,473,498,500
+packages/ui-native/README.md
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 112-114
+apps/native-workbench/src/workbench/screens/tab-bar.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 8,15
+  s_4ce53122b30ab8::t_fe821c249dfe97 26
+packages/ui-native/src/components/__tests__/list-item.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 15-22
+packages/ui-native/types/react-native.d.ts
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 288,395
+packages/ui-native/src/data/resource-view/list-controls.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 279-320,322-323,445,458-459,488
+apps/native-workbench/.maestro/workbench/row-actions-items.yaml
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 22
+packages/ui-native/src/components/slider.tsx
+  s_4ce53122b30ab8::t_03a23756adbe53 276-277,279-281
+  s_4ce53122b30ab8::t_19ea8acd8c2b0f 52-57
+  s_4ce53122b30ab8::t_30fc1bc295c401 259-260,262-264
+  s_4ce53122b30ab8::t_9d75f9edc2e1a6 8-13,30-33,45-51,58-71,91-92,107,126,128-134,164-168,181-183,186,196,215,250,252-258,267,269-275
+packages/ui-native/src/components/swipe-row.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 11-20,35,52-53,83-84,86,88,106,183-219,238-241,244-253,421,434-438,444-451,470-471,492,512-517,538,545-546,551,557,567
+packages/ui-native/src/components/__tests__/parity-display.test.tsx
+  s_4ce53122b30ab8::t_2233b136c22511 76
+  s_4ce53122b30ab8::t_04e947ca1ebae6 81-96
+apps/native-workbench/src/workbench/screens/components.tsx
+  s_4ce53122b30ab8::t_7fe9d869c270d5 49,133,293,407,527,555,565
+  s_4ce53122b30ab8::t_d6d9c67ebab177 207
+  s_4ce53122b30ab8::t_b07083db4d646e 418
+  s_4ce53122b30ab8::t_c8a26d75936d2b 218
+  s_4ce53122b30ab8::t_023d477a962b9b 213
+  s_4ce53122b30ab8::t_17e51a9841a386 421
+  s_4ce53122b30ab8::t_af7855c50b7b41 78
+apps/native-workbench/.maestro/workbench/row-actions-list.yaml
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 23
+apps/genesis-rn-starter/src/lib/native-modules.ts
+  s_4ce53122b30ab8::t_e8d47052bf16c1 10,27,45-46
+packages/ui-native/src/components/list-item.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 24,97-98,103-104,109,137-138,153-154,164-166,168,174
+apps/native-workbench/src/workbench/screens/messages.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 25,27,37,211,312-316,339,342-355,373,398,423,451,461,538,566-568,571-574,577-578,580,593-610,616-617,633-634,649,652,665-671,683,713,723,733
+.changeset/chat-details-captions-and-reaction-words.md
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 1-5
+packages/ui-native/src/components/stat-card.tsx
+  s_4ce53122b30ab8::t_668b1434f4779f 70
+  s_4ce53122b30ab8::t_5e08e982399119 6
+  s_4ce53122b30ab8::t_2e0aa6c346caf2 4-5,7,18-19,44-48,55-60,67,71
+apps/native-workbench/src/workbench/screens/header.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 8-9,11,25,27,29-43,52,61,71
+packages/ui-native/src/components/__tests__/use-row-actions.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 12,19,50-51,59-78
+  s_4ce53122b30ab8::t_204e8ac6348003 79-80
+packages/ui-native/src/layouts/__tests__/inbox-page.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 208-213,216-217,222-248,252
+packages/ui-native/src/components/use-row-actions.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 25,102-104,106-107,133,167-168,176
+packages/ui-native/src/native-modules.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 229-230,233-234
+  s_4ce53122b30ab8::t_2df01b492d6c12 38
+  s_4ce53122b30ab8::t_9d365ffddb5cc7 223,231-232,243
+apps/native-workbench/src/workbench/screens/layouts.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 20,127-128,195-196,224,234
+apps/native-workbench/src/workbench/screens/preview-screen.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 18,84,103
+packages/ui-native/package.json
+  s_4ce53122b30ab8::t_9d365ffddb5cc7 87-92
+packages/ui-native/src/menus/native-system-menu.tsx
+  s_4ce53122b30ab8::t_9ab2a175c96f23 10
+  s_4ce53122b30ab8::t_e14a0ad5e9ac17 1-9,11
+packages/ui-native/src/components/__tests__/slider.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 20,135-206
+apps/native-workbench/src/workbench/screens/board.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 14,81-82,84,99
+packages/ui/src/components/data/StatCard.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 3,30-34,38-44,79
+packages/ui-native/src/data/resource-view/__tests__/native-resource-lists.test.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 197-204,211,217-227
+  s_4ce53122b30ab8::t_b72d8f264e2f9f 228-229
+packages/ui-native/src/menus/__tests__/native-system-menu.test.tsx
+  s_4ce53122b30ab8::t_2df01b492d6c12 1-8,10-19,21-99
+  s_4ce53122b30ab8::t_8aa07acf027c1d 9,20
+packages/ui-native/src/components/number-input.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 12-17,43-51,67-69,103-108,113,115-122,125,132,134,147,157-158,165,167
+apps/native-workbench/src/workbench/screens/row-actions.tsx
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 6,11,14,18-26,29,32-34,47-48,52,63-66,70-85,88,90,92-105,114,124
+packages/chat/src/native/index.ts
+  s_4ce53122b30ab8::t_c9fd8e00a5648e 167
+apps/native-workbench/__tests__/components/showcase.test.tsx
+  s_4ce53122b30ab8::t_6729d88f6a62f5 4,22-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ce112e790a873e3ababb5d196984929b1cf536db",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

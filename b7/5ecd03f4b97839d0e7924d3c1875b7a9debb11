@@ -1,0 +1,83 @@
+.changeset/doctor-remove-process-rules.md
+  s_3208ef2c3cd599::t_fe5032228ca5c7 1-11
+docs/APP-CI.md
+  s_3208ef2c3cd599::t_fe225a81e06ef0 328
+docs/MIGRATION.md
+  s_3208ef2c3cd599::t_5112bd6592173c 19-20,452
+docs/NATIVE-RELEASE.md
+  s_3208ef2c3cd599::t_b5b3feb67cf966 193
+docs/adr/0026-eas-owns-the-release-trigger.md
+  s_3208ef2c3cd599::t_feeab017e2a95a 57
+features.json
+  s_3208ef2c3cd599::t_bccb4e15c273f7 3453,8760
+features.ts
+  s_3208ef2c3cd599::t_11c591ed8ce1bc 1518,1535,3818
+packages/genesis-cli/README.md
+  s_3208ef2c3cd599::t_65dd6d40b99e2c 332,775,970,1035,1068,1140,1292,1294,1408,1457,1528,2123-2124
+packages/genesis-cli/src/agent-rules.ts
+  s_3208ef2c3cd599::t_b827d0bf2fa3ff 15,62-63
+packages/genesis-cli/src/cli.ts
+  s_3208ef2c3cd599::t_24df3f1f6894ac 479,499,502
+packages/genesis-cli/src/doctor/api-usage.ts
+  s_3208ef2c3cd599::t_fcafca198acd1b 23
+packages/genesis-cli/src/doctor/config.ts
+  s_3208ef2c3cd599::t_78c78c9fbb8655 160-161,423,550
+packages/genesis-cli/src/doctor/index.ts
+  s_3208ef2c3cd599::t_7182230291ef41 33,62
+packages/genesis-cli/src/doctor/native.ts
+  s_3208ef2c3cd599::t_36dd99b319f438 7-8
+packages/genesis-cli/src/doctor/overlays.ts
+  s_3208ef2c3cd599::t_9a715eb23f0416 165
+packages/genesis-cli/src/doctor/packages.ts
+  s_3208ef2c3cd599::t_822c1c6e3843c0 16-18,261-262,269-271,319,328,331
+packages/genesis-cli/src/doctor/rules.ts
+  s_3208ef2c3cd599::t_797d966414fcf7 102
+packages/genesis-cli/src/doctor/structure.ts
+  s_3208ef2c3cd599::t_135b7a17d68d9c 164
+packages/genesis-cli/src/doctor/types.ts
+  s_3208ef2c3cd599::t_98f86bcefa4622 271
+packages/genesis-cli/src/fix/builtin.ts
+  s_3208ef2c3cd599::t_f5b5f5e4e0fc22 476-477,518
+packages/genesis-cli/src/repo/index.ts
+  s_3208ef2c3cd599::t_08db7254a3b221 5
+packages/genesis-cli/src/upgrade/eslint-config.ts
+  s_3208ef2c3cd599::t_7934d838462d91 3
+packages/genesis-cli/test/agent-rules.test.ts
+  s_3208ef2c3cd599::t_db497c27f58d82 7
+packages/genesis-cli/test/doctor-api-usage.test.ts
+  s_3208ef2c3cd599::t_d1d92041e9c5e4 155,166
+packages/genesis-cli/test/doctor-overlays.test.ts
+  s_3208ef2c3cd599::t_12ecc3eab7292e 56
+packages/genesis-cli/test/doctor-package-rules.test.ts
+  s_3208ef2c3cd599::t_bea3b7532ce9be 214,748
+packages/genesis-cli/test/doctor-packages.test.ts
+  s_3208ef2c3cd599::t_2428186b250e52 44,69,79,95,97-98,183,214,217
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_3208ef2c3cd599::t_d6abfc1bc803a6 83,351
+packages/genesis-cli/test/doctor-structure.test.ts
+  s_3208ef2c3cd599::t_5e9ba0c08fb551 5
+packages/genesis-cli/test/doctor.test.ts
+  s_3208ef2c3cd599::t_353246b1336b1c 175,177
+packages/genesis-cli/test/fix-engine.test.ts
+  s_3208ef2c3cd599::t_a1afd53271c1e2 222
+packages/genesis-cli/test/repo-protect.test.ts
+  s_3208ef2c3cd599::t_736a5e66fc44a3 29,422
+packages/genesis-cli/test/upgrade-friction.test.ts
+  s_3208ef2c3cd599::t_d2f875661763f7 432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b75ecd03f4b97839d0e7924d3c1875b7a9debb11",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

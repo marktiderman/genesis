@@ -1,0 +1,25 @@
+packages/chat/src/native/details-screen.tsx
+  s_4ce53122b30ab8::t_cd1242031235ec 195-196
+packages/ui-native/src/components/__tests__/switch-row.test.tsx
+  s_4ce53122b30ab8::t_f8f47c7dd3c6a2 1,3,21-23,29-31
+  s_4ce53122b30ab8::t_c41a6822d1339f 24-28
+  s_4ce53122b30ab8::t_a67afd6ad8c25b 32
+packages/ui-native/src/components/switch.tsx
+  s_4ce53122b30ab8::t_2076d4842a31df 71-73,81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39db2f9b0a624114911534b05ce8a7f928ac24bc",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

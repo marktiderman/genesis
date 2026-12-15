@@ -1,0 +1,41 @@
+packages/genesis-cli/src/doctor/registry-hooks.ts
+  s_c0536bc38407da::t_e7787665fe9ddb 14-15,29,38,43-44,50,114-115,118,125,127,140-141
+packages/genesis-cli/src/mcp/server.ts
+  s_c0536bc38407da::t_b94667bf3d989a 41
+packages/genesis-cli/src/registry-autorun.ts
+  s_c0536bc38407da::t_733d6b1ab1261c 5-8,17,26-27,39-49,109-110
+packages/genesis-cli/src/registry/ask.ts
+  s_c0536bc38407da::t_1b947e670e2c9c 7-8,16-17,23,29,31
+packages/genesis-cli/src/registry/build.ts
+  s_c0536bc38407da::t_975edf19ac3d49 25,31,202,212
+packages/genesis-cli/src/registry/path.ts
+  s_c0536bc38407da::t_e6b95ee7102921 1-36
+packages/genesis-cli/src/registry/query.ts
+  s_c0536bc38407da::t_d49303eb671b6c 6,48,120
+packages/genesis-cli/src/upgrade/index.ts
+  s_c0536bc38407da::t_7f63fae5a82223 892,904
+packages/genesis-cli/src/vite.ts
+  s_c0536bc38407da::t_9dd07665de0267 19-20,168,217
+packages/genesis-cli/test/registry-autorun.test.ts
+  s_c0536bc38407da::t_ada5e0460d5bf6 1-3,8,129-163
+packages/genesis-cli/test/registry-hooks.test.ts
+  s_c0536bc38407da::t_990739489b5e38 1,9-10,14-16,19-21,23-26,31,76,78-80,86,88,91,95-100,104-105,107,109,111-112,114-157
+packages/genesis-cli/test/registry-query.test.ts
+  s_c0536bc38407da::t_00272d1f805679 1-2,9-10,26,142,146-157,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6619347554bde5656da0450e13c3aa2540dc9cc7",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

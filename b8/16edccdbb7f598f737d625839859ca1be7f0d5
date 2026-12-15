@@ -1,0 +1,47 @@
+docs/REGISTRY.md
+  s_c0536bc38407da::t_840ac1cb907058 50
+packages/genesis-cli/src/cli.ts
+  s_c0536bc38407da::t_ea610e4fde6265 497-498
+packages/genesis-cli/src/doctor/settings.ts
+  s_c0536bc38407da::t_663136c03ff892 118-123,126,138-140,146
+packages/genesis-cli/src/features.ts
+  s_c0536bc38407da::t_0263061bff4981 86-91
+packages/genesis-cli/src/inventory/scan.ts
+  s_c0536bc38407da::t_407486b72c3d34 236-239,244
+packages/genesis-cli/src/registry/ask.ts
+  s_c0536bc38407da::t_0b7eedf5391279 7,11-18,20-22,25-28,31-33,35,40,42,72-73,75-81
+packages/genesis-cli/src/registry/build.ts
+  s_c0536bc38407da::t_45d2717f03a06c 9-13,137-139,142,145,158,161,166,168-171,173-174,220-246,248-249,256-257,291-292,296,299-300
+packages/genesis-cli/src/registry/collectors/components.ts
+  s_c0536bc38407da::t_11405f2718159e 36-39,57,80-88,90-93,96-98,103,113,127,136-138,177-178,203-205,213-215
+packages/genesis-cli/src/registry/collectors/features.ts
+  s_c0536bc38407da::t_a9bbfcd67867e1 7,32-42,72
+packages/genesis-cli/src/registry/collectors/inventory.ts
+  s_c0536bc38407da::t_ee71132e79c7b0 175-179,181
+packages/genesis-cli/src/registry/collectors/settings.ts
+  s_c0536bc38407da::t_936b6a7e1cfb4c 13,18-19
+packages/genesis-cli/src/registry/path.ts
+  s_c0536bc38407da::t_703f09bd49a706 15-18,22-23,30-34,38
+packages/genesis-cli/src/registry/query.ts
+  s_c0536bc38407da::t_c5b8546143fc80 170-175,181-185
+packages/genesis-cli/test/registry-query.test.ts
+  s_c0536bc38407da::t_e29a0588a79bec 166-188,198-225
+packages/genesis-cli/test/registry.test.ts
+  s_c0536bc38407da::t_21d0f4f5a1614c 3,217-359
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b816edccdbb7f598f737d625839859ca1be7f0d5",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

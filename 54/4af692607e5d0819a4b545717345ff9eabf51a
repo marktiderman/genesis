@@ -1,0 +1,57 @@
+packages/genesis-cli/test/release.test.ts
+  s_9538c14f383c95::t_ec591eb4e40b36 291,312
+  s_9538c14f383c95::t_ddfedfbf93a9ca 230-232,236,240,298
+  s_9538c14f383c95::t_a353b4424fe8e1 21,216,219-229,233-235,237-239,241-244,247,249-256,260,266-290,292-297,299-311,313-322
+  s_9538c14f383c95::t_bb24f450391f99 245-246,248,257-259
+  s_9538c14f383c95::t_605de17dd678fd 323
+apps/genesis-rn-starter/.eas/workflows/deploy-production.yml
+  s_9538c14f383c95::t_6927d549e7714c 115-117,119-121,123-125,209-211,213-215,217-219,279
+  s_9538c14f383c95::t_f777435110649b 118,122,212,216
+apps/native-workbench/genesis.lock.json
+  s_9538c14f383c95::t_f777435110649b 102
+.changeset/release-approve-builds.md
+  s_9538c14f383c95::t_27e88b729e5197 5-7
+packages/genesis-cli/src/blocks/eas-link.ts
+  s_9538c14f383c95::t_e463934149dc4a 126-150
+apps/native-workbench/.eas/workflows/deploy-production.yml
+  s_9538c14f383c95::t_862d8642144fd6 122-124,126-128,130-132,187
+  s_9538c14f383c95::t_f777435110649b 125,129
+packages/genesis-cli/src/blocks/release-render.ts
+  s_9538c14f383c95::t_854950287f0944 24-26,212-214,226,240,242-246,258
+packages/genesis-cli/src/blocks/add-template.ts
+  s_9538c14f383c95::t_e463934149dc4a 9,32-33,136-141,143-144
+  s_9538c14f383c95::t_5a3241ecbf907e 15-16
+  s_9538c14f383c95::t_d5874da6b92d19 142
+  s_9538c14f383c95::t_0728e3e1de9b7e 17,145
+apps/genesis-rn-starter/__tests__/release.test.ts
+  s_9538c14f383c95::t_e0072ce13d9137 164-170,172
+apps/genesis-rn-starter/genesis.config.json
+  s_9538c14f383c95::t_27e88b729e5197 27
+docs/NATIVE-RELEASE.md
+  s_9538c14f383c95::t_1d88c6447d65dd 209-221,225-227,230-240,247-250,340
+apps/native-workbench/README.md
+  s_9538c14f383c95::t_27e88b729e5197 57-58
+templates/release/deploy-production.yml
+  s_9538c14f383c95::t_a881609375f709 1,246,254,430,438
+  s_9538c14f383c95::t_a2915fd83a4497 245,247,249-251,253,255,429,431,433-435,437,580,582-583,586-587
+  s_9538c14f383c95::t_d5874da6b92d19 248,252,432,436
+  s_9538c14f383c95::t_854950287f0944 584-585
+  s_9538c14f383c95::t_4942b9db0e9df6 84,88,95,282,552-553,599,608
+  s_9538c14f383c95::t_d64e45fa18dac6 439
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "544af692607e5d0819a4b545717345ff9eabf51a",
+  "prompts": {},
+  "sessions": {
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

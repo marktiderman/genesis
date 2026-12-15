@@ -1,0 +1,63 @@
+apps/native-workbench/.maestro/workbench/preview-screen.yaml
+  s_4ce53122b30ab8::t_7b67cbe14c0456 8-14
+packages/ui-native/src/components/__tests__/slider.test.tsx
+  s_4ce53122b30ab8::t_33490eae8883c2 2,4-9
+  s_4ce53122b30ab8::t_1769f53d4b4bff 16-17,51,53-57,60,62,64-76,78-82,84-101,103-120
+packages/ui-native/src/components/switch.tsx
+  s_4ce53122b30ab8::t_1d18626dbd0dc3 4-9,12,20-33,41-42,45-46,49,53
+  s_4ce53122b30ab8::t_e0fe9a8598cdd8 55-56
+.changeset/chat-details-captions-and-reaction-words.md
+  s_4ce53122b30ab8::t_af7e88fd381f23 6-7
+.changeset/stat-trend-tone-and-adjustable-controls.md
+  s_4ce53122b30ab8::t_459c16c64df99c 14-15
+apps/native-workbench/src/workbench/screens/board.tsx
+  s_4ce53122b30ab8::t_967ceadf63e77c 83-84
+apps/native-workbench/src/workbench/try-line.tsx
+  s_4ce53122b30ab8::t_646d75b5679ab0 22-24,26,38,46-57
+packages/chat/src/native/__tests__/composer-attach-menu.test.tsx
+  s_4ce53122b30ab8::t_7dc705e650467a 32,66
+packages/chat/src/native/__tests__/inbox-screen-actions.test.tsx
+  s_4ce53122b30ab8::t_cbbf82495d652f 166
+packages/chat/src/native/__tests__/messages-look.test.tsx
+  s_4ce53122b30ab8::t_c06f16f21e2f7f 205,212-245,441,443-445
+packages/chat/src/native/conversation-preview.tsx
+  s_4ce53122b30ab8::t_8f399f55373888 29-33,38,46,63-68,72-92
+packages/chat/src/native/details-screen.tsx
+  s_4ce53122b30ab8::t_107edd288088f0 193,217-224
+packages/chat/src/native/message-bubble.tsx
+  s_4ce53122b30ab8::t_af71afa45bfc33 375-377,463-464
+packages/chat/src/native/message-menu.tsx
+  s_4ce53122b30ab8::t_c0bdfc9a6db160 20,47-49,59-60,146-147,150-168
+packages/chat/src/native/messages-look.tsx
+  s_4ce53122b30ab8::t_d4d676f94eb9ac 326-328
+packages/ui-native/src/components/__tests__/row-actions.test.tsx
+  s_4ce53122b30ab8::t_9ace85dad94a8b 274-296,328-329,331-336,340,342,358,361,363,365
+packages/ui-native/src/components/settings-row.tsx
+  s_4ce53122b30ab8::t_68ab15ac92bd17 20,48-49
+packages/ui-native/src/components/slider.tsx
+  s_4ce53122b30ab8::t_c5d66ab0880528 17-18,72-108,133-141,211-229
+packages/ui-native/src/components/swipe-row.tsx
+  s_4ce53122b30ab8::t_e7d28a5675613f 565-583
+packages/ui-native/src/layouts/__tests__/settings-page.test.tsx
+  s_4ce53122b30ab8::t_61491925b87ee2 8-9,111-143
+packages/ui-native/src/layouts/settings-page.tsx
+  s_4ce53122b30ab8::t_5adfed676b3839 42,301-302
+packages/ui-native/test-utils/rn-mock.tsx
+  s_4ce53122b30ab8::t_20649a9d66bae4 305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c7159e1a0fee6f753ff83fa133411c2c68a4b39a",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+packages/sites/src/core/not-found.ts
+  s_4711bff22704d7::t_4356a091eaf4a5 1-39
+.changeset/site-not-found-page.md
+  s_4711bff22704d7::t_afe899a2c74b3a 1-5
+packages/sites/README.md
+  s_4711bff22704d7::t_7a442cf8a82a46 105-109
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_47505455f06eb8 49-52
+packages/sites/src/__tests__/editor.test.tsx
+  s_4711bff22704d7::t_641d7e62a73abd 729,739-741
+packages/sites/src/__tests__/web.test.ts
+  s_4711bff22704d7::t_aa55618b3cb624 10,136-160
+packages/sites/src/core/seo.ts
+  s_4711bff22704d7::t_9130eba80a4720 12,294-295
+packages/sites/src/editor/pages-panel.tsx
+  s_4711bff22704d7::t_9e28eb0eeacf7c 3-5,8,28,61-62,266-267,326-341,394-425
+packages/sites/src/editor/site-actions.ts
+  s_4711bff22704d7::t_c1a2948037f95b 11,121-124,141-147
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_1cba1a725c96b9 68
+packages/sites/src/web/document.tsx
+  s_4711bff22704d7::t_8b9be75c639b87 14-15,38,40-45,176,204,213,215
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_de97c81d9f2430 15-17,28,77-80,434-437,501,522,527
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "df41afa842cba41ae498e28cc3cd5eae7e18c155",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

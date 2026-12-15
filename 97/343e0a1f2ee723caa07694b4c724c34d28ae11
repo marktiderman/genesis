@@ -1,0 +1,43 @@
+packages/ui-native/src/data/resource-view/actions.ts
+  s_03fa1c1b4604fc::t_6068cab0738a76 1-292
+packages/ui-native/src/data/resource-view/__tests__/native-resource-view-actions.test.tsx
+  s_03fa1c1b4604fc::t_2a95d908efd0a6 1-273
+.changeset/native-actions-runner.md
+  s_03fa1c1b4604fc::t_54420c839a419b 1-13
+docs/RESOURCE-VIEW.md
+  s_03fa1c1b4604fc::t_a149daaba889c7 1358-1364
+docs/adr/0030-actions.md
+  s_03fa1c1b4604fc::t_f595d9c60b9376 184-187
+packages/ui-native/README.md
+  s_03fa1c1b4604fc::t_a2249a3d90c519 173-214
+packages/ui-native/src/data/resource-view/NativeRecordView.tsx
+  s_03fa1c1b4604fc::t_083ba187a7477f 13,15,33,35,96,101-110,113-120,135,145-196,200,205-208,214,217,219,238,324-333,337
+packages/ui-native/src/data/resource-view/NativeResourceView.tsx
+  s_03fa1c1b4604fc::t_c940c28c340de4 23-25,58,572-581,593-603,605,610,699-706,714,728-749,887
+packages/ui-native/src/data/resource-view/__tests__/native-record-view.test.tsx
+  s_03fa1c1b4604fc::t_5ddb6719ed6611 129-130
+packages/ui-native/src/data/resource-view/__tests__/native-resource-view-delete.test.tsx
+  s_03fa1c1b4604fc::t_316d26a6e7e52b 147-148,164
+packages/ui-native/src/data/resource-view/__tests__/native-resource-view.test.tsx
+  s_03fa1c1b4604fc::t_8a660fd0a8ffb6 854
+packages/ui-native/src/data/resource-view/index.ts
+  s_03fa1c1b4604fc::t_bf835ee1e58043 70-83
+packages/ui-native/src/data/resource-view/use-native-resource-view.ts
+  s_03fa1c1b4604fc::t_5a93fcae67fcf7 7-9,11-18,37,83-100,155-168,226,304-305,308-393,410-420,426,429,440-452,524-527
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "97343e0a1f2ee723caa07694b4c724c34d28ae11",
+  "prompts": {},
+  "sessions": {
+    "s_03fa1c1b4604fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c119ea65-7778-454f-b346-6e23b9a4db9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

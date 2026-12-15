@@ -1,0 +1,27 @@
+packages/core/src/__tests__/resource-view-defaults.test.ts
+  s_c0536bc38407da::t_7d0c2ce4132422 133-155
+packages/core/src/resource-view/defaults.ts
+  s_c0536bc38407da::t_9cb726daf35b28 21-26,28,121,124,126-128
+packages/ui/src/components/data/__tests__/resource-defaults.test.tsx
+  s_c0536bc38407da::t_767b86e7a83d6e 133-141
+packages/ui/src/components/data/resource-view/ListSettings.tsx
+  s_c0536bc38407da::t_ec7d248c0d766d 164-169
+packages/ui/src/messages-en.ts
+  s_c0536bc38407da::t_7e2f806b9c11c9 509-510
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a379a8168daefdf1c38d6baa8c8c51f279a54f29",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

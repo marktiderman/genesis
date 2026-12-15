@@ -1,0 +1,290 @@
+packages/chat/src/react/index.tsx
+  s_9538c14f383c95::t_277019e6cff627 9-11,24,45-46,176-179,215-219,243,308-312,318-319,331,342-394,426,428,596-598,684-687,689-703,761-777,779-780,782-784,793,797-799,803,807-810,812-813,815-827,838-839,841-843,845-850,853-864,866,928-929,931-933,944-945,950,952,965,967,981,983,988-989,991,1002,1004,1014-1015,1018,1036-1037,1043-1045,1050,1151
+.changeset/actions-of-view-run.md
+  s_9538c14f383c95::t_277019e6cff627 1-5
+packages/chat/src/web/inbox.tsx
+  s_9538c14f383c95::t_277019e6cff627 47,49,225-230,246-254
+packages/genesis-cli/test/release.test.ts
+  s_9538c14f383c95::t_277019e6cff627 101,107,162-166,175,186-187,216-342,2115-2118,2122
+packages/chat/src/web/thread.tsx
+  s_9538c14f383c95::t_277019e6cff627 29,371-388,621,776-783,786-787,794,796,800
+packages/extension/README.md
+  s_9538c14f383c95::t_277019e6cff627 5-11,20-21,31-58,120-123
+packages/ui/src/components/data/resource-view/RecordView.tsx
+  s_9538c14f383c95::t_277019e6cff627 10,13-16,104-113,133,176-202,204-217,220-227,229,231-257,262-264,275,283-286,345,347,390
+apps/native-workbench/genesis.config.json
+  s_9538c14f383c95::t_277019e6cff627 36
+packages/ui/src/messages-en.ts
+  s_9538c14f383c95::t_277019e6cff627 164-168
+.changeset/native-actions-runner.md
+  s_9538c14f383c95::t_277019e6cff627 1-13
+packages/genesis-cli/src/preview/supervisor.ts
+  s_9538c14f383c95::t_277019e6cff627 75-79,90-108,112-118,120,127-201,210,215-218,220-223,332-336,338,347,349,399,414,484-492,580-583,585-586,610
+packages/genesis-cli/wizard/src/client.ts
+  s_9538c14f383c95::t_277019e6cff627 174-200
+packages/genesis/package.json
+  s_9538c14f383c95::t_277019e6cff627 3
+packages/sites/package.json
+  s_9538c14f383c95::t_277019e6cff627 3
+templates/release/deploy-production.yml
+  s_9538c14f383c95::t_277019e6cff627 1,238-262,265,267-270,428-452,455,457-460,592,594-599
+apps/genesis-rn-starter/genesis.config.json
+  s_9538c14f383c95::t_277019e6cff627 25-30
+packages/chat/src/__tests__/chat-actions.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-276
+packages/genesis-cli/src/wizard/host.ts
+  s_9538c14f383c95::t_277019e6cff627 35-40,71-75,86-87,99,118,121-124,324-327,345-379,381-390,420-423,432-434,506,510-511,515,578-587,589-604,606-618,626,631-641,658-667,703-745,819-820,824-828
+packages/genesis-cli/test/mcp.test.ts
+  s_9538c14f383c95::t_277019e6cff627 88
+packages/genesis-cli/wizard/src/app.tsx
+  s_9538c14f383c95::t_277019e6cff627 526
+packages/chat/README.md
+  s_9538c14f383c95::t_277019e6cff627 10,617-681
+  s_9538c14f383c95::t_2151f6ba938596 682
+packages/genesis-cli/src/wizard/doctor-view.ts
+  s_9538c14f383c95::t_277019e6cff627 1-222
+features.ts
+  s_9538c14f383c95::t_277019e6cff627 454-455,458,466,468,470,472-480,1714-1732,1760,1770-1775,2358,2374
+packages/genesis-cli/src/preview/config.ts
+  s_9538c14f383c95::t_277019e6cff627 47-51,356-446,449,451-458,465
+packages/genesis-cli/CHANGELOG.md
+  s_9538c14f383c95::t_277019e6cff627 3-42
+packages/mcp/package.json
+  s_9538c14f383c95::t_277019e6cff627 3
+packages/core/src/actions/__tests__/actions.test.ts
+  s_9538c14f383c95::t_277019e6cff627 17,170-188
+  s_9538c14f383c95::t_de6624f83395b3 189-190
+packages/features/src/settings-react.tsx
+  s_9538c14f383c95::t_277019e6cff627 33,77-79,88,98-99,223-287,298,402-464,581-583,587-591,653-663,665-669,1256-1304,1313-1320,1322-1408,1410-1439,1441-1491,1495-1582,1588-1591,1594,1599-1602,1609,1618,1624-1637,1639-1644,1646-1649,1651-1691,1697-1776,1843-1853,1864,1872,1879,1881-1884,1886,1895,1917,1920,1991-1992,2029-2359,2609
+docs/FRAMEWORK.md
+  s_9538c14f383c95::t_277019e6cff627 317,331-338,367-370
+packages/extension/src/react/index.tsx
+  s_9538c14f383c95::t_277019e6cff627 19,44-58
+  s_9538c14f383c95::t_ee9cb7ec1a411f 59-60
+packages/genesis-cli/src/inventory/types.ts
+  s_9538c14f383c95::t_277019e6cff627 1-166
+packages/ui-native/src/data/resource-view/actions.ts
+  s_9538c14f383c95::t_277019e6cff627 1-292
+packages/chat/src/react/inbox-actions.ts
+  s_9538c14f383c95::t_277019e6cff627 68-76,78,85,125-127
+packages/genesis/CHANGELOG.md
+  s_9538c14f383c95::t_277019e6cff627 3-10
+apps/native-workbench/.eas/workflows/deploy-production.yml
+  s_9538c14f383c95::t_277019e6cff627 116-121,124,176
+packages/genesis-cli/src/doctor/guards.ts
+  s_9538c14f383c95::t_277019e6cff627 88-94
+packages/sites/CHANGELOG.md
+  s_9538c14f383c95::t_277019e6cff627 3-50
+packages/extension/src/__tests__/tabs.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-229
+packages/genesis-cli/src/blocks/add-template.ts
+  s_9538c14f383c95::t_277019e6cff627 15,132-137
+  s_9538c14f383c95::t_2abfee1982fddc 138
+packages/chat/tsup.config.ts
+  s_9538c14f383c95::t_277019e6cff627 6
+packages/genesis-cli/src/blocks/release.ts
+  s_9538c14f383c95::t_277019e6cff627 210-212,583
+packages/chat/src/native/__tests__/inbox-screen-actions.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 117,119-120,142,144
+packages/genesis-cli/test/wizard-views.test.ts
+  s_9538c14f383c95::t_277019e6cff627 1-297
+features.json
+  s_9538c14f383c95::t_277019e6cff627 1009-1010,1014-1016,1020-1022,1043-1045,1047,1050-1055,1058,3837-3875,3937,3956-3959,5349,5387
+packages/ui/src/components/data/__tests__/record-view.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 313-314,351
+packages/genesis-cli/src/doctor/config.ts
+  s_9538c14f383c95::t_277019e6cff627 241-250,284-289,309,312-326
+packages/genesis-cli/src/wizard/config-view.ts
+  s_9538c14f383c95::t_277019e6cff627 1-354
+packages/ui/CHANGELOG.md
+  s_9538c14f383c95::t_277019e6cff627 3-20
+packages/ui/src/components/patterns/confirm-dialog.tsx
+  s_9538c14f383c95::t_277019e6cff627 171,184,231
+packages/genesis-cli/src/preview/router.ts
+  s_9538c14f383c95::t_277019e6cff627 16-19,66-70,117,123
+packages/genesis-cli/README.md
+  s_9538c14f383c95::t_277019e6cff627 1096-1098,1972,2019-2043
+  s_9538c14f383c95::t_fbc1f4060abaf8 2044
+packages/genesis-cli/src/doctor/settings.ts
+  s_9538c14f383c95::t_277019e6cff627 74
+packages/genesis-cli/test/doctor-guards.test.ts
+  s_9538c14f383c95::t_277019e6cff627 8,95,97,108,137,145
+packages/ui/src/components/data/resource-view/list-controls.tsx
+  s_9538c14f383c95::t_277019e6cff627 8-9,37-38,350-355,360-366,375-376,394-402,404,406-434,436,440-450,454-457,459,462-475,481,501,507,527-531,541-545,547-560,565,571,574,577-578
+docs/LOCAL-PREVIEWS.md
+  s_9538c14f383c95::t_277019e6cff627 92-97
+docs/component-reference.md
+  s_9538c14f383c95::t_277019e6cff627 7,8835,8859,8863,8870,8877,8883,8889,8901,8903,8921,8926,8943-8946,8956,9123-9286,10652,10659,10698,10703,10736-10737,10750-10752,10808,10820,10873,10893,10900,10939,10944,10977-10978,10991-10993,11049,11061,11114,11207,11212,11219-11264,11314,11322,11332,11339,11356,11372,11385
+packages/core/src/actions/index.ts
+  s_9538c14f383c95::t_277019e6cff627 412-433,446,478
+packages/features/src/settings-protocol.ts
+  s_9538c14f383c95::t_277019e6cff627 59-60,127,187-263,405-411,600-611
+packages/mcp/CHANGELOG.md
+  s_9538c14f383c95::t_277019e6cff627 1-7
+packages/ui/src/components/data/__tests__/declared-actions.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-289
+packages/genesis-cli/src/doctor/recommend.ts
+  s_9538c14f383c95::t_277019e6cff627 1-144
+packages/ui-native/README.md
+  s_9538c14f383c95::t_277019e6cff627 173-214
+packages/genesis-cli/package.json
+  s_9538c14f383c95::t_277019e6cff627 3,52-54
+  s_9538c14f383c95::t_f6b724cb568340 55
+packages/extension/package.json
+  s_9538c14f383c95::t_277019e6cff627 7,42-49,67,74-76,83
+packages/extension/src/testing/index.ts
+  s_9538c14f383c95::t_277019e6cff627 8,10,16-18,47-48,50-66,71-76,95-97,126-135,138-139,153-193,287-318,355-391
+packages/extension/src/tabs.ts
+  s_9538c14f383c95::t_277019e6cff627 1-239
+packages/features/src/__tests__/settings-react-doctor.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-295
+packages/ui/figma/code-connect.json
+  s_9538c14f383c95::t_277019e6cff627 126
+apps/genesis-rn-starter/.eas/workflows/deploy-production.yml
+  s_9538c14f383c95::t_277019e6cff627 109-114,117,192-197,200,257
+packages/genesis-cli/src/inventory/scan.ts
+  s_9538c14f383c95::t_277019e6cff627 1-510
+packages/extension/src/chrome.ts
+  s_9538c14f383c95::t_277019e6cff627 117-143
+packages/genesis-cli/test/inventory.test.ts
+  s_9538c14f383c95::t_277019e6cff627 1-274
+packages/extension/src/supabase/react.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-41
+packages/ui/src/components/ui/command-palette.tsx
+  s_9538c14f383c95::t_277019e6cff627 14,21-24,35-40,45-46,55,57-62,65,72,85,87,92-99
+docs/adr/0030-actions.md
+  s_9538c14f383c95::t_277019e6cff627 5,122-126,132,169-191,199-228
+docs/INVENTORY.md
+  s_9538c14f383c95::t_277019e6cff627 1-164
+.changeset/extension-side-panel-session.md
+  s_9538c14f383c95::t_277019e6cff627 1-10
+packages/genesis-cli/src/doctor/index.ts
+  s_9538c14f383c95::t_277019e6cff627 39,60,130,386,429-430,507,514,516,527-538
+packages/ui/src/components/data/resource-view/ResourceView.tsx
+  s_9538c14f383c95::t_277019e6cff627 6,9,11-13,143-153,305,420-422,622-628,659-661,672,677-795
+  s_9538c14f383c95::t_c51ee72e77c94d 796
+packages/ui-native/src/data/resource-view/NativeRecordView.tsx
+  s_9538c14f383c95::t_277019e6cff627 13,15,33,35,96,101-110,113-120,135,145-196,200,205-208,214,217,219,238,324-333,337
+.changeset/chat-actions.md
+  s_9538c14f383c95::t_277019e6cff627 1-13
+packages/ui-native/src/data/resource-view/NativeResourceView.tsx
+  s_9538c14f383c95::t_277019e6cff627 23-25,58,572-581,593-603,605,610,699-706,714,728-749,887
+packages/genesis-cli/test/doctor-settings.test.ts
+  s_9538c14f383c95::t_277019e6cff627 162-166
+apps/native-workbench/genesis.lock.json
+  s_9538c14f383c95::t_277019e6cff627 102-103
+packages/ui/SKILL.md
+  s_9538c14f383c95::t_277019e6cff627 172-173
+packages/ui-native/src/data/resource-view/__tests__/native-resource-view-delete.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 147-148,164
+packages/ui/src/components/ui/action-commands.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-161
+packages/genesis-cli/src/blocks/release-render.ts
+  s_9538c14f383c95::t_277019e6cff627 11-12,25-27,56-60,76-79,101-103,164-165,194-202,228-230,242,256,258-263,275
+packages/ui-native/src/data/resource-view/__tests__/native-resource-view-actions.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-273
+AGENTS.md
+  s_9538c14f383c95::t_277019e6cff627 197
+packages/genesis-cli/src/mcp/server.ts
+  s_9538c14f383c95::t_277019e6cff627 6,167,401-417
+  s_9538c14f383c95::t_e4c26d384c5400 418
+docs/RESOURCE-VIEW.md
+  s_9538c14f383c95::t_277019e6cff627 1140-1193,1412-1418
+packages/ui-native/src/data/resource-view/index.ts
+  s_9538c14f383c95::t_277019e6cff627 70-83
+packages/extension/src/supabase/index.ts
+  s_9538c14f383c95::t_277019e6cff627 1-277
+packages/genesis-cli/src/cli.ts
+  s_9538c14f383c95::t_277019e6cff627 14,449-477
+  s_9538c14f383c95::t_31aac050390628 478-479
+packages/genesis-cli/src/doctor/guards-report.ts
+  s_9538c14f383c95::t_277019e6cff627 8-9,16,18,45,56-57,122,228-236,267,291
+packages/chat/src/index.ts
+  s_9538c14f383c95::t_277019e6cff627 16-18
+packages/ui/src/components/data/index.ts
+  s_9538c14f383c95::t_277019e6cff627 61-69
+.changeset/inventory-and-recommendations.md
+  s_9538c14f383c95::t_277019e6cff627 1-7
+packages/extension/src/__tests__/supabase.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-317
+apps/native-workbench/README.md
+  s_9538c14f383c95::t_6307ec3ba2e367 75-78,80-81
+  s_9538c14f383c95::t_277019e6cff627 57-59,79
+docs/NATIVE-RELEASE.md
+  s_9538c14f383c95::t_277019e6cff627 60-61,134-135,193-252,322,341-343,712
+.changeset/declared-actions-web.md
+  s_9538c14f383c95::t_277019e6cff627 1-5
+.changeset/release-approve-builds.md
+  s_9538c14f383c95::t_277019e6cff627 1-7
+packages/genesis-cli/test/preview.test.ts
+  s_9538c14f383c95::t_277019e6cff627 5-7,15,439-755
+packages/extension/tsup.config.ts
+  s_9538c14f383c95::t_277019e6cff627 7,33-34,42-46
+packages/ui/src/index.ts
+  s_9538c14f383c95::t_277019e6cff627 35-36
+packages/ui/src/components/data/resource-view/ResourceInbox.tsx
+  s_9538c14f383c95::t_277019e6cff627 461
+packages/genesis-cli/src/doctor/data-access.ts
+  s_9538c14f383c95::t_277019e6cff627 32,38,41,44,62,86,99
+packages/ui-native/src/data/resource-view/use-native-resource-view.ts
+  s_9538c14f383c95::t_277019e6cff627 7-9,11-18,37,83-100,155-168,226,304-305,308-393,410-420,426,429,440-452,524-527
+packages/genesis-cli/test/init-native.test.ts
+  s_9538c14f383c95::t_277019e6cff627 136-139
+packages/genesis-cli/src/doctor/rules.ts
+  s_9538c14f383c95::t_277019e6cff627 121-124
+apps/genesis-rn-starter/__tests__/release.test.ts
+  s_9538c14f383c95::t_277019e6cff627 151,157-168
+packages/chat/src/core/keys.ts
+  s_9538c14f383c95::t_277019e6cff627 1-32
+packages/genesis-cli/tsup.config.ts
+  s_9538c14f383c95::t_277019e6cff627 4,14,16-17,31,41
+packages/genesis-cli/src/wizard/config-docs.ts
+  s_9538c14f383c95::t_277019e6cff627 1-111
+apps/genesis-rn-starter/README.md
+  s_9538c14f383c95::t_277019e6cff627 250
+packages/chat/package.json
+  s_9538c14f383c95::t_277019e6cff627 51-56,106,217-244
+packages/genesis-cli/src/blocks/init-native.ts
+  s_9538c14f383c95::t_277019e6cff627 336-339,538-548
+packages/genesis-cli/src/wizard/command.ts
+  s_9538c14f383c95::t_277019e6cff627 11,63-64,78
+packages/ui-native/src/data/resource-view/__tests__/native-record-view.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 129-130
+packages/chat/src/native/inbox-screen.tsx
+  s_9538c14f383c95::t_277019e6cff627 28,289-291
+packages/ui-native/src/data/resource-view/__tests__/native-resource-view.test.tsx
+  s_9538c14f383c95::t_277019e6cff627 854
+.changeset/wizard-doctor-config.md
+  s_9538c14f383c95::t_277019e6cff627 1-6
+packages/chat/src/core/actions.ts
+  s_9538c14f383c95::t_277019e6cff627 1-421
+packages/extension/src/index.ts
+  s_9538c14f383c95::t_277019e6cff627 32-33
+packages/ui/src/components/data/action-surface.tsx
+  s_9538c14f383c95::t_277019e6cff627 1-299
+packages/ui/package.json
+  s_9538c14f383c95::t_277019e6cff627 3,133-135
+  s_9538c14f383c95::t_313d8a870c72c3 136
+packages/genesis-cli/src/inventory/index.ts
+  s_9538c14f383c95::t_277019e6cff627 1-312
+docs/README.md
+  s_9538c14f383c95::t_277019e6cff627 56-58
+pnpm-lock.yaml
+  s_9538c14f383c95::t_8a250faa0aca79 1195-1197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b6ac4e8dd3cdf6aad1e8c2f6c3c7b77a2698dd98",
+  "prompts": {},
+  "sessions": {
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

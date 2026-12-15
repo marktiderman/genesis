@@ -1,0 +1,117 @@
+.changeset/site-prefix-redirects.md
+  s_4711bff22704d7::t_81e91d6eb57212 1-7
+.changeset/site-section-options.md
+  s_4711bff22704d7::t_5d36f7f2231b14 1-5
+.changeset/site-structured-data.md
+  s_4711bff22704d7::t_2cc274e6c0584b 1-7
+.changeset/sites-post-import-dates.md
+  s_4711bff22704d7::t_a7fcf6a813995d 1-5
+docs/SITES.md
+  s_4711bff22704d7::t_2db2f714124eb4 450
+packages/sites/README.md
+  s_4711bff22704d7::t_c1e647a481a434 114-116,206-207,214,231-259,452-458,476-485,595-599
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_84cb52cce41feb 56-58
+packages/sites/migrations/0003_genesis_sites_post_dates.sql
+  s_4711bff22704d7::t_c45e622a8b2fbf 1-117
+packages/sites/migrations/tests/0003_genesis_sites_post_dates.test.sql
+  s_4711bff22704d7::t_360a6b87746dae 1-76
+packages/sites/package.json
+  s_4711bff22704d7::t_9af2af3f2ddb14 208-211
+packages/sites/src/__tests__/__snapshots__/sections.test.tsx.snap
+  s_4711bff22704d7::t_2704649abe6282 7,9,11,13,15,17,19,21,23-27,33,35,37,47,49,51,63-66,68,70-73,79-81,83,85,87,101,103
+packages/sites/src/__tests__/blog.test.ts
+  s_4711bff22704d7::t_2eeaec50878c41 138-150
+packages/sites/src/__tests__/editor-mount.test.tsx
+  s_4711bff22704d7::t_b373db6a41ce33 350-353,362,382,386-432
+packages/sites/src/__tests__/editor.test.tsx
+  s_4711bff22704d7::t_6299c3913d7806 134-135,237
+packages/sites/src/__tests__/fixtures.ts
+  s_4711bff22704d7::t_fe144b2d1a35d3 6,31-37,41,46-50,59,61-64,66,68,76,79-83,91,99-101,186
+packages/sites/src/__tests__/redirects.test.ts
+  s_4711bff22704d7::t_b564903199ebc9 43-54,73-78
+packages/sites/src/__tests__/search-panel.test.ts
+  s_4711bff22704d7::t_5bad6cfcd847df 1-76
+packages/sites/src/__tests__/section-options.test.tsx
+  s_4711bff22704d7::t_a51f79f83be704 1-241
+packages/sites/src/__tests__/sections.test.tsx
+  s_4711bff22704d7::t_88ecc02ca82180 54,59
+packages/sites/src/__tests__/seo-a11y.test.ts
+  s_4711bff22704d7::t_1e8cfcba91bbd5 21-22,35,111-139,364-390
+packages/sites/src/__tests__/web.test.ts
+  s_4711bff22704d7::t_985fe9384251d0 174-192,207-237
+packages/sites/src/blocks.ts
+  s_4711bff22704d7::t_d5c6885af01e51 25
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_39d2c1c2a692d7 32,213-217,262-268,270-271,275
+packages/sites/src/core/redirects.ts
+  s_4711bff22704d7::t_d7ccc2305da406 13,54,58-59,64-69,71,76-78,81-84,102-105
+packages/sites/src/core/schemas.ts
+  s_4711bff22704d7::t_1aae7cac6915ce 218-224,260-290
+packages/sites/src/core/seo.ts
+  s_4711bff22704d7::t_4630dbdcb27d61 127-199,417-425,427-511
+packages/sites/src/core/store.ts
+  s_4711bff22704d7::t_61f053788a364b 405-406,647,673,712
+packages/sites/src/editor/pages-panel.tsx
+  s_4711bff22704d7::t_8b303ef91ca2da 60-61,442-447
+packages/sites/src/editor/redirects-panel.tsx
+  s_4711bff22704d7::t_51fb7619e9e1d1 22,28,67-68,79-80,88-90,105,107-108,132-156,235-238,243-246
+packages/sites/src/editor/search-panel.tsx
+  s_4711bff22704d7::t_613b0e69a8daa4 1-350
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_74ae6047618b66 50,524-537,1075
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_050372a2a1d181 77,112-113,115-116,118
+packages/sites/src/sections/cta.tsx
+  s_4711bff22704d7::t_0f46ebf0216fd2 3-6,9,11,15-16,20-33,46-47,53,59,63-64,71-85,87-115,121-122,133-134
+packages/sites/src/sections/faq.tsx
+  s_4711bff22704d7::t_b51ee834861219 3-4,6,9-11,13,17,24-61,66-67,81,86,95,113
+packages/sites/src/sections/features.tsx
+  s_4711bff22704d7::t_70f75855342158 2-3,19-20,23-27,31-33,41-42,90-100,123-148,163,165,179-180,189,191,207-208,217,219,228-229,237,239,249-250
+packages/sites/src/sections/footer.tsx
+  s_4711bff22704d7::t_f131c0c1dc076b 6,15,17-18,45-46,65,78,106
+packages/sites/src/sections/gallery.tsx
+  s_4711bff22704d7::t_d8996e8e37aca7 7,35
+packages/sites/src/sections/hero.tsx
+  s_4711bff22704d7::t_eba6609d9ac844 3,6,11,16-21,57,61-70
+packages/sites/src/sections/index.ts
+  s_4711bff22704d7::t_f5e8c9b94fec1f 84-85
+packages/sites/src/sections/logos.tsx
+  s_4711bff22704d7::t_9ba3ecbbb13c84 9,76,90
+packages/sites/src/sections/nav.tsx
+  s_4711bff22704d7::t_c54d95ef3db788 4,6,14-15,17-26,43-49,76-118,130,140,145
+packages/sites/src/sections/pricing.tsx
+  s_4711bff22704d7::t_e9167c62a8ef32 20-21,117,139,142
+packages/sites/src/sections/rich-text.tsx
+  s_4711bff22704d7::t_e891bee73106a4 6,9,11,27,47-57,59-70
+packages/sites/src/sections/shared.tsx
+  s_4711bff22704d7::t_3e5bcdbccf301c 38,354-378,384,393-394,406
+packages/sites/src/sections/stats.tsx
+  s_4711bff22704d7::t_eb6603da6c2e89 8,42
+packages/sites/src/sections/testimonials.tsx
+  s_4711bff22704d7::t_9d3d24d012de8f 15,51
+packages/sites/src/web/document.tsx
+  s_4711bff22704d7::t_d1277ad8075d3c 15,223-226
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_b1db41fa639b67 27,476-483
+packages/sites/src/web/sites.css
+  s_4711bff22704d7::t_59fbef77124366 221-235
+scripts/pgtap-local/suites.sh
+  s_4711bff22704d7::t_ed43a219fa5769 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "27c7a735d4093be7e5c181cda646101d4f7d0035",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

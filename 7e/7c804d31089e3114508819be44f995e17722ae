@@ -1,0 +1,23 @@
+packages/genesis-cli/src/inventory/scan.ts
+  s_c0536bc38407da::t_f31027a328c5b8 20,195
+packages/genesis-cli/src/registry/collectors/app-source.ts
+  s_c0536bc38407da::t_131d6437e0d3d5 34,231,760,773,884,889,938
+packages/genesis-cli/src/registry/collectors/components.ts
+  s_c0536bc38407da::t_a45d198db8b14c 26,85,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7e7c804d31089e3114508819be44f995e17722ae",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

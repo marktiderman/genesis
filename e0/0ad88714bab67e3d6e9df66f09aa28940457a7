@@ -1,0 +1,60 @@
+packages/sites/src/sections/cta.tsx
+  s_4711bff22704d7::t_26f3b479a39544 3-6,9,11,15-16,20-33,46-47,53,59,63-64,71-85,87-115,121-122,133-134
+packages/sites/src/__tests__/section-options.test.tsx
+  s_4711bff22704d7::t_f5f6932dad3d5e 1-211
+  s_4711bff22704d7::t_963bb8a7eb46c4 212
+.changeset/site-section-options.md
+  s_4711bff22704d7::t_c56d015859ce95 1-5
+packages/sites/README.md
+  s_4711bff22704d7::t_eef6f8f0e5ceab 205-206,213,230-258
+packages/sites/src/__tests__/__snapshots__/sections.test.tsx.snap
+  s_4711bff22704d7::t_d28a46f31408bc 7,9,11,13,15,17,19,21,23-27,33,35,37,47,49,51,63-66,68,70-73,79-81,83,85,87,101,103
+packages/sites/src/__tests__/editor.test.tsx
+  s_4711bff22704d7::t_fd877874d98d3d 134-135,237
+packages/sites/src/__tests__/fixtures.ts
+  s_4711bff22704d7::t_84167e03989a64 6,31-37,41,46-50,59,61-64,66,68,76,79-83,91,99-101,186
+packages/sites/src/__tests__/sections.test.tsx
+  s_4711bff22704d7::t_b1d0bd4a21d0ed 54,59
+packages/sites/src/sections/faq.tsx
+  s_4711bff22704d7::t_c35aa12ed8d608 3-4,6,9-11,13,17,24-61,66-67,81,86,95,113
+packages/sites/src/sections/features.tsx
+  s_4711bff22704d7::t_21dc4bd29251bc 2-3,19-20,23-27,31-33,41-42,90-100,123-148,163,165,179-180,189,191,207-208,217,219,228-229,237,239,249-250
+packages/sites/src/sections/footer.tsx
+  s_4711bff22704d7::t_5028ed25a063f6 6,15,17-18,45-46,65,78,106
+packages/sites/src/sections/gallery.tsx
+  s_4711bff22704d7::t_653f2360cc1b74 7,35
+packages/sites/src/sections/hero.tsx
+  s_4711bff22704d7::t_cfb11b59945e9a 3,6,11,16-21,57,61-70
+packages/sites/src/sections/index.ts
+  s_4711bff22704d7::t_8651c01908d8dc 84-85
+packages/sites/src/sections/logos.tsx
+  s_4711bff22704d7::t_c047c1e343d283 9,76,90
+packages/sites/src/sections/nav.tsx
+  s_4711bff22704d7::t_0e88d535358ed2 4,6,14-15,17-26,43-49,76-118,130,140,145
+packages/sites/src/sections/pricing.tsx
+  s_4711bff22704d7::t_da6ef1c6794f2a 20-21,117,139,142
+packages/sites/src/sections/rich-text.tsx
+  s_4711bff22704d7::t_15b6f1f1dabaac 6,9,11,27,47-57,59-70
+packages/sites/src/sections/shared.tsx
+  s_4711bff22704d7::t_95e7dc63f59f62 38,354-378,384,393-394,406
+packages/sites/src/sections/stats.tsx
+  s_4711bff22704d7::t_3763568f243eed 8,42
+packages/sites/src/sections/testimonials.tsx
+  s_4711bff22704d7::t_b869cd7a29c905 15,51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e00ad88714bab67e3d6e9df66f09aa28940457a7",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,69 @@
+packages/genesis-cli/src/registry/collectors/inventory.ts
+  s_c0536bc38407da::t_da3bea076c8cfd 1-230
+  s_c0536bc38407da::t_f8c726a671fbcc 231-243
+docs/adr/0032-registry.md
+  s_c0536bc38407da::t_5833bb37de42d9 1-68
+packages/genesis-cli/src/registry/collectors/components.ts
+  s_c0536bc38407da::t_e71ebea85b8dd8 1-451
+packages/genesis-cli/src/registry/docs.ts
+  s_c0536bc38407da::t_e86a19128b0865 1-48
+  s_c0536bc38407da::t_fd633e18e5372d 49-57
+packages/genesis-cli/test/registry.test.ts
+  s_c0536bc38407da::t_437a563deff7cf 1-235
+packages/genesis-cli/src/registry/types.ts
+  s_c0536bc38407da::t_7fc0e34d9e1d25 1-115
+packages/genesis-cli/src/registry/build.ts
+  s_c0536bc38407da::t_3c9242110e9acd 1-287
+docs/REGISTRY.md
+  s_c0536bc38407da::t_115e4d7ba7cc2f 1-66
+packages/genesis-cli/src/registry/collector.ts
+  s_c0536bc38407da::t_d21fcfd02930af 1-40
+.changeset/registry-build.md
+  s_c0536bc38407da::t_cc9d3d2d25c6ba 1-5
+AGENTS.md
+  s_c0536bc38407da::t_acf4f3ab1253dc 197
+docs/GLOSSARY.md
+  s_c0536bc38407da::t_b637a528a0269f 125-134
+docs/INVENTORY.md
+  s_c0536bc38407da::t_86b6adc8371aec 5-7
+features.json
+  s_c0536bc38407da::t_8ce02101cbf190 3876-3914
+features.ts
+  s_c0536bc38407da::t_d74d4781d87779 1733-1752
+packages/genesis-cli/package.json
+  s_c0536bc38407da::t_450a35db1b6cb9 56-59
+packages/genesis-cli/src/cli.ts
+  s_c0536bc38407da::t_0e45cce5bb8090 15,461,463-464,483-524
+packages/genesis-cli/src/doctor/settings.ts
+  s_c0536bc38407da::t_7ddf41e88098d9 76
+packages/genesis-cli/src/inventory/scan.ts
+  s_c0536bc38407da::t_896aba8841beb1 152-153,206-207,222,225-226,234-236,248-249,253,387
+packages/genesis-cli/src/registry/collectors/features.ts
+  s_c0536bc38407da::t_8872bb3f969d85 1-79
+packages/genesis-cli/src/registry/collectors/settings.ts
+  s_c0536bc38407da::t_831d16fd834630 1-62
+packages/genesis-cli/src/registry/index.ts
+  s_c0536bc38407da::t_dec1597569047f 1-27
+packages/genesis-cli/test/__snapshots__/inventory.test.ts.snap
+  s_c0536bc38407da::t_a004021dc20fc2 1-387
+packages/genesis-cli/test/inventory.test.ts
+  s_c0536bc38407da::t_33c6c9e108f7ae 161-165
+packages/genesis-cli/tsup.config.ts
+  s_c0536bc38407da::t_13dff4f1649690 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aa456df3cb75f1d554d4e85b2c2ae457e6326067",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

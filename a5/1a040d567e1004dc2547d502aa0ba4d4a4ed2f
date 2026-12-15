@@ -1,0 +1,41 @@
+.changeset/site-page-show-dates.md
+  s_4711bff22704d7::t_8de8cdf3463676 1-5
+packages/sites/README.md
+  s_4711bff22704d7::t_7168f8f306f83a 447-461
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_cce57b18040c6d 60-62
+packages/sites/src/__tests__/editor-mount.test.tsx
+  s_4711bff22704d7::t_8801068f681585 387-422
+packages/sites/src/__tests__/schedule.test.ts
+  s_4711bff22704d7::t_72dd89578d0a70 1-99
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_5f04848351efc8 27,237-240,323-330
+packages/sites/src/core/schedule.ts
+  s_4711bff22704d7::t_242cc34fc656e2 1-51
+packages/sites/src/core/schemas.ts
+  s_4711bff22704d7::t_0d161cfd717e2f 188-191
+packages/sites/src/editor/publish-panel.tsx
+  s_4711bff22704d7::t_cd277ba934ff83 28-30,39-40,135-179,290
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_0c6148203e437f 1206
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_9c77b98dfd1966 69
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_fb71d12ef6c658 26-27,104-105,111-126,393,414,417,436-438,453-454,559
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a51a040d567e1004dc2547d502aa0ba4d4a4ed2f",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

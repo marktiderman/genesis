@@ -1,0 +1,21 @@
+packages/support/migrations/0035_genesis_support_report_findings.sql
+  s_289e490f9ee7a4::t_0d80c87e38bac1 222-226,660-662,673-675,681
+packages/support/migrations/tests/0035_genesis_support_report_findings.test.sql
+  s_289e490f9ee7a4::t_423937f7ebe0f5 9,252-255,300-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "255ee133fad3cd9d0c543fdfea1663d8f2af0e3e",
+  "prompts": {},
+  "sessions": {
+    "s_289e490f9ee7a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "34b5f18f-1ced-4d08-92a6-4111456e9ece",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

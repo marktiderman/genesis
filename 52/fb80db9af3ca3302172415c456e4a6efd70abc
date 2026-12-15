@@ -1,0 +1,61 @@
+packages/genesis-cli/src/inventory/types.ts
+  s_03fa1c1b4604fc::t_efd5cb6ae7569b 1-166
+packages/genesis-cli/src/inventory/index.ts
+  s_03fa1c1b4604fc::t_2aafd08d1b6790 1-311
+packages/genesis-cli/src/doctor/recommend.ts
+  s_03fa1c1b4604fc::t_5f311a0802c41a 1-143
+  s_03fa1c1b4604fc::t_6432df7969d1e9 144
+packages/genesis-cli/src/inventory/scan.ts
+  s_03fa1c1b4604fc::t_8e5083a4147293 1-510
+docs/INVENTORY.md
+  s_03fa1c1b4604fc::t_849fa2f8ec4082 1-163
+packages/genesis-cli/test/inventory.test.ts
+  s_03fa1c1b4604fc::t_1d2159678baa86 1-235
+  s_03fa1c1b4604fc::t_e8fd5bf1340045 236-262
+.changeset/inventory-and-recommendations.md
+  s_03fa1c1b4604fc::t_ec657df40ffd39 1-7
+docs/README.md
+  s_03fa1c1b4604fc::t_d2e2278fefecee 56-58
+docs/adr/0030-actions.md
+  s_03fa1c1b4604fc::t_b987c76758ed65 168-190
+packages/genesis-cli/README.md
+  s_03fa1c1b4604fc::t_6c1f105407fafa 1096-1098,1972,2019-2043
+packages/genesis-cli/package.json
+  s_03fa1c1b4604fc::t_a2c8eff59d9472 52-55
+packages/genesis-cli/src/cli.ts
+  s_03fa1c1b4604fc::t_204820aa3655f0 14,449-479
+packages/genesis-cli/src/doctor/data-access.ts
+  s_03fa1c1b4604fc::t_f20d84c7489028 32,38,41,44,62,86,99
+packages/genesis-cli/src/doctor/guards-report.ts
+  s_03fa1c1b4604fc::t_ba3b61e47ce0bb 17,55-56,121,257
+packages/genesis-cli/src/doctor/guards.ts
+  s_03fa1c1b4604fc::t_509c5d85208e53 88-94
+packages/genesis-cli/src/doctor/index.ts
+  s_03fa1c1b4604fc::t_569c5ee63709d0 39,60,130,386,429-430,514,516,527-530
+packages/genesis-cli/src/doctor/rules.ts
+  s_03fa1c1b4604fc::t_c36f65eb6890a1 121-124
+packages/genesis-cli/src/mcp/server.ts
+  s_03fa1c1b4604fc::t_730391392a812e 6,167,401-418
+packages/genesis-cli/test/doctor-guards.test.ts
+  s_03fa1c1b4604fc::t_8f58c89ac482bf 8,95,97
+packages/genesis-cli/test/mcp.test.ts
+  s_03fa1c1b4604fc::t_b10be5ef9150f5 88
+packages/genesis-cli/tsup.config.ts
+  s_03fa1c1b4604fc::t_61d1e64d72ed9d 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "52fb80db9af3ca3302172415c456e4a6efd70abc",
+  "prompts": {},
+  "sessions": {
+    "s_03fa1c1b4604fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c119ea65-7778-454f-b346-6e23b9a4db9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

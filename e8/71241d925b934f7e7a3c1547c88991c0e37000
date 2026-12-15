@@ -1,0 +1,37 @@
+.changeset/sites-post-import-dates.md
+  s_4711bff22704d7::t_f1e285f4a6afda 1-5
+docs/SITES.md
+  s_4711bff22704d7::t_03a7f1f22ccde3 450
+packages/sites/README.md
+  s_4711bff22704d7::t_50fe57ca3929f8 488-492
+packages/sites/migrations/0003_genesis_sites_post_dates.sql
+  s_4711bff22704d7::t_1fb64c33475047 1-117
+packages/sites/migrations/tests/0003_genesis_sites_post_dates.test.sql
+  s_4711bff22704d7::t_8cd2172572dc8e 1-76
+packages/sites/package.json
+  s_4711bff22704d7::t_334362b126ea12 204-207
+packages/sites/src/__tests__/blog.test.ts
+  s_4711bff22704d7::t_1b12e731c34ae3 138-150
+packages/sites/src/blocks.ts
+  s_4711bff22704d7::t_2eb80fd7ea4d87 25
+packages/sites/src/core/store.ts
+  s_4711bff22704d7::t_1d583ec17d552c 405-406,647,673,712
+scripts/pgtap-local/suites.sh
+  s_4711bff22704d7::t_2698381b314206 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e871241d925b934f7e7a3c1547c88991c0e37000",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

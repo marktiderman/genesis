@@ -1,0 +1,42 @@
+apps/native-workbench/README.md
+  s_9538c14f383c95::t_05c2d47320430a 57
+docs/NATIVE-RELEASE.md
+  s_9538c14f383c95::t_05c2d47320430a 209,212-215,217-218,221-222,341-343
+packages/genesis-cli/src/blocks/add-template.ts
+  s_9538c14f383c95::t_9ac3f59bcaea09 9,135-136
+apps/native-workbench/genesis.lock.json
+  s_9538c14f383c95::t_50a8e2b973f14d 102
+packages/genesis-cli/src/doctor/config.ts
+  s_9538c14f383c95::t_6ea42e254f9566 247-250,284,311-321
+packages/genesis-cli/src/blocks/release.ts
+  s_9538c14f383c95::t_9ac3f59bcaea09 211-212,583
+apps/genesis-rn-starter/__tests__/release.test.ts
+  s_9538c14f383c95::t_4bf2393f260d03 164-166
+packages/genesis-cli/test/release.test.ts
+  s_9538c14f383c95::t_7d72ae3d17203c 21,165,217,220-224,226,234-249,297-310,318-321,2097-2099
+  s_9538c14f383c95::t_1175054dbf5507 107
+templates/release/deploy-production.yml
+  s_9538c14f383c95::t_6ea42e254f9566 245,249,252-257,261,435,439,442-447,451
+apps/genesis-rn-starter/genesis.config.json
+  s_9538c14f383c95::t_4bf2393f260d03 27-30
+packages/genesis-cli/src/blocks/release-render.ts
+  s_9538c14f383c95::t_6ea42e254f9566 12,58-60,78-79,102-103,164-165,197-202
+.changeset/release-approve-builds.md
+  s_9538c14f383c95::t_05c2d47320430a 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5ec6ac429a086f5ed79f35cbaaa85d0f692e3509",
+  "prompts": {},
+  "sessions": {
+    "s_9538c14f383c95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b434468-9770-40d4-bea9-49a8cabd80cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

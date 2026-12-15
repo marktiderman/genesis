@@ -1,0 +1,21 @@
+packages/sites/src/__tests__/search-panel.test.ts
+  s_3208ef2c3cd599::t_42139027a5f869 2
+scripts/check-code-connect.mjs
+  s_3208ef2c3cd599::t_8a96b32a269305 202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "43d162a02c0962a56ad0757c7add5802aff28d0d",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

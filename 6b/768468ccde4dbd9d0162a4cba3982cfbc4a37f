@@ -1,0 +1,21 @@
+apps/sample/conformance/allow.json
+  s_3208ef2c3cd599::t_c8fbf62bb0ff0f 11140-11175
+packages/sites/src/editor/overrides.tsx
+  s_3208ef2c3cd599::t_bb871873556af1 197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6b768468ccde4dbd9d0162a4cba3982cfbc4a37f",
+  "prompts": {},
+  "sessions": {
+    "s_3208ef2c3cd599": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a73f28c-50a0-45ef-804a-a1a327bda504",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+.changeset/preview-router-hardening.md
+  s_4ce53122b30ab8::t_42ce3f191f79a9 5
+packages/genesis-cli/src/preview/config.ts
+  s_4ce53122b30ab8::t_51a28a3a229e27 393,406-417
+packages/genesis-cli/test/preview.test.ts
+  s_4ce53122b30ab8::t_c464615172eac3 657-663,667
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c75e88f80f03873680784f410a9f9240c49800a5",
+  "prompts": {},
+  "sessions": {
+    "s_4ce53122b30ab8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecd56f51-fb37-4c24-bc28-1354b686f549",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

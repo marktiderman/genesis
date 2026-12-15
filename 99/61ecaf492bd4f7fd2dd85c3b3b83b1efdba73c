@@ -1,0 +1,29 @@
+docs/REGISTRY.md
+  s_c0536bc38407da::t_e2759d3b25e69e 121-126
+packages/genesis-cli/src/registry-autorun.ts
+  s_c0536bc38407da::t_9dd6488c17b718 87-96,131-139,147-185,187-196,200,204-206,212-228,236-273,283
+packages/genesis-cli/src/upgrade/index.ts
+  s_c0536bc38407da::t_16b8ac483cc920 938-941
+packages/genesis-cli/src/vite.ts
+  s_c0536bc38407da::t_2c678e9548da7a 217
+packages/genesis-cli/test/registry-autorun.test.ts
+  s_c0536bc38407da::t_f73f9a0373eb4b 91,105-127,236-238,243-284
+packages/genesis-cli/test/upgrade.test.ts
+  s_c0536bc38407da::t_753fc69b81ae31 68-77,79-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9961ecaf492bd4f7fd2dd85c3b3b83b1efdba73c",
+  "prompts": {},
+  "sessions": {
+    "s_c0536bc38407da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c8dfd75f-4758-4e93-86a7-e94b3955aae9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+.changeset/doctor-security-pack.md
+  s_4711bff22704d7::t_5637a1f40ef3f9 1-13
+.changeset/site-page-show-dates.md
+  s_4711bff22704d7::t_0281783816ee49 1-5
+packages/genesis-cli/README.md
+  s_4711bff22704d7::t_1d6ec85c78e90c 1211,1286-1304
+packages/genesis-cli/src/doctor/config.ts
+  s_4711bff22704d7::t_cb8d8380bbfbef 532,555,561,927-931
+packages/genesis-cli/src/doctor/index.ts
+  s_4711bff22704d7::t_d45d0f10db05ec 30,336
+packages/genesis-cli/src/doctor/ratchet.ts
+  s_4711bff22704d7::t_8b3bba61408f30 216-218
+packages/genesis-cli/src/doctor/rules.ts
+  s_4711bff22704d7::t_7462e7eea6dbfb 70-72
+packages/genesis-cli/src/doctor/supabase.ts
+  s_4711bff22704d7::t_bbe3fe33a5c83b 212-213,249,259,338-436,453-454,619-621,630,641,648,660,679-681,690-691,697-700,709,718
+packages/genesis-cli/src/doctor/types.ts
+  s_4711bff22704d7::t_4ed0f9ca2a7927 141,149-157,188,193
+packages/genesis-cli/test/doctor-packs.test.ts
+  s_4711bff22704d7::t_bd9d40f0f9384e 791-958
+packages/genesis-cli/test/fix-engine.test.ts
+  s_4711bff22704d7::t_5da359fc8bb323 232
+packages/sites/README.md
+  s_4711bff22704d7::t_3bc20b99ed7b13 462-476
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_bf4ff3e599a801 60-62
+packages/sites/src/__tests__/editor-mount.test.tsx
+  s_4711bff22704d7::t_3d541f84c04dbf 387-422
+packages/sites/src/__tests__/schedule.test.ts
+  s_4711bff22704d7::t_2ea4200daac24b 1-99
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_039636fbdde280 28,240-243,326-333
+packages/sites/src/core/schedule.ts
+  s_4711bff22704d7::t_dbec0543b14174 1-51
+packages/sites/src/core/schemas.ts
+  s_4711bff22704d7::t_7c8a14559c166d 188-191
+packages/sites/src/editor/publish-panel.tsx
+  s_4711bff22704d7::t_74f8350517a9c1 28-30,39-40,137-181,299
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_44dd22d8ab5211 1246
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_5972beaa2d87b2 69
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_09e5a33e84bc19 26-27,107-108,114-129,396,417,420,439-441,456-457,564
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "974766589389b0883f37738d12154097aa0baa40",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

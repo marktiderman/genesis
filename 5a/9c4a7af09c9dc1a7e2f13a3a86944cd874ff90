@@ -1,0 +1,301 @@
+.changeset/chat-details-captions-and-reaction-words.md
+  s_4711bff22704d7::t_b24490b1a9b929 1-10
+.changeset/rows-and-swipes.md
+  s_4711bff22704d7::t_063ea5d70f9442 1-14
+.changeset/site-prefix-redirects.md
+  s_4711bff22704d7::t_75da9c23974efb 1-7
+.changeset/site-section-options.md
+  s_4711bff22704d7::t_6d48e41f1e80ec 1-5
+.changeset/site-structured-data.md
+  s_4711bff22704d7::t_6543dd0e799bd8 1-7
+.changeset/sites-post-import-dates.md
+  s_4711bff22704d7::t_092a748596c638 1-5
+.changeset/starter-gesture-and-system-menu.md
+  s_4711bff22704d7::t_cabf3c29365781 1-5
+.changeset/stat-trend-tone-and-adjustable-controls.md
+  s_4711bff22704d7::t_58ca1a8180f832 1-27
+apps/genesis-rn-starter/.maestro/prove-ios.mjs
+  s_4711bff22704d7::t_3e48996d12fbdf 154-165,167,171
+apps/genesis-rn-starter/src/lib/native-modules.ts
+  s_4711bff22704d7::t_3ef4dd72dd00bb 9-10,21,28,46-49
+apps/native-workbench/.maestro/prove-ios.mjs
+  s_4711bff22704d7::t_2e9412aedd6cf9 154-165,167,171
+apps/native-workbench/.maestro/workbench/preview-screen.yaml
+  s_4711bff22704d7::t_7bb6165fc516d2 8-14
+apps/native-workbench/.maestro/workbench/row-actions-items.yaml
+  s_4711bff22704d7::t_b90c2d37be3de3 22
+apps/native-workbench/.maestro/workbench/row-actions-list.yaml
+  s_4711bff22704d7::t_04326c8b41a800 23
+apps/native-workbench/__tests__/components/detail-page.test.tsx
+  s_4711bff22704d7::t_6577b541488d2c 1-25
+apps/native-workbench/__tests__/components/registry.test.tsx
+  s_4711bff22704d7::t_4c2e62709c3423 4-5,26-41
+apps/native-workbench/__tests__/components/showcase.test.tsx
+  s_4711bff22704d7::t_dccd9a78d5da54 4,22-23
+apps/native-workbench/src/app/(app)/_layout.tsx
+  s_4711bff22704d7::t_935ca497167070 3,16
+apps/native-workbench/src/lib/native-modules.ts
+  s_4711bff22704d7::t_2de8d23739af1f 9-10,21,28,46-49
+apps/native-workbench/src/workbench/place-exit-path.ts
+  s_4711bff22704d7::t_da74812a057eaa 1-7
+apps/native-workbench/src/workbench/registry.ts
+  s_4711bff22704d7::t_e53095496627a1 27-31
+apps/native-workbench/src/workbench/screen-route.tsx
+  s_4711bff22704d7::t_1c354c190357fb 5,21-26
+apps/native-workbench/src/workbench/screens/board.tsx
+  s_4711bff22704d7::t_99bca7042f8ca3 14,81-84,98
+apps/native-workbench/src/workbench/screens/components.tsx
+  s_4711bff22704d7::t_4e294136b8691b 49,74-78,81-83,138,175-176,212,218,222-223,240-242,248,286,400,411,414,520,548,558
+apps/native-workbench/src/workbench/screens/header.tsx
+  s_4711bff22704d7::t_44bbb612695061 8-9,11,25,27,29-43,52,61,71
+apps/native-workbench/src/workbench/screens/layouts.tsx
+  s_4711bff22704d7::t_9a4d43aa3d20e8 20,127-128,142-143,145,149,164,180-182,184,186,193,198-199,204-205,215,228,231,238
+apps/native-workbench/src/workbench/screens/messages.tsx
+  s_4711bff22704d7::t_5ae337c7cc53f0 8,25,27,37,211,312-316,339,342-355,373,398,423,451,461,538,566-568,571-574,577-578,580,593-610,616-617,633-634,649,652,665-671,679-693,697,702-705,709,712-725,733,743,753
+apps/native-workbench/src/workbench/screens/place-exit.tsx
+  s_4711bff22704d7::t_d767fd732272b6 7-10,12-23,27,30,32,41
+apps/native-workbench/src/workbench/screens/preview-screen.tsx
+  s_4711bff22704d7::t_e54c1f2e9d92af 18,29-30,85,87,90,104
+apps/native-workbench/src/workbench/screens/row-actions.tsx
+  s_4711bff22704d7::t_23beb6e396bfac 6,11,14,18-26,29,32-34,47-48,52,63-66,70-85,88,90,92-105,114,124
+apps/native-workbench/src/workbench/screens/tab-bar.tsx
+  s_4711bff22704d7::t_8968ee1a01ffe3 8,15,26
+apps/native-workbench/src/workbench/section-index.tsx
+  s_4711bff22704d7::t_e69c2ad8ed79b6 4,17,19-20,23-37,39,45-80
+apps/native-workbench/src/workbench/try-line.tsx
+  s_4711bff22704d7::t_a42679706bffc5 1-84
+apps/sample/app/routes/design-system.tsx
+  s_4711bff22704d7::t_ca0b4d4dcbbc7e 210-213
+docs/SITES.md
+  s_4711bff22704d7::t_8cc8eafbb4f7a6 450
+packages/chat/src/native/__tests__/composer-attach-menu.test.tsx
+  s_4711bff22704d7::t_ae84f0782b9cf7 32,66
+packages/chat/src/native/__tests__/details-switch-fallback.test.tsx
+  s_4711bff22704d7::t_8451fda4c7ba0f 1-29
+packages/chat/src/native/__tests__/inbox-screen-actions.test.tsx
+  s_4711bff22704d7::t_7f9e5a731c6d02 166
+packages/chat/src/native/__tests__/messages-look.test.tsx
+  s_4711bff22704d7::t_b595274189e04f 16,20,22-23,205,212-308,363-364,371-406,503-547,558-578
+packages/chat/src/native/conversation-preview.tsx
+  s_4711bff22704d7::t_ff072142655b93 29-33,38,46,63-68,72-92
+packages/chat/src/native/copy.ts
+  s_4711bff22704d7::t_48899221004f7b 237-249,443-450,455-464,466-479
+packages/chat/src/native/details-screen.tsx
+  s_4711bff22704d7::t_cec72b829828b8 13,18,133,143-147,150-154,157-161,167-201,210-222,227,232-236,239,241-242,246-253,305-308,319-338
+packages/chat/src/native/inbox-screen.tsx
+  s_4711bff22704d7::t_b425b1a2e38a49 616-619,624-625,655-661
+packages/chat/src/native/index.ts
+  s_4711bff22704d7::t_a6b4568e3786f0 167
+packages/chat/src/native/message-bubble.tsx
+  s_4711bff22704d7::t_f10c95464ce485 33,96,99-106,305,375-377,463-464,471-472,475,500,502
+packages/chat/src/native/message-menu.tsx
+  s_4711bff22704d7::t_a6231f65bbded7 10,17,20,47-68,78-82,159-161,170-171,173-176,179-213
+packages/chat/src/native/messages-look.tsx
+  s_4711bff22704d7::t_f0d97b365a32a5 326-328,392-398,411-426,432,472-474,485,489-503
+packages/core/src/headless/__tests__/headless.test.ts
+  s_4711bff22704d7::t_2ee2b227f27c8c 306-311,313-321
+packages/core/src/headless/display.ts
+  s_4711bff22704d7::t_6366d3584f4ecf 7-47,49-52
+packages/core/src/headless/index.ts
+  s_4711bff22704d7::t_f9bb93f681906b 62,70-72
+packages/sites/README.md
+  s_4711bff22704d7::t_c853d0055bf8ed 114-116,206-207,214,231-259,467-473,491-500,565-569
+packages/sites/SKILL.md
+  s_4711bff22704d7::t_12d178eaabf77c 56-58
+packages/sites/migrations/0003_genesis_sites_post_dates.sql
+  s_4711bff22704d7::t_6fc2b5a825cc24 1-117
+packages/sites/migrations/tests/0003_genesis_sites_post_dates.test.sql
+  s_4711bff22704d7::t_a8db4123422ed5 1-76
+packages/sites/package.json
+  s_4711bff22704d7::t_8e824895cb5a09 204-207
+packages/sites/src/__tests__/__snapshots__/sections.test.tsx.snap
+  s_4711bff22704d7::t_e72b53d8d4985e 7,9,11,13,15,17,19,21,23-27,33,35,37,47,49,51,63-66,68,70-73,79-81,83,85,87,101,103
+packages/sites/src/__tests__/blog.test.ts
+  s_4711bff22704d7::t_dd75e8a711b477 138-150
+packages/sites/src/__tests__/editor-mount.test.tsx
+  s_4711bff22704d7::t_8e009159b11dd8 350-353,362,382,413-459
+packages/sites/src/__tests__/editor.test.tsx
+  s_4711bff22704d7::t_e887b326c5bfcf 134-135,237
+packages/sites/src/__tests__/fixtures.ts
+  s_4711bff22704d7::t_39db9c8a6eb7c5 6,31-37,41,46-50,59,61-64,66,68,76,79-83,91,99-101,186
+packages/sites/src/__tests__/redirects.test.ts
+  s_4711bff22704d7::t_7aab598c0c3b67 43-54,73-78
+packages/sites/src/__tests__/search-panel.test.ts
+  s_4711bff22704d7::t_22411796f4f300 1-76
+packages/sites/src/__tests__/section-options.test.tsx
+  s_4711bff22704d7::t_d5e59bb8113b33 1-241
+packages/sites/src/__tests__/sections.test.tsx
+  s_4711bff22704d7::t_f1e418f5548929 54,59
+packages/sites/src/__tests__/seo-a11y.test.ts
+  s_4711bff22704d7::t_e1432c02155cfa 21-22,35,111-139,364-390
+packages/sites/src/__tests__/web.test.ts
+  s_4711bff22704d7::t_c16976456c2e21 174-192,207-237
+packages/sites/src/blocks.ts
+  s_4711bff22704d7::t_c467d716e40c96 25
+packages/sites/src/core/a11y.ts
+  s_4711bff22704d7::t_04b2acb4b806d3 33,218-222,275-281,283-284,288
+packages/sites/src/core/redirects.ts
+  s_4711bff22704d7::t_06b9e047eb8651 13,54,58-59,64-69,71,76-78,81-84,102-105
+packages/sites/src/core/schemas.ts
+  s_4711bff22704d7::t_253eb9261538bf 222-228,264-294
+packages/sites/src/core/seo.ts
+  s_4711bff22704d7::t_0916042548a240 127-199,417-425,427-511
+packages/sites/src/core/store.ts
+  s_4711bff22704d7::t_8faeab68de13d1 405-406,647,673,712
+packages/sites/src/editor/pages-panel.tsx
+  s_4711bff22704d7::t_091e2b2bb0c6f9 60-61,442-447
+packages/sites/src/editor/redirects-panel.tsx
+  s_4711bff22704d7::t_b1449004912990 22,28,67-68,79-80,88-90,105,107-108,132-156,235-238,243-246
+packages/sites/src/editor/search-panel.tsx
+  s_4711bff22704d7::t_5f8e85d1b49878 1-350
+packages/sites/src/editor/site-editor.tsx
+  s_4711bff22704d7::t_2337c67ec44370 50,524-537,1075
+packages/sites/src/index.ts
+  s_4711bff22704d7::t_0e00033041c542 78,113-114,116-117,119
+packages/sites/src/sections/cta.tsx
+  s_4711bff22704d7::t_82cf44e1187190 3-6,9,11,15-16,20-33,46-47,53,59,63-64,71-85,87-115,121-122,133-134
+packages/sites/src/sections/faq.tsx
+  s_4711bff22704d7::t_15234bb1882d7f 3-4,6,9-11,13,17,24-61,66-67,81,86,95,113
+packages/sites/src/sections/features.tsx
+  s_4711bff22704d7::t_fcb2c42dcd74de 2-3,19-20,23-27,31-33,41-42,90-100,123-148,163,165,179-180,189,191,207-208,217,219,228-229,237,239,249-250
+packages/sites/src/sections/footer.tsx
+  s_4711bff22704d7::t_d35d68336910ac 6,15,17-18,45-46,65,78,106
+packages/sites/src/sections/gallery.tsx
+  s_4711bff22704d7::t_15f357ccc46e59 7,35
+packages/sites/src/sections/hero.tsx
+  s_4711bff22704d7::t_7b5c9d874dea86 3,6,11,16-21,57,61-70
+packages/sites/src/sections/index.ts
+  s_4711bff22704d7::t_d1a1b653046bdb 84-85
+packages/sites/src/sections/logos.tsx
+  s_4711bff22704d7::t_562d45770efece 9,76,90
+packages/sites/src/sections/nav.tsx
+  s_4711bff22704d7::t_e6fdaa56bc07a9 4,6,14-15,17-26,43-49,76-118,130,140,145
+packages/sites/src/sections/pricing.tsx
+  s_4711bff22704d7::t_c0602018b37ab0 20-21,117,139,142
+packages/sites/src/sections/rich-text.tsx
+  s_4711bff22704d7::t_377f8110e6c5c6 6,9,11,27,47-57,59-70
+packages/sites/src/sections/shared.tsx
+  s_4711bff22704d7::t_18f604dad53bf5 38,354-378,384,393-394,406
+packages/sites/src/sections/stats.tsx
+  s_4711bff22704d7::t_3b7a185ea437a3 8,42
+packages/sites/src/sections/testimonials.tsx
+  s_4711bff22704d7::t_0f2b35d61ed2ee 15,51
+packages/sites/src/web/document.tsx
+  s_4711bff22704d7::t_ee4ae2c4125914 15,217-220
+packages/sites/src/web/handler.ts
+  s_4711bff22704d7::t_6583f6ea20f38a 28,448-455
+packages/sites/src/web/sites.css
+  s_4711bff22704d7::t_ec3d913db49f0b 221-235
+packages/ui-native/README.md
+  s_4711bff22704d7::t_956af71b43a527 42,44,54-58,114-118
+packages/ui-native/figma/code-connect.json
+  s_4711bff22704d7::t_20c2e8058217bf 110-111
+packages/ui-native/package.json
+  s_4711bff22704d7::t_3ed4b11b375434 87-92
+packages/ui-native/src/components/__tests__/checkbox-radio.test.tsx
+  s_4711bff22704d7::t_454c743d044928 1-56
+packages/ui-native/src/components/__tests__/inline-alert-dismiss.test.tsx
+  s_4711bff22704d7::t_3b6f53ffdea8a5 1-27
+packages/ui-native/src/components/__tests__/list-item.test.tsx
+  s_4711bff22704d7::t_ab88707ab8ea41 15-22
+packages/ui-native/src/components/__tests__/number-input.test.tsx
+  s_4711bff22704d7::t_a0edaf45ca86fc 2,158-202
+packages/ui-native/src/components/__tests__/parity-display.test.tsx
+  s_4711bff22704d7::t_b72981cd2e9e25 76,81-134
+packages/ui-native/src/components/__tests__/row-actions.test.tsx
+  s_4711bff22704d7::t_1108d1a28b4fc0 6,10,13-16,171,175,184,194-360,376-377,379-384,388,390,406,409,411,413,637-651
+packages/ui-native/src/components/__tests__/settings-row-speech.test.tsx
+  s_4711bff22704d7::t_19540e023b8145 1-22
+packages/ui-native/src/components/__tests__/slider.test.tsx
+  s_4711bff22704d7::t_86caf52e5a9fbe 2,4-9,16-18,21-22,53,55-62,64,66-78,80-103,105-167,171-220,222,224-324,326-349,351-358,360-364,366-419
+packages/ui-native/src/components/__tests__/switch-row.test.tsx
+  s_4711bff22704d7::t_e2fbf153fa84fe 1-33
+packages/ui-native/src/components/__tests__/use-row-actions.test.tsx
+  s_4711bff22704d7::t_b4ce70d3d1d5b5 12,19,50-51,59-80
+packages/ui-native/src/components/__tests__/widget-tile.test.tsx
+  s_4711bff22704d7::t_aaf44764de62e8 1-15
+packages/ui-native/src/components/checkbox.tsx
+  s_4711bff22704d7::t_dd54411f3740f6 4-9,13-14,23-28,38-41,43,56-57,61-62,64-94,98-100,102-106
+packages/ui-native/src/components/index.ts
+  s_4711bff22704d7::t_b8a7837230ae63 224-225,285-286,325
+packages/ui-native/src/components/inline-alert.tsx
+  s_4711bff22704d7::t_e20de0774ec7c8 34,36-40,65-89,116,148,161,194
+packages/ui-native/src/components/list-item.tsx
+  s_4711bff22704d7::t_7faa4d97b3d71b 24,97-98,103-104,109,137-138,153-154,164-166,168,174
+packages/ui-native/src/components/number-input.tsx
+  s_4711bff22704d7::t_051818e4638619 12-20,23-24,28-36,55-63,79-81,115-120,123-124,129,136,138,146,151-157,167-168,175,177
+packages/ui-native/src/components/radio-group.tsx
+  s_4711bff22704d7::t_7965062c514752 7,65-70,74-78,83-86,91-92,95-96,102-135
+packages/ui-native/src/components/settings-row.tsx
+  s_4711bff22704d7::t_4d13c713a1cc0a 15,20,36-41,47-96,102-105,107-108,113-120,157-159
+packages/ui-native/src/components/slider.tsx
+  s_4711bff22704d7::t_33da137d8a6291 7-18,22,24,36-39,51-158,178-179,183-191,196,199,201-207,237-241,254-256,259,261-302,304-309,330,332,334-342,344-347,349,351-359,361-363
+packages/ui-native/src/components/stat-card.tsx
+  s_4711bff22704d7::t_e6e6a3ad055d72 4-8,19-20,45-54,61-84,89,92-93
+packages/ui-native/src/components/swipe-row.tsx
+  s_4711bff22704d7::t_8a80cb8fecfc1d 11-21,36,53-54,80-82,87-88,90,92,110-116,194-231,250-253,256-265,403-407,409-410,412,418-424,427,441,454-458,463-468,470-477,494,496-497,502-503,519,539-544,565-566,571,573-575,578,580-581,587,589,591-592,594-596,598-617
+packages/ui-native/src/components/switch.tsx
+  s_4711bff22704d7::t_a88ac2ec5fd020 4-11,14,22-55,63-64,67-70,72-75,77,79-85,92-122
+packages/ui-native/src/components/use-row-actions.tsx
+  s_4711bff22704d7::t_bcd560f09b3026 25,102-104,106-107,133,167-168,176
+packages/ui-native/src/components/widget-tile.tsx
+  s_4711bff22704d7::t_8e290841e2b347 18-19,31-32,51-60
+packages/ui-native/src/data/resource-view/NativeResourceView.tsx
+  s_4711bff22704d7::t_2a60ac71234481 42,357-358,360,381-396,955-956
+packages/ui-native/src/data/resource-view/__tests__/native-resource-lists.test.tsx
+  s_4711bff22704d7::t_2baac9ef46cec7 197-204,211,217-229
+packages/ui-native/src/data/resource-view/list-controls.tsx
+  s_4711bff22704d7::t_d07f52c8817d86 279-320,322-323,445,458-459,488
+packages/ui-native/src/layouts/__tests__/inbox-page.test.tsx
+  s_4711bff22704d7::t_9c8628aa5b9f26 208-213,216-217,222-256,260
+packages/ui-native/src/layouts/__tests__/settings-page.test.tsx
+  s_4711bff22704d7::t_8846a5663c7dd7 2,9-10,112-248
+packages/ui-native/src/layouts/inbox-page.tsx
+  s_4711bff22704d7::t_fbd1d92526fb76 24-30,51,53,71-74,336-337,441-462,481-483,497,550
+packages/ui-native/src/layouts/settings-page.tsx
+  s_4711bff22704d7::t_0995290f8f9139 42-43,62-67,295-298,310-312,314-317,319-329
+packages/ui-native/src/menus/__tests__/native-system-menu.test.tsx
+  s_4711bff22704d7::t_095218bc95c4ab 1-99
+packages/ui-native/src/menus/expo-ui.ts
+  s_4711bff22704d7::t_1bccd45a642666 1-14
+packages/ui-native/src/menus/native-system-menu.ios.tsx
+  s_4711bff22704d7::t_9b6a98fb789d4d 1-42
+packages/ui-native/src/menus/native-system-menu.tsx
+  s_4711bff22704d7::t_966f1e57809eba 1-11
+packages/ui-native/src/menus/types.ts
+  s_4711bff22704d7::t_db73f150a7bae6 1-15
+packages/ui-native/src/native-modules.tsx
+  s_4711bff22704d7::t_e693556ebeb9d7 37,39,224,230-235,244,260-265,305-323
+packages/ui-native/test-utils/rn-mock.tsx
+  s_4711bff22704d7::t_1838dbac5fe7a0 230-232,250-260,262,297,319-320
+packages/ui-native/tsup.config.ts
+  s_4711bff22704d7::t_8f075c55885f93 18-19,42
+packages/ui-native/types/react-native.d.ts
+  s_4711bff22704d7::t_971b5bad481b96 288,395
+packages/ui/src/components/data/StatCard.tsx
+  s_4711bff22704d7::t_3566f430233c75 3,30-39,43-51,71,74-76,87-95
+packages/ui/src/components/data/__tests__/widget.test.tsx
+  s_4711bff22704d7::t_531fad186a0eaa 152-155,165-190
+scripts/pgtap-local/suites.sh
+  s_4711bff22704d7::t_b6b885634c0d9d 34
+templates/maestro/prove-ios.mjs
+  s_4711bff22704d7::t_7f45b482c49764 154-165,167,171
+ui-parity.json
+  s_4711bff22704d7::t_7cabcd33fd54f9 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5a9c4a7af09c9dc1a7e2f13a3a86944cd874ff90",
+  "prompts": {},
+  "sessions": {
+    "s_4711bff22704d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b2e1751-26ad-4cb8-b366-3afd97214775",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}

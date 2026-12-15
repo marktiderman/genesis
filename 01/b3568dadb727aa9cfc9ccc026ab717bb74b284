@@ -1,0 +1,41 @@
+.changeset/support-report-findings.md
+  s_289e490f9ee7a4::t_5965a7fa8e1f49 6,8
+packages/supabase/functions/genesis-support-intake/handler.ts
+  s_289e490f9ee7a4::t_0eed50ad3bb3cd 37-38,150-154,163
+packages/supabase/functions/genesis-support-intake/index.ts
+  s_289e490f9ee7a4::t_b2f6ca9ac291b0 42-45,47-49
+packages/supabase/src/__tests__/support-functions.test.ts
+  s_289e490f9ee7a4::t_00ced15fabdea6 18-19,21,93-105
+packages/support/migrations/0035_genesis_support_report_findings.sql
+  s_289e490f9ee7a4::t_84e7f789dce55e 22-25,27-30,32-43,45-46,109-110,121,183-186,214,220,222-227,230,234,236,239-242,244-248,255,278,289-306,309-310,313,359-361,383-385,409-410,414-419,479-484,524,647-679
+packages/support/migrations/tests/0035_genesis_support_report_findings.test.sql
+  s_289e490f9ee7a4::t_60d49df09bd91d 9,106,177,181,184-188,190,192-193,197-200,221-372
+packages/support/src/__tests__/findings.test.ts
+  s_289e490f9ee7a4::t_029b23065b5e25 4-5,114-172
+packages/support/src/client.ts
+  s_289e490f9ee7a4::t_e4fda3de98fead 14,18,48-54,421,804-816,827,835-836,839-840,892-898,901-906,918-921,1191-1192
+packages/support/src/findings.ts
+  s_289e490f9ee7a4::t_ea9be728248632 9-10,119,134-177
+packages/support/src/record.ts
+  s_289e490f9ee7a4::t_b9ddd14ee71ef3 84-89,95-96
+packages/support/src/web-boards/findings.ts
+  s_289e490f9ee7a4::t_f743848036abbb 49-57
+scripts/pgtap-local/suites.sh
+  s_289e490f9ee7a4::t_8a60ecfe5f1ccf 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "01b3568dadb727aa9cfc9ccc026ab717bb74b284",
+  "prompts": {},
+  "sessions": {
+    "s_289e490f9ee7a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "34b5f18f-1ced-4d08-92a6-4111456e9ece",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
