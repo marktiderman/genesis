@@ -2,8 +2,7 @@
 /**
  * useCommandPaletteHotkey — Cmd/Ctrl+K toggles the palette, and a keydown with no `key` does
  * not throw. Browser autofill (Chrome, Edge) dispatches `keydown` events with `key` undefined;
- * the window listener read `e.key.toLowerCase()` and threw on every one (Gamify dashboard,
- * Sentry GAMIFY-DASHBOARD-45, on a form input).
+ * the window listener read `e.key.toLowerCase()` and threw on every one in a consumer app's form.
  */
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
