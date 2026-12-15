@@ -121,7 +121,7 @@ export function useCommandPaletteHotkey(
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "k") return;
+      if (e.key?.toLowerCase() !== "k") return;
       if (!(e.metaKey || e.ctrlKey)) return;
       e.preventDefault();
       setOpen((prev) => !prev);

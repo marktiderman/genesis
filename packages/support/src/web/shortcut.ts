@@ -16,7 +16,7 @@ export interface FeedbackShortcut {
 export function matchesShortcut(event: KeyboardEvent, shortcut: FeedbackShortcut = FEEDBACK_SHORTCUT): boolean {
   const mod = event.metaKey || event.ctrlKey;
   // With Shift held, "." arrives as ">" on most layouts; `code` names the key itself.
-  const key = event.key.toLowerCase() === shortcut.key.toLowerCase() || (shortcut.key === "." && event.code === "Period");
+  const key = event.key?.toLowerCase() === shortcut.key.toLowerCase() || (shortcut.key === "." && event.code === "Period");
   return key && !!shortcut.mod === mod && !!shortcut.shift === event.shiftKey && !!shortcut.alt === event.altKey;
 }
 
