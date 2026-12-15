@@ -1,0 +1,19 @@
+packages/ui/src/components/ui/__tests__/command-palette-hotkey.test.tsx
+  s_9cfddafcca8eb7::t_d317b93eb335cc 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "32e38f831236a4aaa78af6c8f2ff3fe88a7c8c89",
+  "prompts": {},
+  "sessions": {
+    "s_9cfddafcca8eb7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66b80a1d-8195-48e9-aa15-54e82006a6be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
