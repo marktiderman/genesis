@@ -379,7 +379,7 @@ export function FormBuilder({
   // a text box (its own undo wins there). The host page keeps its own shortcuts.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (readOnly) return;
-    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+    if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "z") return;
     const t = e.target as HTMLElement;
     if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) return;
     e.preventDefault();

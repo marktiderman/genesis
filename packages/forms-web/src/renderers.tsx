@@ -386,7 +386,7 @@ function useChoiceLook(inputId: string, count: number): ChoiceLook {
     control: pageFocus ? pageChoiceKey : undefined,
     onKeyDown: pageFocus
       ? (e) => {
-          if (e.altKey || e.ctrlKey || e.metaKey || e.key.length !== 1) return;
+          if (e.altKey || e.ctrlKey || e.metaKey || e.key?.length !== 1) return;
           // Typing an "Other" answer: letters are text, not shortcuts.
           if ((e.target as HTMLElement).tagName === "INPUT") return;
           const index = KEYS.indexOf(e.key.toUpperCase());
