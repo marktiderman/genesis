@@ -330,7 +330,7 @@ export function SheetGrid<T>({
           onUndo?.();
           return;
         }
-        if (!mod && !e.altKey && e.key.length === 1) {
+        if (!mod && !e.altKey && e.key?.length === 1) {
           e.preventDefault();
           startEdit(active, e.key);
         }
