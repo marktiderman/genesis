@@ -1,5 +1,15 @@
 # @marktiderman/genesis-ui
 
+## 3.6.1
+
+### Patch Changes
+
+- 127840e: Keyboard handlers no longer throw on a keydown that carries no `key` (browser autofill sends
+  these): the command palette's Cmd/Ctrl+K hotkey, the form builder's undo shortcut, a form page's
+  letter shortcuts, the sheet grid's type-to-edit and the feedback shortcut read `key` with `?.`.
+- e91d650: A widget tile's value is a `<div>`, not a `<p>`: a loading widget put its `Skeleton` (a `<div>`)
+  there, which is invalid inside `<p>` and raised a hydration warning on every server render.
+
 ## 3.6.0
 
 ### Minor Changes

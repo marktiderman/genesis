@@ -1,5 +1,13 @@
 # @marktiderman/genesis-forms-builder
 
+## 0.6.9
+
+### Patch Changes
+
+- 127840e: Keyboard handlers no longer throw on a keydown that carries no `key` (browser autofill sends
+  these): the command palette's Cmd/Ctrl+K hotkey, the form builder's undo shortcut, a form page's
+  letter shortcuts, the sheet grid's type-to-edit and the feedback shortcut read `key` with `?.`.
+
 ## 0.6.8
 
 ### Patch Changes

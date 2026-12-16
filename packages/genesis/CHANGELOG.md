@@ -1,5 +1,14 @@
 # @marktiderman/genesis
 
+## 0.11.18
+
+### Patch Changes
+
+- Updated dependencies [127840e]
+- Updated dependencies [e91d650]
+  - @marktiderman/genesis-ui@3.6.1
+  - @marktiderman/genesis-forms-web@0.8.3
+
 ## 0.11.17
 
 ### Patch Changes
