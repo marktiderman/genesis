@@ -12,6 +12,15 @@ they are guidance, not guarantees: expect some Nits there. AGENTS.md (through CL
 context for the review; a change that breaks one of its rules is a finding. Cite the principle IDs
 (G1–G6, `docs/FRAMEWORK.md`) where one applies.
 
+## Defects, not additions
+
+Report defects in what the PR changed, measured against what it set out to do. A suggestion to add
+something it didn't set out to do (hardening, another test, a new check, a refactor) is not a
+finding: put it once, at the end, under "Recommendations for the maintainer", and the author
+doesn't build it until the maintainer says yes. Two things are findings (Nit): a diff that builds
+beyond the request the PR states without listing it under "Beyond your request", and a feature PR
+that edits a rule file (AGENTS.md, "Rule files") other than to regenerate the generated block.
+
 ## What Important means here
 
 Important is for a finding that would break behavior, leak data, or block a rollback:
