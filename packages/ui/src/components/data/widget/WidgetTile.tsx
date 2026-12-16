@@ -134,9 +134,9 @@ export function WidgetTile({
           </span>
           {iconNode(icon, cn("h-4 w-4", iconClassName))}
         </div>
-        <p data-slot="widget-value" className="mt-2 text-2xl font-bold">
+        <div data-slot="widget-value" className="mt-2 text-2xl font-bold">
           {value}
-        </p>
+        </div>
         {detail ? (
           <p data-slot="widget-detail" className={cn("mt-1 text-xs font-medium", detailClassName)}>
             {detail}
@@ -171,9 +171,9 @@ export function WidgetTile({
         {meta ? <span className="shrink-0 text-xs text-muted-foreground">{meta}</span> : iconNode(icon, cn("h-4 w-4 shrink-0", iconClassName))}
       </div>
       {value !== undefined ? (
-        <p data-slot="widget-value" className="text-2xl font-semibold tabular-nums tracking-tight">
+        <div data-slot="widget-value" className="text-2xl font-semibold tabular-nums tracking-tight">
           {value}
-        </p>
+        </div>
       ) : null}
       {detail ? (
         <p data-slot="widget-detail" className={cn("text-xs text-muted-foreground", detailClassName)}>

@@ -76,6 +76,16 @@ describe("<Widget>", () => {
     expect(spy.mock.calls[0]![1].filters).toContainEqual({ field: "org_id", operator: "eq", value: "o1" });
   });
 
+  it("draws its loading skeleton where a block is valid HTML (not inside a <p>)", () => {
+    const provider = createMockProvider({ deals: ROWS });
+    vi.spyOn(provider, "aggregate").mockReturnValue(new Promise(() => {}));
+    const open = defineWidget({ id: "open", kind: "number", label: "Open deals", view, preset: "open", live: false });
+    render(<Widget widget={open} />, { wrapper: wrap(provider) });
+    const tile = screen.getByTestId("widget-open");
+    expect(tile.getAttribute("data-state")).toBe("loading");
+    expect(tile.querySelector("p div")).toBeNull();
+  });
+
   it("shows progress toward a total goal", async () => {
     const won = defineWidget({ id: "won", kind: "progress", label: "Won", view, preset: "won", goal: { fn: "count" }, live: false });
     render(<Widget widget={won} locale="en-US" />, { wrapper: wrap(createMockProvider({ deals: ROWS })) });
