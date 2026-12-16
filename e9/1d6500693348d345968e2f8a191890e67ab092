@@ -1,0 +1,23 @@
+packages/ui/src/components/data/__tests__/widget.test.tsx
+  s_9cfddafcca8eb7::t_a00dc71b0e042f 79-88
+.changeset/widget-value-block.md
+  s_9cfddafcca8eb7::t_f841754d44d394 1-6
+packages/ui/src/components/data/widget/WidgetTile.tsx
+  s_9cfddafcca8eb7::t_f841754d44d394 137,139,174,176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e91d6500693348d345968e2f8a191890e67ab092",
+  "prompts": {},
+  "sessions": {
+    "s_9cfddafcca8eb7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66b80a1d-8195-48e9-aa15-54e82006a6be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mark Tiderman <marktiderman@users.noreply.github.com>"
+    }
+  }
+}
