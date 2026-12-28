@@ -152,6 +152,6 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
-    "client-zip": "2.5.1"
+    "client-zip": "2.6.0"
   }
 }

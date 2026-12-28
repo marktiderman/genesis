@@ -93,7 +93,7 @@
   "dependencies": {
     "@marktiderman/genesis-config": "workspace:^",
     "@marktiderman/genesis-data-server": "workspace:^",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "commander": "^15.0.0",
     "jiti": "^2.4.0",
     "postgres": "^4.1.0",
