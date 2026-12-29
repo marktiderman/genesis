@@ -24,13 +24,13 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
+import { skipAppDir } from "../app-dirs.js";
 import { stripBlockComments } from "../../../../scripts/lib/color-literals.mjs";
 import { lineAt } from "./scan.js";
 import { blankStrings } from "./source.js";
 import type { DoctorContext } from "./types.js";
 
 export const SCRIPT_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]);
-const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".next", ".output", ".turbo", "coverage", ".expo"]);
 const TEST_FILE = /(^|\/)(__tests__\/|[^/]+\.(test|spec)\.[cm]?[jt]sx?$)/;
 const DOCS = "docs/DATA-ACCESS.md";
 
@@ -70,7 +70,8 @@ export function testFiles(root: string): string[] {
     }
     for (const entry of entries) {
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith(".")) walk(path.join(dir, entry.name));
+        const abs = path.join(dir, entry.name);
+        if (!skipAppDir(entry.name, abs)) walk(abs);
         continue;
       }
       const abs = path.join(dir, entry.name);

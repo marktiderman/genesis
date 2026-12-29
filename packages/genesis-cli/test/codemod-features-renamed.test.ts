@@ -146,10 +146,16 @@ describe("the genesis-features → genesis-config codemod", () => {
       "features.ts": 'import { defineFeatures } from "@marktiderman/genesis-features";\nexport const features = defineFeatures({});\n',
       "src/gate.tsx": 'import { FeatureGate } from "@marktiderman/genesis-features/gate/react";\n',
       "src/plain.ts": "export const x = 1;\n",
+      // An app's own config in a dot-folder moves with the dependency; an agent's worktree copy doesn't.
+      ".storybook/preview.tsx": 'import { FeatureGate } from "@marktiderman/genesis-features/gate/react";\n',
+      ".claude/worktrees/wt/.git": "gitdir: /elsewhere\n",
+      ".claude/worktrees/wt/src/gate.tsx": 'import { FeatureGate } from "@marktiderman/genesis-features/gate/react";\n',
     });
     const logs: string[] = [];
     const changed = await codemodById(ID)!.run({ root, dryRun: false, log: (m) => logs.push(m) });
-    expect(changed.sort()).toEqual(["features.ts", "package.json", "src/gate.tsx"]);
+    expect(changed.sort()).toEqual([".storybook/preview.tsx", "features.ts", "package.json", "src/gate.tsx"]);
+    expect(readFileSync(path.join(root, ".storybook/preview.tsx"), "utf8")).toContain('from "@marktiderman/genesis-config/gate/react"');
+    expect(readFileSync(path.join(root, ".claude/worktrees/wt/src/gate.tsx"), "utf8")).toContain("genesis-features");
     expect(readFileSync(path.join(root, "features.ts"), "utf8")).toContain('from "@marktiderman/genesis-config"');
     expect(readFileSync(path.join(root, "src/gate.tsx"), "utf8")).toContain('from "@marktiderman/genesis-config/gate/react"');
     expect(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).dependencies).toEqual({ "@marktiderman/genesis-config": "^0.10.3" });
