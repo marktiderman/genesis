@@ -8,7 +8,7 @@ import { Text, View } from "react-native";
 import { cn } from "../utils";
 
 const badgeVariants = cva(
-  "flex-row items-center self-start rounded-full border px-2.5 py-0.5",
+  "flex-row items-center self-start rounded-[var(--badge-radius,9999px)] border px-2.5 py-0.5",
   {
     variants: {
       variant: {

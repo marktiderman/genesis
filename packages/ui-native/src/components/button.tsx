@@ -17,7 +17,7 @@ import { usePressFeedback } from "../hooks/use-press-feedback";
 import { cn } from "../utils";
 
 const buttonVariants = cva(
-  "flex-row items-center justify-center rounded-md",
+  "flex-row items-center justify-center rounded-[var(--control-radius,var(--radius-md,calc(var(--radius)_*_0.8)))]",
   {
     variants: {
       variant: {
@@ -29,9 +29,9 @@ const buttonVariants = cva(
         gradient: "bg-primary",
       },
       size: {
-        sm: "h-9 px-3 gap-1.5",
-        md: "h-10 px-4 gap-2",
-        lg: "h-11 px-8 gap-2",
+        sm: "h-[var(--control-height-sm,2.25rem)] px-[var(--control-padding-x-sm,0.75rem)] gap-1.5",
+        md: "h-[var(--control-height,2.5rem)] px-[var(--control-padding-x,1rem)] gap-2",
+        lg: "h-[var(--control-height-lg,2.75rem)] px-[var(--control-padding-x-lg,2rem)] gap-2",
       },
     },
     defaultVariants: {

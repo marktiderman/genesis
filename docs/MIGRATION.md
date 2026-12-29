@@ -11,6 +11,24 @@ This file is appended to (never rewritten) at every release. Newest version on t
 
 ---
 
+## Component tokens on the phone — `@marktiderman/genesis-ui-native` (**minor**)
+
+🟢 **No token set anywhere in your app: nothing to do.** Each component falls back to what it drew
+before (on NativeWind 4, a card's shadow is now Tailwind 4's `shadow-sm`, a little darker).
+
+🔴 **Your app declares `--control-height`, `--card-radius` or another component token itself**
+(an app style, a dev screen): import the defaults first, in your Tailwind entry:
+
+```css
+@import "@marktiderman/genesis-ui-native/tokens.css";
+```
+
+NativeWind inlines a variable it sees declared once, across the whole app. Without this import, a
+token declared only inside `@utility app-style-x { … }` sets every `NativeButton`, `NativeInput` or
+`NativeCard`, inside the scope or not.
+
+---
+
 ## Doctor guards are a recipe — `@marktiderman/genesis-cli` (**major**)
 
 🔴 **List the packs you want, or only the required guards run.** `doctor.packs` left out now

@@ -400,6 +400,30 @@ The doctor's `haptics-use-genesis` rule warns on new code that calls `impactAsyn
 or whatever it's named), or imported by name. Handing the module to `GenesisModules` is fine, and
 tests are left alone.
 
+## Component tokens: an app style on the phone
+
+`NativeButton`, `NativeInput`, `NativeCard` and `NativeBadge` read design-system's component
+tokens (`COMPONENT_TOKENS`: `--control-height`, `--control-radius`, `--card-radius`,
+`--card-shadow`, `--badge-radius`, …), the same names genesis-ui reads on the web. Each read falls
+back to its default, so an app that sets none draws the defaults. The corners take the app's own
+`--radius-md` and `--radius-xl` first, then the token's default.
+
+To change them, declare the tokens in a scope and put that scope's class on a view (on
+NativeWind 4, Tailwind 3, write the scope as a plain `.app-style-arena { … }` rule):
+
+```css
+@import "@marktiderman/genesis-ui-native/tokens.css";
+
+@utility app-style-arena {
+  --control-height: 3.5rem;
+  --card-radius: 0px;
+}
+```
+
+Import `tokens.css` first: it's required once your app declares any of these tokens. NativeWind inlines a variable it sees declared once, everywhere, at
+compile time; `tokens.css` declares each token at `:root`, so the app style's declaration is the
+second one and stays inside its scope.
+
 ## Web parity twins
 
 Every genesis-ui component has a phone twin here, or a reason in `ui-parity.json`. The twins take the web component's props, and the
