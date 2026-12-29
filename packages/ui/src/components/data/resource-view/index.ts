@@ -19,6 +19,8 @@ export {
 export { relativeTime, type RelativeTimeWords } from "../../../utils";
 export { RecordView, ResourceWorkspace, type RecordViewProps, type ResourceWorkspaceProps } from "./RecordView";
 export { RowAvatar } from "./RowAvatar";
+// The standard settings page every list gets (Free by default).
+export { ListSettings, type ListSettingsProps } from "./ListSettings";
 export { ResourceViewDefaultsProvider, useResourceViewDefaults, type ResourceViewDefaults } from "./defaults";
 export { useViewFormFields, type ViewFormOptions } from "./view-form";
 export { CALENDAR_LIMIT, ResourceCalendar, type ResourceCalendarOptions, type ResourceCalendarProps, type ResourceCalendarToolbarState } from "./ResourceCalendar";

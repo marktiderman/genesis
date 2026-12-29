@@ -64,6 +64,30 @@ describe("genesis upgrade", () => {
     expect(report.summary).toContain("@marktiderman/genesis@2.0.0");
   });
 
+  it("makes the registry build itself: a postinstall, and genesisRegistry() beside genesisDoctor()", async () => {
+    const VITE = 'import { genesisDoctor } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [genesisDoctor()] };\n';
+    // The genesis-cli the upgrade installed: its /vite entry has genesisRegistry, or (an older release) doesn't.
+    const cli = (root: string, vite: string) => fakePackage(root, "@marktiderman/genesis-cli", { exports: { "./vite": { import: "./dist/vite.js" } } }, { "dist/vite.js": vite });
+    const older = app(TEMPLATE_V1, TEMPLATE_V2);
+    writeFileSync(path.join(older, "vite.config.ts"), VITE);
+    cli(older, "export function genesisDoctor() {}\n");
+    const kept = await upgrade(older);
+    expect(read(older, "vite.config.ts")).toBe(VITE);
+    expect(JSON.parse(read(older, "package.json")).scripts.postinstall).toBe("genesis registry build || true");
+    expect(kept.summary).toContain("The registry builds itself from now on (on install): package.json.");
+    const root = app(TEMPLATE_V1, TEMPLATE_V2);
+    writeFileSync(path.join(root, "vite.config.ts"), VITE);
+    cli(root, "export function genesisDoctor() {}\nexport function genesisRegistry() {}\n");
+    const report = await upgrade(root);
+    expect(JSON.parse(read(root, "package.json")).scripts.postinstall).toBe("genesis registry build || true");
+    expect(read(root, "vite.config.ts")).toBe('import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";\nexport default { plugins: [genesisDoctor(), genesisRegistry()] };\n');
+    expect(report.files).toEqual(expect.arrayContaining(["package.json", "vite.config.ts"]));
+    expect(report.summary).toContain("The registry builds itself from now on");
+    const left = app(TEMPLATE_V1, TEMPLATE_V2);
+    await upgrade(left, { registryBuild: false });
+    expect(JSON.parse(read(left, "package.json")).scripts).toBeUndefined();
+  });
+
   it("merges the app's edits with the new version three ways, or keeps the app's file with --keep-mine", async () => {
     const mine = "name: my e2e\nsteps:\n  - one\n  - two\n";
     const merged3 = "name: my e2e\nsteps:\n  - one\n  - two\n  - three\n";

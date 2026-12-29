@@ -15,12 +15,12 @@ export function pluginId(spec: PluginSpec): string {
 }
 
 /** The file a plugin id names: a path relative to the config's folder, or a package. */
-export function resolvePlugin(id: string, configDir: string): string {
+export function resolvePlugin(id: string, configDir: string, label = "doctor.plugins"): string {
   try {
     if (id.startsWith(".") || path.isAbsolute(id)) return resolveFrom(path.resolve(configDir, id), configDir);
     return resolveFrom(id, configDir);
   } catch {
-    throw new DoctorConfigError(`doctor.plugins: cannot find ${id} (relative paths resolve from ${configDir})`);
+    throw new DoctorConfigError(`${label}: cannot find ${id} (relative paths resolve from ${configDir})`);
   }
 }
 

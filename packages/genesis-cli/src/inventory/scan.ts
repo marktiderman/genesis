@@ -17,6 +17,7 @@ import { lineAt } from "../doctor/scan.js";
 import { blankStrings } from "../doctor/source.js";
 import type { DoctorConfig, SourceFile } from "../doctor/types.js";
 import type { InventoryFunctionUse, InventoryLocation, InventoryProviderResource, InventoryWriteAround } from "./types.js";
+import { escapeRegExp } from "../regexp.js";
 
 /** A resource's name without its schema (`public.tasks` → `tasks`). */
 export function unqualified(name: string): string {
@@ -25,20 +26,37 @@ export function unqualified(name: string): string {
 }
 
 /** A string literal's contents, when `text` (trimmed) is one with no interpolation. */
-function literal(text: string): string | null {
+export function literal(text: string): string | null {
   const m = /^\s*(["'`])((?:(?!\1)[^\\$]|\\.)*)\1\s*$/.exec(text);
   return m ? m[2]! : null;
 }
 
+/** An action id's first part for a resource, as genesis-core's `resourceActions` makes it. */
+export function idPrefix(resource: string): string {
+  return idSegment(unqualified(resource), "resource");
+}
+
+/** A name as a camelCase id segment, as genesis-core's `actionsOfView` makes it. */
+export function idSegment(name: string, lead = "action"): string {
+  if (/^[a-z][a-zA-Z0-9_-]*$/.test(name)) return name;
+  const lowered = name.charAt(0).toLowerCase() + name.slice(1);
+  if (/^[a-z][a-zA-Z0-9_-]*$/.test(lowered)) return lowered;
+  if (/^[a-zA-Z0-9_-]+$/.test(name)) return `${lead}${name}`;
+  const words = name.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!words.length) return `${lead}${[...name.trim()].map((c) => `U${c.codePointAt(0)!.toString(16)}`).join("_")}`;
+  const joined = words.map((w, i) => (i === 0 ? w.charAt(0).toLowerCase() + w.slice(1) : w.charAt(0).toUpperCase() + w.slice(1))).join("");
+  return /^[a-z]/.test(joined) ? joined : `${lead}${joined}`;
+}
+
 /** One segment of a bracketed text, split at its top level. */
-interface Segment {
+export interface Segment {
   text: string;
   /** Offset of the segment's first character inside the bracketed text. */
   at: number;
 }
 
 /** The comma-separated parts of a `{…}`, `(…)` or `[…]` text at its own top level. */
-function splitTop(bracketed: string): Segment[] {
+export function splitTop(bracketed: string): Segment[] {
   const blank = blankStrings(bracketed);
   const out: Segment[] = [];
   let depth = 0;
@@ -89,17 +107,19 @@ function fnOf(seg: Segment | undefined): string | null {
 }
 
 /** The name a call's result is assigned to (`const x = call(`), from the text before the call. */
-function assignedName(blank: string, at: number): string | null {
+export function assignedName(blank: string, at: number): string | null {
   const before = blank.slice(Math.max(0, at - 300), at);
   const m = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(?:await\s+)?$/.exec(before);
   return m ? m[1]! : null;
 }
 
 /** Each call of `name(…)` in the file: where it starts and its (last) argument list. Generics and `f()(…)` chains are skipped through. */
-function calls(file: SourceFile, name: string): Array<{ at: number; args: string; argsAt: number; end: number }> {
+export function calls(file: SourceFile, name: string): Array<{ at: number; args: string; argsAt: number; end: number }> {
   const blank = blankStrings(file.code);
   const out: Array<{ at: number; args: string; argsAt: number; end: number }> = [];
-  const re = new RegExp(`(?<![\\w$.])${name}\\s*(?:<[^()]*?>)?\\s*\\(`, "g");
+  // Type arguments stop at a statement's end (`typeof f<A>>[1];` is no call of `f`); a `;` inside
+  // an object type (`f<{ a: string; b: number }>(…)`) is read past.
+  const re = new RegExp(`(?<![\\w$.])${name}\\s*(?:<(?:[^();{}]|\\{[^{}()]*\\})*?>)?\\s*\\(`, "g");
   for (const m of blank.matchAll(re)) {
     let open = (m.index ?? 0) + m[0].length - 1;
     let args = balanced(file.code, open);
@@ -132,6 +152,96 @@ function importedNames(file: SourceFile): Map<string, string> {
   return out;
 }
 
+/**
+ * The function a call is built in when it isn't assigned itself: the arrow it is the body of
+ * (`const v = (id) => call(…)`), else the innermost named function or arrow whose block holds it
+ * (`function f() { return call(…) }`). Null at a module's top level.
+ */
+export function enclosingFunction(code: string, at: number): string | null {
+  const blank = blankStrings(code);
+  const before = blank.slice(Math.max(0, at - 400), at);
+  const arrow = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(?:async\s*)?(?:\([^;]*?\)|[A-Za-z_$][\w$]*)\s*(?::[^=;]+?)?=>\s*\(?\s*$/.exec(before);
+  if (arrow) return arrow[1]!;
+  let best: string | null = null;
+  const forms = [
+    { re: /\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*(?:<[^();]*?>)?\s*\(/g, head: /^\s*(?::[^{;]*?)?\{/ },
+    { re: /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(?:async\s*)?(?:<[^();]*?>\s*)?\(/g, head: /^\s*(?::[^=;{]*?)?=>\s*\{/ },
+  ];
+  let bestStart = -1;
+  for (const { re, head } of forms) {
+    for (const m of blank.matchAll(re)) {
+      const start = m.index ?? 0;
+      if (start >= at) break;
+      if (start < bestStart) continue;
+      const open = start + m[0].length - 1;
+      const params = balanced(code, open);
+      if (!params) continue;
+      const after = open + params.length;
+      const h = head.exec(blank.slice(after, after + 300));
+      if (!h) continue;
+      const brace = after + h[0].length - 1;
+      const body = balanced(code, brace);
+      if (body && at > brace && at < brace + body.length) {
+        best = m[1]!;
+        bestStart = start;
+      }
+    }
+  }
+  return best;
+}
+
+/** The array `[…]` a `const`/`let`/`var` named `name` is set to in the file, or null. */
+function arrayInitializer(code: string, blank: string, name: string): string | null {
+  const decl = new RegExp(`\\b(?:const|let|var)\\s+${escapeRegExp(name)}(?![\\w$])[^=;]*=\\s*\\[`).exec(blank);
+  return decl ? balanced(code, decl.index + decl[0].length - 1) || null : null;
+}
+
+/**
+ * A view's options as written: an object literal, or the object a constant in the file holds, with
+ * the constants it spreads read in (`{ ...shared, title }`). Its keys in order, and its named actions
+ * (`actions: [{ name }]`, or a constant holding that list or those objects).
+ */
+function viewOptions(file: SourceFile, blank: string, text: string): { keys: string[]; actions: string[]; title: string | null } {
+  const objectOf = (t: string): string => {
+    const x = t.trim();
+    if (x.startsWith("{")) return balanced(x, 0);
+    return /^[A-Za-z_$][\w$]*$/.test(x) ? (initializer(file.code, blank, x)?.text ?? "") : "";
+  };
+  const read = (obj: string, depth: number): { keys: string[]; actions: string[] | null; title: string | null } => {
+    const e = entries(obj);
+    const keys = [...e.keys()];
+    let actions: string[] | null = null;
+    // Its title for people: `copy: { title: "Goals" }`, a string literal only.
+    const copy = objectOf(e.get("copy")?.text ?? "");
+    let title = copy ? literal(entries(copy).get("title")?.text ?? "") : null;
+    const list = e.get("actions");
+    if (list) {
+      const t = list.text.trim();
+      const arr = t.startsWith("[") ? balanced(t, 0) : /^[A-Za-z_$][\w$]*$/.test(t) ? (arrayInitializer(file.code, blank, t) ?? "") : "";
+      actions = [];
+      for (const item of arr ? splitTop(arr) : []) {
+        const n = literal(entries(objectOf(item.text)).get("name")?.text ?? "");
+        if (n) actions.push(n);
+      }
+    }
+    // Spreads, read in after the object's own keys; its own actions win over a spread's.
+    for (const seg of depth < 3 ? splitTop(obj) : []) {
+      const spread = /^\s*\.\.\.\s*([A-Za-z_$][\w$]*)\s*$/.exec(seg.text);
+      const inner = spread ? objectOf(spread[1]!) : "";
+      if (!inner) continue;
+      const got = read(inner, depth + 1);
+      for (const k of got.keys) if (!keys.includes(k)) keys.push(k);
+      actions ??= got.actions;
+      title ??= got.title;
+    }
+    return { keys, actions, title };
+  };
+  const obj = objectOf(text);
+  if (!obj) return { keys: [], actions: [], title: null };
+  const got = read(obj, 0);
+  return { keys: got.keys, actions: got.actions ?? [], title: got.title };
+}
+
 /** A file whose purpose is actions: `actions.ts` (the client layer's), or anything in an `actions/` folder. */
 export function isActionModule(file: string): boolean {
   return /(^|\/)actions\.[cm]?[jt]sx?$/.test(file) || /(^|\/)actions\//.test(file);
@@ -139,16 +249,29 @@ export function isActionModule(file: string): boolean {
 
 export interface ScannedContract extends InventoryLocation {
   resource: string;
+  /** The contract's name as written, with its schema when it names one (`genesis_chat.messages`). */
+  qualified?: string;
   constName: string | null;
 }
 
 export interface ScannedView extends InventoryLocation {
   name: string | null;
+  /** Its title for people, when its options say one as a literal (`copy: { title: "Goals" }`). */
+  title?: string;
   /** The resource, unqualified, when the contract argument resolves to one. */
   resource: string | null;
   /** The contract argument as written. */
   contract: string;
   actions: string[];
+  /** The keys its options object sets (`segments`, `filters`, `open`…), in order. */
+  keys: string[];
+  /**
+   * When the view is built in a function rather than assigned (`const v = (id) => defineView(…)`,
+   * `function f() { return defineView(…) }`), that function's name; `name` stays null.
+   */
+  factory: string | null;
+  /** The table with its schema, when the contract names one (`contracts["s.t"]`, or a contract whose `name` is `"s.t"`). */
+  table?: string | null;
 }
 
 export interface ScannedDefaults extends InventoryLocation {
@@ -201,6 +324,15 @@ export interface AppScan {
   tables: Map<string, InventoryLocation & { schema: string }>;
   /** Functions a migration creates, unqualified; null when there is no migrations folder. */
   migrationFunctions: Set<string> | null;
+  /** Database views a migration creates (and doesn't drop later), by unqualified name. */
+  migrationViews: Map<string, InventoryLocation & { schema: string }>;
+  /**
+   * The migrations' tables by schema-qualified name (`genesis_chat.members`), renames followed:
+   * two schemas' tables of one name are both here, where `tables` keeps the last.
+   */
+  schemaTables: Map<string, InventoryLocation & { schema: string }>;
+  /** The migrations' database views by schema-qualified name. */
+  schemaViews: Map<string, InventoryLocation & { schema: string }>;
   migrationCount: number;
   /** Function names an `accessRules` spec in a test names. */
   testedFunctions: Set<string>;
@@ -214,34 +346,108 @@ export interface AppScan {
 
 const TARGETS = new Set(["none", "one", "many"]);
 
+type MigrationEvent = { at: number; kind: "create" | "drop" | "fn" | "view" | "dropView" | "rename" | "renameView" | "setSchema"; name: string; to?: string };
+
+/** What one migration's SQL (its `--` comments blanked) creates, drops and renames, in order. */
+function migrationEvents(sql: string): MigrationEvent[] {
+  const name = String.raw`((?:"?[\w$]+"?\s*\.\s*)?"?[\w$]+"?)`;
+  const events: MigrationEvent[] = [];
+  for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?${name}`, "gi"))) events.push({ at: m.index ?? 0, kind: "view", name: m[1]!.replace(/\s/g, "") });
+  // `drop view a, b;` drops each name it lists.
+  const list = String.raw`(${name.slice(1, -1)}(?:\s*,\s*${name.slice(1, -1)})*)`;
+  const names = (text: string) => text.split(",").map((n) => n.replace(/\s/g, "")).filter(Boolean);
+  for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?${list}`, "gi"))) for (const n of names(m[1]!)) events.push({ at: m.index ?? 0, kind: "dropView", name: n });
+  for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:(?:global\s+|local\s+)?(?:temp|temporary)\s+|unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?${name}`, "gi"))) {
+    if (/\b(?:temp|temporary)\b/i.test(m[0])) continue;
+    events.push({ at: m.index ?? 0, kind: "create", name: m[1]!.replace(/\s/g, "") });
+  }
+  for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+table\s+(?:if\s+exists\s+)?${list}`, "gi"))) for (const n of names(m[1]!)) events.push({ at: m.index ?? 0, kind: "drop", name: n });
+  for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?function\s+${name}\s*\(`, "gi"))) events.push({ at: m.index ?? 0, kind: "fn", name: m[1]!.replace(/\s/g, "") });
+  // `alter table a rename to b`: b is in a's schema.
+  for (const m of sql.matchAll(new RegExp(String.raw`\balter\s+(table|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?(?:only\s+)?${name}\s+rename\s+to\s+("?[\w$]+"?)`, "gi"))) {
+    events.push({ at: m.index ?? 0, kind: /^table$/i.test(m[1]!) ? "rename" : "renameView", name: m[2]!.replace(/\s/g, ""), to: m[3]!.replace(/"/g, "") });
+  }
+  // `alter table a set schema s`: a moves to s, its name kept.
+  for (const m of sql.matchAll(new RegExp(String.raw`\balter\s+(?:table|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?(?:only\s+)?${name}\s+set\s+schema\s+("?[\w$]+"?)`, "gi"))) {
+    events.push({ at: m.index ?? 0, kind: "setSchema", name: m[1]!.replace(/\s/g, ""), to: m[2]!.replace(/"/g, "") });
+  }
+  return events.sort((a, b) => a.at - b.at);
+}
+
+/** A migration name's schema and bare name: an unqualified one is in `public`. */
+function qualify(raw: string): { schema: string; bare: string; full: string } {
+  const clean = raw.replace(/"/g, "");
+  const schema = clean.includes(".") ? clean.slice(0, clean.lastIndexOf(".")) : "public";
+  const bare = unqualified(clean);
+  return { schema, bare, full: `${schema}.${bare}` };
+}
+
+/**
+ * The tables and database views a folder of migrations leaves (created, renamed, not dropped later),
+ * by schema-qualified name, each at the statement that made it under that name. Files are named
+ * from `root`.
+ */
+export function readMigrationFolder(root: string, dir: string): { tables: Map<string, InventoryLocation & { schema: string }>; views: Map<string, InventoryLocation & { schema: string }> } {
+  const tables = new Map<string, InventoryLocation & { schema: string }>();
+  const views = new Map<string, InventoryLocation & { schema: string }>();
+  let files: string[];
+  try {
+    files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  } catch {
+    return { tables, views };
+  }
+  for (const f of files) {
+    const rel = path.relative(root, path.join(dir, f)).split(path.sep).join("/");
+    const sql = readFileSync(path.join(dir, f), "utf8").replace(/--[^\n]*/g, (c) => " ".repeat(c.length));
+    for (const e of migrationEvents(sql)) {
+      const q = qualify(e.name);
+      const at = { file: rel, line: lineAt(sql, e.at), schema: q.schema };
+      if (e.kind === "create") tables.set(q.full, at);
+      else if (e.kind === "view") views.set(q.full, at);
+      else if (e.kind === "drop") tables.delete(q.full);
+      else if (e.kind === "dropView") views.delete(q.full);
+      else if (e.kind === "fn") continue;
+      else if (e.kind === "setSchema") {
+        const into = views.has(q.full) ? views : tables;
+        into.delete(q.full);
+        into.set(`${e.to}.${q.bare}`, { ...at, schema: e.to! });
+      } else {
+        // `alter table` renames a view too; a name no migration here made is taken as the statement's kind.
+        const into = tables.has(q.full) ? tables : views.has(q.full) ? views : e.kind === "rename" ? tables : views;
+        into.delete(q.full);
+        into.set(`${q.schema}.${e.to}`, at);
+      }
+    }
+  }
+  return { tables, views };
+}
+
 /** The migrations' tables (created and not dropped later) and functions. */
-function readMigrations(root: string, config: DoctorConfig): Pick<AppScan, "tables" | "migrationFunctions" | "migrationCount"> {
+function readMigrations(root: string, config: DoctorConfig): Pick<AppScan, "tables" | "migrationFunctions" | "migrationViews" | "migrationCount" | "schemaTables" | "schemaViews"> {
   const dir = path.join(root, config.supabase?.migrations ?? DEFAULT_MIGRATIONS);
   const tables = new Map<string, InventoryLocation & { schema: string }>();
-  if (!existsSync(dir)) return { tables, migrationFunctions: null, migrationCount: 0 };
+  const views = new Map<string, InventoryLocation & { schema: string }>();
+  if (!existsSync(dir)) return { tables, migrationFunctions: null, migrationViews: views, migrationCount: 0, schemaTables: new Map(), schemaViews: new Map() };
   const functions = new Set<string>();
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
-  const name = String.raw`((?:"?[\w$]+"?\s*\.\s*)?"?[\w$]+"?)`;
   for (const f of files) {
     const rel = path.relative(root, path.join(dir, f)).split(path.sep).join("/");
     // `--` comments blanked to spaces, line numbers kept.
     const sql = readFileSync(path.join(dir, f), "utf8").replace(/--[^\n]*/g, (c) => " ".repeat(c.length));
-    const events: Array<{ at: number; kind: "create" | "drop" | "fn"; name: string }> = [];
-    for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:(?:global\s+|local\s+)?(?:temp|temporary)\s+|unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?${name}`, "gi"))) {
-      if (/\b(?:temp|temporary)\b/i.test(m[0])) continue;
-      events.push({ at: m.index ?? 0, kind: "create", name: m[1]!.replace(/\s/g, "") });
-    }
-    for (const m of sql.matchAll(new RegExp(String.raw`\bdrop\s+table\s+(?:if\s+exists\s+)?${name}`, "gi"))) events.push({ at: m.index ?? 0, kind: "drop", name: m[1]!.replace(/\s/g, "") });
-    for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?function\s+${name}\s*\(`, "gi"))) events.push({ at: m.index ?? 0, kind: "fn", name: m[1]!.replace(/\s/g, "") });
-    for (const e of events.sort((a, b) => a.at - b.at)) {
+    for (const e of migrationEvents(sql)) {
+      // The inventory's maps, by bare name (a rename or a move isn't one of its events).
+      if (e.kind === "rename" || e.kind === "renameView" || e.kind === "setSchema") continue;
       const clean = e.name.replace(/"/g, "");
       const bare = unqualified(clean);
       if (e.kind === "fn") functions.add(bare);
       else if (e.kind === "drop") tables.delete(bare);
+      else if (e.kind === "dropView") views.delete(bare);
+      else if (e.kind === "view") views.set(bare, { file: rel, line: lineAt(sql, e.at), schema: clean.includes(".") ? clean.slice(0, clean.lastIndexOf(".")) : "public" });
       else tables.set(bare, { file: rel, line: lineAt(sql, e.at), schema: clean.includes(".") ? clean.slice(0, clean.lastIndexOf(".")) : "public" });
     }
   }
-  return { tables, migrationFunctions: functions, migrationCount: files.length };
+  const qualified = readMigrationFolder(root, dir);
+  return { tables, migrationFunctions: functions, migrationViews: views, migrationCount: files.length, schemaTables: qualified.tables, schemaViews: qualified.views };
 }
 
 /** The function names `accessRules` specs in the app's tests name. */
@@ -341,10 +547,18 @@ export function scanApp(root: string, files: readonly SourceFile[], config: Doct
       const obj = splitTop(c.args)[0]?.text.trim() ?? "";
       const name = obj.startsWith("{") ? literal(entries(balanced(obj, 0)).get("name")?.text ?? "") : null;
       if (!name) continue;
-      contracts.push({ resource: unqualified(name), constName: assignedName(blank, c.at), file: file.path, line: lineAt(file.code, c.at) });
+      contracts.push({ resource: unqualified(name), qualified: name.replace(/"/g, ""), constName: assignedName(blank, c.at), file: file.path, line: lineAt(file.code, c.at) });
     }
   }
   const contractByConst = new Map(contracts.filter((c) => c.constName).map((c) => [c.constName!, c.resource]));
+  const qualifiedByConst = new Map(contracts.filter((c) => c.constName && c.qualified?.includes(".")).map((c) => [c.constName!, c.qualified!]));
+  /** The schema-qualified table the contract argument names, when it names a schema. */
+  const tableOfContract = (arg: string): string | null => {
+    const a = arg.trim();
+    const keyed = /\[\s*(["'`])([^"'`]+)\1\s*\]$/.exec(a);
+    if (keyed) return keyed[2]!.includes(".") ? keyed[2]!.replace(/"/g, "") : null;
+    return qualifiedByConst.get(a.slice(a.lastIndexOf(".") + 1)) ?? null;
+  };
   const resourceOfContract = (arg: string): string | null => {
     const a = arg.trim();
     const keyed = /\[\s*(["'`])([^"'`]+)\1\s*\]$/.exec(a);
@@ -362,20 +576,9 @@ export function scanApp(root: string, files: readonly SourceFile[], config: Doct
     for (const c of calls(file, "defineView")) {
       const [first, second] = splitTop(c.args);
       if (!first) continue;
-      const options = second?.text.trim().startsWith("{") ? balanced(second.text.trim(), 0) : "";
-      const actionList = options ? entries(options).get("actions") : undefined;
-      const names: string[] = [];
-      if (actionList) {
-        const i = actionList.text.search(/\S/);
-        const arr = i >= 0 && actionList.text[i] === "[" ? balanced(actionList.text, i) : "";
-        for (const item of arr ? splitTop(arr) : []) {
-          const t = item.text.trim();
-          if (!t.startsWith("{")) continue;
-          const n = literal(entries(balanced(t, 0)).get("name")?.text ?? "");
-          if (n) names.push(n);
-        }
-      }
-      views.push({ name: assignedName(blank, c.at), resource: resourceOfContract(first.text), contract: first.text.trim(), actions: names, file: file.path, line: lineAt(file.code, c.at) });
+      const { keys, actions: names, title } = second ? viewOptions(file, blank, second.text) : { keys: [], actions: [], title: null };
+      const name = assignedName(blank, c.at);
+      views.push({ name, ...(title ? { title } : {}), resource: resourceOfContract(first.text), table: tableOfContract(first.text), contract: first.text.trim(), actions: names, keys, factory: name ? null : enclosingFunction(file.code, c.at), file: file.path, line: lineAt(file.code, c.at) });
     }
     // resourceActions(view, options?) and actionsOfView(view).
     for (const c of calls(file, "resourceActions")) {

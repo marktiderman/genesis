@@ -236,6 +236,47 @@ no backslashes, and a file that resolves (through a symlink) outside its package
 runtime block is made by a function (`createPush`) keeps a test that its manifest says what the
 block declares.
 
+### A block's installer
+
+A block can install itself, the way a WordPress plugin sets itself up when it's activated. Its
+manifest names an installer, `"installer": "blocks/site-contents/install.mjs"`: an ES module in
+the package whose default export is a `BlockInstaller` (types from
+`@marktiderman/genesis-cli/installer`). It says which setups it installs into and what to do:
+
+```js
+export default {
+  supports: { routers: ["react-router", "tanstack-router"], bundlers: ["vite"] },
+  install(app) {
+    app.addVitePlugin({ from: "@marktiderman/genesis-cli/vite", name: "genesisRegistry" });
+    app.addTypes("@marktiderman/genesis-cli/site");
+    app.addFile(app.source("lib/genesis-site.ts"), HOOK);
+    app.addRoute({ path: "/site-contents", title: "Site contents", signedIn: true, imports: [/* … */], body: "return <SiteContents />;" });
+    app.step("Put /site-contents behind your admin access rule.");
+  },
+};
+```
+
+Genesis detects the app's setup (`app.setup`: its router, bundler, source and routes folders) and
+backs every call with an adapter for that setup, so the block writes what it means and Genesis
+writes it the way the app is built:
+
+| Call | React Router | TanStack Router | Vite | Otherwise |
+| --- | --- | --- | --- | --- |
+| `addRoute` | a screen in `app/routes`, and `route(…)` in `app/routes.ts` | a file route in the routes folder (`createFileRoute`) | | a step |
+| `addVitePlugin` | | | the import (merged into one from the same module) and the call in `plugins` | a step |
+| `addTypes` | `/// <reference types>` in `<source>/genesis-env.d.ts` | the same | | |
+| `addFile`, `step` | any setup | | | |
+
+Nothing is written while the installer runs: each call is a planned change that `--dry-run`
+prints and `genesis add` writes after the plan is accepted. What it writes is the app's own from
+then on (each file's header says so): upgrade doesn't refresh it, and a file or route the app
+already has is left alone with a step. An installer whose `supports` doesn't include
+the app's setup, or that fails to load, doesn't run: the block's `steps` are printed instead, so
+`steps` stays the manual install. Where signed-in screens go is the app's choice, in
+genesis.config.json: `"install": { "signedIn": "_authenticated/_shell" }` (TanStack Router: a
+folder under the routes folder) or `"routes/_layout.tsx"` (React Router: the layout whose children
+they join).
+
 ### Local packages
 
 An app's own workspace packages can be Genesis-style packages too. List them in
@@ -1732,6 +1773,23 @@ browsers that connect later, and reloads once everything passes. Neither runs `c
 which reads the database; run `genesis doctor` in CI for it. Options: `root`, `configPath`,
 `strict`, `debounceMs`. `vite` is an optional peer dependency.
 
+`genesisRegistry()` keeps the app's registry (`genesis registry build`) current by itself: it
+builds once at the start of every `vite build` (one build for its client and SSR environments),
+so each deploy builds its own commit's registry, which a planned database mirror is to publish; and
+in `vite dev` at start and once after each burst of
+changes. It never fails anything: a build that throws or runs past its time budget is a warning,
+and the last registry stays. It doesn't watch its own output, and the build writes only when the
+content changes, so it can't loop. `genesis init` and `genesis upgrade` add it beside
+`genesisDoctor()` in a Vite config that has the doctor, plus a `postinstall` of
+`genesis registry build || true`, and a `.gitignore` line when `registry.out` puts the output
+outside `node_modules`. Options: `root`, `configPath`, `debounceMs`, `budgetMs`.
+
+```ts
+import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";
+
+export default defineConfig({ plugins: [genesisDoctor(), genesisRegistry()] });
+```
+
 ### Programmatic use
 
 ```ts
@@ -1821,6 +1879,22 @@ rules for `.env` files, which apply in cloud sessions too. The hook runs
 session: with no local `genesis` binary (before an install), the subagent simply starts without
 them. Settings are written only with `--hooks`, so a plain run never touches them; an older hook
 command is flagged instead (below), and `genesis agents --hooks` updates it.
+
+It also writes the registry's two hooks, which inform and never block (each exits 0, prints only
+context, has a 10-second limit, and prints nothing until `genesis registry build` has written a
+registry):
+
+- **`SessionStart`** (`genesis agents --hook session-start`): a short brief of what the app
+  already has (node counts by type, app against Genesis and its packages, the pieces in the folder
+  the session started in) and the commands to ask: `genesis registry find <need>` and
+  `genesis registry show <id>`.
+- **`PreToolUse`** on `Write` (`genesis agents --hook pre-tool-use`): when the call creates a
+  new view, route, component, migration or `define*` file, the four closest existing pieces from
+  `genesis registry find` (each its id, its purpose's first sentence and three options), as
+  `additionalContext`. It searches by the file's name and what its own doc comment says it is,
+  ranks up pieces from the Genesis packages it imports (a migration: the schemas it calls into) and
+  from its folder's area, and lists only the types that could stand in for it (for a migration,
+  tables and functions). It never sets a permission decision.
 
 Package guides are listed only at paths that stay put: a local package's folder, or
 `node_modules/<package>/SKILL.md` at the app or a workspace folder above it, up to the repo root,
@@ -1970,6 +2044,11 @@ secret's value.
 | `upgrades_status {offline?}` | yes | The installed release, npm's latest, how far behind, and advisories (as [genesis-behind](#genesis-behind) reads them). |
 | `catalog_search {need}` | yes | What Genesis has for a need, from `genesis catalog`. |
 | `inventory {status?}` | yes | The app's inventory, as `genesis inventory --json` (only the items with one of `status`, when given). |
+| `registry_find {need, type?}` | yes | Does something like this exist? The registry's nodes that answer a need, best first, each with its purpose and options, as `genesis registry find`. |
+| `registry_show {id}` | yes | How to use one node: purpose, options, an example and where it is used, as `genesis registry show`. |
+| `registry_uses {id}` | yes | What depends on a node, directly and through those, as `genesis registry uses`. |
+| `registry_similar {id}` | yes | Nodes with the same shape under another name, as `genesis registry similar`. |
+| `registry_map {feature}` | yes | A feature's chain: nav items, routes, views, components, tables and functions, as `genesis registry map`. |
 | `fix_plan {fixId \| rule, file?, subject?}` | yes | The fix's plan (as `genesis fix --plan`: files with the hash of the text each expects and their new content, commands, secrets by name, what is left to a person) and its hash. Writes nothing. |
 | `setup_steps` | yes | The guided setup steps the settings name: the keys each configures and whether they are set, the secrets they need by name, and `genesis setup --step <id>`. |
 | `settings_propose {key, value}` | yes | A plan that sets one key in `genesis.config.json` (checked against the catalogue; a locked value stays locked), and its hash. Writes nothing. |
@@ -2041,6 +2120,25 @@ The doctor reads the same scan for three recommendations, `actions/decouple`, `a
 and `actions/package-verbs`: always `info`, so they never fail a run, `--strict` included
 (`doctor.rules` can only switch one off). The text report counts them per rule under "Opportunities" and lists each one only with
 `--verbose`; `genesis inventory` maps them.
+
+## genesis registry find, show, uses and similar
+
+Ask the app's registry (every piece the app has, installed Genesis primitives included, and how
+they connect) before building something. Each reads the built registry (`registry.out` in
+`genesis.config.json`, else `node_modules/.genesis/registry.json`) and builds it when there is
+none; none fails: a missing registry is a note on stderr, and every command exits 0.
+
+| Command | |
+| --- | --- |
+| `genesis registry find <need...> [-t <type>] [-n <limit>]` | The nodes that answer a need ("a time of day picker"), best first: name and title weigh most, then purpose and keywords, then type and option names. Each comes with its options. |
+| `genesis registry show <id>` | One node: purpose, every option (type, default, values), an example (a component's import and required props, a setting's config key) and the places it is used today. A name only one node has works as the id. |
+| `genesis registry uses <id> [--depth <n>]` | What depends on it (5 steps by default, stopping at tables and resources), with file, line and confidence: every edge into it, then what depends on those through `uses`, `opens` and `actsOn` (a table's views and actions, then the routes rendering the views and the nav items opening the routes). |
+| `genesis registry similar <id> [-n <limit>]` | Nodes of the same type (a table and a resource count as one) that share its options, name words and purpose words, most alike first, each with why. |
+| `genesis registry map <feature>` | The feature's chain: its nav items and the routes they open, each route's views and components, each view's tables and actions and the routes rendering it, and the database functions it calls. Each link exact or heuristic, with file and line. |
+
+`--json` prints the answer as JSON; `-d, --dir` and `-c, --config` are as for `genesis doctor`. The
+readers are pure (`resolveFind`, `resolveShow`, `resolveUses`, `resolveSimilar`, `resolveMap`), and the MCP server
+serves them as `registry_find`, `registry_show`, `registry_uses`, `registry_similar` and `registry_map`.
 
 ## genesis figma:routes
 

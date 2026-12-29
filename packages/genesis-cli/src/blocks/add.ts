@@ -30,6 +30,7 @@ import { copyOwned, type OwnedWrite } from "./owned.js";
 import { addCommand, detectPackageManager, pinnedVersion, run, shellLine } from "./pm.js";
 import { addFeatureEntry, featureKindField, featureSnippet } from "./registry-edit.js";
 import { planRouteStubs, routeStub } from "./routes.js";
+import { planInstaller, type InstallerPlan } from "./installer/run.js";
 
 export interface Logger {
   info(msg: string): void;
@@ -250,7 +251,7 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
   const edited: string[] = [];
 
   /** Everything the run will write, from what can be read now; printed before anything happens. */
-  const makePlan = (full: BlockManifest, from: FoundBlock["from"]) => {
+  const makePlan = (full: BlockManifest, from: FoundBlock["from"], installer: InstallerPlan | null) => {
     const planWarnings: string[] = [];
     const catalog = catalogBlocks();
     const providers = providingMigrations([full, ...catalog]);
@@ -278,7 +279,9 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
       .map((w) => ({ ...w, content: substitute(w.content, lock.substitutions) }));
     const fragment = databaseOnly ? null : agentsFragment(root, manifest);
     if (!databaseOnly && manifest.agents && !fragment) planWarnings.push(`${manifest.agents.package} ${manifest.agents.path}: can't read it; AGENTS.md wasn't changed.`);
-    const { routerRoot, stubs } = databaseOnly ? { routerRoot: null, stubs: [] as ReturnType<typeof planRouteStubs>["stubs"] } : planRouteStubs(root, manifest.routes);
+    // A block whose installer ran writes its own screens; route stubs are for blocks without one.
+    const installed = !databaseOnly && installer?.ran ? installer.ops : null;
+    const { routerRoot, stubs } = databaseOnly || installed ? { routerRoot: null, stubs: [] as ReturnType<typeof planRouteStubs>["stubs"] } : planRouteStubs(root, manifest.routes);
     const toml = home ? null : configTomlEdit(root, manifest, planWarnings);
     let snippet: string | undefined;
     let registryEdit: string | null = null;
@@ -297,14 +300,19 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
       print(existing === null ? "+" : existing === w.content ? "=" : "!", w.path, existing !== null && existing !== w.content ? "exists with other text; left alone" : "");
     }
     for (const s of stubs) if (s.file) print(readApp(root, s.file) === null ? "+" : "=", s.file, "(route stub)");
+    for (const op of installed ?? []) {
+      if (op.kind === "create") print("+", op.path, `(${op.note ?? "the block's file"})`);
+      if (op.kind === "edit") print("~", op.path, `(${op.note})`);
+    }
+    if (!databaseOnly && installer && !installer.ran && from !== "catalog") planWarnings.push(`${full.id}'s installer didn't run: ${installer.why}. The steps say what to do instead.`);
     if (toml) print("~", "supabase/config.toml", `([functions.${toml.names.join("], [functions.")}] verify_jwt = false)`);
     if (fragment) print("~", "AGENTS.md", `(${fragmentMarkers(manifest.id).start})`);
     if (registryEdit && registry) print("~", registry, `(adds ${manifest.id})`);
     for (const r of replaced) print("-", `supabase/functions/${r.name}`, `(superseded: ${r.by.package} ${r.by.file} provides its migration)`);
-    return { manifest, migrations, owned, fragment, routerRoot, stubs, toml, snippet, registryEdit, planWarnings, replaced };
+    return { manifest, migrations, owned, fragment, routerRoot, stubs, toml, snippet, registryEdit, planWarnings, replaced, installed };
   };
 
-  let plan = makePlan(found.manifest, found.from);
+  let plan = makePlan(found.manifest, found.from, await planInstaller(root, found.manifest));
   if (!options.dryRun && !options.yes) {
     const ok = options.confirm ? await options.confirm(`Add ${found.manifest.id} to ${root}?`) : false;
     if (!ok) throw new Error("Nothing written. Pass --yes to add without asking, or --dry-run to see the plan.");
@@ -313,11 +321,11 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
     run(root, command);
     found = await findBlock(root, options.block, { package: found.manifest.package, warnings });
     log.info("After the install:");
-    plan = makePlan(found.manifest, found.from);
+    plan = makePlan(found.manifest, found.from, await planInstaller(root, found.manifest));
   }
   warnings.push(...plan.planWarnings);
   if (found.from === "catalog") warnings.push(`${found.manifest.package} isn't installed, so its files can't be read yet: migrations, functions and skills are listed, not copied. Install it and run genesis add ${found.manifest.id} again.`);
-  const { manifest, migrations, owned, fragment, routerRoot, stubs, toml, snippet, registryEdit, replaced } = plan;
+  const { manifest, migrations, owned, fragment, routerRoot, stubs, toml, snippet, registryEdit, replaced, installed } = plan;
 
   for (const row of migrations.rows) {
     if (needsAttention(row)) kept.push({ path: row.copy ?? row.file, why: `${row.state}: ${row.detail}. Run genesis migrate --forward to add a forward migration.` });
@@ -347,7 +355,9 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
   }
   if (migrations.creates.some((c) => c.kind === "migration")) steps.push("Review the new migrations in supabase/migrations, then apply them (supabase db push, or open a pull request).");
   // Database only: the block's own steps are for the app that uses it, not the one holding its database.
-  if (!databaseOnly) steps.push(...manifest.steps);
+  // An installer that ran says what's left itself; otherwise the block's steps are the install.
+  if (installed) steps.push(...installed.flatMap((op) => (op.kind === "step" ? [op.text] : [])));
+  else if (!databaseOnly) steps.push(...manifest.steps);
   if (!databaseOnly && manifest.privacy?.collects?.length) steps.push(`Update the App Store privacy label and Play data safety form: ${manifest.id} collects ${manifest.privacy.collects.map((c) => c.type).join(", ")}.`);
   if (snippet && registry && !registryEdit) steps.push(`Add ${manifest.id} to ${registry} (the edit wasn't safe to make automatically):\n${snippet}`);
   if (snippet && !registry) steps.push(`No feature registry (features.ts) here; when you add one, list ${manifest.id}:\n${snippet}`);
@@ -368,6 +378,19 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
     createApp(root, s.file, routeStub(manifest.id, s.route));
     created.push(s.file);
     steps.push(`Fill in the ${s.route.path} stub (${s.file}) with the block's screen.`);
+  }
+  // What an installer writes is the app's own from then on (its header says so): upgrade doesn't
+  // refresh it, as it can't without running the installer again, so it isn't recorded as owned.
+  for (const op of installed ?? []) {
+    if (op.kind === "create") {
+      if (readApp(root, op.path) === null) {
+        createApp(root, op.path, op.content);
+        created.push(op.path);
+      } else kept.push({ path: op.path, why: "exists; the block's version wasn't written" });
+    } else if (op.kind === "edit") {
+      replaceApp(root, op.path, op.content);
+      edited.push(op.path);
+    }
   }
   if (toml) {
     replaceApp(root, "supabase/config.toml", toml.content);
@@ -409,7 +432,7 @@ export async function runAdd(options: AddOptions): Promise<AddReport> {
       warnings.push(`features build failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  if (!databaseOnly && !routerRoot && manifest.routes.length) warnings.push("No Expo Router root (a _layout.tsx in src/app or app), so no route stubs were written; the steps list the screens.");
+  if (!databaseOnly && !installed && !routerRoot && manifest.routes.length) warnings.push("No Expo Router root (a _layout.tsx in src/app or app), so no route stubs were written; the steps list the screens.");
   return { block: manifest, install: command, migrations, created, kept, edited, steps, ...(snippet ? { featureSnippet: snippet } : {}), warnings };
 }
 

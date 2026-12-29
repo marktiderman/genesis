@@ -101,6 +101,12 @@ export interface BlockManifest {
   skills: { package: string; path: string }[];
   /** Package-relative Markdown fragment merged into the app's AGENTS.md. */
   agents?: { package: string; path: string };
+  /**
+   * Package-relative path to the block's installer (an ES module; installer/types.ts): what
+   * `genesis add` runs to write the block into the app's own setup (screens, bundler plugins,
+   * types). Without one, or in a setup it doesn't support, the steps are printed.
+   */
+  installer?: { package: string; path: string };
   feature?: ManifestFeature;
   /** What the person still has to do: secrets, plugin config. */
   steps: string[];
@@ -310,6 +316,12 @@ export function parseManifest(home: string, id: string, raw: unknown, version?: 
       if (strings(f["audience"])) feature.audience = f["audience"];
     }
   }
+  let installer: BlockManifest["installer"];
+  if (raw["installer"] !== undefined) {
+    const i = raw["installer"];
+    installer = isObject(i) ? { package: pkgOf(i["package"], `${at}.installer`), path: pathOf(i["path"], `${at}.installer.path`) } : { package: home, path: pathOf(i, `${at}.installer`) };
+    if (installer.path && !/\.m?js$/.test(installer.path)) problems.push(`${at}.installer: "${installer.path}" must be a JavaScript module (.js or .mjs)`);
+  }
   const steps = list("steps").filter((s): s is string => {
     if (typeof s !== "string") problems.push(`${at}.steps: every step is a sentence`);
     return typeof s === "string";
@@ -341,6 +353,7 @@ export function parseManifest(home: string, id: string, raw: unknown, version?: 
     routes,
     skills,
     ...(agents ? { agents } : {}),
+    ...(installer ? { installer } : {}),
     ...(feature ? { feature } : {}),
     steps,
     ...(privacy ? { privacy } : {}),

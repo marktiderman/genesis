@@ -73,6 +73,7 @@ export const GENESIS_CONFIG_KEYS: readonly string[] = [
   "preset",
   "preview",
   "privacy",
+  "registry",
   "release",
   "repo",
   "settings",
@@ -114,9 +115,15 @@ export function checkConfigKeys(ctx: DoctorContext): void {
  * The settings declarations (package.json `genesis.settings`: one, or a list) of every Genesis
  * package installed for the app, direct or transitive, as Node would find them from `root`.
  */
-export function installedSettings(root: string): { declarations: SettingsDeclaration[]; problems: Array<{ pkg: string; message: string }> } {
+export function installedSettings(root: string): {
+  declarations: SettingsDeclaration[];
+  problems: Array<{ pkg: string; message: string }>;
+  /** The package whose `genesis.settings` declared each one (its namespace needn't be the package's). */
+  declaredBy: Map<SettingsDeclaration, string>;
+} {
   const declarations: SettingsDeclaration[] = [];
   const problems: Array<{ pkg: string; message: string }> = [];
+  const declaredBy = new Map<SettingsDeclaration, string>();
   for (const [name, dir] of [...installedGenesis(root)].sort(([a], [b]) => a.localeCompare(b))) {
     let raw: unknown;
     try {
@@ -128,13 +135,15 @@ export function installedSettings(root: string): { declarations: SettingsDeclara
     if (raw === undefined) continue;
     for (const [i, one] of (Array.isArray(raw) ? raw : [raw]).entries()) {
       try {
-        declarations.push(settingsFromManifest(one, `${name} genesis.settings${Array.isArray(raw) ? `[${i}]` : ""}`));
+        const declaration = settingsFromManifest(one, `${name} genesis.settings${Array.isArray(raw) ? `[${i}]` : ""}`);
+        declarations.push(declaration);
+        declaredBy.set(declaration, name);
       } catch (err) {
         problems.push({ pkg: name, message: (err as Error).message });
       }
     }
   }
-  return { declarations, problems };
+  return { declarations, problems, declaredBy };
 }
 
 export interface SettingsCheckOptions {

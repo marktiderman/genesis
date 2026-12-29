@@ -158,6 +158,11 @@ describe("genesis inventory", () => {
     expect(md).toContain("A report, not a gate.");
   });
 
+  it("keeps its JSON byte for byte (the snapshot was taken before the registry built it)", () => {
+    const root = makeApp(null, APP);
+    expect(`${JSON.stringify(buildInventory(root, { config: {} }), null, 2)}\n`).toMatchSnapshot();
+  });
+
   it("is stable JSON: the same app gives the same inventory", () => {
     const root = makeApp(null, APP);
     expect(JSON.stringify(buildInventory(root, { config: {} }))).toBe(JSON.stringify(buildInventory(root, { config: {} })));

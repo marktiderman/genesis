@@ -1,0 +1,387 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`genesis inventory > keeps its JSON byte for byte (the snapshot was taken before the registry built it) 1`] = `
+"{
+  "schema": 1,
+  "app": "acme-app",
+  "served": "unchecked",
+  "scanned": {
+    "files": 7,
+    "migrations": 1,
+    "testFiles": 1
+  },
+  "resources": [
+    {
+      "name": "labels",
+      "schema": "public",
+      "origins": [
+        "migration",
+        "provider"
+      ],
+      "table": {
+        "file": "supabase/migrations/20260101000000_init.sql",
+        "line": 4
+      },
+      "contract": null,
+      "views": [],
+      "provider": {
+        "file": "src/provider.ts",
+        "line": 3,
+        "access": "declared",
+        "source": null,
+        "writes": {},
+        "actions": {},
+        "table": {
+          "read": true,
+          "write": false,
+          "why": "A lookup every member reads."
+        }
+      },
+      "actions": [],
+      "defaults": false,
+      "status": "undeclared",
+      "statuses": [
+        "undeclared"
+      ]
+    },
+    {
+      "name": "notes",
+      "schema": "public",
+      "origins": [
+        "migration",
+        "write"
+      ],
+      "table": {
+        "file": "supabase/migrations/20260101000000_init.sql",
+        "line": 2
+      },
+      "contract": null,
+      "views": [],
+      "provider": null,
+      "actions": [],
+      "defaults": false,
+      "status": "written-around",
+      "statuses": [
+        "written-around"
+      ]
+    },
+    {
+      "name": "projects",
+      "schema": "public",
+      "origins": [
+        "contract",
+        "migration",
+        "view",
+        "write"
+      ],
+      "table": {
+        "file": "supabase/migrations/20260101000000_init.sql",
+        "line": 3
+      },
+      "contract": {
+        "file": "src/contracts.ts",
+        "line": 3
+      },
+      "views": [
+        {
+          "name": "projectsView",
+          "actions": [],
+          "file": "src/views/projects.view.ts",
+          "line": 3
+        }
+      ],
+      "provider": null,
+      "actions": [],
+      "defaults": false,
+      "status": "written-around",
+      "statuses": [
+        "written-around"
+      ]
+    },
+    {
+      "name": "tasks",
+      "schema": "public",
+      "origins": [
+        "action",
+        "contract",
+        "migration",
+        "provider",
+        "view",
+        "write"
+      ],
+      "table": {
+        "file": "supabase/migrations/20260101000000_init.sql",
+        "line": 1
+      },
+      "contract": {
+        "file": "src/contracts.ts",
+        "line": 2
+      },
+      "views": [
+        {
+          "name": "tasksView",
+          "actions": [
+            "archive",
+            "mark done"
+          ],
+          "file": "src/views/tasks.view.ts",
+          "line": 3
+        }
+      ],
+      "provider": {
+        "file": "src/provider.ts",
+        "line": 3,
+        "access": "declared",
+        "source": "tasks_view",
+        "writes": {
+          "create": "create_task",
+          "update": "save_task",
+          "delete": "delete_task"
+        },
+        "actions": {
+          "archive": "archive_task"
+        },
+        "table": null
+      },
+      "actions": [
+        "tasks.assign",
+        "tasks.create",
+        "tasks.update",
+        "tasks.archive",
+        "tasks.markDone"
+      ],
+      "defaults": true,
+      "status": "written-around",
+      "statuses": [
+        "written-around",
+        "no-access-rule-test",
+        "declared"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "tasks.archive",
+      "kind": "view",
+      "resource": "tasks",
+      "target": "one",
+      "executor": {
+        "kind": "provider",
+        "functions": [
+          "archive_task"
+        ]
+      },
+      "emits": [],
+      "file": "src/views/tasks.view.ts",
+      "line": 3,
+      "status": "no-access-rule-test",
+      "statuses": [
+        "no-access-rule-test",
+        "declared"
+      ]
+    },
+    {
+      "id": "tasks.assign",
+      "kind": "defined",
+      "resource": "tasks",
+      "target": "many",
+      "executor": {
+        "kind": "run",
+        "functions": [
+          "assign_tasks"
+        ]
+      },
+      "emits": [
+        "tasks.assigned"
+      ],
+      "file": "src/client/tasks/actions.ts",
+      "line": 5,
+      "status": "no-access-rule-test",
+      "statuses": [
+        "no-access-rule-test",
+        "declared"
+      ]
+    },
+    {
+      "id": "tasks.create",
+      "kind": "default",
+      "resource": "tasks",
+      "target": "none",
+      "executor": {
+        "kind": "provider",
+        "functions": [
+          "create_task"
+        ]
+      },
+      "emits": [],
+      "file": "src/client/tasks/actions.ts",
+      "line": 13,
+      "status": "declared",
+      "statuses": [
+        "declared"
+      ]
+    },
+    {
+      "id": "tasks.markDone",
+      "kind": "view",
+      "resource": "tasks",
+      "target": "one",
+      "executor": {
+        "kind": "provider",
+        "functions": []
+      },
+      "emits": [],
+      "file": "src/views/tasks.view.ts",
+      "line": 3,
+      "status": "declared",
+      "statuses": [
+        "declared"
+      ]
+    },
+    {
+      "id": "tasks.update",
+      "kind": "default",
+      "resource": "tasks",
+      "target": "one",
+      "executor": {
+        "kind": "provider",
+        "functions": [
+          "save_task"
+        ]
+      },
+      "emits": [],
+      "file": "src/client/tasks/actions.ts",
+      "line": 13,
+      "status": "declared",
+      "statuses": [
+        "declared"
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "name": "archive_task",
+      "resource": "tasks",
+      "use": "action:archive",
+      "accessRuleTest": false,
+      "inMigrations": true,
+      "status": "no-access-rule-test",
+      "statuses": [
+        "no-access-rule-test",
+        "declared"
+      ]
+    },
+    {
+      "name": "create_task",
+      "resource": "tasks",
+      "use": "create",
+      "accessRuleTest": true,
+      "inMigrations": true,
+      "status": "declared",
+      "statuses": [
+        "declared"
+      ]
+    },
+    {
+      "name": "delete_task",
+      "resource": "tasks",
+      "use": "delete",
+      "accessRuleTest": false,
+      "inMigrations": false,
+      "status": "no-access-rule-test",
+      "statuses": [
+        "no-access-rule-test",
+        "declared"
+      ]
+    },
+    {
+      "name": "save_task",
+      "resource": "tasks",
+      "use": "update",
+      "accessRuleTest": true,
+      "inMigrations": true,
+      "status": "written-around",
+      "statuses": [
+        "written-around",
+        "declared"
+      ]
+    }
+  ],
+  "writesAround": [
+    {
+      "kind": "table-write",
+      "target": "notes",
+      "verb": "insert",
+      "file": "src/screens/notes.tsx",
+      "line": 3,
+      "resource": "notes"
+    },
+    {
+      "kind": "table-write",
+      "target": "notes",
+      "verb": "update",
+      "file": "src/screens/notes.tsx",
+      "line": 4,
+      "resource": "notes"
+    },
+    {
+      "kind": "table-write",
+      "target": "projects",
+      "verb": "insert",
+      "file": "src/screens/notes.tsx",
+      "line": 5,
+      "resource": "projects"
+    },
+    {
+      "kind": "table-write",
+      "target": "projects",
+      "verb": "delete",
+      "file": "src/screens/notes.tsx",
+      "line": 6,
+      "resource": "projects"
+    },
+    {
+      "kind": "rpc",
+      "target": "save_task",
+      "verb": "call",
+      "file": "src/screens/notes.tsx",
+      "line": 8,
+      "resource": "tasks"
+    }
+  ],
+  "events": [
+    {
+      "id": "tasks.assigned",
+      "resource": "tasks",
+      "file": "src/client/tasks/actions.ts",
+      "line": 4
+    }
+  ],
+  "summary": {
+    "resources": {
+      "written-around": 3,
+      "not-served": 0,
+      "no-access-rule-test": 0,
+      "declared": 0,
+      "undeclared": 1
+    },
+    "actions": {
+      "written-around": 0,
+      "not-served": 0,
+      "no-access-rule-test": 2,
+      "declared": 3,
+      "undeclared": 0
+    },
+    "functions": {
+      "written-around": 1,
+      "not-served": 0,
+      "no-access-rule-test": 2,
+      "declared": 1,
+      "undeclared": 0
+    },
+    "writesAround": 5
+  },
+  "notes": []
+}
+"
+`;

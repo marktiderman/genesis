@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { defineConfig, loadEnv } from "vite";
+import { genesisRegistry } from "@marktiderman/genesis-cli/vite";
 import { sitesDemo } from "./sites-demo/vite-plugin";
 import { settingsDevServer } from "./settings/vite-plugin";
 import { studioDevServer } from "./studio/vite-plugin";
@@ -41,7 +42,7 @@ export default defineConfig(({ mode }) => ({
   // production build of this static sample is unchanged by them.
   // The genesis-sites demo answers /sites-demo/* in dev and preview, and is
   // prerendered into the static build (sites-demo/vite-plugin.ts).
-  plugins: [sitesDemo(), tailwindcss(), reactRouter(), studioDevServer(loadEnv(mode, process.cwd(), "STUDIO_")), settingsDevServer(loadEnv(mode, process.cwd(), "SETTINGS_"))],
+  plugins: [sitesDemo(), tailwindcss(), reactRouter(), genesisRegistry(), studioDevServer(loadEnv(mode, process.cwd(), "STUDIO_")), settingsDevServer(loadEnv(mode, process.cwd(), "SETTINGS_"))],
   resolve: { tsconfigPaths: true },
   server: { port: 3200 },
 }));

@@ -16,6 +16,12 @@
 import * as path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { formatReport, loadConfig, loadGenesis, runDoctor, type DoctorResult, type GenesisFacts } from "./doctor/index.js";
+import { spawnRegistryBuild, type RegistryRun, type RegistryRunOptions } from "./registry-autorun.js";
+import { existsSync, readFileSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { registryPath } from "./registry/path.js";
+import { sitePath } from "./registry/site.js";
+import { isSiteHiddenChanges, readSiteDefinition, siteConfigFile, writeListsHidden } from "./registry/site-config.js";
 
 export interface GenesisDoctorOptions {
   /** The app root. Default: Vite's `root`. */
@@ -133,6 +139,278 @@ export function genesisDoctor(options: GenesisDoctorOptions = {}): Plugin[] {
         });
         server.httpServer?.once("listening", () => void check());
         if (!server.httpServer) void check();
+      },
+    },
+  ];
+}
+
+/**
+ * The app's site, as a module:
+ *
+ *   import manifest, { siteDefinition, setListsHidden } from "virtual:genesis/site";
+ *
+ * `default` is the generated manifest, `siteDefinition` the crafted layer (genesis.config.json's
+ * `site`), and `setListsHidden` saves Site contents' switches to that file: a function in
+ * `vite dev`, `null` in a build, where the switches are read-only.
+ */
+export const SITE_MODULE = "virtual:genesis/site";
+const RESOLVED_SITE_MODULE = "\0virtual:genesis/site";
+/** The dev server's endpoint `setListsHidden` posts to. */
+export const SITE_ENDPOINT = "/__genesis/site";
+/** The header the save sends its dev server's token in. */
+export const SITE_TOKEN_HEADER = "x-genesis-site-token";
+const MAX_BODY = 64 * 1024;
+
+/** Whether a host (`host[:port]`) is this computer: `localhost`, `*.localhost` or a loopback address. */
+export function isLoopbackHost(host: string | undefined): boolean {
+  if (!host) return false;
+  let name: string;
+  try {
+    name = new URL(`http://${host}`).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  } catch {
+    return false;
+  }
+  return name === "localhost" || name.endsWith(".localhost") || /^127(\.\d{1,3}){3}$/.test(name) || name === "::1";
+}
+
+/**
+ * Why a save request is refused, or null to take it. Only a page this dev server served can save:
+ * the request is to a loopback host (no other computer, and no DNS rebinding), names an Origin on
+ * that same host (no other site open in the browser), and carries the token the served
+ * `virtual:genesis/site` holds (a request that didn't load the module first). The token isn't a
+ * barrier to a program on this computer, which can load the module too: the dev server trusts
+ * this computer, as it does for everything else it serves.
+ */
+export function siteSaveRefusal(headers: Record<string, string | string[] | undefined>, token: string): string | null {
+  const host = typeof headers.host === "string" ? headers.host : undefined;
+  if (!isLoopbackHost(host)) return "Site contents saves only on this computer (localhost).";
+  const origin = typeof headers.origin === "string" ? headers.origin : undefined;
+  let from: string | undefined;
+  try {
+    from = origin ? new URL(origin).host : undefined;
+  } catch {
+    from = undefined;
+  }
+  if (!from || from !== host) return "Not from this app.";
+  const sent = headers[SITE_TOKEN_HEADER];
+  const given = Buffer.from(typeof sent === "string" ? sent : "");
+  const want = Buffer.from(token);
+  if (given.length !== want.length || !timingSafeEqual(given, want)) return "Not from this app's pages.";
+  return null;
+}
+
+export interface GenesisRegistryOptions {
+  /** The app root. Default: Vite's `root`. */
+  root?: string;
+  /** Explicit config file. */
+  configPath?: string;
+  /** Rebuild delay after a change, in ms. Default 500. */
+  debounceMs?: number;
+  /** The engine's time budget, in ms. Default 20 000. */
+  budgetMs?: number;
+  /** The build. Default `genesis registry build` (registry-autorun.ts). */
+  build?: (root: string, options: RegistryRunOptions) => Promise<RegistryRun>;
+}
+
+/**
+ * `genesisRegistry()` for Vite: keeps the app's registry (`genesis registry build`) current with no
+ * one remembering to. It builds at `buildStart`, once per process (Vite 6+ starts a build per
+ * environment, client and SSR, and they share it), so each deploy and preview builds its own commit's
+ * registry, which a planned database mirror is to publish for readers outside the repo. In `vite dev`
+ * it builds at start and again after a change (debounced). It never fails
+ * anything: a build that throws or runs out of time is a warning, and the last registry stays. Its
+ * own output isn't watched, and the engine writes only when the content changes, so it can't loop.
+ *
+ *   import { genesisDoctor, genesisRegistry } from "@marktiderman/genesis-cli/vite";
+ *   export default defineConfig({ plugins: [genesisDoctor(), genesisRegistry()] });
+ */
+export function genesisRegistry(options: GenesisRegistryOptions = {}): Plugin[] {
+  let root = options.root ?? process.cwd();
+  const siteFile = () => sitePath(path.resolve(root, registryPath(root, undefined, options.configPath)));
+  /**
+   * `virtual:genesis/site`: the site manifest (registry/site.ts), the app's lists for Site contents.
+   * Before the first build it is an empty manifest, never an error.
+   */
+  const configFile = () => siteConfigFile(root, options.configPath);
+  let serving = false;
+  /** What the dev server last wrote, so its own write doesn't reload the page. */
+  let wrote: string | undefined;
+  /** The dev server's save token: in the module its own pages load, nowhere else. */
+  const token = randomBytes(24).toString("hex");
+  const site: Plugin = {
+    name: "genesis-registry:site",
+    // Before a framework's own dev middleware (React Router's answers every path), so the save is ours alone.
+    enforce: "pre",
+    configResolved(config) {
+      root = options.root ?? config.root;
+      serving = config.command === "serve";
+    },
+    resolveId(id) {
+      return id === SITE_MODULE ? RESOLVED_SITE_MODULE : null;
+    },
+    load(id) {
+      if (id !== RESOLVED_SITE_MODULE) return null;
+      const file = siteFile();
+      let text = '{"schema":1,"app":null,"lists":[]}';
+      try {
+        if (existsSync(file)) text = JSON.stringify(JSON.parse(readFileSync(file, "utf8")));
+      } catch {
+        // A half-written or broken file: the empty manifest until the next build.
+      }
+      const save = serving
+        ? `async function setListsHidden(changes) {
+  const res = await fetch(${JSON.stringify(SITE_ENDPOINT)}, { method: "POST", headers: { "content-type": "application/json", ${JSON.stringify(SITE_TOKEN_HEADER)}: ${JSON.stringify(token)} }, body: JSON.stringify(changes) });
+  if (!res.ok) throw new Error((await res.text()) || "Site contents could not save that.");
+  return res.json();
+}`
+        : "const setListsHidden = null;";
+      return `const site = ${text};\nexport default site;\nexport const siteDefinition = ${JSON.stringify(readSiteDefinition(configFile()))};\n${save}\nexport { setListsHidden };\n`;
+    },
+    configureServer(server: ViteDevServer) {
+      // Site contents' switches: `{ [listId]: true | false | null }`, saved to the config file.
+      server.middlewares.use(SITE_ENDPOINT, (req, res) => {
+        const reply = (status: number, body: string, type = "text/plain") => {
+          res.statusCode = status;
+          res.setHeader("content-type", type);
+          res.end(body);
+        };
+        if (req.method !== "POST") return reply(405, "POST a set of changes.");
+        if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return reply(415, "Send JSON.");
+        const refused = siteSaveRefusal(req.headers, token);
+        if (refused) return reply(403, refused);
+        const chunks: Buffer[] = [];
+        let size = 0;
+        req.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size <= MAX_BODY) chunks.push(chunk);
+        });
+        req.on("end", () => {
+          if (size > MAX_BODY) return reply(413, "Too many changes at once.");
+          let changes: unknown;
+          try {
+            changes = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          } catch {
+            return reply(400, "Not JSON.");
+          }
+          if (!isSiteHiddenChanges(changes)) return reply(400, "Send list ids, each true (off), false (on) or null (its default).");
+          try {
+            const file = configFile();
+            const next = writeListsHidden(file, changes);
+            wrote = readFileSync(file, "utf8");
+            const mod = server.moduleGraph.getModuleById(RESOLVED_SITE_MODULE);
+            if (mod) server.moduleGraph.invalidateModule(mod);
+            reply(200, JSON.stringify(next), "application/json");
+          } catch (err) {
+            reply(500, `Site contents could not save that: ${(err as Error).message}`);
+          }
+        });
+      });
+      // Someone edits the crafted layer by hand: serve it again.
+      server.watcher.on("change", (file) => {
+        if (path.resolve(file) !== configFile()) return;
+        let text: string | undefined;
+        try {
+          text = readFileSync(configFile(), "utf8");
+        } catch {
+          return;
+        }
+        if (text === wrote) return;
+        const mod = server.moduleGraph.getModuleById(RESOLVED_SITE_MODULE);
+        if (mod) {
+          server.moduleGraph.invalidateModule(mod);
+          server.ws.send({ type: "full-reload" });
+        }
+      });
+    },
+  };
+  const build = options.build ?? spawnRegistryBuild;
+  const runOptions = (): RegistryRunOptions => ({ ...(options.configPath ? { configPath: options.configPath } : {}), ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}) });
+  /** The build; any failure is a warning. */
+  const attempt = async (warn: (message: string) => void) => {
+    try {
+      const run = await build(root, runOptions());
+      if (!run.ok) warn(`Genesis registry not rebuilt (the last one stays): ${run.output}`);
+    } catch (err) {
+      warn(`Genesis registry not rebuilt (the last one stays): ${(err as Error).message}`);
+    }
+  };
+  /** The production build's one registry build, shared by every build environment. */
+  let built: Promise<void> | undefined;
+  return [
+    {
+      name: "genesis-registry:build",
+      apply: "build",
+      configResolved(config) {
+        root = options.root ?? config.root;
+      },
+      async buildStart() {
+        built ??= attempt((message) => this.warn(message));
+        await built;
+      },
+    },
+    site,
+    {
+      name: "genesis-registry:serve",
+      apply: "serve",
+      configResolved(config) {
+        root = options.root ?? config.root;
+      },
+      configureServer(server: ViteDevServer) {
+        // Vitest runs a dev server for every test run; the registry isn't a test's business.
+        if (server.config.mode === "test") return;
+        const warn = (message: string) => server.config.logger.warn(message, { timestamp: true });
+        const readSite = () => {
+          try {
+            return readFileSync(siteFile(), "utf8");
+          } catch {
+            return "";
+          }
+        };
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let running = false;
+        let again = false;
+        const rebuild = async () => {
+          if (running) {
+            again = true;
+            return;
+          }
+          running = true;
+          const before = readSite();
+          await attempt(warn);
+          running = false;
+          // A new manifest: reload the module that serves it.
+          if (readSite() !== before) {
+            const mod = server.moduleGraph.getModuleById(RESOLVED_SITE_MODULE);
+            if (mod) {
+              server.moduleGraph.invalidateModule(mod);
+              server.ws.send({ type: "full-reload" });
+            }
+          }
+          if (again) {
+            again = false;
+            void rebuild();
+          }
+        };
+        // Its own output never triggers a rebuild, wherever registry.out puts it.
+        const out = path.resolve(root, registryPath(root, undefined, options.configPath));
+        const config = path.resolve(root, options.configPath ?? "genesis.config.json");
+        const schedule = (file: string) => {
+          const abs = path.resolve(file);
+          // `out` and the engine's temporary file beside it (`<out>.<pid>.tmp`).
+          if (abs === out || abs.startsWith(`${out}.`) || abs === siteFile() || abs.startsWith(`${siteFile()}.`)) return;
+          if (abs !== config) {
+            const rel = path.relative(root, abs).split(path.sep).join("/");
+            if (rel.startsWith("..") || /(^|\/)(node_modules|\.git|dist)\//.test(rel)) return;
+          }
+          clearTimeout(timer);
+          timer = setTimeout(() => void rebuild(), options.debounceMs ?? 500);
+        };
+        server.watcher.unwatch(out);
+        server.watcher.unwatch(siteFile());
+        server.watcher.on("change", schedule);
+        server.watcher.on("add", schedule);
+        server.watcher.on("unlink", schedule);
+        void rebuild();
       },
     },
   ];

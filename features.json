@@ -1164,6 +1164,110 @@
       "flags": []
     },
     {
+      "id": "resource-defaults",
+      "name": "Lists free by default",
+      "summary": "Any resource contract is a working list with no view written: toDefaultView derives an all-items view (defineView's columns and form, tabs from its lifecycle enum, a choice filter per other enum and yes/no field, Export CSV), toDefaultRecordView a record page (every readable field to read, every in-place editable field in a Details form), and <ListSettings> the standard settings page (General, Columns with each field type, Kinds, Views with saved views, Actions, then the app's Navigation, Who can see, Recycle bin, History and Open in grid). An app's own view replaces the default.",
+      "status": "building",
+      "claimedBy": "claude/registry",
+      "kind": "pattern",
+      "keywords": [
+        "default view",
+        "all items",
+        "free by default",
+        "list settings",
+        "toDefaultView",
+        "toDefaultRecordView",
+        "ListSettings",
+        "generated list"
+      ],
+      "platforms": {
+        "web": "building"
+      },
+      "entry": {
+        "web": "@marktiderman/genesis-ui/data"
+      },
+      "extends": "resource-page",
+      "owner": "mark",
+      "apps": [
+        "web"
+      ],
+      "audience": [
+        "developer"
+      ],
+      "acceptance": [
+        "A contract with no view written renders as a list, a record page with its display and edit forms, and a settings page.",
+        "An app's definition passed to toDefaultView wins key by key, and an app's own view replaces it."
+      ],
+      "reviewedAt": "2026-12-06",
+      "links": {
+        "code": [
+          "packages/core/src/resource-view/defaults.ts",
+          "packages/ui/src/components/data/resource-view/ListSettings.tsx"
+        ],
+        "docs": [
+          "docs/RESOURCE-VIEW.md"
+        ]
+      },
+      "visibility": "customer",
+      "access": "all",
+      "flags": []
+    },
+    {
+      "id": "site-contents",
+      "name": "Site contents",
+      "summary": "Every list an app has, the way a SharePoint site shows its contents: genesis registry build writes a site manifest (each view as a list, one per table, with its menu, routes, record views, actions and feature; each table with no view as a default list), genesisRegistry() serves it as virtual:genesis/site with the crafted layer (genesis.config.json's site block: names, groups, which lists are on), and <SiteContents> shows the lists that are shown; Edit visibility opens an editor over every list (shown and hidden, system tables hidden by default) whose switches are saved together to genesis.config.json from the dev server, with no editor in a build. <SiteSettings> is the whole site's settings page, and ListSettings gains a Show in Site contents switch. A default list shows a few telling columns (defaultColumns), not every field.",
+      "status": "building",
+      "claimedBy": "claude/registry",
+      "kind": "pattern",
+      "keywords": [
+        "site contents",
+        "all site content",
+        "site settings",
+        "list settings",
+        "hide list",
+        "site manifest",
+        "defineSite",
+        "SiteContents",
+        "SiteSettings",
+        "SharePoint"
+      ],
+      "platforms": {
+        "web": "building"
+      },
+      "entry": {
+        "web": "@marktiderman/genesis-ui/data"
+      },
+      "extends": "resource-defaults",
+      "owner": "mark",
+      "apps": [
+        "web"
+      ],
+      "audience": [
+        "developer",
+        "admin"
+      ],
+      "acceptance": [
+        "An app with genesisRegistry() lists every view and every table with no view in Site contents, with no list written by hand.",
+        "An admin hides a list from Site contents and shows it again; a choice that matches the code's own leaves no entry.",
+        "The app's defineSite renames, groups, hides and reclassifies lists; plumbing and other schemas are under System."
+      ],
+      "reviewedAt": "2026-12-07",
+      "links": {
+        "code": [
+          "packages/core/src/resource-view/site.ts",
+          "packages/genesis-cli/src/registry/site.ts",
+          "packages/ui/src/components/data/site"
+        ],
+        "docs": [
+          "docs/RESOURCE-VIEW.md",
+          "docs/REGISTRY.md"
+        ]
+      },
+      "visibility": "customer",
+      "access": "all",
+      "flags": []
+    },
+    {
       "id": "list-emphasis",
       "name": "Row tone, emphasis and column hints",
       "summary": "A view's rowTone(row) gives a row a leading bar and a tinted surface from the status tokens; a field's emphasis (title, secondary, muted) sets how strongly its column reads; a field's sortable, hideBelow and width reach the table. DataTable gains rowTone, rowClassName, groups, footer and rowContextMenu, and a column's emphasis.",
@@ -3874,6 +3978,55 @@
       "flags": []
     },
     {
+      "id": "cli-registry",
+      "name": "genesis registry",
+      "summary": "A generated map of what an app has (ADR 0032): features, flags, tables with their columns, resources, views, actions, database functions, events, settings, and every component of every installed Genesis package, used or not, each with its purpose and options. genesis registry build writes it from the inventory's one scan, and rebuilds it by itself (a postinstall, genesisRegistry() in Vite); find, show, uses and similar ask it, from the CLI and the MCP server; the agent hooks brief a session from it and hint at the closest pieces before a new file is written; opportunities proposes merges of the same shape under different names, through a reporter port. A build output and a report, never a gate.",
+      "status": "building",
+      "claimedBy": "claude/registry",
+      "kind": "tool",
+      "keywords": [
+        "registry",
+        "map",
+        "components",
+        "options",
+        "purpose",
+        "registry find",
+        "registry show",
+        "reuse",
+        "opportunities",
+        "agent hooks"
+      ],
+      "owner": "mark",
+      "apps": [
+        "cli"
+      ],
+      "audience": [
+        "developer"
+      ],
+      "acceptance": [
+        "genesis registry build writes the registry and exits 0 whatever it finds; what it can't read is a note.",
+        "A component no file imports is in it with its options.",
+        "genesis registry find, show, uses, similar and opportunities answer from the built registry and exit 0 whatever they find.",
+        "The agent hooks and genesisRegistry() inform and never block or fail.",
+        "genesis inventory --json is unchanged."
+      ],
+      "reviewedAt": "2026-12-06",
+      "links": {
+        "code": [
+          "packages/genesis-cli/src/registry",
+          "packages/genesis-cli/src/registry-autorun.ts",
+          "packages/genesis-cli/src/doctor/registry-hooks.ts"
+        ],
+        "docs": [
+          "docs/REGISTRY.md",
+          "docs/adr/0032-registry.md"
+        ]
+      },
+      "visibility": "customer",
+      "access": "all",
+      "flags": []
+    },
+    {
       "id": "cli-introspect",
       "name": "genesis introspect",
       "summary": "Writes a checked-in contract of every table from the Postgres catalog or a PostgREST OpenAPI document; --check catches drift in CI.",
@@ -4467,7 +4620,10 @@
         "plugin",
         "module",
         "requires",
-        "useBlockSettings"
+        "useBlockSettings",
+        "installer",
+        "BlockInstaller",
+        "genesis add"
       ],
       "platforms": {
         "web": "building",

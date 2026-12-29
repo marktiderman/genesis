@@ -14,7 +14,7 @@ import * as path from "node:path";
 import { loadConfig } from "../doctor/config.js";
 import { scanFiles } from "../doctor/scan.js";
 import type { DoctorConfig, SourceFile } from "../doctor/types.js";
-import { declaredFunctionsOf, scanApp, unqualified, type AppScan } from "./scan.js";
+import { declaredFunctionsOf, idPrefix, idSegment, scanApp, unqualified, type AppScan } from "./scan.js";
 import {
   INVENTORY_SCHEMA,
   INVENTORY_STATUSES,
@@ -239,23 +239,6 @@ export async function checkServed(inventory: Inventory, provider: DescribingProv
     summary: { ...inventory.summary, resources: counts(resources), actions: counts(actions), functions: counts(functions) },
     notes: [...inventory.notes, ...[...refused].map(([name, why]) => `--check: describe("${name}") refused: ${why}`)],
   };
-}
-
-/** An action id's first part for a resource, as genesis-core's `resourceActions` makes it. */
-function idPrefix(resource: string): string {
-  return idSegment(unqualified(resource), "resource");
-}
-
-/** A name as a camelCase id segment, as genesis-core's `actionsOfView` makes it. */
-function idSegment(name: string, lead = "action"): string {
-  if (/^[a-z][a-zA-Z0-9_-]*$/.test(name)) return name;
-  const lowered = name.charAt(0).toLowerCase() + name.slice(1);
-  if (/^[a-z][a-zA-Z0-9_-]*$/.test(lowered)) return lowered;
-  if (/^[a-zA-Z0-9_-]+$/.test(name)) return `${lead}${name}`;
-  const words = name.split(/[^A-Za-z0-9]+/).filter(Boolean);
-  if (!words.length) return `${lead}${[...name.trim()].map((c) => `U${c.codePointAt(0)!.toString(16)}`).join("_")}`;
-  const joined = words.map((w, i) => (i === 0 ? w.charAt(0).toLowerCase() + w.slice(1) : w.charAt(0).toUpperCase() + w.slice(1))).join("");
-  return /^[a-z]/.test(joined) ? joined : `${lead}${joined}`;
 }
 
 const at = (l: { file: string; line: number } | null) => (l ? `${l.file}${l.line ? `:${l.line}` : ""}` : "");

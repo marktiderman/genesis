@@ -1,0 +1,26 @@
+{
+  "doctor": {
+    "src": [
+      "app"
+    ]
+  },
+  "site": {
+    "title": "Genesis sample",
+    "lists": {
+      "itemsView": {
+        "group": "Store",
+        "description": "The store's catalog: every item, its stock and price."
+      },
+      "ticketsView": {
+        "title": "Support tickets",
+        "group": "Support"
+      },
+      "clientsView": {
+        "group": "Live demo"
+      },
+      "bookingsView": {
+        "group": "Live demo"
+      }
+    }
+  }
+}
